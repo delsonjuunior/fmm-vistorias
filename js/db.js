@@ -57,6 +57,7 @@ export async function exportarVistoria(v) {
   const ids = new Set();
   for (const a of v.ambientes) if (a.fotoGeral) ids.add(a.fotoGeral);
   for (const n of v.ncs) n.fotos.forEach(f => ids.add(f.id));
+  (v.fotosImovel || []).forEach(f => ids.add(f.id)); (v.artFotos || []).forEach(f => ids.add(f.id)); if (v.planta) ids.add(v.planta.id);
   const fotos = {};
   for (const id of ids) {
     const b = await lerFoto(id);

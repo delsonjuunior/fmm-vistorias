@@ -28,14 +28,14 @@ export const GRUPOS = [
   { id: 'piso', nome: 'Piso', tipos: 'SMCV', itens: [
     { id: 'piso-cavo', o: 'Peças ocas / som cavo', c: 'Percussão com martelo de plástico duro (Tramontina PRO, borda ABS)', nc: 'Revestimento de piso com som cavo (possível falta de aderência)', ref: 'ABNT NBR 13753' },
     { id: 'piso-pecas', o: 'Peças trincadas, lascadas ou manchadas', c: 'Visual, com lanterna rasante', nc: 'Peça de piso trincada / lascada / manchada' },
-    { id: 'piso-dente', o: 'Desnível entre peças (dente) e planeza', c: 'Régua de 2 m + paquímetro', nc: 'Desnível entre peças de piso (ressalto)', ref: 'Ressalto ≤ 1 mm; planeza ≤ 3 mm em régua de 2 m (ABNT NBR 13753, 5.11.4)', medida: 'mm' },
+    { id: 'piso-dente', o: 'Desnível entre peças (dente) e planeza', c: 'Régua de 2 m + paquímetro', nc: 'Desnível entre peças de piso (ressalto)', ref: 'Ressalto ≤ 1 mm; planeza ≤ 3 mm em régua de 2 m (ABNT NBR 13753, 5.11.4)', medida: 'mm', mlabel: 'Desnível medido', instr: 'paquímetro ou régua' },
     { id: 'piso-rejunte', o: 'Rejunte (falhas, manchas, cor diferente)', c: 'Visual', nc: 'Rejunte com falhas ou irregular' },
-    { id: 'piso-caimento', o: 'Caimento para o ralo', c: 'Lâmina d\'água / bolinha / inclinômetro Huepar DL141 sobre o nível de 1,2 m', nc: 'Caimento de piso insuficiente ou invertido (empoçamento)', tipos: 'MCV', ref: 'Box 1,5% a 2,5%; molhável 0,5% (até 1,5%); varanda ≥ 1,5%; tolerância ±10% (ABNT NBR 13753, 4.4 e 5.11)', medida: '%' },
+    { id: 'piso-caimento', o: 'Caimento para o ralo', c: 'Lâmina d\'água / bolinha / inclinômetro Huepar DL141 sobre o nível de 1,2 m', nc: 'Caimento de piso insuficiente ou invertido (empoçamento)', tipos: 'MCV', ref: 'Box 1,5% a 2,5%; molhável 0,5% (até 1,5%); varanda ≥ 1,5%; tolerância ±10% (ABNT NBR 13753, 4.4 e 5.11)', medida: '%', mlabel: 'Inclinação medida', instr: 'inclinômetro Huepar DL141' },
     { id: 'piso-rodape', o: 'Rodapé (descolado, desalinhado, faltando)', c: 'Visual + toque', nc: 'Rodapé descolado / desalinhado' },
     { id: 'piso-soleira', o: 'Soleiras e baguetes (fixação, desnível, acabamento)', c: 'Visual + toque', nc: 'Soleira com fixação ou acabamento irregular' },
   ]},
   { id: 'parede', nome: 'Paredes e teto', tipos: 'SMCV', itens: [
-    { id: 'par-fissura', o: 'Fissuras', c: 'Visual com lanterna rasante; fissurômetro Trident FISS-03. Registrar abertura (mm) e comprimento', nc: 'Fissura em parede / teto', medida: 'mm' },
+    { id: 'par-fissura', o: 'Fissuras', c: 'Visual com lanterna rasante; fissurômetro Trident FISS-03. Registrar abertura (mm) e comprimento', nc: 'Fissura em parede / teto', medida: 'mm', mlabel: 'Abertura da fissura', instr: 'fissurômetro Trident FISS-03', extra: 'Comprimento aproximado (m)' },
     { id: 'par-pintura', o: 'Pintura (manchas, falhas, escorrimento, emendas, sujeira)', c: 'Visual a ~1 m, com luz rasante', nc: 'Pintura com falhas de acabamento' },
     { id: 'par-prumo', o: 'Planeza e prumo aparentes', c: 'Visual + régua / nível', nc: 'Parede com desaprumo ou ondulação aparente', ref: 'Planeza 3 mm em 2 m; prumo H/900 (ABNT NBR 13749)' },
     { id: 'par-ceram', o: 'Revestimento cerâmico de parede (oco, trincas, alinhamento)', c: 'Percussão + visual', nc: 'Revestimento de parede com som cavo / desalinhado', tipos: 'MC', ref: 'ABNT NBR 13754' },
@@ -56,7 +56,7 @@ export const GRUPOS = [
     { id: 'jan-borr', o: 'Borrachas e escovas de vedação', c: 'Visual', nc: 'Vedação da esquadria faltante ou solta' },
     { id: 'jan-selante', o: 'Vedação com a alvenaria (silicone / selante)', c: 'Visual', nc: 'Falha de vedação entre esquadria e alvenaria' },
     { id: 'jan-dreno', o: 'Drenos do trilho (desobstruídos)', c: 'Visual; jogar um pouco de água se possível', nc: 'Dreno de esquadria obstruído' },
-    { id: 'jan-gc', o: 'Guarda-corpo: fixação, altura, vãos, vidro', c: 'Visual + empurrar com a mão; trena', nc: 'Guarda-corpo com fixação deficiente', tipos: 'V', d: 'seg', ref: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)', medida: 'm' },
+    { id: 'jan-gc', o: 'Guarda-corpo: fixação, altura, vãos, vidro', c: 'Visual + empurrar com a mão; trena', nc: 'Guarda-corpo com fixação deficiente', tipos: 'V', d: 'seg', ref: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)', medida: 'm', mlabel: 'Altura medida', instr: 'trena' },
   ]},
   { id: 'eletrica', nome: 'Instalações elétricas', tipos: 'SMCV', itens: [
     { id: 'ele-tomada', o: 'Tomadas: energizadas e polaridade', c: 'Testador de tomadas Habotest HT97 em todas', nc: 'Tomada sem energia / com polaridade invertida', d: 'uso', qtd: true, ref: 'ABNT NBR 5410 e NBR 14136' },
@@ -98,7 +98,7 @@ export const GRUPOS = [
     { id: 'ger-quadro-acab', o: 'Quadro: acabamento, tampa, fixação', c: 'Visual', nc: 'Quadro com tampa / acabamento deficiente' },
     { id: 'ger-interfone', o: 'Interfone / campainha', c: 'Acionar', nc: 'Interfone / campainha sem funcionamento' },
     { id: 'ger-medidores', o: 'Medidores (água, gás, energia) e registro geral', c: 'Localizar e verificar acesso', nc: 'Registro geral sem identificação / sem acesso' },
-    { id: 'ger-pedireito', o: 'Pé-direito (amostragem)', c: 'Trena laser Bosch GLM 50-27 C', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm' },
+    { id: 'ger-pedireito', o: 'Pé-direito (amostragem)', c: 'Trena laser Bosch GLM 50-27 C', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser Bosch GLM 50-27 C' },
     { id: 'ger-limpeza', o: 'Limpeza final (resíduos de obra, respingos)', c: 'Visual em todos os ambientes', nc: 'Imóvel com resíduos de obra / respingos' },
     { id: 'ger-memorial', o: 'Conformidade com o memorial (acabamentos)', c: 'Comparar com o memorial', nc: 'Acabamento divergente do memorial descritivo' },
     { id: 'ger-vaga', o: 'Vaga de garagem / depósito (número, demarcação)', c: 'Visual + trena', nc: 'Vaga com demarcação divergente' },
@@ -122,3 +122,35 @@ export function acharItem(id) {
   for (const g of GRUPOS) for (const i of g.itens) if (i.id === id) return { ...i, grupo: g.nome };
   return null;
 }
+
+export const TIPOS_LAUDO = [
+  { id: 'recebimento', nome: 'Vistoria de recebimento de imóvel', desc: 'Entrega de imóvel novo (ABNT NBR 13752:2024, 7.3.3.6)', ativo: true },
+  { id: 'inspecao', nome: 'Inspeção predial', desc: 'IBAPE 2025 e ABNT NBR 16747', ativo: false },
+  { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obras vizinhas', ativo: false },
+  { id: 'patologia', nome: 'Investigação de manifestação patológica', desc: 'Fissuras, umidade, destacamentos', ativo: false },
+];
+
+export const TIPOS_IMOVEL = [
+  { id: 'apartamento', nome: 'Apartamento', tipologia: 'um apartamento', sub: 'do apartamento' },
+  { id: 'casa', nome: 'Casa / sobrado', tipologia: 'uma casa', sub: 'da casa' },
+  { id: 'comercial', nome: 'Sala / loja comercial', tipologia: 'uma unidade comercial', sub: 'da unidade comercial' },
+  { id: 'edificio', nome: 'Edifício completo (áreas comuns)', tipologia: 'uma edificação', sub: 'da edificação', parcial: true },
+  { id: 'galpao', nome: 'Galpão', tipologia: 'um galpão', sub: 'do galpão', parcial: true },
+];
+
+// Cadastro de equipamentos (Estrutura §13.1). marcado: já vem selecionado na vistoria
+export const EQUIPAMENTOS = [
+  { id: 'cel', nome: 'Câmera do smartphone', modelo: 'Samsung Galaxy S22 Ultra', uso: 'registros fotográficos', marcado: true },
+  { id: 'trena', nome: 'Trena laser', modelo: 'Bosch GLM 50-27 C', uso: 'medições dimensionais e de pé-direito', marcado: true },
+  { id: 'incl', nome: 'Inclinômetro digital', modelo: 'Huepar DL141', uso: 'verificação do caimento dos pisos', marcado: true },
+  { id: 'martelo', nome: 'Martelo de percussão', modelo: 'Tramontina PRO, borda ABS', uso: 'ensaio de percussão dos revestimentos', marcado: true },
+  { id: 'tomada', nome: 'Testador de tomadas', modelo: 'Habotest HT97', uso: 'energização e polaridade das tomadas', marcado: true },
+  { id: 'multi', nome: 'Multímetro', modelo: 'Minipa ET-3200', uso: 'tensão nos pontos elétricos', marcado: true },
+  { id: 'fiss', nome: 'Fissurômetro', modelo: 'Trident FISS-03', uso: 'abertura de fissuras', marcado: true },
+  { id: 'termo', nome: 'Câmera termográfica', modelo: 'Mileseey TR256B', uso: 'apoio à identificação de umidade', marcado: false },
+  { id: 'umid', nome: 'Medidor de umidade', modelo: 'Stanley STHT77090', uso: 'umidade superficial', marcado: false },
+  { id: 'higro', nome: 'Termo-higrômetro', modelo: 'Akrom KR921', uso: 'temperatura e umidade do ar', marcado: false },
+  { id: 'endo', nome: 'Câmera endoscópica', modelo: 'Harigal, cabo de 5 m', uso: 'inspeção de ralos e tubulações', marcado: false },
+  { id: 'dtect', nome: 'Detector de materiais', modelo: 'Bosch D-tect 200 C', uso: 'localização de tubulações e armaduras', marcado: false },
+  { id: 'regua', nome: 'Régua de alumínio', modelo: '2 m', uso: 'planeza de pisos e paredes', marcado: true },
+];

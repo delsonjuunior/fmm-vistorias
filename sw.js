@@ -1,8 +1,9 @@
 // Guarda os arquivos do app para abrir sem internet. Ao mudar qualquer arquivo, aumente a versão.
-const V = 'fmm-v2';
-const ARQ = ['./', 'index.html', 'css/app.css', 'css/laudo.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js',
+const V = 'fmm-v3';
+const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'vendor/pdfmake.min.js',
   'manifest.webmanifest', 'assets/fmm-logo-completo-terracota.svg', 'assets/fmm-logo-simbolo-terracota.svg',
-  'assets/Montserrat_400Regular.ttf', 'assets/Montserrat_600SemiBold.ttf', 'assets/Montserrat_700Bold.ttf'];
+  'assets/Montserrat_400Regular.ttf', 'assets/Montserrat_600SemiBold.ttf', 'assets/Montserrat_700Bold.ttf',
+  'assets/Carlito-Regular.ttf', 'assets/Carlito-Bold.ttf', 'assets/Carlito-Italic.ttf', 'assets/Carlito-BoldItalic.ttf'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(ARQ)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // Rede primeiro (pega a versão nova quando houver internet); sem rede, usa a cópia guardada

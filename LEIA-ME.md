@@ -26,10 +26,11 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
 - Croqui sobre a planta, marcação nas fotos com a S Pen, editor de blocos de imagens.
 - Revistoria R01, edifícios e pacotes A–I, conferência de dimensões e áreas.
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
-- Instalação no celular: precisa de um endereço com HTTPS (ver abaixo).
 
-## Para usar no celular ou no tablet
-Para usar no aparelho, o app precisa estar publicado num endereço HTTPS (por exemplo GitHub Pages, Netlify ou Cloudflare Pages, todos gratuitos). Só assim a câmera, o modo sem internet e o Bluetooth funcionam no aparelho. Só o código do app vai para esse endereço: os dados das vistorias continuam só no aparelho.
+## Endereço publicado
+**https://delsonjuunior.github.io/fmm-vistorias/** (GitHub Pages, repositório público delsonjuunior/fmm-vistorias). Só o código fica lá; as vistorias ficam no aparelho.
+
+No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar à tela inicial** (ou **Instalar app**). Depois de aberto uma vez, funciona sem internet. Quando sair uma versão nova, ela é baixada sozinha na próxima abertura com internet.
 
 ## Arquivos
 - `index.html`, `css/`, `js/`: o app. Os itens do checklist ficam em `js/roteiro.js` e os textos do laudo em `js/laudo.js`.

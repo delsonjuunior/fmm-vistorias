@@ -1,0 +1,124 @@
+// Roteiro de verificação — vistoria de recebimento (fonte: Roteiro_Verificacao_Recebimento.md, parte 1)
+// Tipos de ambiente: S seco · M molhado · C cozinha/serviço · V varanda · G geral do imóvel
+// Cada item: id, o (o que verificar), c (como testar), nc (título padrão da NC), d (destaque sugerido), ref (critério/norma)
+
+export const TIPOS_AMBIENTE = {
+  S: 'Seco (sala, dormitório, circulação)',
+  M: 'Molhado (banheiro, lavabo)',
+  C: 'Cozinha / área de serviço',
+  V: 'Varanda / terraço',
+  G: 'Geral do imóvel (verificado uma vez)',
+};
+
+export const AMBIENTES_SUGERIDOS = [
+  { nome: 'Sala de estar e jantar', sigla: 'SALA', tipo: 'S' },
+  { nome: 'Dormitório 1', sigla: 'DORM. 1', tipo: 'S' },
+  { nome: 'Dormitório 2', sigla: 'DORM. 2', tipo: 'S' },
+  { nome: 'Suíte', sigla: 'SUÍTE', tipo: 'S' },
+  { nome: 'Circulação', sigla: 'CIRC.', tipo: 'S' },
+  { nome: 'Banheiro social', sigla: 'WC 1', tipo: 'M' },
+  { nome: 'Banheiro da suíte', sigla: 'WC 2', tipo: 'M' },
+  { nome: 'Lavabo', sigla: 'LAV.', tipo: 'M' },
+  { nome: 'Cozinha', sigla: 'COZ.', tipo: 'C' },
+  { nome: 'Área de serviço', sigla: 'A.S.', tipo: 'C' },
+  { nome: 'Varanda', sigla: 'VAR.', tipo: 'V' },
+];
+
+export const GRUPOS = [
+  { id: 'piso', nome: 'Piso', tipos: 'SMCV', itens: [
+    { id: 'piso-cavo', o: 'Peças ocas / som cavo', c: 'Percussão com martelo de plástico duro (Tramontina PRO, borda ABS)', nc: 'Revestimento de piso com som cavo (possível falta de aderência)', ref: 'ABNT NBR 13753' },
+    { id: 'piso-pecas', o: 'Peças trincadas, lascadas ou manchadas', c: 'Visual, com lanterna rasante', nc: 'Peça de piso trincada / lascada / manchada' },
+    { id: 'piso-dente', o: 'Desnível entre peças (dente) e planeza', c: 'Régua de 2 m + paquímetro', nc: 'Desnível entre peças de piso (ressalto)', ref: 'Ressalto ≤ 1 mm; planeza ≤ 3 mm em régua de 2 m (ABNT NBR 13753, 5.11.4)', medida: 'mm' },
+    { id: 'piso-rejunte', o: 'Rejunte (falhas, manchas, cor diferente)', c: 'Visual', nc: 'Rejunte com falhas ou irregular' },
+    { id: 'piso-caimento', o: 'Caimento para o ralo', c: 'Lâmina d\'água / bolinha / inclinômetro Huepar DL141 sobre o nível de 1,2 m', nc: 'Caimento de piso insuficiente ou invertido (empoçamento)', tipos: 'MCV', ref: 'Box 1,5% a 2,5%; molhável 0,5% (até 1,5%); varanda ≥ 1,5%; tolerância ±10% (ABNT NBR 13753, 4.4 e 5.11)', medida: '%' },
+    { id: 'piso-rodape', o: 'Rodapé (descolado, desalinhado, faltando)', c: 'Visual + toque', nc: 'Rodapé descolado / desalinhado' },
+    { id: 'piso-soleira', o: 'Soleiras e baguetes (fixação, desnível, acabamento)', c: 'Visual + toque', nc: 'Soleira com fixação ou acabamento irregular' },
+  ]},
+  { id: 'parede', nome: 'Paredes e teto', tipos: 'SMCV', itens: [
+    { id: 'par-fissura', o: 'Fissuras', c: 'Visual com lanterna rasante; fissurômetro Trident FISS-03. Registrar abertura (mm) e comprimento', nc: 'Fissura em parede / teto', medida: 'mm' },
+    { id: 'par-pintura', o: 'Pintura (manchas, falhas, escorrimento, emendas, sujeira)', c: 'Visual a ~1 m, com luz rasante', nc: 'Pintura com falhas de acabamento' },
+    { id: 'par-prumo', o: 'Planeza e prumo aparentes', c: 'Visual + régua / nível', nc: 'Parede com desaprumo ou ondulação aparente', ref: 'Planeza 3 mm em 2 m; prumo H/900 (ABNT NBR 13749)' },
+    { id: 'par-ceram', o: 'Revestimento cerâmico de parede (oco, trincas, alinhamento)', c: 'Percussão + visual', nc: 'Revestimento de parede com som cavo / desalinhado', tipos: 'MC', ref: 'ABNT NBR 13754' },
+    { id: 'par-umidade', o: 'Manchas de umidade ou eflorescência', c: 'Visual + termo-higrômetro Akrom KR921 / medidor Stanley STHT77090', nc: 'Mancha de umidade em parede / teto' },
+    { id: 'par-forro', o: 'Forro de gesso (fissuras nas juntas, alçapão)', c: 'Visual', nc: 'Forro com fissura em junta / alçapão sem acabamento' },
+    { id: 'par-aresta', o: 'Cantos e arestas (quebrados, desalinhados)', c: 'Visual', nc: 'Aresta danificada / desalinhada' },
+  ]},
+  { id: 'porta', nome: 'Portas', tipos: 'SMCV', itens: [
+    { id: 'porta-abre', o: 'Abertura e fechamento (raspa no piso ou batente)', c: 'Abrir e fechar totalmente', nc: 'Porta raspando no piso / batente', d: 'uso' },
+    { id: 'porta-folga', o: 'Folgas irregulares', c: 'Visual (sem valor em norma: uniformidade com as demais portas)', nc: 'Porta com folga irregular entre folha e batente' },
+    { id: 'porta-fech', o: 'Maçaneta e fechadura (funcionamento, chave)', c: 'Testar com a chave', nc: 'Fechadura / maçaneta com mau funcionamento', d: 'uso' },
+    { id: 'porta-dobr', o: 'Dobradiças (fixação, ruído, porta cedendo)', c: 'Visual + movimentar', nc: 'Dobradiça frouxa ou desalinhada' },
+    { id: 'porta-acab', o: 'Acabamento da folha e do batente', c: 'Visual', nc: 'Porta / batente com dano no acabamento' },
+  ]},
+  { id: 'janela', nome: 'Janelas e esquadrias externas', tipos: 'SMCV', itens: [
+    { id: 'jan-abre', o: 'Abertura, fechamento e travamento', c: 'Abrir, fechar e travar todas as folhas', nc: 'Esquadria com dificuldade de abertura / travamento', d: 'uso' },
+    { id: 'jan-vidro', o: 'Vidros (trincas, riscos, manchas, etiqueta)', c: 'Visual', nc: 'Vidro riscado / trincado' },
+    { id: 'jan-borr', o: 'Borrachas e escovas de vedação', c: 'Visual', nc: 'Vedação da esquadria faltante ou solta' },
+    { id: 'jan-selante', o: 'Vedação com a alvenaria (silicone / selante)', c: 'Visual', nc: 'Falha de vedação entre esquadria e alvenaria' },
+    { id: 'jan-dreno', o: 'Drenos do trilho (desobstruídos)', c: 'Visual; jogar um pouco de água se possível', nc: 'Dreno de esquadria obstruído' },
+    { id: 'jan-gc', o: 'Guarda-corpo: fixação, altura, vãos, vidro', c: 'Visual + empurrar com a mão; trena', nc: 'Guarda-corpo com fixação deficiente', tipos: 'V', d: 'seg', ref: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)', medida: 'm' },
+  ]},
+  { id: 'eletrica', nome: 'Instalações elétricas', tipos: 'SMCV', itens: [
+    { id: 'ele-tomada', o: 'Tomadas: energizadas e polaridade', c: 'Testador de tomadas Habotest HT97 em todas', nc: 'Tomada sem energia / com polaridade invertida', d: 'uso', qtd: true, ref: 'ABNT NBR 5410 e NBR 14136' },
+    { id: 'ele-tensao', o: 'Tomadas: tensão (127/220 V) e identificação', c: 'Multímetro Minipa ET-3200; conferir etiqueta', nc: 'Tomada sem identificação de tensão' },
+    { id: 'ele-interr', o: 'Interruptores (acionam o ponto certo)', c: 'Acionar todos', nc: 'Interruptor sem funcionamento / comando trocado', qtd: true },
+    { id: 'ele-luz', o: 'Pontos de luz (energizados)', c: 'Lâmpada de teste no soquete', nc: 'Ponto de iluminação sem energia', qtd: true },
+    { id: 'ele-espelho', o: 'Espelhos e placas (fixos, alinhados, sem tinta)', c: 'Visual', nc: 'Espelho de tomada solto / desalinhado / manchado de tinta' },
+    { id: 'ele-especif', o: 'Chuveiro / tomada de uso específico', c: 'Multímetro', nc: 'Ponto de uso específico sem energia', tipos: 'MC', d: 'uso' },
+    { id: 'ele-ar', o: 'Ponto de ar-condicionado (infraestrutura, dreno)', c: 'Visual', nc: 'Infraestrutura de ar-condicionado incompleta' },
+  ]},
+  { id: 'hidro', nome: 'Instalações hidrossanitárias', tipos: 'MCV', itens: [
+    { id: 'hid-torneira', o: 'Torneiras e misturadores (vazão, gotejamento, fixação)', c: 'Abrir e fechar', nc: 'Torneira com vazamento / baixa vazão', tipos: 'MC' },
+    { id: 'hid-registro', o: 'Registros (funcionamento, acabamento)', c: 'Abrir e fechar', nc: 'Registro com mau funcionamento', tipos: 'MC' },
+    { id: 'hid-cuba', o: 'Estanqueidade de pias, cubas e lavatórios (sifão, válvula)', c: 'Encher a cuba, soltar e verificar embaixo com lanterna', nc: 'Vazamento em sifão / válvula de cuba', tipos: 'MC' },
+    { id: 'hid-bacia', o: 'Bacia sanitária (fixação, descarga, vazamento na base)', c: 'Acionar a descarga 2×', nc: 'Bacia com vazamento / descarga com mau funcionamento', tipos: 'M', d: 'uso' },
+    { id: 'hid-chuveiro', o: 'Chuveiro e ducha higiênica (vazão, vazamento)', c: 'Abrir', nc: 'Chuveiro / ducha com vazamento ou baixa vazão', tipos: 'M' },
+    { id: 'hid-ralo', o: 'Ralos (escoamento, resíduos de obra, grelha)', c: 'Despejar água; olhar dentro', nc: 'Ralo obstruído ou com resíduos de obra' },
+    { id: 'hid-fecho', o: 'Ralos (fecho hídrico, mau cheiro)', c: 'Verificar se mantém água', nc: 'Ralo sem fecho hídrico (retorno de odor)' },
+    { id: 'hid-imper', o: 'Impermeabilização aparente e rodapé do box', c: 'Visual: manchas no teto do andar de baixo, se acessível', nc: 'Indício de falha de impermeabilização', tipos: 'MV', ref: 'ABNT NBR 9575' },
+    { id: 'hid-box', o: 'Box (vidro, fixação, vedação, puxador)', c: 'Visual + movimentar', nc: 'Box com fixação / vedação deficiente', tipos: 'M', d: 'seg' },
+    { id: 'hid-tanque', o: 'Tanque (fixação, vazamento)', c: 'Encher e soltar', nc: 'Tanque com vazamento / fixação deficiente', tipos: 'C' },
+    { id: 'hid-maquina', o: 'Ponto de máquina de lavar (água e esgoto)', c: 'Visual; testar se possível', nc: 'Ponto de máquina incompleto ou sem teste', tipos: 'C' },
+  ]},
+  { id: 'bancada', nome: 'Bancadas, louças e metais', tipos: 'MC', itens: [
+    { id: 'ban-bancada', o: 'Bancada (trincas, manchas, nível, fixação)', c: 'Visual + nível', nc: 'Bancada trincada / manchada / desnivelada' },
+    { id: 'ban-louca', o: 'Louças (trincas, lascas, cor diferente)', c: 'Visual', nc: 'Louça danificada' },
+    { id: 'ban-metal', o: 'Metais (riscos, oxidação, fixação)', c: 'Visual', nc: 'Metal com acabamento danificado' },
+    { id: 'ban-vedacao', o: 'Rejunte e silicone em bancadas e cubas', c: 'Visual', nc: 'Falha de vedação entre bancada e parede / cuba' },
+    { id: 'ban-acess', o: 'Acessórios previstos no memorial (papeleira, cabide…)', c: 'Comparar com o memorial', nc: 'Acessório previsto não instalado' },
+  ]},
+  { id: 'gas', nome: 'Gás', tipos: 'C', itens: [
+    { id: 'gas-ponto', o: 'Ponto de gás (tampão, registro, identificação)', c: 'Visual (sem teste de estanqueidade). Gás não ligado → Não avaliado', nc: 'Ponto de gás sem registro / tampão', d: 'seg' },
+    { id: 'gas-vent', o: 'Abrigo / ventilação permanente', c: 'Visual', nc: 'Ausência de ventilação permanente', d: 'seg' },
+  ]},
+  { id: 'geral', nome: 'Geral do imóvel', tipos: 'G', itens: [
+    { id: 'ger-quadro-id', o: 'Quadro de distribuição: identificação dos circuitos', c: 'Visual', nc: 'Circuitos do quadro sem identificação' },
+    { id: 'ger-dr', o: 'Quadro: DR e DPS presentes; disjuntores conforme o projeto', c: 'Visual (sem abrir o barramento)', nc: 'Ausência de DR / DPS no quadro', d: 'seg', ref: 'DR ≤ 30 mA obrigatório em banheiros, cozinha, área de serviço e áreas externas (ABNT NBR 5410, 5.1.3.2.2)' },
+    { id: 'ger-dr-teste', o: 'Teste do DR (botão "T")', c: 'Apertar o botão de teste e conferir o desarme', nc: 'Dispositivo DR sem funcionamento no teste', d: 'seg', ref: 'ABNT NBR 5410, 5.1.3.2.2' },
+    { id: 'ger-quadro-acab', o: 'Quadro: acabamento, tampa, fixação', c: 'Visual', nc: 'Quadro com tampa / acabamento deficiente' },
+    { id: 'ger-interfone', o: 'Interfone / campainha', c: 'Acionar', nc: 'Interfone / campainha sem funcionamento' },
+    { id: 'ger-medidores', o: 'Medidores (água, gás, energia) e registro geral', c: 'Localizar e verificar acesso', nc: 'Registro geral sem identificação / sem acesso' },
+    { id: 'ger-pedireito', o: 'Pé-direito (amostragem)', c: 'Trena laser Bosch GLM 50-27 C', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm' },
+    { id: 'ger-limpeza', o: 'Limpeza final (resíduos de obra, respingos)', c: 'Visual em todos os ambientes', nc: 'Imóvel com resíduos de obra / respingos' },
+    { id: 'ger-memorial', o: 'Conformidade com o memorial (acabamentos)', c: 'Comparar com o memorial', nc: 'Acabamento divergente do memorial descritivo' },
+    { id: 'ger-vaga', o: 'Vaga de garagem / depósito (número, demarcação)', c: 'Visual + trena', nc: 'Vaga com demarcação divergente' },
+  ]},
+];
+
+export const MOTIVOS_NA = ['Sem energia', 'Sem água', 'Sem gás', 'Sem acesso', 'Exige ensaio específico', 'Outro'];
+
+// Itens que valem para um tipo de ambiente
+export function itensDoTipo(tipo) {
+  const out = [];
+  for (const g of GRUPOS) {
+    if (!g.tipos.includes(tipo)) continue;
+    const itens = g.itens.filter(i => !i.tipos || i.tipos.includes(tipo));
+    if (itens.length) out.push({ ...g, itens });
+  }
+  return out;
+}
+
+export function acharItem(id) {
+  for (const g of GRUPOS) for (const i of g.itens) if (i.id === id) return { ...i, grupo: g.nome };
+  return null;
+}

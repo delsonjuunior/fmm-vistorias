@@ -1,0 +1,55 @@
+/* Laudo para impressão (A4). Segue o Modelo_Laudo_Recebimento v0.8 de forma simplificada. */
+@page{size:A4;margin:24mm 18mm 20mm;
+  @bottom-left{content:"FMM Engenharia · fmmengenharia.com.br · (13) 99620-1996";font:600 7.3pt Mont,sans-serif;color:#B15C34}
+  @bottom-right{content:counter(page);font:700 8pt Mont,sans-serif;color:#fff;background:#B15C34;padding:1mm 3mm}}
+@page:first{margin:0;@bottom-left{content:none}@bottom-right{content:none}}
+.laudo{font:10.5pt/1.5 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#3A2E29;background:#fff;max-width:210mm;margin:0 auto}
+.laudo .pg{padding:8mm 0;break-before:page}
+@media screen{.laudo{padding:0 16px 40px}.laudo .pg{border-top:6px solid #f0e8de;padding:20px 0}}
+.laudo .ref{font:600 7.5pt/1.5 Mont,sans-serif;color:#B15C34;margin-bottom:6mm}
+.laudo .ref span{color:#3A2E29;font-weight:400}
+.laudo h2{font:700 13pt Mont,sans-serif;color:#B15C34;border-bottom:.6pt solid #E6DCCF;padding-bottom:1.8mm;margin:7mm 0 3mm;break-after:avoid}
+.laudo h3{font:600 10pt Mont,sans-serif;color:#B15C34;margin:4mm 0 1.8mm;break-after:avoid}
+.laudo p{margin:0 0 2.6mm;text-align:justify}
+.laudo ul.lst{padding-left:5mm;margin:0 0 3mm}
+.laudo ul.lst li{margin-bottom:1.4mm;text-align:justify}
+.laudo ul.lst li::marker{color:#B15C34}
+.laudo table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:9.5pt;break-inside:avoid}
+.laudo th{font:700 7.2pt Mont,sans-serif;text-transform:uppercase;letter-spacing:.8pt;text-align:left;background:#B15C34;color:#fff;padding:2mm 2.6mm}
+.laudo td{border:.6pt solid #E6DCCF;padding:1.8mm 2.6mm;vertical-align:top}
+.laudo table.id th{width:38mm;background:#F8F4EE;color:#B15C34;border:.6pt solid #E6DCCF}
+.laudo .nao{color:#B15C34;font-weight:700}
+.laudo .tag{display:inline-block;font:700 7pt Mont,sans-serif;letter-spacing:.5pt;padding:.7mm 2mm;border-radius:1mm;border:.7pt solid #9b8f86;color:#5c514b}
+.laudo .tag.c{border-color:#2F7D5B;color:#2F7D5B}
+.laudo .tag.nc{background:#B15C34;border-color:#B15C34;color:#fff}
+.laudo .tag.na{border-color:#b08b1a;color:#8a6c10}
+.laudo .tag.seg{background:#3A2E29;border-color:#3A2E29;color:#fff}
+.laudo .tag.uso{border-color:#B15C34;color:#B15C34}
+.laudo table.leg td:first-child{width:46mm}
+.laudo .amb{font:700 9pt Mont,sans-serif;color:#B15C34;margin:4mm 0 1mm;break-after:avoid}
+.laudo table.qd td:first-child{width:62mm}
+.laudo table.qd small{color:#8A7F78}
+.laudo .ficha{border:.6pt solid #E6DCCF;border-top:1.2mm solid #B15C34;padding:3mm 4mm;margin:0 0 5mm;break-inside:avoid}
+.laudo .fh{display:flex;gap:3mm;align-items:center;margin-bottom:2mm}
+.laudo .fh .id{font:700 11pt Mont,sans-serif;color:#B15C34}
+.laudo .fh b{flex:1}
+.laudo dl{margin:0}
+.laudo dt{font:700 6.8pt Mont,sans-serif;text-transform:uppercase;color:#B15C34;letter-spacing:.7pt;margin-top:1.8mm}
+.laudo dd{margin:0}
+.laudo .ff{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin-top:3mm}
+.laudo .ff figure{margin:0;break-inside:avoid}
+.laudo .ff img{width:100%;aspect-ratio:4/3;max-height:64mm;object-fit:cover;display:block;border:.4pt solid #E6DCCF}
+.laudo figcaption{font-size:8.5pt;color:#6b5e57;text-align:center;margin-top:1mm}
+.laudo .fim{font-size:9pt;color:#6b5e57;margin:3mm 0 0}
+.laudo .nota{background:#F8F4EE;border-left:1.1mm solid #B15C34;padding:2.4mm 3.5mm;margin:4mm 0;font-size:9.4pt;text-align:justify}
+.laudo .dir{text-align:right;margin-top:6mm}
+.laudo .enc{break-inside:avoid}
+.laudo .ass{text-align:center;margin-top:14mm;font-size:10pt;break-inside:avoid}
+.laudo .ass .linha{width:75mm;border-top:.7pt solid #3A2E29;margin:0 auto 2mm}
+.laudo .capa{height:297mm;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:#F8F4EE;font-family:Mont,sans-serif;position:relative;border-bottom:16mm solid #B15C34}
+@media screen{.laudo .capa{height:auto;min-height:520px;padding:40px 20px}}
+.laudo .capa-logo{width:62mm;margin-bottom:22mm}
+.laudo .capa-t{font-weight:700;font-size:20pt;color:#B15C34;letter-spacing:1pt;line-height:1.25;max-width:150mm}
+.laudo .capa-t small{display:block;font-size:10pt;font-weight:600;letter-spacing:3pt;text-transform:uppercase;color:#3A2E29;margin-bottom:3mm}
+.laudo .capa-d{margin-top:16mm;font-size:12pt;line-height:1.6}
+.laudo .capa-n{margin-top:18mm;font-size:9pt;color:#6b5e57;line-height:1.7}

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste do laudo (dados fictícios)</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../css/laudo.css">
+<base href="../"></head>
+<body><div id="laudo" class="laudo"></div>
+<script type="module">
+import { gerarLaudo } from './js/laudo.js';
+import { itensDoTipo } from './js/roteiro.js';
+// Dados fictícios só para conferir a diagramação
+const foto = (t, cor) => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = cor; g.fillRect(0, 0, 800, 600); g.fillStyle = '#fff'; g.font = '48px sans-serif'; g.fillText(t, 40, 300); return c.toDataURL('image/jpeg', .7); };
+const amb = (id, nome, sigla, tipo) => { const itens = {}; itensDoTipo(tipo).forEach(g => g.itens.forEach(i => itens[i.id] = { s: 'C' })); return { id, nome, sigla, tipo, itens, fotoGeral: tipo === 'G' ? null : 'fg-' + id }; };
+const A = [amb('a1', 'Sala de estar e jantar', 'SALA', 'S'), amb('a2', 'Cozinha', 'COZ.', 'C'), amb('a3', 'Banheiro social', 'WC 1', 'M'), amb('a4', 'Varanda', 'VAR.', 'V'), amb('g', 'Geral do imóvel', 'GERAL', 'G')];
+A[1].itens['gas-ponto'] = { s: 'NA', motivo: 'Sem gás' }; A[1].itens['gas-vent'] = { s: 'NA', motivo: 'Sem gás' };
+const nc = (id, ambId, itemId, titulo, d, fotos, extra = {}) => ({ id, ambId, itemId, titulo, destaque: d, descricao: `Constatou-se ${titulo.toLowerCase()}, {local preciso}.`, requisito: '', medida: '', unidade: '', local: 'local de teste', fotos: fotos.map(f => ({ id: f, leg: 'legenda de teste' })), criadoEm: id, ...extra });
+const ncs = [nc('n1', 'a1', 'ele-tomada', 'Tomada sem energia', 'uso', ['f1']), nc('n2', 'a3', 'piso-caimento', 'Caimento de piso insuficiente no box', 'uso', ['f2', 'f3'], { requisito: 'Box 1,5% a 2,5% (ABNT NBR 13753, 4.4.3)', medida: '0,8', unidade: '%' }),
+  nc('n3', 'a3', 'hid-cuba', 'Vazamento em sifão da cuba', '', ['f4']), nc('n4', 'a4', 'jan-gc', 'Guarda-corpo com fixação deficiente', 'seg', ['f5', 'f6', 'f7'], { requisito: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)' }), nc('n5', 'g', 'ger-limpeza', 'Imóvel com resíduos de obra', '', ['f8'])];
+ncs.forEach(n => A.find(a => a.id === n.ambId).itens[n.itemId] = { s: 'NC' });
+const v = { numero: '000/2026', revisao: 'R00', cliente: { tratamento: 'Sr.', nome: 'Cliente Fictício', condicao: 'proprietário' },
+  imovel: { tipologia: 'um apartamento', unidade: 'Apto 52, Bloco B', empreendimento: 'Residencial Exemplo', construtora: 'Construtora Exemplo Ltda.', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '68,40' },
+  vistoria: { data: '2026-12-10', acompanhantes: 'o contratante', energia: true, agua: true, gas: false }, documentos: { memorial: true, planta: true, manual: false, projetos: false },
+  responsavel: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '' }, ambientes: A, ncs };
+const fotos = {}; ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'].forEach((f, i) => fotos[f] = foto('Foto ' + f, ['#7a8fa6', '#a0704f', '#6f8f6a', '#8a6fa0'][i % 4]));
+A.forEach(a => { if (a.fotoGeral) fotos[a.fotoGeral] = foto(a.nome, '#9a8b7a'); });
+document.getElementById('laudo').innerHTML = gerarLaudo(v, fotos);
+</script></body></html>

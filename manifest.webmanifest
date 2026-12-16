@@ -1,0 +1,10 @@
+{
+  "name": "FMM Vistorias",
+  "short_name": "FMM Vistorias",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F8F4EE",
+  "theme_color": "#B15C34",
+  "lang": "pt-BR",
+  "icons": [{ "src": "assets/fmm-logo-simbolo-terracota.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

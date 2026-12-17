@@ -1,6 +1,8 @@
 // Roteiro de verificação — vistoria de recebimento (fonte: Roteiro_Verificacao_Recebimento.md, parte 1)
 // Tipos de ambiente: S seco · M molhado · C cozinha/serviço · V varanda · G geral do imóvel
 // Cada item: id, o (o que verificar), c (como testar), nc (título padrão da NC), d (destaque sugerido), ref (critério/norma)
+import { PACOTES, pacote } from './pacotes.js';
+import { GRUPOS_CAUTELAR } from './roteiro-cautelar.js';
 
 export const TIPOS_AMBIENTE = {
   S: 'Seco (sala, dormitório, circulação)',
@@ -121,8 +123,25 @@ export function itensDoTipo(tipo) {
   return out;
 }
 
+
+// Conferência de dimensões (opcional "Medição de áreas"): projeto × medido × mínimo da norma
+export const GRUPO_DIM = { id: 'dim', nome: 'Dimensões', tipos: 'SMCV', itens: [
+  { id: 'dim-medidas', o: 'Dimensões internas conforme o projeto', c: 'Trena laser, de face a face das paredes acabadas', nc: 'Dimensão interna divergente do projeto', medida: 'm', mlabel: 'Dimensão medida', instr: 'trena laser Bosch GLM 50-27 C' },
+  { id: 'dim-pd', o: 'Pé-direito do ambiente', c: 'Trena laser, do piso acabado ao teto ou forro', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser Bosch GLM 50-27 C' },
+]};
+
+// Grupos de itens de um ambiente: roteiro da unidade, pacote (tipo P) ou cautelar
+export function gruposDoAmbiente(a, v) {
+  if (a.tipo === 'P') { const p = pacote(a.pac); return p ? p.grupos.map(g => ({ ...g, tipos: 'P' })) : []; }
+  if (v?.tipoLaudo === 'cautelar') { const obj = v.cautelar?.objeto || 'edificacao'; return GRUPOS_CAUTELAR.filter(g => g.tipos.includes(a.tipo) && (!g.obj || g.obj === obj)); }
+  const out = itensDoTipo(a.tipo);
+  if (v?.opcionais?.areas && 'SMCV'.includes(a.tipo)) out.push(GRUPO_DIM);
+  return out;
+}
+export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR];
+export const grupoDoItem = id => TODOS_GRUPOS.find(g => g.itens.some(i => i.id === id));
 export function acharItem(id) {
-  for (const g of GRUPOS) for (const i of g.itens) if (i.id === id) return { ...i, grupo: g.nome };
+  for (const g of TODOS_GRUPOS) for (const i of g.itens) if (i.id === id) return { ...i, grupo: g.nome };
   return null;
 }
 
@@ -131,7 +150,7 @@ export const TIPOS_LAUDO = [
   { id: 'obra', nome: 'Vistoria de recebimento de obra', desc: 'Construção ou reforma entregue por construtora ou empreiteira, conferida com o contrato e o projeto', ativo: true },
   { id: 'areas', nome: 'Vistoria de recebimento de áreas comuns', desc: 'Condomínio recebendo da construtora as áreas comuns do edifício (contratante: síndico)', ativo: true },
   { id: 'inspecao', nome: 'Inspeção predial', desc: 'IBAPE 2025 e ABNT NBR 16747', ativo: false },
-  { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obras vizinhas', ativo: false },
+  { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obra vizinha: uma edificação (casa, prédio) ou um trecho de rua por laudo. Constata o estado de conservação (ABNT NBR 13752:2024)', ativo: true },
   { id: 'patologia', nome: 'Investigação de manifestação patológica', desc: 'Fissuras, umidade, destacamentos', ativo: false },
 ];
 
@@ -149,6 +168,12 @@ export const DOCUMENTOS = {
     { k: 'memorial', t: 'Memorial descritivo ou escopo', g: 'ms', obs: 'Especificação dos materiais e acabamentos', pad: true },
     { k: 'complementares', t: 'Projetos complementares', g: 'mp', obs: 'Elétrico, hidráulico e estrutural' },
     { k: 'manual', t: 'Manual de uso e manutenção (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e orientações de uso' },
+  ],
+  cautelar: [
+    { k: 'obraDesc', t: 'Descrição ou projeto da obra vizinha', g: 'fs', frase: 'a descrição da obra vizinha', obs: 'Natureza e localização da obra', pad: true },
+    { k: 'cronograma', t: 'Cronograma da obra vizinha', g: 'ms', obs: 'Início previsto das atividades' },
+    { k: 'plantaImovel', t: 'Planta ou croqui do imóvel', g: 'fs', obs: 'Base do croqui de localização' },
+    { k: 'docImovel', t: 'Documento do imóvel (IPTU ou matrícula)', g: 'ms', frase: 'o documento do imóvel', obs: 'Identificação do imóvel' },
   ],
   areas: [
     { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
@@ -181,8 +206,9 @@ export const TIPOS_IMOVEL = [
   { id: 'apartamento', nome: 'Apartamento', tipologia: 'um apartamento', sub: 'do apartamento' },
   { id: 'casa', nome: 'Casa / sobrado', tipologia: 'uma casa', sub: 'da casa' },
   { id: 'comercial', nome: 'Sala / loja comercial', tipologia: 'uma unidade comercial', sub: 'da unidade comercial' },
-  { id: 'edificio', nome: 'Edifício completo (áreas comuns)', tipologia: 'uma edificação', sub: 'da edificação', parcial: true },
-  { id: 'galpao', nome: 'Galpão', tipologia: 'um galpão', sub: 'do galpão', parcial: true },
+  { id: 'casacond', nome: 'Casa em condomínio', tipologia: 'uma casa em condomínio', sub: 'da casa' },
+  { id: 'edificio', nome: 'Edifício completo (áreas comuns)', tipologia: 'uma edificação', sub: 'da edificação' },
+  { id: 'galpao', nome: 'Galpão', tipologia: 'um galpão', sub: 'do galpão' },
 ];
 
 // Cadastro de equipamentos (Estrutura §13.1). marcado: já vem selecionado na vistoria
@@ -201,3 +227,12 @@ export const EQUIPAMENTOS = [
   { id: 'dtect', nome: 'Detector de materiais', modelo: 'Bosch D-tect 200 C', uso: 'localização de tubulações e armaduras', marcado: false },
   { id: 'regua', nome: 'Régua de alumínio', modelo: '2 m', uso: 'planeza de pisos e paredes', marcado: true },
 ];
+
+// Documentos do laudo: os do tipo e, com o pacote I, os da documentação do edifício (sem repetir os que ele já cobre)
+const COBERTOS_PELO_I = ['manual', 'avcb', 'equip'];
+export const docsDe = v => {
+  const comI = (v.pacotes || []).includes('I');
+  const base = (DOCUMENTOS[v.tipoLaudo] || DOCUMENTOS.recebimento).filter(d => !comI || !COBERTOS_PELO_I.includes(d.k) && !(v.tipoLaudo === 'areas' && d.k === 'projetos'));
+  return [...base, ...(comI ? pacote('I').docs : [])];
+};
+export { PACOTES, pacote };

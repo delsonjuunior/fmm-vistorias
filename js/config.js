@@ -15,6 +15,8 @@ export function padrao() {
     cor: '#B15C34', cor2: '#E3D5C1',
     logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor.
     assinaturaId: null, // assinatura padrão (PNG transparente)
+    onda: true, marcaDagua: true, rodape: true, // identidade visual: onda no pé da página, marca d'água e rodapé com os contatos
+    engenheiros: [],    // signatários: { id, nome, titulo, crea, assinaturaId }. O primeiro é o padrão.
     equipamentos: EQUIPAMENTOS.map(e => ({ id: e.id, nome: e.nome, modelo: e.modelo, uso: e.uso, marcado: e.marcado, fotoId: null, serie: '', calibracao: '' })),
   };
 }
@@ -26,9 +28,11 @@ export function ler() {
   try { s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch { s = null; }
   const p = padrao();
   cache = s ? { ...p, ...s, resp: { ...p.resp, ...(s.resp || {}) }, equipamentos: s.equipamentos?.length ? s.equipamentos : p.equipamentos } : p;
+  if (!cache.engenheiros?.length) cache.engenheiros = [{ id: "eng1", ...cache.resp, assinaturaId: cache.assinaturaId || null }];
+  sincronizar(cache);
   return cache;
 }
-export function salvar(c) { cache = c; localStorage.setItem(CHAVE, JSON.stringify(c)); }
+export function salvar(c) { sincronizar(c); cache = c; localStorage.setItem(CHAVE, JSON.stringify(c)); }
 
 // Equipamento pelo id: primeiro o cadastro da empresa, depois a lista original
 export function equipamento(id) {
@@ -44,3 +48,10 @@ export function textoApresentacao(c = ler(), r = c.resp) {
     .replace(/\{responsável\}/g, `${r.titulo} ${r.nome}`.trim())
     .replace(/\{registro\}/g, r.crea || '');
 }
+
+// O primeiro engenheiro da lista é o padrão: resp e assinaturaId continuam valendo para as telas antigas
+export function sincronizar(c) {
+  const e = c.engenheiros[0];
+  if (e) { c.resp = { nome: e.nome, titulo: e.titulo, crea: e.crea }; c.assinaturaId = e.assinaturaId || null; }
+}
+export const engenheiro = id => ler().engenheiros.find(e => e.id === id) || ler().engenheiros[0];

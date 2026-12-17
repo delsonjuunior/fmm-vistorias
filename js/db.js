@@ -52,13 +52,8 @@ export async function prepararFoto(file, max = 2000) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
 }
 
-// Cópia de segurança: arquivo .json com a vistoria e as fotos
-export async function exportarVistoria(v) {
-  const ids = new Set();
-  for (const a of v.ambientes) if (a.fotoGeral) ids.add(a.fotoGeral);
-  for (const n of v.ncs) n.fotos.forEach(f => ids.add(f.id));
-  (v.fotosImovel || []).forEach(f => ids.add(f.id)); (v.artFotos || []).forEach(f => ids.add(f.id)); if (v.planta) ids.add(v.planta.id);
-  if (v.planta?.desenho?.fundoId) ids.add(v.planta.desenho.fundoId); if (v.assinatura?.id) ids.add(v.assinatura.id);
+// Cópia de segurança: arquivo .json com a vistoria e as fotos (ids: todas as fotos da vistoria, de laudo.js)
+export async function exportarVistoria(v, ids) {
   const fotos = {};
   for (const id of ids) {
     const b = await lerFoto(id);

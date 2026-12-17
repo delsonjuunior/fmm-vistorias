@@ -1,0 +1,278 @@
+// Anotação sobre fotos: seta, círculo, retângulo, linha, texto e caneta livre.
+// A foto original nunca é alterada: as formas ficam numa camada (itens) e o app gera uma cópia com elas para o laudo.
+// Toque longo numa forma já feita (ou toque com "Selecionar") reabre a edição: cor, espessura, borda, preenchimento e posição.
+
+const CORES = ['#B15C34', '#1d1a19', '#ffffff', '#F2C230', '#D9342B', '#2B7BE4'];
+const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta']];
+
+function pedirTexto(titulo, valor = '') {
+  return new Promise(ok => {
+    const d = document.createElement('div');
+    d.className = 'modal'; d.style.zIndex = 70;
+    d.innerHTML = `<div class="caixa"><h2>${titulo}</h2><input class="txt-in" placeholder="ex.: fissura">
+      <div class="mbot"><button class="btn sec" data-r="0">Cancelar</button><button class="btn prim" data-r="1">OK</button></div></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector('input'); inp.value = valor; setTimeout(() => inp.focus(), 50);
+    const fim = r => { d.remove(); ok(r ? inp.value.trim() : null); };
+    d.querySelector('[data-r="0"]').onclick = () => fim(false);
+    d.querySelector('[data-r="1"]').onclick = () => fim(true);
+    inp.onkeydown = e => { if (e.key === 'Enter') fim(true); };
+  });
+}
+
+export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
+  return new Promise(resolver => {
+    const m = document.createElement('div');
+    m.className = 'tela-cheia desenho';
+    m.innerHTML = `
+      <div class="tc-topo"><b>${titulo}</b><div class="tc-bt">
+        <button class="btn sec ico" id="nu" title="Desfazer">↶</button><button class="btn sec ico" id="nr" title="Refazer">↷</button>
+        <button class="btn sec" id="nx">Cancelar</button><button class="btn prim" id="nok">✓ Concluir</button></div></div>
+      <div class="ferr" role="toolbar">${FERR.map(([k, s, t]) => `<button data-f="${k}" class="${k === 'seta' ? 'on' : ''}" title="${t}">${s} ${t}</button>`).join('')}</div>
+      <div class="an-corpo">
+        <div class="pap an-tela"><canvas id="ncv"></canvas></div>
+        <div class="an-lado">
+          <p class="an-tit" id="nsel">Nova forma</p>
+          <div class="an-rot">Cor da borda</div>
+          <div class="an-cores">${CORES.map(c => `<button data-cor="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" id="ncor" aria-label="Outra cor"></div>
+          <div class="an-rot">Espessura <span id="nesv"></span></div>
+          <input type="range" id="nesp" min="1" max="12" step="1">
+          <div class="an-seg" id="ntrac"><button data-tr="0">— contínua</button><button data-tr="1">- - tracejada</button></div>
+          <div class="an-rot">Preenchimento</div>
+          <div class="an-seg tres" id="npre"><button data-pr="sem">Sem</button><button data-pr="sol">Sólido</button><button data-pr="tra">Transparente</button></div>
+          <div id="nopw"><div class="an-rot">Opacidade <span id="nopv"></span></div><input type="range" id="nop" min="5" max="90" step="1"></div>
+          <div class="an-acoes"><button class="btn sec" id="ndel" disabled>Excluir forma</button><button class="btn prim" id="ndup" disabled>Duplicar</button></div>
+          <p class="mini" id="ndica">Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.</p>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+    document.body.style.overflow = 'hidden';
+    const $ = s => m.querySelector(s);
+    const cv = $('#ncv'), g = cv.getContext('2d');
+    const foto = new Image();
+    let W = 1, H = 1, base = 1, kTela = 1, dpr = 1;
+    let ferr = 'seta', sel = -1, acao = null, penVisto = false, longo = null;
+    const pilha = JSON.parse(JSON.stringify(itens || []));
+    const hist = [JSON.stringify(pilha)], refazer = [];
+    const padrao = { cor: '#B15C34', e: 4, trac: false, pre: 'sem', op: 0.22 };
+
+    const grava = () => { const s = JSON.stringify(pilha); if (s !== hist[hist.length - 1]) { hist.push(s); refazer.length = 0; } };
+    const px = it => it.e * base;                                  // espessura em pixels da foto
+    const norm = a => [Math.min(a[0], a[2]), Math.min(a[1], a[3]), Math.max(a[0], a[2]), Math.max(a[1], a[3])];
+
+    function tamanho() {
+      const t = $('.an-tela'); const wMax = t.clientWidth - 12, hMax = t.clientHeight - 12;
+      if (!W || wMax <= 0) return;
+      kTela = Math.min(wMax / W, hMax / H);
+      dpr = window.devicePixelRatio || 1;
+      cv.style.width = `${Math.floor(W * kTela)}px`; cv.style.height = `${Math.floor(H * kTela)}px`;
+      cv.width = Math.floor(W * kTela * dpr); cv.height = Math.floor(H * kTela * dpr);
+      desenhar();
+    }
+    const ponto = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+
+    function corA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+    function forma(c, it, k) {
+      const lw = px(it) * k;
+      c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = it.cor; c.lineWidth = lw;
+      if (it.trac) c.setLineDash([lw * 2.6, lw * 1.8]);
+      const enche = () => { if (it.pre === 'sem') return; c.fillStyle = it.pre === 'sol' ? it.cor : corA(it.cor, it.op); c.fill(); };
+      if (it.t === 'linha' || it.t === 'seta') {
+        const [x1, y1, x2, y2] = it.a.map(v => v * k);
+        const ang = Math.atan2(y2 - y1, x2 - x1), cab = Math.max(lw * 4.2, 14 * k * base / 2);
+        const fimX = it.t === 'seta' ? x2 - Math.cos(ang) * cab * 0.6 : x2, fimY = it.t === 'seta' ? y2 - Math.sin(ang) * cab * 0.6 : y2;
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(fimX, fimY); c.stroke();
+        if (it.t === 'seta') {
+          c.setLineDash([]); c.fillStyle = it.cor; c.beginPath(); c.moveTo(x2, y2);
+          c.lineTo(x2 - Math.cos(ang - 0.42) * cab, y2 - Math.sin(ang - 0.42) * cab);
+          c.lineTo(x2 - Math.cos(ang + 0.42) * cab, y2 - Math.sin(ang + 0.42) * cab); c.closePath(); c.fill();
+        }
+      } else if (it.t === 'ret') {
+        const [x1, y1, x2, y2] = norm(it.a).map(v => v * k);
+        c.beginPath(); c.rect(x1, y1, x2 - x1, y2 - y1); enche(); c.stroke();
+      } else if (it.t === 'circ') {
+        const [x1, y1, x2, y2] = norm(it.a).map(v => v * k);
+        c.beginPath(); c.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(1, (x2 - x1) / 2), Math.max(1, (y2 - y1) / 2), 0, 0, 2 * Math.PI); enche(); c.stroke();
+      } else if (it.t === 'livre') {
+        c.beginPath(); c.moveTo(it.p[0] * k, it.p[1] * k); for (let i = 2; i < it.p.length; i += 2) c.lineTo(it.p[i] * k, it.p[i + 1] * k); c.stroke();
+      } else if (it.t === 'texto') {
+        const fs = px(it) * 6 * k; c.setLineDash([]);
+        c.font = `700 ${fs}px Mont, Arial, sans-serif`; c.textBaseline = 'top';
+        const w = c.measureText(it.s).width, pad = fs * 0.22;
+        if (it.pre !== 'sem') { c.fillStyle = it.pre === 'sol' ? it.cor : corA(it.cor, it.op); c.fillRect(it.a[0] * k - pad, it.a[1] * k - pad, w + 2 * pad, fs * 1.15 + 2 * pad); }
+        c.fillStyle = it.pre === 'sol' ? (it.cor === '#ffffff' ? '#1d1a19' : '#ffffff') : it.cor;
+        c.lineWidth = Math.max(1, fs * 0.08); c.strokeStyle = it.cor === '#ffffff' ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.85)';
+        if (it.pre === 'sem') c.strokeText(it.s, it.a[0] * k, it.a[1] * k);
+        c.fillText(it.s, it.a[0] * k, it.a[1] * k);
+      }
+      c.restore();
+    }
+    function caixa(it) {
+      if (it.t === 'livre') { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < it.p.length; i += 2) { x0 = Math.min(x0, it.p[i]); x1 = Math.max(x1, it.p[i]); y0 = Math.min(y0, it.p[i + 1]); y1 = Math.max(y1, it.p[i + 1]); } return [x0, y0, x1, y1]; }
+      if (it.t === 'texto') { const fs = px(it) * 6; g.save(); g.font = `700 ${fs}px Mont, Arial, sans-serif`; const w = g.measureText(it.s).width; g.restore(); return [it.a[0], it.a[1], it.a[0] + w, it.a[1] + fs * 1.15]; }
+      return norm(it.a);
+    }
+    // alças: extremidades (seta/linha) ou cantos da caixa (demais, exceto texto)
+    function alcas(it) {
+      if (it.t === 'seta' || it.t === 'linha') return [[it.a[0], it.a[1]], [it.a[2], it.a[3]]];
+      if (it.t === 'texto') return [];
+      const [x0, y0, x1, y1] = caixa(it); return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    }
+    function desenhar() {
+      const k = cv.width / W;
+      g.clearRect(0, 0, cv.width, cv.height);
+      if (foto.naturalWidth) g.drawImage(foto, 0, 0, cv.width, cv.height);
+      pilha.forEach(it => forma(g, it, k));
+      if (acao?.nova) forma(g, acao.nova, k);
+      const it = pilha[sel];
+      if (it) {
+        const [x0, y0, x1, y1] = caixa(it), pad = 6 * dpr;
+        g.save(); g.strokeStyle = '#2B7BE4'; g.lineWidth = 1.6 * dpr; g.setLineDash([6 * dpr, 4 * dpr]);
+        g.strokeRect(x0 * k - pad, y0 * k - pad, (x1 - x0) * k + 2 * pad, (y1 - y0) * k + 2 * pad); g.setLineDash([]);
+        alcas(it).forEach(([x, y]) => { g.beginPath(); g.arc(x * k, y * k, 9 * dpr, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2.4 * dpr; g.stroke(); });
+        g.restore();
+      }
+    }
+    function acerta(x, y) {
+      const tol = 14 / kTela;
+      const dSeg = (x1, y1, x2, y2) => { const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2; const t = L2 ? Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2)) : 0; return Math.hypot(x - (x1 + t * (x2 - x1)), y - (y1 + t * (y2 - y1))); };
+      for (let i = pilha.length - 1; i >= 0; i--) {
+        const it = pilha[i], t = tol + px(it) / 2;
+        if (it.t === 'seta' || it.t === 'linha') { if (dSeg(...it.a) < t) return i; }
+        else if (it.t === 'livre') { for (let j = 2; j < it.p.length; j += 2) if (dSeg(it.p[j - 2], it.p[j - 1], it.p[j], it.p[j + 1]) < t) return i; }
+        else if (it.t === 'texto') { const [x0, y0, x1, y1] = caixa(it); if (x >= x0 - t && x <= x1 + t && y >= y0 - t && y <= y1 + t) return i; }
+        else {
+          const [x0, y0, x1, y1] = norm(it.a);
+          const dentro = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+          if (it.t === 'ret') { const borda = Math.min(dSeg(x0, y0, x1, y0), dSeg(x1, y0, x1, y1), dSeg(x0, y1, x1, y1), dSeg(x0, y0, x0, y1)); if (borda < t || (dentro && it.pre !== 'sem')) return i; }
+          else { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.max(1, (x1 - x0) / 2), ry = Math.max(1, (y1 - y0) / 2); const d = Math.hypot((x - cx) / rx, (y - cy) / ry); if (Math.abs(d - 1) * Math.min(rx, ry) < t || (d < 1 && it.pre !== 'sem')) return i; }
+        }
+      }
+      return -1;
+    }
+    function selecionar(i) {
+      sel = i; const it = pilha[i];
+      $('#nsel').textContent = it ? `Editando: ${FERR.find(f => f[0] === it.t)[2].toLowerCase()}` : 'Nova forma';
+      $('#ndel').disabled = $('#ndup').disabled = !it;
+      painel(it || padrao); desenhar();
+    }
+    function painel(p) {
+      m.querySelectorAll('[data-cor]').forEach(b => b.classList.toggle('on', b.dataset.cor === p.cor));
+      $('#ncor').value = p.cor; $('#nesp').value = p.e; $('#nesv').textContent = p.e;
+      m.querySelectorAll('[data-tr]').forEach(b => b.classList.toggle('on', +b.dataset.tr === (p.trac ? 1 : 0)));
+      m.querySelectorAll('[data-pr]').forEach(b => b.classList.toggle('on', b.dataset.pr === p.pre));
+      $('#nopw').hidden = p.pre !== 'tra'; $('#nop').value = Math.round(p.op * 100); $('#nopv').textContent = `${Math.round(p.op * 100)}%`;
+    }
+    // muda a forma selecionada (e o padrão das próximas)
+    function ajusta(prop, val) { padrao[prop] = val; const it = pilha[sel]; if (it) { it[prop] = val; grava(); } painel(it || padrao); desenhar(); }
+
+    cv.addEventListener('pointerdown', async e => {
+      if (e.pointerType === 'pen') penVisto = true;
+      if (penVisto && e.pointerType === 'touch') return; // mão apoiada na tela
+      e.preventDefault();
+      const [x, y] = ponto(e);
+      // alça da forma selecionada
+      const it = pilha[sel];
+      if (it) {
+        const hi = alcas(it).findIndex(([hx, hy]) => Math.hypot(hx - x, hy - y) < 22 / kTela);
+        if (hi >= 0) { cv.setPointerCapture(e.pointerId); acao = { tipo: 'alca', hi, orig: JSON.parse(JSON.stringify(it)), x0: x, y0: y }; return; }
+      }
+      if (ferr === 'sel') {
+        const i = acerta(x, y); selecionar(i);
+        if (i >= 0) { cv.setPointerCapture(e.pointerId); acao = { tipo: 'mover', x0: x, y0: y, orig: JSON.parse(JSON.stringify(pilha[i])) }; }
+        return;
+      }
+      if (ferr === 'texto') {
+        const i = acerta(x, y);
+        if (i >= 0) { selecionar(i); return; }
+        const s = await pedirTexto('Texto na foto'); if (!s) return;
+        pilha.push({ t: 'texto', a: [x, y], s, cor: padrao.cor, e: padrao.e, trac: false, pre: padrao.pre, op: padrao.op }); grava(); selecionar(pilha.length - 1); return;
+      }
+      cv.setPointerCapture(e.pointerId);
+      const nova = ferr === 'livre' ? { t: 'livre', p: [x, y] } : { t: ferr, a: [x, y, x, y] };
+      Object.assign(nova, { cor: padrao.cor, e: padrao.e, trac: padrao.trac, pre: ferr === 'livre' || ferr === 'seta' || ferr === 'linha' ? 'sem' : padrao.pre, op: padrao.op });
+      acao = { tipo: 'nova', nova, x0: x, y0: y };
+      selecionar(-1);
+      // toque longo sobre uma forma existente: abre a edição dela
+      clearTimeout(longo);
+      const alvo = acerta(x, y);
+      if (alvo >= 0) longo = setTimeout(() => { if (acao?.tipo === 'nova' && !acao.moveu) { acao = { tipo: 'mover', x0: x, y0: y, orig: JSON.parse(JSON.stringify(pilha[alvo])) }; selecionar(alvo); if (navigator.vibrate) navigator.vibrate(15); } }, 480);
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!acao || (penVisto && e.pointerType === 'touch')) return;
+      const [x, y] = ponto(e), dx = x - acao.x0, dy = y - acao.y0;
+      if (Math.hypot(dx, dy) * kTela > 8) acao.moveu = true;
+      if (acao.tipo === 'nova') {
+        const n = acao.nova;
+        if (n.t === 'livre') n.p.push(Math.round(x), Math.round(y));
+        else { n.a[2] = x; n.a[3] = y; if (e.shiftKey && (n.t === 'circ' || n.t === 'ret')) { const l = Math.max(Math.abs(dx), Math.abs(dy)); n.a[2] = acao.x0 + Math.sign(dx) * l; n.a[3] = acao.y0 + Math.sign(dy) * l; } }
+      } else if (acao.tipo === 'mover') {
+        const it = pilha[sel], o = acao.orig;
+        if (it.t === 'livre') it.p = o.p.map((v, i) => v + (i % 2 ? dy : dx));
+        else it.a = o.a.map((v, i) => v + (i % 2 ? dy : dx));
+      } else if (acao.tipo === 'alca') {
+        const it = pilha[sel], o = acao.orig;
+        if (it.t === 'seta' || it.t === 'linha') { it.a[acao.hi * 2] = x; it.a[acao.hi * 2 + 1] = y; }
+        else {
+          const [x0, y0, x1, y1] = o.t === 'livre' ? caixa(o) : norm(o.a);
+          const fx = acao.hi === 0 || acao.hi === 3 ? x1 : x0, fy = acao.hi < 2 ? y1 : y0; // canto oposto fica fixo
+          if (it.t === 'livre') {
+            const sx = (x - fx) / ((acao.hi === 0 || acao.hi === 3 ? x0 : x1) - fx || 1), sy = (y - fy) / ((acao.hi < 2 ? y0 : y1) - fy || 1);
+            it.p = o.p.map((v, i) => (i % 2 ? fy + (v - fy) * sy : fx + (v - fx) * sx));
+          } else it.a = [fx, fy, x, y];
+        }
+      }
+      desenhar();
+    });
+    const soltar = () => {
+      clearTimeout(longo);
+      if (!acao) return;
+      const a = acao; acao = null;
+      if (a.tipo === 'nova') {
+        const n = a.nova, min = 10 / kTela;
+        const ok = n.t === 'livre' ? n.p.length > 4 : Math.hypot(n.a[2] - n.a[0], n.a[3] - n.a[1]) > min;
+        if (ok) { pilha.push(n); grava(); selecionar(pilha.length - 1); }
+      } else grava();
+      desenhar();
+    };
+    cv.addEventListener('pointerup', soltar);
+    cv.addEventListener('pointercancel', soltar);
+
+    m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+      ferr = b.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
+      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as alças redimensionam.' : ferr === 'texto' ? 'Toque onde vai o texto.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
+      if (ferr !== 'sel') selecionar(-1);
+    });
+    m.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => ajusta('cor', b.dataset.cor));
+    $('#ncor').oninput = e => ajusta('cor', e.target.value);
+    $('#nesp').oninput = e => ajusta('e', +e.target.value);
+    m.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => ajusta('trac', b.dataset.tr === '1'));
+    m.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => ajusta('pre', b.dataset.pr));
+    $('#nop').oninput = e => ajusta('op', +e.target.value / 100);
+    $('#ndel').onclick = () => { if (sel < 0) return; pilha.splice(sel, 1); grava(); selecionar(-1); };
+    $('#ndup').onclick = () => {
+      const it = pilha[sel]; if (!it) return;
+      const d = JSON.parse(JSON.stringify(it)), off = 24 / kTela;
+      if (d.p) d.p = d.p.map(v => v + off); else d.a = d.a.map(v => v + off);
+      pilha.push(d); grava(); selecionar(pilha.length - 1);
+    };
+    const volta = s => { pilha.length = 0; pilha.push(...JSON.parse(s)); selecionar(-1); };
+    $('#nu').onclick = () => { if (hist.length < 2) return; refazer.push(hist.pop()); volta(hist[hist.length - 1]); };
+    $('#nr').onclick = () => { if (!refazer.length) return; const s = refazer.pop(); hist.push(s); volta(s); };
+
+    const sair = r => { m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); resolver(r); };
+    $('#nx').onclick = () => sair(null);
+    $('#nok').onclick = async () => {
+      if (!pilha.length) return sair({ blob: null, itens: [] });
+      const out = document.createElement('canvas'); out.width = W; out.height = H;
+      const c = out.getContext('2d'); c.drawImage(foto, 0, 0); pilha.forEach(it => forma(c, it, 1));
+      const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.9));
+      sair({ blob, itens: pilha });
+    };
+
+    painel(padrao);
+    foto.onload = () => { W = foto.naturalWidth; H = foto.naturalHeight; base = Math.max(W, H) / 400; tamanho(); };
+    foto.src = src;
+    addEventListener('resize', tamanho);
+  });
+}

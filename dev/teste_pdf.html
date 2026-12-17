@@ -8,6 +8,7 @@ import { itensDoTipo } from './js/roteiro.js';
 const foto = (t, cor, w = 1200, h = 900) => new Promise(ok => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = cor; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '64px sans-serif'; g.fillText(t, 50, h / 2); c.toBlob(ok, 'image/jpeg', .8); });
 const amb = (id, nome, sigla, tipo) => { const itens = {}; itensDoTipo(tipo).forEach(g => g.itens.forEach(i => itens[i.id] = { s: 'C' })); return { id, nome, sigla, tipo, itens, fotoGeral: tipo === 'G' ? null : 'fg-' + id }; };
 const A = [amb('a1', 'Sala de estar e jantar', 'SALA', 'S'), amb('a2', 'Cozinha', 'COZ.', 'C'), amb('a3', 'Banheiro social', 'WC 1', 'M'), amb('a4', 'Varanda', 'VAR.', 'V'), amb('g', 'Geral do imóvel', 'GERAL', 'G')];
+A[0].med = { l: '5,20', c: '6,90', pd: '2,62' }; A[1].med = { l: '3,10', c: '4,20', pd: '2,61' }; A[2].med = { l: '1,90', c: '2,40', pd: '2,35' }; A[3].med = { l: '2,40', c: '3,90', pd: '2,62' };
 A[1].itens['gas-ponto'] = { s: 'NA', motivo: 'Sem gás' }; A[1].itens['gas-vent'] = { s: 'NA', motivo: 'Sem gás' };
 A[0].itens['ele-tomada'] = { s: 'C', qn: 6, qt: 6 };
 const nc = (id, ambId, itemId, titulo, d, fotos, extra = {}) => ({ id, ambId, itemId, titulo, destaque: d, descricao: '', requisito: '', medida: '', medida2: '', unidade: '', local: 'parede da janela, a 1,20 m do piso', fotos: fotos.map(f => ({ id: f, leg: 'legenda de teste' })), criadoEm: id, croqui: { x: Math.random(), y: Math.random() }, ...extra });
@@ -20,7 +21,7 @@ const v = { numero: '000/2026', revisao: 'R00', tipoLaudo: TIPO, cliente: { trat
   imovel: { tipo: 'apartamento', unidade: 'Apto 52, Bloco B', empreendimento: 'Residencial Exemplo', construtora: 'Construtora Exemplo Ltda.', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '68,40' },
   vistoria: { data: '2026-12-10', acompanhantes: 'o contratante', representante: '', energia: true, agua: true, gas: false, naoAcessados: 'Garagem' }, documentos: { memorial: true, planta: true, manual: false, projetos: false, contrato: true },
   responsavel: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '0000000000000' },
-  opcionais: { art: true, croqui: true, fotosImovel: true }, equipamentos: ['cel', 'trena', 'incl', 'martelo', 'tomada', 'fiss'],
+  opcionais: { art: true, croqui: true, fotosImovel: true, areas: true }, equipamentos: ['cel', 'trena', 'incl', 'martelo', 'tomada', 'fiss'],
   fotosImovel: [{ id: 'fi1', leg: 'Fachada do edifício' }, { id: 'fi2', leg: 'Porta da unidade' }, { id: 'fi3', leg: '' }], artFotos: [{ id: 'art1', leg: '' }, { id: 'art2', leg: '' }], planta: { id: 'pl' }, assinatura: { id: 'ass' }, ambientes: A, ncs };
 const fotos = {};
 const cores = ['#7a8fa6', '#a0704f', '#6f8f6a', '#8a6fa0'];

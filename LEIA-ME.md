@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 1.2
+# FMM Vistorias — protótipo 1.4
 
 App de vistoria e laudo da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -22,15 +22,18 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - tratamento (Sr., Sra., Empresa, Condomínio). O laudo concorda o gênero ("proprietária", "inscrita"…);
    - CPF/CNPJ e telefone com máscara automática e conferência do CPF/CNPJ;
    - condição do contratante: proprietário(a), síndico(a), responsável pelo imóvel, representante legal ou promitente comprador(a);
-   - opcionais (ART, croqui, fotos gerais, CPF no laudo), condições (energia, água, gás) e documentos de cada tipo de laudo.
-4. Planta e croqui: envie a planta (imagem ou PDF) ou desenhe o croqui no app. As ferramentas são:
-   - parede, cômodo, porta, traço livre e nome;
-   - apagar, desfazer e limpar.
+   - opcionais (ART, croqui, fotos gerais, medição de áreas, CPF no laudo), condições (energia, água, gás) e documentos de cada tipo de laudo.
+4. Planta e croqui: envie a planta (imagem ou PDF) ou desenhe o croqui no app, também por cima da planta. As ferramentas são:
+   - parede, cômodo, porta, traço livre, nome do ambiente e cota;
+   - escala por dois pontos: marque um trecho de medida conhecida e informe a medida real;
+   - elementos (bacia, lavatório, chuveiro, ralo, pia, tanque, fogão, geladeira, quadro, ar-condicionado, ponto de gás, registro, janela). Eles encaixam na face da parede mais próxima;
+   - selecionar para mover, girar (bolinha azul ou 90°), espelhar, duplicar ou excluir;
+   - desfazer, refazer, apagar e limpar.
 
-   Também é possível desenhar por cima da planta. Cada NC é marcada com um toque.
+   A aba **Ambientes** recebe largura, comprimento e pé-direito de cada ambiente, com a área calculada e comparada com o memorial. Cada NC é marcada na planta pela própria ficha.
 5. Ambientes com nome e sigla da planta, ordem do percurso e foto geral. A lixeira 🗑 remove um ambiente lançado por engano.
 6. Checklist com quatro status. O botão "i" traz o instrumento, o passo a passo do teste, quando é não conforme e o critério.
-7. Ficha da NC com medida pelo instrumento certo e trena Bosch por Bluetooth.
+7. Ficha da NC com medida pelo instrumento certo e trena Bosch por Bluetooth. Em cada foto, **✎ Anotar** abre a marcação com seta, círculo, retângulo, linha, texto e caneta (S Pen), com cor, espessura, borda contínua ou tracejada e preenchimento sem, sólido ou transparente. Toque longo numa forma reabre a edição. A foto original fica guardada; o laudo usa a cópia anotada. O mesmo vale para as fotos gerais do imóvel.
 8. Assinatura no próprio app, com a S Pen ou o dedo:
    - o traço é mais grosso com mais pressão;
    - o toque da mão é ignorado enquanto se usa a caneta.
@@ -38,15 +41,21 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    A assinatura pode ficar salva como padrão.
 9. PDF gerado no aparelho:
    - capa, apresentação, sumário com pontilhado e folha de controle;
-   - itens 1 a 11, com fotos e legendas centralizadas;
+   - itens 1 a 11, com fotos e legendas centralizadas e, se ligado, o quadro de medição de áreas (item 4.2);
    - anexos A, B e C. Na ART, cada página do PDF ocupa uma folha inteira.
 
    O PDF pode ser compartilhado com o Samsung Notes, o Drive ou o WhatsApp, ou salvo em Downloads.
 10. Cópia de segurança (.json, com as fotos) e importação.
+11. Novidades da 1.4:
+   - vistoria cautelar de vizinhança, com um laudo por edificação (casa ou prédio) e um por via pública (rua, dividida em trechos). As anomalias têm tipo, abertura medida (classe automática: fissura, trinca, rachadura…) e extensão, e o laudo traz o termo de acompanhamento;
+   - edifícios: pacotes A–I, pavimentos e faixas, unidades por amostragem com sorteio, planta por pavimento;
+   - conferência das dimensões com o projeto (tolerância) e o pé-direito mínimo;
+   - mais de uma NC no mesmo item;
+   - revistoria R01 a partir do laudo emitido (corrigida, em parte, não corrigida, nova);
+   - arranjos de fotos (par, três, grade, destaque, par termográfico, faixa D-Tect), enquadrar a foto e prévia da ficha;
+   - Empresa: lista de engenheiros signatários e chaves da identidade visual (onda, marca d'água, rodapé).
 
 ## Ainda não tem (próximos protótipos)
-- Marcação nas fotos com a S Pen, editor de blocos de imagens.
-- Revistoria R01, edifícios e pacotes A–I, conferência de dimensões e áreas.
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 
 ## Endereço publicado
@@ -60,7 +69,9 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/comotestar.js`: passo a passo do "i";
   - `js/pdf.js`: laudo em PDF;
   - `js/config.js`: dados da empresa;
-  - `js/desenho.js`: croqui e assinatura;
+  - `js/croqui.js`: editor do croqui;
+  - `js/anotacao.js`: anotação nas fotos;
+  - `js/desenho.js`: assinatura;
   - `js/artpdf.js`: leitura de PDF.
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
 - `vendor/pdf.min.js` e `pdf.worker.min.js`: leitor de PDF (PDF.js 3.11, licença Apache 2.0), usado na ART e na planta.

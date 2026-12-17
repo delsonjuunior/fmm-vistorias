@@ -22,6 +22,9 @@ export const AMBIENTES_SUGERIDOS = [
   { nome: 'Cozinha', sigla: 'COZ.', tipo: 'C' },
   { nome: 'Área de serviço', sigla: 'A.S.', tipo: 'C' },
   { nome: 'Varanda', sigla: 'VAR.', tipo: 'V' },
+  { nome: 'Escritório', sigla: 'ESCR.', tipo: 'S' },
+  { nome: 'Garagem', sigla: 'GAR.', tipo: 'S' },
+  { nome: 'Quintal / área externa', sigla: 'EXT.', tipo: 'V' },
 ];
 
 export const GRUPOS = [
@@ -124,10 +127,54 @@ export function acharItem(id) {
 }
 
 export const TIPOS_LAUDO = [
-  { id: 'recebimento', nome: 'Vistoria de recebimento de imóvel', desc: 'Entrega de imóvel novo (ABNT NBR 13752:2024, 7.3.3.6)', ativo: true },
+  { id: 'recebimento', nome: 'Vistoria de recebimento de imóvel', desc: 'Entrega de imóvel novo pela construtora (ABNT NBR 13752:2024, 7.3.3.6)', ativo: true },
+  { id: 'obra', nome: 'Vistoria de recebimento de obra', desc: 'Construção ou reforma entregue por construtora ou empreiteira, conferida com o contrato e o projeto', ativo: true },
+  { id: 'areas', nome: 'Vistoria de recebimento de áreas comuns', desc: 'Condomínio recebendo da construtora as áreas comuns do edifício (contratante: síndico)', ativo: true },
   { id: 'inspecao', nome: 'Inspeção predial', desc: 'IBAPE 2025 e ABNT NBR 16747', ativo: false },
   { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obras vizinhas', ativo: false },
   { id: 'patologia', nome: 'Investigação de manifestação patológica', desc: 'Fissuras, umidade, destacamentos', ativo: false },
+];
+
+// Documentos pedidos ao contratante, por tipo de laudo. g: gênero/número para a concordância (ms, fs, mp, fp)
+export const DOCUMENTOS = {
+  recebimento: [
+    { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
+    { k: 'planta', t: 'Planta da unidade', g: 'fs', obs: 'Base do croqui e da nomenclatura dos ambientes', pad: true },
+    { k: 'manual', t: 'Manual do proprietário (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e orientações de uso' },
+    { k: 'projetos', t: 'Projetos executivos', g: 'mp', obs: 'Consulta de especificações' },
+  ],
+  obra: [
+    { k: 'contrato', t: 'Contrato de execução', g: 'ms', obs: 'Escopo e prazos contratados', pad: true },
+    { k: 'projetos', t: 'Projeto arquitetônico', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
+    { k: 'memorial', t: 'Memorial descritivo ou escopo', g: 'ms', obs: 'Especificação dos materiais e acabamentos', pad: true },
+    { k: 'complementares', t: 'Projetos complementares', g: 'mp', obs: 'Elétrico, hidráulico e estrutural' },
+    { k: 'manual', t: 'Manual de uso e manutenção (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e orientações de uso' },
+  ],
+  areas: [
+    { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
+    { k: 'projetos', t: 'Projetos executivos (as built)', g: 'mp', obs: 'Consulta de especificações', pad: true },
+    { k: 'manual', t: 'Manual das áreas comuns (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e plano de manutenção' },
+    { k: 'avcb', t: 'Habite-se e AVCB', g: 'mp', frase: 'o habite-se e o AVCB', obs: 'Regularidade junto aos órgãos públicos' },
+    { k: 'equip', t: 'Manuais e garantias dos equipamentos', g: 'mp', frase: 'os manuais e as garantias dos equipamentos', obs: 'Elevadores, bombas, portões, gerador' },
+  ],
+};
+
+// Condição do contratante: rótulo no masculino e no feminino
+export const CONDICOES = [
+  { id: 'proprietario', m: 'proprietário', f: 'proprietária' },
+  { id: 'sindico', m: 'síndico', f: 'síndica' },
+  { id: 'responsavel', m: 'responsável pelo imóvel', f: 'responsável pelo imóvel' },
+  { id: 'representante', m: 'representante legal', f: 'representante legal' },
+  { id: 'promitente', m: 'promitente comprador', f: 'promitente compradora' },
+];
+
+export const AMBIENTES_AREAS = [
+  { nome: 'Hall social', sigla: 'HALL', tipo: 'S' }, { nome: 'Portaria', sigla: 'PORT.', tipo: 'S' },
+  { nome: 'Salão de festas', sigla: 'SALÃO', tipo: 'S' }, { nome: 'Copa do salão', sigla: 'COPA', tipo: 'C' },
+  { nome: 'Academia', sigla: 'ACAD.', tipo: 'S' }, { nome: 'Brinquedoteca', sigla: 'BRINQ.', tipo: 'S' },
+  { nome: 'Sanitários das áreas comuns', sigla: 'WC AC', tipo: 'M' }, { nome: 'Área da piscina', sigla: 'PISC.', tipo: 'V' },
+  { nome: 'Churrasqueira', sigla: 'CHURR.', tipo: 'V' }, { nome: 'Garagem', sigla: 'GAR.', tipo: 'S' },
+  { nome: 'Escadas e circulações', sigla: 'ESC.', tipo: 'S' }, { nome: 'Terraço / cobertura', sigla: 'COB.', tipo: 'V' },
 ];
 
 export const TIPOS_IMOVEL = [

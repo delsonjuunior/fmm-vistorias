@@ -15,19 +15,21 @@ const ncs = [nc('n1', 'a1', 'ele-tomada', 'Tomada sem energia', 'uso', ['f1']), 
   nc('n3', 'a3', 'hid-cuba', 'Vazamento em sifão da cuba', '', ['f4']), nc('n4', 'a4', 'jan-gc', 'Guarda-corpo com fixação deficiente', 'seg', ['f5', 'f6', 'f7', 'f9'], { requisito: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)' }), nc('n5', 'g', 'ger-limpeza', 'Imóvel com resíduos de obra', '', ['f8'])];
 ncs.forEach(n => A.find(a => a.id === n.ambId).itens[n.itemId] = { s: 'NC' });
 ncs.forEach(n => n.descricao = `Constatou-se ${n.titulo.toLowerCase()} no ambiente, ${n.local}.`);
-const v = { numero: '000/2026', revisao: 'R00', tipoLaudo: 'recebimento', cliente: { tratamento: 'Sr.', nome: 'Cliente Fictício', condicao: 'proprietário', exibirCpf: false },
+const TIPO = new URLSearchParams(location.search).get('tipo') || 'recebimento';
+const v = { numero: '000/2026', revisao: 'R00', tipoLaudo: TIPO, cliente: { tratamento: 'Sra.', nome: 'Cliente Fictícia ', cpf: '11144477735', condicao: 'proprietario', exibirCpf: true },
   imovel: { tipo: 'apartamento', unidade: 'Apto 52, Bloco B', empreendimento: 'Residencial Exemplo', construtora: 'Construtora Exemplo Ltda.', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '68,40' },
-  vistoria: { data: '2026-12-10', acompanhantes: 'o contratante', representante: '', energia: true, agua: true, gas: false, naoAcessados: '' }, documentos: { memorial: true, planta: true, manual: false, projetos: false },
+  vistoria: { data: '2026-12-10', acompanhantes: 'o contratante', representante: '', energia: true, agua: true, gas: false, naoAcessados: 'Garagem' }, documentos: { memorial: true, planta: true, manual: false, projetos: false, contrato: true },
   responsavel: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '0000000000000' },
   opcionais: { art: true, croqui: true, fotosImovel: true }, equipamentos: ['cel', 'trena', 'incl', 'martelo', 'tomada', 'fiss'],
-  fotosImovel: [{ id: 'fi1', leg: 'Fachada do edifício' }, { id: 'fi2', leg: 'Porta da unidade' }], artFotos: [{ id: 'art1', leg: '' }], planta: { id: 'pl' }, ambientes: A, ncs };
+  fotosImovel: [{ id: 'fi1', leg: 'Fachada do edifício' }, { id: 'fi2', leg: 'Porta da unidade' }, { id: 'fi3', leg: '' }], artFotos: [{ id: 'art1', leg: '' }, { id: 'art2', leg: '' }], planta: { id: 'pl' }, assinatura: { id: 'ass' }, ambientes: A, ncs };
 const fotos = {};
 const cores = ['#7a8fa6', '#a0704f', '#6f8f6a', '#8a6fa0'];
 for (const [i, f] of ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'].entries()) fotos[f] = await foto('Foto ' + f, cores[i % 4]);
-fotos.f9 = await foto('Retrato', '#555', 900, 1200);
+fotos.f9 = await foto('Retrato', '#555', 900, 1200); fotos.f1 = await foto('Retrato f1', '#7a8fa6', 900, 1200);
 for (const a of A) if (a.fotoGeral) fotos[a.fotoGeral] = await foto(a.nome, '#9a8b7a');
-fotos.fi1 = await foto('Fachada', '#8899aa'); fotos.fi2 = await foto('Porta', '#aa9988', 900, 1200);
-fotos.art1 = await foto('ART', '#ddd', 1240, 1754); fotos.pl = await foto('PLANTA', '#f2f2f2', 1600, 1100);
+fotos.fi1 = await foto('Fachada', '#8899aa', 1600, 900); fotos.fi2 = await foto('Porta', '#aa9988', 900, 1200); fotos.fi3 = await foto('Hall', '#99aa88');
+fotos.art1 = await foto('ART pagina 1', '#ddd', 1654, 2339); fotos.art2 = await foto('ART pagina 2', '#ccc', 1654, 2339);
+fotos.ass = await new Promise(ok => { const c = document.createElement('canvas'); c.width = 900; c.height = 260; const g = c.getContext('2d'); g.strokeStyle = '#1d1a19'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(40, 180); g.bezierCurveTo(160, 20, 220, 260, 330, 120); g.bezierCurveTo(420, 30, 470, 220, 600, 140); g.bezierCurveTo(700, 80, 760, 170, 860, 110); g.stroke(); c.toBlob(ok, 'image/png'); }); fotos.pl = await foto('PLANTA', '#f2f2f2', 1600, 1100);
 try {
   const t0 = performance.now();
   const blob = await gerarPDF(v, { lerFoto: async id => fotos[id], etapa: t => document.getElementById('st').textContent = t });

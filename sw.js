@@ -1,6 +1,7 @@
 // Guarda os arquivos do app para abrir sem internet. Ao mudar qualquer arquivo, aumente a versão.
-const V = 'fmm-v3';
-const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'vendor/pdfmake.min.js',
+const V = 'fmm-v4';
+const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'js/config.js', 'js/desenho.js', 'js/comotestar.js', 'js/artpdf.js',
+  'vendor/pdfmake.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'manifest.webmanifest', 'assets/fmm-logo-completo-terracota.svg', 'assets/fmm-logo-simbolo-terracota.svg',
   'assets/Montserrat_400Regular.ttf', 'assets/Montserrat_600SemiBold.ttf', 'assets/Montserrat_700Bold.ttf',
   'assets/Carlito-Regular.ttf', 'assets/Carlito-Bold.ttf', 'assets/Carlito-Italic.ttf', 'assets/Carlito-BoldItalic.ttf'];

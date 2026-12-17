@@ -69,7 +69,8 @@ export const GRUPOS = [
     { id: 'ele-interr', o: 'Interruptores (acionam o ponto certo)', c: 'Acionar todos', nc: 'Interruptor sem funcionamento / comando trocado', qtd: true },
     { id: 'ele-luz', o: 'Pontos de luz (energizados)', c: 'Lâmpada de teste no soquete', nc: 'Ponto de iluminação sem energia', qtd: true },
     { id: 'ele-espelho', o: 'Espelhos e placas (fixos, alinhados, sem tinta)', c: 'Visual', nc: 'Espelho de tomada solto / desalinhado / manchado de tinta' },
-    { id: 'ele-especif', o: 'Chuveiro / tomada de uso específico', c: 'Multímetro', nc: 'Ponto de uso específico sem energia', tipos: 'MC', d: 'uso' },
+    { id: 'ele-especif', o: 'Tomadas de uso específico (ar-condicionado, forno, máquinas)', c: 'Multímetro Minipa ET-3200 (tensão) e conferir a identificação do circuito', nc: 'Tomada de uso específico sem energia / sem identificação', d: 'uso', qtd: true, ref: 'ABNT NBR 5410' },
+    { id: 'ele-chuv', o: 'Chuveiro elétrico: ponto de alimentação (tensão e fixação)', c: 'Multímetro Minipa ET-3200 no ponto do chuveiro', nc: 'Ponto do chuveiro elétrico sem energia / mal fixado', tipos: 'M', d: 'uso', ref: 'ABNT NBR 5410' },
     { id: 'ele-ar', o: 'Ponto de ar-condicionado (infraestrutura, dreno)', c: 'Visual', nc: 'Infraestrutura de ar-condicionado incompleta' },
   ]},
   { id: 'hidro', nome: 'Instalações hidrossanitárias', tipos: 'MCV', itens: [

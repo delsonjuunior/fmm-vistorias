@@ -3,7 +3,7 @@
 // Toque longo numa forma já feita (ou toque com "Selecionar") reabre a edição: cor, espessura, borda, preenchimento e posição.
 
 const CORES = ['#B15C34', '#1d1a19', '#ffffff', '#F2C230', '#D9342B', '#2B7BE4'];
-const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta']];
+const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta'], ['apagar', '⌫', 'Borracha']];
 
 function pedirTexto(titulo, valor = '') {
   return new Promise(ok => {
@@ -150,6 +150,12 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       }
       return -1;
     }
+    const borracha = e => e.pointerType === 'pen' && ((e.buttons & 32) || (e.buttons & 2) || e.button === 5 || e.button === 2);
+    function apagarEm(x, y) {
+      const i = acerta(x, y);
+      if (i >= 0) { pilha.splice(i, 1); sel = -1; acao.apagou = true; selecionar(-1); }
+    }
+    cv.addEventListener('contextmenu', e => e.preventDefault());
     function selecionar(i) {
       sel = i; const it = pilha[i];
       $('#nsel').textContent = it ? `Editando: ${FERR.find(f => f[0] === it.t)[2].toLowerCase()}` : 'Nova forma';
@@ -171,6 +177,8 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       if (penVisto && e.pointerType === 'touch') return; // mão apoiada na tela
       e.preventDefault();
       const [x, y] = ponto(e);
+      // botão da S Pen (ou ponta de borracha) e ferramenta Borracha: apagam a forma sob a caneta
+      if (borracha(e) || ferr === 'apagar') { cv.setPointerCapture(e.pointerId); acao = { tipo: 'borracha' }; apagarEm(x, y); return; }
       // alça da forma selecionada
       const it = pilha[sel];
       if (it) {
@@ -200,7 +208,10 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     });
     cv.addEventListener('pointermove', e => {
       if (!acao || (penVisto && e.pointerType === 'touch')) return;
-      const [x, y] = ponto(e), dx = x - acao.x0, dy = y - acao.y0;
+      const [x, y] = ponto(e);
+      if (acao.tipo !== 'borracha' && borracha(e)) { clearTimeout(longo); acao = { tipo: 'borracha' }; }   // apertou o botão da caneta no meio do traço
+      if (acao.tipo === 'borracha') { if (ferr === 'apagar' || borracha(e)) apagarEm(x, y); return; }
+      const dx = x - acao.x0, dy = y - acao.y0;
       if (Math.hypot(dx, dy) * kTela > 8) acao.moveu = true;
       if (acao.tipo === 'nova') {
         const n = acao.nova;
@@ -228,6 +239,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       clearTimeout(longo);
       if (!acao) return;
       const a = acao; acao = null;
+      if (a.tipo === 'borracha') { if (a.apagou) grava(); desenhar(); return; }
       if (a.tipo === 'nova') {
         const n = a.nova, min = 10 / kTela;
         const ok = n.t === 'livre' ? n.p.length > 4 : Math.hypot(n.a[2] - n.a[0], n.a[3] - n.a[1]) > min;
@@ -240,7 +252,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
 
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
       ferr = b.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
-      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as alças redimensionam.' : ferr === 'texto' ? 'Toque onde vai o texto.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
+      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as alças redimensionam.' : ferr === 'texto' ? 'Toque onde vai o texto.' : ferr === 'apagar' ? 'Borracha: toque ou passe sobre uma forma para apagá-la. Com a S Pen, o botão da caneta também apaga.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
       if (ferr !== 'sel') selecionar(-1);
     });
     m.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => ajusta('cor', b.dataset.cor));

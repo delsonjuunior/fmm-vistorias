@@ -13,7 +13,7 @@ const F = async (t, w, h) => { const id = `f${++nf}`; fotos[id] = await foto(t, 
 const v = { numero: '000/2026', revisao: 'R00', pacotes: [], pavs: [], historico: [], ncs: [], cliente: { tratamento: 'Sra.', nome: 'Cliente Fictícia', cpf: '', condicao: 'proprietario', exibirCpf: false },
   imovel: { tipo: 'apartamento', unidade: 'Apto 52, Bloco B', empreendimento: 'Residencial Exemplo', construtora: 'Construtora Exemplo Ltda.', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '68,40' },
   vistoria: { data: '2026-12-10', acompanhantes: 'a contratante', representante: '', energia: true, agua: true, gas: false, naoAcessados: '' }, documentos: { memorial: true, planta: true },
-  responsavel: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '' },
+  responsavel: Q.get('aut') ? { nome: 'Delson Junior', titulo: 'Técnico em Edificações', crea: 'CFT-TRT nº 000', art: '' } : { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '' },
   opcionais: { art: false, croqui: true, fotosImovel: true, areas: false, tolDim: '1' }, equipamentos: [], fotosImovel: [], artFotos: [], planta: null, assinatura: null, ambientes: [] };
 let na = 0;
 const amb = (nome, sigla, tipo, extra = {}) => { const a = { id: `a${++na}`, nome, sigla, tipo, itens: {}, extras: [], ...extra }; v.ambientes.push(a); return a; };

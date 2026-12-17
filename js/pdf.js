@@ -193,12 +193,13 @@ function figura(img, [bw, bh], legenda) {
   const s = Math.min(bw / img.w, bh / img.h), rw = img.w * s, rh = img.h * s, sobra = bh - rh;
   return { stack: [{ image: img.url, width: rw, height: rh, alignment: 'center', margin: [0, sobra / 2, 0, sobra / 2] }, legenda ? { text: legenda, style: 'leg', alignment: 'center' } : ''], unbreakable: true, margin: [0, 0, 0, 7] };
 }
-function grade(figs, porLinha) {
-  const linhas = [];
+function grade(figs, porLinha, larg = LARG) {
+  const linhas = [], G = 4 * MM, colW = (larg - (porLinha - 1) * G) / porLinha, vazio = { width: '*', text: '' };
   for (let i = 0; i < figs.length; i += porLinha) {
-    const cols = figs.slice(i, i + porLinha).map(f => ({ width: '*', stack: [f] }));
-    while (cols.length < porLinha) cols.push({ width: '*', text: '' });
-    linhas.push({ columns: cols, columnGap: 4 * MM, unbreakable: true });
+    const par = figs.slice(i, i + porLinha);
+    // última linha incompleta: as fotos ficam centralizadas na página
+    const cols = par.length < porLinha ? [vazio, ...par.map(f => ({ width: colW, stack: [f] })), vazio] : par.map(f => ({ width: '*', stack: [f] }));
+    linhas.push({ columns: cols, columnGap: G, unbreakable: true });
   }
   return linhas;
 }
@@ -206,8 +207,10 @@ function grade(figs, porLinha) {
 function blocoFotos(fotos, lay, larg = LARG) {
   if (!fotos.length) return [];
   const G = 4 * MM, fig = (f, caixa) => figura(f.im, caixa, f.leg);
-  if (lay === 'tres') return grade(fotos.map(f => fig(f, [(larg - 2 * G) / 3, 41 * MM])), 3);
-  if (lay === 'grade') return grade(fotos.map(f => fig(f, [(larg - G) / 2, 56 * MM])), 2);
+  if (lay === 'auto') lay = fotos.length === 1 ? 'uma' : fotos.length === 2 ? 'par' : fotos.length === 3 ? 'tres' : 'grade';
+  if (lay === 'uma') return [{ columns: [{ width: '*', text: '' }, { width: larg * 0.72, stack: [fig(fotos[0], [larg * 0.72, 92 * MM])] }, { width: '*', text: '' }], unbreakable: true }];
+  if (lay === 'tres') return grade(fotos.map(f => fig(f, [(larg - 2 * G) / 3, 41 * MM])), 3, larg);
+  if (lay === 'grade') return grade(fotos.map(f => fig(f, [(larg - G) / 2, 56 * MM])), 2, larg);
   if (lay === 'faixa') return fotos.map(f => fig(f, [larg, 52 * MM]));
   if (lay === 'destaque') {
     const [a, b, c, ...resto] = fotos, wg = (larg - G) * 0.64, wp = larg - G - wg;
@@ -226,7 +229,7 @@ function blocoFotos(fotos, lay, larg = LARG) {
     }
     return out;
   }
-  return grade(fotos.map(f => fig(f, [(larg - G) / 2, 60 * MM])), 2); // par (e padrão)
+  return grade(fotos.map(f => fig(f, [(larg - G) / 2, 60 * MM])), 2, larg); // par (e padrão)
 }
 
 const ESTILOS = () => ({
@@ -261,6 +264,9 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
   const ti = TIPOS_IMOVEL.find(t => t.id === im.tipo) || TIPOS_IMOVEL[0];
   const fem = /engenheira|arquiteta|tecnóloga|técnica/i.test(r.titulo || '');
   const respTxt = `${r.titulo} ${r.nome}`;
+  // Responsável técnico da empresa (fixo, tela Empresa) × quem fez a vistoria e o laudo (r), que pode ser outro profissional da equipe
+  const rt = E.resp, femRT = /engenheira|arquiteta|tecnóloga|técnica/i.test(rt.titulo || ''), rtTxt = `${rt.titulo} ${rt.nome}`;
+  const difRT = !!(r.nome && rt.nome && r.nome.trim() !== rt.nome.trim());
   const contato = [E.nome, E.site, E.telefone].filter(Boolean).join(' · ');
   const rev = v.revisao !== 'R00', RV = v.revistoria || {};
   const nomeA = a => nomeAmb(v, a);
@@ -298,15 +304,17 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     const daqui = ncsOrd.filter(n => { const a = v.ambientes.find(x => x.id === n.ambId); return a && plantaDoAmb(v, a) === pq.planta; });
     croquis.push({ ...pq, ncs: daqui, img: await croqui(b, daqui.filter(n => n.croqui).map(n => ({ ...n.croqui, t: nums[n.id].slice(3) }))) });
   }
-  let assin = null, assOc = null;
+  let assin = null, assOc = null, assRT = null;
   if (v.assinatura?.id && !so) { const b = await lerFoto(v.assinatura.id); if (b) assin = await png(b, 1400); }
+  const engRT = E.engenheiros.find(e => e.id === E.rtId) || E.engenheiros[0];
+  if (difRT && engRT?.assinaturaId && !so) { const b = await lerFoto(engRT.assinaturaId); if (b) assRT = await png(b, 1400); }
   if (caut && v.cautelar?.assOcupante?.id && !so) { const b = await lerFoto(v.cautelar.assOcupante.id); if (b) assOc = await png(b, 1400); }
 
   const fotosImovel = op.fotosImovel ? (v.fotosImovel || []).filter(f => img[fid(f)]) : [];
   const fotosAmb = ambsU.filter(a => img[a.fotoGeral]);
   const nr = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
-  const medidos = op.areas && !caut ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp) })).filter(x => x.l && x.c) : [];
-  const areaTot = medidos.reduce((s, x) => s + x.l * x.c, 0);
+  const medidos = op.areas && !caut ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => x.l && x.c) : [];
+  const areaTot = medidos.reduce((s, x) => s + x.l * x.c + x.ex.reduce((t, p) => t + p.l * p.c, 0), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
   const temOc = caut && !!(v.cautelar?.ocupante || assOc);
   const temA = !!op.art, temB = croquis.length > 0, temC = fotosAmb.length > 0, temD = temOc;
@@ -376,7 +384,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
         { text: nomeC || '—', font: 'Mont', bold: true, fontSize: 23, color: C.titulo, margin: [0, 1, 0, 0] },
         { text: [im.empreendimento, im.unidade, [im.endereco, im.cidade].filter(Boolean).join(' – ')].filter(Boolean).join(' · '), font: 'Mont', fontSize: 10, color: C.texto2, margin: [0, 3, 0, 0] }] },
       { absolutePosition: { x: 19 * MM, y: 234 * MM }, columns: [
-        { width: 111 * MM, stack: [{ text: fem ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${respTxt}\n${r.crea}`, font: 'Mont', fontSize: 9.6, lineHeight: 1.3 }] },
+        { width: 111 * MM, stack: [{ text: femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${rtTxt}\n${rt.crea}`, font: 'Mont', fontSize: 9.6, lineHeight: 1.3 },
+          ...(difRT ? [{ text: 'ELABORADO POR', style: 'lbl', fontSize: 7, margin: [0, 5, 0, 3] }, { text: `${respTxt}\n${r.crea}`, font: 'Mont', fontSize: 9.6, lineHeight: 1.3 }] : [])] },
         { width: '*', stack: [{ text: 'EMISSÃO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${cidade || '________'}, ${extenso(hoje())}`, font: 'Mont', fontSize: 9.6 }] }] },
       { text: '', pageBreak: 'after' },
     );
@@ -384,7 +393,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     // ===== APRESENTAÇÃO =====
     ct.push(
       { text: 'APRESENTAÇÃO', style: 'tocT' },
-      p(cfg.textoApresentacao(E, r)),
+      p(cfg.textoApresentacao(E, rt)),
       caut ? p(CAUT.apresentacao(X)) : p(`O presente laudo apresenta os resultados da vistoria de recebimento realizada em ${dataBR(vi.data)} no imóvel identificado no item 1. ${P.apres2} O laudo reúne as não conformidades constatadas, com a localização e o registro fotográfico de cada uma, para subsidiar o contratante no recebimento ${P.objDe}.`),
       ...(rev && !caut ? [p(`Esta revisão ${v.revisao} atualiza o laudo após a revistoria de ${dataBR(RV.data)}, feita para verificar a correção das não conformidades constatadas na vistoria de ${dataBR(revAnt?.vistoria || vi.data)}.`)] : []),
       { text: '', pageBreak: 'after' },
@@ -395,8 +404,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     const sum = caut ? CAUT.sumario(X) : [['Folha de controle e legenda', 'controle', 1], ['1. Identificação', 's1', 1], ['2. Objetivo e finalidade', 's2', 1],
       ['3. Pressupostos, ressalvas e condições limitantes', 's3', 1], ['4. Descrição do imóvel', 's4', 1]];
     if (!caut) {
-      if (fotosImovel.length) sum.push(['4.1 Fotos gerais do imóvel', 's4-1', 2]);
-      if (medidos.length) sum.push([`4.${fotosImovel.length ? 2 : 1} Medição de áreas`, 's4-2', 2]);
+      if (fotosImovel.length) sum.splice(2, 0, ['1.1 Fotos gerais do imóvel', 's1-1', 2]);
+      if (medidos.length) sum.push(['4.1 Medição de áreas', 's4-2', 2]);
       sum.push(['5. Diretrizes e procedimentos adotados', 's5', 1], ['5.1 Fase inicial e documental', 's5-1', 2], ['5.2 Vistoria', 's5-2', 2], ['5.3 Equipamentos', 's5-3', 2], ['5.4 Normas e referências', 's5-4', 2],
         ['6. Documentos considerados', 's6', 1], ['7. Quadro-resumo por ambiente', 's7', 1], ['8. Constatações — fichas de não conformidade', 's8', 1]);
       ncsPorAmb.forEach((x, i) => sum.push([`8.${i + 1} ${tituloAmb(x.a)}`, `s8-${i + 1}`, 2]));
@@ -430,7 +439,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     const acomp = rev ? [RV.acompanhantes, RV.representante && `${RV.representante} (${P.execRot.toLowerCase()})`] : [vi.acompanhantes, caut ? (v.cautelar.ocupante && `${v.cautelar.ocupante} (${(v.cautelar.ocupanteCond || 'ocupante').toLowerCase()})`) : vi.representante && `${vi.representante} (${P.execRot.toLowerCase()})`];
     ct.push(h2('Folha de controle', 'controle'),
       kv([['Laudo', `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'],
-        [fem ? 'Responsável técnica' : 'Responsável técnico', `${r.nome} · ${r.titulo} · ${r.crea}`],
+        [femRT ? 'Responsável técnica' : 'Responsável técnico', `${rt.nome} · ${rt.titulo} · ${rt.crea}`],
+        ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
         ...(temA ? [['ART', `nº ${r.art || '—'} (anexo A)`]] : []), ['Vistoria', dataBR(rev ? revAnt?.vistoria || vi.data : vi.data)], ...(rev ? [['Revistoria', dataBR(RV.data)]] : []),
         ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ')]] : [])]),
       h3('Histórico de revisões'),
@@ -534,6 +544,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
         [v.tipoLaudo === 'obra' ? 'Local' : 'Empreendimento', [im.empreendimento, [im.endereco, im.cidade].filter(Boolean).join(' – ')].filter(Boolean).join(' · ') || '—'],
         [P.execRot, execNome || '—'], ...(im.areaMemorial ? [[v.tipoLaudo === 'recebimento' ? 'Área privativa' : 'Área', `${im.areaMemorial} m² (${v.tipoLaudo === 'obra' ? 'projeto' : 'memorial descritivo'})`]] : []),
         ['Situação', P.situacao]]));
+    if (fotosImovel.length) ct.push(h3('1.1 Fotos gerais do imóvel', 's1-1'),
+      ...blocoFotos(fotosImovel.map((f, i) => ({ im: img[fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto'));
 
     // ===== 2. OBJETIVO =====
     ct.push(h2('2. Objetivo e finalidade', 's2'),
@@ -597,17 +609,15 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     ct.push(h2('4. Descrição do imóvel', 's4'), p(desc1), p(desc2), ...pavTxt,
       tabela(['*', '*'], [[th('Sistemas vistoriados'), th('Sistemas não vistoriados (motivo)')],
         [`${inicialMai(lista(sistemas))}.${pacNomes.length ? ` Pacotes de itens aplicados: ${lista(pacNomes.map(x => `${x.id} (${inicialMin(x.nome)})`))}.` : ''}`, naoVist.join(' · ') || 'Nenhum']]));
-    if (fotosImovel.length) ct.push(h3('4.1 Fotos gerais do imóvel', 's4-1'),
-      ...blocoFotos(fotosImovel.map((f, i) => ({ im: img[fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel && v.layFotosImovel !== 'auto' ? v.layFotosImovel : 'grade'));
     if (medidos.length) {
       const f2 = x => x.toFixed(2).replace('.', ',');
       const comProj = medidos.some(x => x.lp || x.cp), tol = nr(op.tolDim) ?? 1;
       const dif = (x, pj) => (x && pj ? (x - pj) / pj * 100 : null);
-      const linhas = medidos.map(({ a, l, c, pd, lp, cp }) => {
+      const linhas = medidos.map(({ a, l, c, pd, lp, cp, ex }) => {
         const d = [dif(l, lp), dif(c, cp)].filter(x => x !== null), fora = d.some(x => Math.abs(x) > tol + 1e-9);
-        return [nomeA(a), { text: `${f2(l)} × ${f2(c)}`, alignment: 'center' }, ...(comProj ? [{ text: lp || cp ? `${lp ? f2(lp) : '—'} × ${cp ? f2(cp) : '—'}` : '—', alignment: 'center' },
+        return [nomeA(a), { text: `${f2(l)} × ${f2(c)}${ex.map(p => ` + ${f2(p.l)} × ${f2(p.c)}`).join('')}`, alignment: 'center' }, ...(comProj ? [{ text: lp || cp ? `${lp ? f2(lp) : '—'} × ${cp ? f2(cp) : '—'}` : '—', alignment: 'center' },
           d.length ? T(d.map(x => `${x > 0 ? '+' : ''}${x.toFixed(1).replace('.', ',')}%`).join(' / '), { alignment: 'center', bold: fora, color: fora ? C.terra : undefined }) : T('—', { alignment: 'center' })] : []),
-          { text: f2(l * c), alignment: 'center' }, { text: pd ? f2(pd) : '—', alignment: 'center' }];
+          { text: f2(l * c + ex.reduce((t, p) => t + p.l * p.c, 0)), alignment: 'center' }, { text: pd ? f2(pd) : '—', alignment: 'center' }];
       });
       const mem = nr(im.areaMemorial);
       const faltam = ambsU.filter(a => 'SMCV'.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => a.nome.toLowerCase());
@@ -616,7 +626,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
         return ` A soma das áreas medidas é ${Math.abs(d) < 0.05 ? 'igual à' : `${Math.abs(d).toFixed(1).replace('.', ',')}% ${d < 0 ? 'menor que a' : 'maior que a'}`} área ${v.tipoLaudo === 'obra' ? 'informada no projeto' : v.tipoLaudo === 'areas' ? 'construída informada' : 'privativa informada no memorial descritivo'} (${f2(mem)} m²)${v.tipoLaudo === 'recebimento' ? '. A área privativa inclui as paredes e, por isso, a soma das áreas internas tende a ser menor' : ''}.`;
       })() : '';
       const projTxt = comProj ? ` As dimensões foram comparadas com as do projeto arquitetônico, com a tolerância adotada de ±${String(tol).replace('.', ',')}%; as diferenças acima dela aparecem em destaque e constam como não conformidade no ambiente.` : '';
-      ct.push(h3(`4.${fotosImovel.length ? 2 : 1} Medição de áreas`, 's4-2'),
+      ct.push(h3('4.1 Medição de áreas', 's4-2'),
         p(`As dimensões internas dos ambientes foram medidas com trena laser, de face a face das paredes acabadas, na data da vistoria. As medidas servem à constatação e não constituem levantamento cadastral.${projTxt}${difTxt}`),
         tabela(comProj ? ['*', 60, 60, 52, 42, 54] : ['*', 90, 70, 70], [[th('Ambiente'), th(comProj ? 'Medido (m)' : 'Dimensões (m)', { alignment: 'center' }), ...(comProj ? [th('Projeto (m)', { alignment: 'center' }), th('Diferença', { alignment: 'center' })] : []), th('Área (m²)', { alignment: 'center' }), th('Pé-direito (m)', { alignment: 'center' })],
           ...linhas, [{ text: 'Total medido', bold: true }, '', ...(comProj ? ['', ''] : []), { text: f2(areaTot), alignment: 'center', bold: true }, '']]));
@@ -779,11 +789,22 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
 
     // Encerramento com a assinatura (usado também pela cautelar)
     function encerramento(titulo) {
-      const LA = 80 * MM;
+      const LA = 80 * MM, LA2 = 72 * MM;
+      const bloco = (img, nome, linha2, rotulo, larg) => ({ width: larg, stack: [
+        rotulo ? { text: rotulo, style: 'lbl', fontSize: 7, alignment: 'center', margin: [0, 0, 0, 3] } : '',
+        img ? { image: img.url, fit: [Math.min(62 * MM, larg - 6), 22 * MM], alignment: 'center', margin: [0, 0, 0, 1] } : { text: ' ', margin: [0, 14 * MM, 0, 0] },
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: larg, y2: 0, lineWidth: 0.8, lineColor: C.graf }], margin: [0, 0, 0, 5] },
+        { text: nome, font: 'Mont', bold: true, fontSize: 10, alignment: 'center' },
+        { text: linha2, alignment: 'center', fontSize: 10, margin: [0, 2, 0, 0] }] });
+      const frase = difRT
+        ? `Este ${P.nome} é composto por ${folhas} folhas numeradas${anexos.length ? `, ${anexos.length > 1 ? 'incluídos os anexos' : 'incluído o anexo'} ${lista(anexos)}` : ''}, e foi elaborado ${fem ? 'pela' : 'pelo'} ${respTxt}, sob a responsabilidade técnica ${femRT ? 'da' : 'do'} ${rtTxt}${r.art ? `, conforme a ART nº ${r.art}` : ''}. ${femRT ? 'A responsável técnica permanece' : 'O responsável técnico permanece'} à disposição para quaisquer esclarecimentos.`
+        : `Este ${P.nome} é composto por ${folhas} folhas numeradas${anexos.length ? `, ${anexos.length > 1 ? 'incluídos os anexos' : 'incluído o anexo'} ${lista(anexos)}` : ''}, e foi elaborado ${fem ? 'pela' : 'pelo'} ${respTxt}${r.art ? `, conforme a ART nº ${r.art}` : ''}. ${fem ? 'A responsável técnica permanece' : 'O responsável técnico permanece'} à disposição para quaisquer esclarecimentos.`;
       return { stack: [{ ...h2(titulo, 's11'), headlineLevel: undefined }, // dentro de bloco inquebrável: sem a regra de "não deixar título no pé"
-        p(`Este ${P.nome} é composto por ${folhas} folhas numeradas${anexos.length ? `, ${anexos.length > 1 ? 'incluídos os anexos' : 'incluído o anexo'} ${lista(anexos)}` : ''}, e foi elaborado ${fem ? 'pela' : 'pelo'} ${respTxt}${r.art ? `, conforme a ART nº ${r.art}` : ''}. ${fem ? 'A responsável técnica permanece' : 'O responsável técnico permanece'} à disposição para quaisquer esclarecimentos.`),
+        p(frase),
         p(`${cidade || '__________'}, ${extenso(hoje())}.`, { margin: [0, 4, 0, 0] }),
-        { stack: [
+        difRT
+          ? { columns: [bloco(assin, r.nome, `${r.titulo} · ${r.crea}`, 'ELABORADO POR', LA2), bloco(assRT, rt.nome, `${rt.titulo} · ${rt.crea}`, femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', LA2)], columnGap: (LARG - 2 * LA2) , margin: [0, assin || assRT ? 7 * MM : 6 * MM, 0, 0] }
+          : { stack: [
           assin ? { image: assin.url, fit: [62 * MM, 22 * MM], alignment: 'center', margin: [0, 0, 0, 1] } : { text: ' ', margin: [0, 14 * MM, 0, 0] },
           { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.8, lineColor: C.graf }], margin: [0, 0, 0, 5] },
           { text: r.nome, font: 'Mont', bold: true, fontSize: 10, alignment: 'center' },

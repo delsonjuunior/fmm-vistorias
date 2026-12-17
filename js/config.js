@@ -16,7 +16,8 @@ export function padrao() {
     logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor.
     assinaturaId: null, // assinatura padrão (PNG transparente)
     onda: true, marcaDagua: true, rodape: true, // identidade visual: onda no pé da página, marca d'água e rodapé com os contatos
-    engenheiros: [],    // signatários: { id, nome, titulo, crea, assinaturaId }. O primeiro é o padrão.
+    engenheiros: [],    // equipe: { id, nome, titulo (cargo), crea (registro), assinaturaId }. O primeiro é o padrão de quem vistoria.
+    rtId: null,         // id do responsável técnico da empresa (fixo nos laudos)
     equipamentos: EQUIPAMENTOS.map(e => ({ id: e.id, nome: e.nome, modelo: e.modelo, uso: e.uso, marcado: e.marcado, fotoId: null, serie: '', calibracao: '' })),
   };
 }
@@ -49,9 +50,10 @@ export function textoApresentacao(c = ler(), r = c.resp) {
     .replace(/\{registro\}/g, r.crea || '');
 }
 
-// O primeiro engenheiro da lista é o padrão: resp e assinaturaId continuam valendo para as telas antigas
+// A empresa tem UM responsável técnico (rtId): ele aparece na apresentação, na capa, na folha de controle e na assinatura.
+// A lista de engenheiros é a equipe: o primeiro é o padrão de quem faz a vistoria (pode ser outro que não o responsável técnico).
 export function sincronizar(c) {
-  const e = c.engenheiros[0];
-  if (e) { c.resp = { nome: e.nome, titulo: e.titulo, crea: e.crea }; c.assinaturaId = e.assinaturaId || null; }
+  const rt = c.engenheiros.find(e => e.id === c.rtId) || c.engenheiros[0];
+  if (rt) { c.rtId = rt.id; c.resp = { nome: rt.nome, titulo: rt.titulo, crea: rt.crea }; c.assinaturaId = rt.assinaturaId || null; }
 }
 export const engenheiro = id => ler().engenheiros.find(e => e.id === id) || ler().engenheiros[0];

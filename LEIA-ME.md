@@ -46,7 +46,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
 
    O PDF pode ser compartilhado com o Samsung Notes, o Drive ou o WhatsApp, ou salvo em Downloads.
 10. Cópia de segurança (.json, com as fotos) e importação.
-11. Novidades da 1.4:
+11. Novidades da 1.4 (e ajustes da 1.5 em teste):
    - vistoria cautelar de vizinhança, com um laudo por edificação (casa ou prédio) e um por via pública (rua, dividida em trechos). As anomalias têm tipo, abertura medida (classe automática: fissura, trinca, rachadura…) e extensão, e o laudo traz o termo de acompanhamento;
    - edifícios: pacotes A–I, pavimentos e faixas, unidades por amostragem com sorteio, planta por pavimento;
    - conferência das dimensões com o projeto (tolerância) e o pé-direito mínimo;
@@ -54,6 +54,13 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - revistoria R01 a partir do laudo emitido (corrigida, em parte, não corrigida, nova);
    - arranjos de fotos (par, três, grade, destaque, par termográfico, faixa D-Tect), enquadrar a foto e prévia da ficha;
    - Empresa: lista de engenheiros signatários e chaves da identidade visual (onda, marca d'água, rodapé).
+
+12. Ajustes pedidos após o uso (1.5):
+   - S Pen: o botão da caneta (ou a ponta de borracha) apaga no croqui e nas anotações das fotos; também há a ferramenta Borracha;
+   - croqui: selecionar só seleciona (move ao arrastar), seleção múltipla (circular ou tocar), porta de correr, toque em toda a área da porta, medida editável de paredes, cômodos e elementos, quadros de luz, planta humanizada opcional, escala pela própria cota, elemento novo já selecionado e fora de cima dos outros;
+   - ambiente em L: partes extras somam a área (no croqui, na ficha do ambiente e no laudo);
+   - checklist: tomadas de uso específico em todos os cômodos, chuveiro elétrico separado nos banheiros, nome e sigla do ambiente sempre visíveis;
+   - laudo: o responsável técnico da empresa é fixo; quem elaborou aparece na capa, na folha de controle e na assinatura; cargos sugeridos (engenheiro, arquiteto, técnico); fotos gerais no item 1.1, centralizadas conforme a quantidade.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.

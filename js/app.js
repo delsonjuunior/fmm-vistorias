@@ -84,7 +84,7 @@ const INFO = {
   lay: 'Como as fotos desta ficha saem no laudo. Automático: até 2 fotos ao lado do texto e as demais embaixo. Par: 2 lado a lado. Três: 3 em linha. Grade: 2 × 2. Destaque: 1 grande e 2 pequenas. Termográfica: pares visível + térmica com a mesma altura. Faixa: fotos panorâmicas em largura total (perfis do D-Tect).',
   enq: 'Enquadrar recorta a foto (livre ou numa proporção), gira, endireita e ajusta brilho e contraste. A original continua guardada; o laudo usa a cópia ajustada.',
   tolDim: 'Diferença admitida entre a dimensão medida e a do projeto, em porcentagem. Fora dela, o app sugere registrar a NC. Critério do responsável técnico: confira com o contrato.',
-  engenheiro: 'Quem assina este laudo. A lista de engenheiros, com o registro e a assinatura de cada um, fica na tela Empresa.',
+  engenheiro: 'Quem fez a vistoria e elaborou o laudo (pode ser engenheiro, arquiteto ou técnico da equipe). O responsável técnico da empresa é fixo e consta em todos os laudos; a equipe, com cargo, registro e assinatura, fica na tela Empresa.',
   cautelarObj: 'Edificação: uma casa, um prédio ou um galpão por laudo, por dentro e por fora. Via pública: um trecho de rua por laudo (pista, guias, calçadas, drenagem, sinalização).',
   ocupante: 'Quem acompanha a vistoria pelo imóvel vistoriado (proprietário, locatário, síndico). Não precisa ser o contratante: na cautelar, quem contrata costuma ser o responsável pela obra vizinha.',
   anom: 'Tipo da anomalia constatada, pela legenda do laudo. Para fissuras, basta informar a abertura medida com o fissurômetro: o app classifica em fissura, trinca, rachadura, fenda ou brecha.',
@@ -104,6 +104,8 @@ const INFO = {
   fotos: 'Ao menos uma foto por NC. Use a legenda para dizer o que a foto mostra (ex.: "água parada após o teste").',
 };
 const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label="Ajuda">i</button>`;
+// Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
+const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
 function ligarAjuda(raiz = app) {
   raiz.querySelectorAll('[data-ajuda]').forEach(b => b.onclick = e => { e.preventDefault(); modal(`<p>${esc(INFO[b.dataset.ajuda])}</p>`, [{ t: 'Entendi', prim: true, f: () => {} }]); });
 }
@@ -307,10 +309,11 @@ function telaDados() {
     <div class="linha2">${docsDe(V).map(d => campo(esc(d.t), `documentos.${d.k}`, 'check')).join('')}</div>
     <h2>Equipamentos usados <small><a class="t" href="#/empresa">editar a lista</a></small></h2>
     <div class="eqs">${E.equipamentos.map(e => `<label class="chk"><input type="checkbox" data-eq="${e.id}" ${V.equipamentos.includes(e.id) ? 'checked' : ''}> <span>${esc(e.nome)}<small>${esc(e.modelo)}</small></span></label>`).join('')}</div>
-    <h2>Responsável técnico ${btnI('engenheiro')} <small><a class="t" href="#/empresa">editar a lista</a></small></h2>
+    <h2>Quem fez a vistoria e o laudo ${btnI('engenheiro')} <small><a class="t" href="#/empresa">editar a equipe</a></small></h2>
+    <p class="mini">Responsável técnico da empresa: <b>${esc(E.resp.titulo)} ${esc(E.resp.nome)}</b>${E.resp.crea ? ` · ${esc(E.resp.crea)}` : ''}. Ele(a) consta em todos os laudos. Se quem elaborou for outra pessoa, ela aparece na folha de controle e na assinatura.</p>
     ${E.engenheiros.length > 1 ? `<div class="chips">${E.engenheiros.map(e => `<button class="chip ${V.responsavel.engId === e.id || (!V.responsavel.engId && V.responsavel.nome === e.nome) ? 'on' : ''}" data-eng="${e.id}">${esc(e.nome || 'sem nome')}</button>`).join('')}</div>` : ''}
-    ${campo('Nome', 'responsavel.nome')}
-    <div class="linha2">${campo('Título', 'responsavel.titulo')}${campo('Registro', 'responsavel.crea')}</div>
+    ${campo('Nome de quem elaborou', 'responsavel.nome')}
+    <div class="linha2">${campo('Cargo', 'responsavel.titulo')}${campo('Registro (CREA, CAU, CFT)', 'responsavel.crea')}</div>
     ${V.opcionais.art ? campo('Nº da ART', 'responsavel.art', 'text', 'inputmode="numeric"') : ''}
     <button class="btn prim grande" id="seguir">${V.opcionais.croqui && !V.planta ? 'Continuar: planta ou croqui ›' : 'Continuar para os ambientes ›'}</button>
   </main>`;
@@ -918,16 +921,15 @@ function telaAmbiente(ambId) {
     ${pac ? `<div class="aviso">${esc(pac.info)}</div>` : ''}
     ${a.tipo !== 'G' && !pac ? `<div class="fotogeral">${a.fotoGeral ? `<img id="fg" alt="Foto geral">` : '<div class="semfoto">Sem foto geral</div>'}
       <label class="btn sec">${a.fotoGeral ? 'Trocar foto geral' : (ehVia() ? 'Foto geral do trecho' : 'Foto geral do ambiente')}<input type="file" accept="image/*" capture="environment" id="fgin" hidden></label></div>` : ''}
-    ${pac ? '' : `<details class="cfg"><summary>Nome, sigla${V.pavs.length ? ' e pavimento' : ''}</summary><div class="form">
-      <label class="fld">Nome<input id="enome" value="${esc(a.nome)}"></label>
-      <label class="fld">Sigla<input id="esigla" value="${esc(a.sigla)}"></label>
+    ${pac ? '' : `<div class="linha2 nome-amb"><label class="fld">Nome do ambiente<input id="enome" value="${esc(a.nome)}"></label><label class="fld">Sigla (croqui)<input id="esigla" value="${esc(a.sigla)}" maxlength="10"></label></div>
+    ${(V.pavs.length && a.tipo !== 'G') || a.tipo !== 'G' ? `<details class="cfg"><summary>${V.pavs.length && a.tipo !== 'G' ? 'Pavimento e remover ambiente' : 'Remover ambiente'}</summary><div class="form">
       ${V.pavs.length && a.tipo !== 'G' ? `<label class="fld">Pavimento<select id="epav"><option value="">Sem pavimento</option>${V.pavs.map(p => `<option value="${p.id}" ${a.pavId === p.id ? 'selected' : ''}>${esc(pavNome(p))}</option>`).join('')}</select></label>` : ''}
       ${a.tipo !== 'G' ? `<button class="btn perigo" id="delamb">Remover do laudo</button>` : ''}
-    </div></details>`}
+    </div></details>` : ''}`}
     ${conf ? `<div class="bloco med-amb"><span class="rot">Medidas do ambiente (m) ${btnI('medAmb')}</span>
       <div class="linha3"><label class="fld">Largura<input data-med="l" value="${esc(a.med?.l || '')}" inputmode="decimal"></label><label class="fld">Comprimento<input data-med="c" value="${esc(a.med?.c || '')}" inputmode="decimal"></label><label class="fld">Pé-direito<input data-med="pd" value="${esc(a.med?.pd || '')}" inputmode="decimal"></label></div>
       <div class="linha3"><label class="fld">Largura no projeto<input data-med="lp" value="${esc(a.med?.lp || '')}" inputmode="decimal"></label><label class="fld">Comprimento no projeto<input data-med="cp" value="${esc(a.med?.cp || '')}" inputmode="decimal"></label><span></span></div>
-      <p class="mini" id="medar"></p><div id="medconf"></div></div>` : ''}
+      <div id="medex"></div><p class="mini" id="medar"></p><div id="medconf"></div></div>` : ''}
     ${grupos.map(g => {
       const cond = semCond(g);
       return `<section class="grupo" data-g="${g.id}"><h2>${esc(g.nome)}</h2>
@@ -938,10 +940,23 @@ function telaAmbiente(ambId) {
     }).join('')}
   </main>`;
 
+  // Partes extras (ambiente em L ou irregular): cada parte é um retângulo somado à área
+  const extrasArea = () => (a.med?.extra || []).reduce((s, p) => { const l = numBR(p.l), c = numBR(p.c); return s + (l && c ? l * c : 0); }, 0);
+  const desenhaExtras = () => {
+    const box = $('#medex'); if (!box) return;
+    box.innerHTML = `${(a.med?.extra || []).map((p, j) => `<div class="linha3 ex-linha"><label class="fld">Parte ${j + 2}: largura<input data-ex="${j}" data-k="l" value="${esc(p.l || '')}" inputmode="decimal"></label><label class="fld">Comprimento<input data-ex="${j}" data-k="c" value="${esc(p.c || '')}" inputmode="decimal"></label><button class="btn link" data-rex="${j}">Remover</button></div>`).join('')}
+      <button class="btn link" id="aex">+ parte (ambiente em L ou irregular)</button>`;
+    box.querySelectorAll('[data-ex]').forEach(inp => {
+      inp.oninput = () => { a.med.extra[inp.dataset.ex][inp.dataset.k] = inp.value.trim(); salvar(); medAr(); };
+      inp.onfocus = () => trena.receberEm(v => { inp.value = v.toFixed(2).replace('.', ','); inp.oninput(); });
+    });
+    box.querySelectorAll('[data-rex]').forEach(b => b.onclick = () => { a.med.extra.splice(+b.dataset.rex, 1); salvar(); desenhaExtras(); medAr(); });
+    $('#aex').onclick = () => { a.med = { ...a.med, extra: [...(a.med?.extra || []), { l: '', c: '' }] }; salvar(); desenhaExtras(); };
+  };
   const medAr = () => {
     const p = $('#medar'); if (!p) return;
     const k = conferirDim(a, V.opcionais.tolDim);
-    p.textContent = k.l && k.c ? `Área: ${f2(k.l * k.c)} m²` : (trena.conectada() ? 'Trena conectada: toque num campo e meça.' : 'Dá para medir com a trena Bosch: conecte numa ficha de NC ou no croqui.');
+    p.textContent = k.l && k.c ? `Área: ${f2(k.l * k.c + extrasArea())} m²` : (trena.conectada() ? 'Trena conectada: toque num campo e meça.' : 'Dá para medir com a trena Bosch: conecte numa ficha de NC ou no croqui.');
     const box = $('#medconf'), msgs = [];
     const pct = d => `${d > 0 ? '+' : ''}${d.toFixed(1).replace('.', ',')}%`;
     if (k.dl !== null) msgs.push(`Largura ${f2(k.l)} × projeto ${f2(k.lp)}: ${pct(k.dl)}`);
@@ -964,7 +979,7 @@ function telaAmbiente(ambId) {
     inp.onchange = inp.oninput = () => { a.med = { ...a.med, [inp.dataset.med]: inp.value.trim() }; salvar(); medAr(); };
     inp.onfocus = () => trena.receberEm(v => { inp.value = v.toFixed(2).replace('.', ','); inp.oninput(); });
   });
-  medAr();
+  desenhaExtras(); medAr();
   if (a.fotoGeral) urlFoto(a.fotoGeral).then(u => { const i = $('#fg'); if (i) i.src = u; });
   const fgin = $('#fgin');
   if (fgin) fgin.onchange = async e => {
@@ -1257,16 +1272,18 @@ async function telaEmpresa() {
     <h2>Apresentação da empresa</h2>
     <label class="fld">Primeiro parágrafo da página "Apresentação"<textarea data-e="apresentacao" rows="4">${esc(E.apresentacao)}</textarea></label>
     <p class="mini">Use {empresa}, {do(a)}, {responsável} e {registro}: o app troca pelos dados. Prévia: <i id="prev">${esc(cfg.textoApresentacao(E))}</i></p>
-    <h2>Engenheiros (signatários) <small>${E.engenheiros.length}</small> ${btnI('assinatura')}</h2>
-    <p class="mini">O primeiro da lista é o padrão dos laudos novos. Em cada vistoria, escolha quem assina (Dados da vistoria). Cada um tem a sua assinatura salva.</p>
+    <h2>Responsável técnico e equipe <small>${E.engenheiros.length}</small> ${btnI('assinatura')}</h2>
+    <p class="mini">O <b>responsável técnico</b> da empresa é fixo: aparece na apresentação, na capa, na folha de controle e na assinatura de todos os laudos. A <b>equipe</b> são os profissionais que fazem as vistorias: quem elaborou o laudo, se for outro, aparece na folha de controle e na assinatura ao lado do responsável técnico. O primeiro da lista é o padrão dos laudos novos.</p>
+    <datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="lista">${E.engenheiros.map((g, i) => `<div class="cartao eng">
       <div class="form">
         <input data-en="${i}" data-k="nome" value="${esc(g.nome)}" placeholder="Nome completo">
-        <div class="linha2"><input data-en="${i}" data-k="titulo" value="${esc(g.titulo)}" placeholder="Título (ex.: Engenheira Civil)"><input data-en="${i}" data-k="crea" value="${esc(g.crea)}" placeholder="Registro (ex.: CREA-SP nº …)"></div>
+        <div class="linha2"><input data-en="${i}" data-k="titulo" list="cargos" value="${esc(g.titulo)}" placeholder="Cargo (ex.: Engenheira Civil)"><input data-en="${i}" data-k="crea" value="${esc(g.crea)}" placeholder="Registro (CREA-SP nº …, CAU nº …, CFT nº …)"></div>
         <div class="ass-prev">${g.assinaturaId ? `<img data-engass="${g.assinaturaId}" alt="Assinatura">` : '<span class="mini">Sem assinatura salva.</span>'}</div>
-        <div class="pav-b"><button class="btn sec mini-btn" data-enass="${i}">${g.assinaturaId ? 'Assinar de novo' : 'Criar assinatura'}</button>${i ? `<button class="btn sec mini-btn" data-enpad="${i}">Tornar padrão</button>` : '<span class="mini t">padrão</span>'}${E.engenheiros.length > 1 ? `<button class="btn link" data-enrem="${i}">Remover</button>` : ''}</div>
+        <label class="chk"><input type="radio" name="rt" data-enrt="${i}" ${E.rtId === g.id ? 'checked' : ''}> Responsável técnico da empresa</label>
+        <div class="pav-b"><button class="btn sec mini-btn" data-enass="${i}">${g.assinaturaId ? 'Assinar de novo' : 'Criar assinatura'}</button>${i ? `<button class="btn sec mini-btn" data-enpad="${i}">Tornar padrão</button>` : '<span class="mini t">padrão de quem vistoria</span>'}${E.engenheiros.length > 1 && E.rtId !== g.id ? `<button class="btn link" data-enrem="${i}">Remover</button>` : ''}</div>
       </div></div>`).join('')}</div>
-    <button class="btn sec" id="enadd">+ Adicionar engenheiro</button>
+    <button class="btn sec" id="enadd">+ Adicionar profissional</button>
     <h2>Identidade visual</h2>
     <div class="idv">
       <div class="logo-prev"><img id="logoimg" alt="Logo"></div>
@@ -1323,11 +1340,12 @@ async function telaEmpresa() {
     if (g.assinaturaId) await db.excluirFoto(g.assinaturaId);
     g.assinaturaId = db.uid(); await db.salvarFoto(g.assinaturaId, r.blob); urls.delete(g.assinaturaId); guardar(); re();
   });
+  app.querySelectorAll('[data-enrt]').forEach(r => r.onchange = () => { E.rtId = E.engenheiros[r.dataset.enrt].id; guardar(); re(); });
   app.querySelectorAll('[data-enpad]').forEach(b => b.onclick = () => { const [g] = E.engenheiros.splice(+b.dataset.enpad, 1); E.engenheiros.unshift(g); guardar(); re(); });
   app.querySelectorAll('[data-enrem]').forEach(b => b.onclick = () => confirmar(`Remover ${E.engenheiros[b.dataset.enrem].nome || 'este engenheiro'} da lista? Os laudos já feitos não mudam.`, 'Remover', () => {
     const [g] = E.engenheiros.splice(+b.dataset.enrem, 1); if (g.assinaturaId) db.excluirFoto(g.assinaturaId); guardar(); re();
   }));
-  $('#enadd').onclick = () => { E.engenheiros.push({ id: db.uid(), nome: '', titulo: 'Engenheiro Civil', crea: '', assinaturaId: null }); guardar(); re(); };
+  $('#enadd').onclick = () => { E.engenheiros.push({ id: db.uid(), nome: '', titulo: '', crea: '', assinaturaId: null }); guardar(); re(); };
   app.querySelectorAll('[data-eb]').forEach(el => el.onchange = () => { E[el.dataset.eb] = el.checked; guardar(); });
   app.querySelectorAll('[data-eqimg]').forEach(im => urlFoto(im.dataset.eqimg).then(u => im.src = u));
   app.querySelectorAll('[data-eq]').forEach(el => el.oninput = () => { E.equipamentos[el.dataset.eq][el.dataset.k] = el.value; guardar(); });

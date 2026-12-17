@@ -42,7 +42,7 @@ export function sumario(X) {
   const { via, fotosImovel, ncsPorAmb, P } = X;
   const s = [['Folha de controle e legenda', 'controle', 1], ['1. Identificação', 's1', 1], ['2. Objetivo e finalidade', 's2', 1],
     ['3. Pressupostos, ressalvas e condições limitantes', 's3', 1], [`4. Descrição ${via ? 'da via' : 'do imóvel'}`, 's4', 1]];
-  if (fotosImovel.length) s.push([`4.1 Fotos gerais ${via ? 'da via' : 'do imóvel'}`, 's4-1', 2]);
+  if (fotosImovel.length) s.splice(2, 0, [`1.1 Fotos gerais ${via ? 'da via' : 'do imóvel'}`, 's1-1', 2]);
   s.push(['5. Metodologia', 's5', 1], ['5.1 Procedimentos', 's5-1', 2], ['5.2 Classificação das anomalias', 's5-2', 2], ['5.3 Equipamentos', 's5-3', 2], ['5.4 Normas e referências', 's5-4', 2],
     ['6. Documentos considerados', 's6', 1], [`7. Quadro-resumo por ${P.amb}`, 's7', 1], ['8. Constatações — fichas das anomalias', 's8', 1]);
   ncsPorAmb.forEach((x, i) => s.push([`8.${i + 1} ${X.nomeA(x.a)}`, `s8-${i + 1}`, 2]));
@@ -68,6 +68,8 @@ export function corpo(X) {
       ...(o.endereco ? [['Endereço da obra', semPonto(o.endereco)]] : []),
       ...(nr(o.distancia) ? [['Distância aproximada', `${String(o.distancia).replace('.', ',')} m`]] : []),
       ...(o.inicio ? [['Início previsto da obra', dataBR(o.inicio)]] : [])]));
+  if (X.fotosImovel.length) out.push(h3(`1.1 Fotos gerais ${via ? 'da via' : 'do imóvel'}`, 's1-1'),
+    ...X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto'));
 
   // ===== 2. OBJETIVO =====
   out.push(h2('2. Objetivo e finalidade', 's2'),
@@ -113,8 +115,6 @@ export function corpo(X) {
         ...(nr(im.areaMemorial) ? [['Área construída aproximada', `${im.areaMemorial} m² (informada)`]] : []),
         ...(K.conservacao ? [['Estado geral de conservação', K.conservacao]] : [])]));
   }
-  if (X.fotosImovel.length) out.push(h3(`4.1 Fotos gerais ${via ? 'da via' : 'do imóvel'}`, 's4-1'),
-    ...X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel && v.layFotosImovel !== 'auto' ? v.layFotosImovel : 'grade'));
 
   // ===== 5. METODOLOGIA =====
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Procedimentos', 's5-1'),

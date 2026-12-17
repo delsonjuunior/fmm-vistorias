@@ -241,7 +241,7 @@ function telaDados() {
   const caut = ehCaut(), via = ehVia(), K = V.cautelar;
   const E = cfg.ler();
   const pacs = PACOTES.filter(p => !p.comp), comps = PACOTES.filter(p => p.comp);
-  const chPac = p => `<label class="chave"><span><b>${esc(p.id)}. ${esc(p.nome)}</b><small>${esc(p.info.split('.')[0])}.</small></span><button class="i" type="button" data-pinfo="${p.id}" aria-label="O que entra">i</button><input type="checkbox" role="switch" data-pac="${p.id}" ${V.pacotes.includes(p.id) ? 'checked' : ''}><i></i></label>`;
+  const chPac = p => `<label class="chave" for="pac-${p.id}"><span><b>${esc(p.id)}. ${esc(p.nome)}</b><small>${esc(p.info.split('.')[0])}.</small></span><button class="i" type="button" data-pinfo="${p.id}" aria-label="O que entra">i</button><input type="checkbox" role="switch" id="pac-${p.id}" data-pac="${p.id}" ${V.pacotes.includes(p.id) ? 'checked' : ''}><i></i></label>`;
   const rotDados = caut ? (via ? 'Via pública vistoriada' : 'Edificação vistoriada') : V.tipoLaudo === 'obra' ? 'Obra' : V.tipoLaudo === 'areas' ? 'Edificação' : 'Imóvel';
   app.innerHTML = `${topo('Dados da vistoria', `#/v/${V.id}`)}
   <main class="pad form">

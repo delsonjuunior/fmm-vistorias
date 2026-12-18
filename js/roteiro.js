@@ -213,7 +213,11 @@ export const TIPOS_IMOVEL = [
 ];
 
 // Cadastro de equipamentos (Estrutura §13.1). marcado: já vem selecionado na vistoria
-export const EQUIPAMENTOS = [
+// Ordem dos equipamentos pela função: geração de imagens > medidas > infiltração > elétrica > nível > ensaios.
+// Os que o usuário cria ficam no fim, na ordem em que estavam.
+const ORDEM_EQ = ['cel', 'termo', 'endo', 'trena', 'fiss', 'dtect', 'umid', 'higro', 'tomada', 'multi', 'incl', 'regua', 'martelo'];
+export const ordenarEq = lista => lista.map((e, i) => [e, i]).sort((a, b) => { const x = ORDEM_EQ.indexOf(a[0].id), y = ORDEM_EQ.indexOf(b[0].id); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a[1] - b[1]; }).map(([e]) => e);
+export const EQUIPAMENTOS = ordenarEq([
   { id: 'cel', nome: 'Câmera do smartphone', modelo: 'Samsung Galaxy S22 Ultra', uso: 'registros fotográficos', marcado: true },
   { id: 'trena', nome: 'Trena laser', modelo: 'Bosch GLM 50-27 C', uso: 'medições dimensionais e de pé-direito', marcado: true },
   { id: 'incl', nome: 'Inclinômetro digital', modelo: 'Huepar DL141', uso: 'verificação do caimento dos pisos', marcado: true },
@@ -227,7 +231,7 @@ export const EQUIPAMENTOS = [
   { id: 'endo', nome: 'Câmera endoscópica', modelo: 'Harigal, cabo de 5 m', uso: 'inspeção de ralos e tubulações', marcado: false },
   { id: 'dtect', nome: 'Detector de materiais', modelo: 'Bosch D-tect 200 C', uso: 'localização de tubulações e armaduras', marcado: false },
   { id: 'regua', nome: 'Régua de alumínio', modelo: '2 m', uso: 'planeza de pisos e paredes', marcado: true },
-];
+]);
 
 // Documentos do laudo: os do tipo e, com o pacote I, os da documentação do edifício (sem repetir os que ele já cobre)
 const COBERTOS_PELO_I = ['manual', 'avcb', 'equip'];

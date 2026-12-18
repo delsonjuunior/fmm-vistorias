@@ -202,7 +202,7 @@ async function telaInicio() {
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
         <span class="mini">${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b></span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 1.4 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 1.6 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -359,7 +359,7 @@ function telaDados() {
       const r = await assinar({ nome: esc(K.ocupante || ''), semPadrao: true, titulo: 'Assinatura de quem acompanhou' });
       if (!r?.blob) return;
       if (K.assOcupante) await db.excluirFoto(K.assOcupante.id);
-      K.assOcupante = { id: db.uid(), em: new Date().toISOString() }; await db.salvarFoto(K.assOcupante.id, r.blob); urls.delete(K.assOcupante.id);
+      K.assOcupante = { id: db.uid(), em: new Date().toISOString(), meta: r.meta || null }; await db.salvarFoto(K.assOcupante.id, r.blob); urls.delete(K.assOcupante.id);
       await db.salvarVistoria(V); redesenhar();
     };
   }
@@ -550,17 +550,38 @@ async function assinarLaudo(depois) {
   const eng = E.engenheiros.find(e => e.id === V.responsavel.engId) || E.engenheiros.find(e => e.nome === V.responsavel.nome) || E.engenheiros[0];
   const r = await assinar({ salva: eng?.assinaturaId, nome: `${esc(V.responsavel.nome)} · ${esc(V.responsavel.crea)}` });
   if (!r) return;
-  let blob = r.blob;
-  if (r.usarSalva) { blob = await db.lerFoto(eng.assinaturaId); if (!blob) return toast('A assinatura salva não foi encontrada.'); }
+  let blob = r.blob, meta = r.meta || null;
+  if (r.usarSalva) { blob = await db.lerFoto(eng.assinaturaId); if (!blob) return toast('A assinatura salva não foi encontrada.'); meta = eng.assinaturaMeta || null; }
   const id = db.uid(); await db.salvarFoto(id, blob);
   if (r.padrao && eng) {
     if (eng.assinaturaId) await db.excluirFoto(eng.assinaturaId);
-    eng.assinaturaId = db.uid(); await db.salvarFoto(eng.assinaturaId, blob); cfg.salvar(E);
+    eng.assinaturaId = db.uid(); await db.salvarFoto(eng.assinaturaId, blob); eng.assinaturaMeta = meta; cfg.salvar(E);
   }
   if (V.assinatura?.id) await db.excluirFoto(V.assinatura.id);
-  V.assinatura = { id, em: new Date().toISOString() };
+  V.assinatura = { id, em: new Date().toISOString(), meta };
   await db.salvarVistoria(V);
   toast('Laudo assinado.');
+  // laudo de quem não é o responsável técnico: o lado dele(a) precisa de assinatura salva (colhida uma vez só)
+  const rt = rtDaEmpresa(E);
+  if (rt && precisaAssRT(E, eng) && !rt.assinaturaId) {
+    modal(`<p><b>${esc(rt.nome)}</b> (responsável técnico) ainda não tem assinatura salva, e o lado dele(a) sairia em branco no PDF.</p><p class="mini">Passe o aparelho para ${esc(rt.nome.split(' ')[0])} assinar agora. A assinatura fica guardada na tela Empresa e entra sozinha nos próximos laudos.</p>`,
+      [{ t: 'Deixar em branco', f: () => depois && depois() }, { t: 'Colher agora', prim: true, f: () => assinarRT(depois) }]);
+    return;
+  }
+  if (depois) depois();
+}
+const rtDaEmpresa = E => E.engenheiros.find(e => e.id === E.rtId) || E.engenheiros[0];
+// o RT só precisa assinar quando quem elaborou é outra pessoa e essa pessoa não está liberada para assinar sozinha
+const precisaAssRT = (E, eng) => { const rt = rtDaEmpresa(E); return !!(rt && V.responsavel.nome && rt.nome && V.responsavel.nome.trim() !== rt.nome.trim() && !eng?.assinaSozinho); };
+async function assinarRT(depois) {
+  const E = cfg.ler(), rt = rtDaEmpresa(E); if (!rt) return;
+  const r = await assinar({ salva: rt.assinaturaId, nome: `${esc(rt.nome)} · ${esc(rt.crea)}`, semPadrao: true, titulo: 'Assinatura do responsável técnico' });
+  if (!r) { if (depois) depois(); return; }
+  if (!r.usarSalva) {
+    if (rt.assinaturaId) await db.excluirFoto(rt.assinaturaId);
+    rt.assinaturaId = db.uid(); await db.salvarFoto(rt.assinaturaId, r.blob); rt.assinaturaMeta = r.meta || null; cfg.salvar(E);
+    toast('Assinatura do responsável técnico guardada.');
+  }
   if (depois) depois();
 }
 
@@ -714,14 +735,16 @@ async function telaPlanta(pavId = null) {
   $('#desenhar').onclick = async () => {
     const d = pl?.desenho;
     const fundoId = d ? d.fundoId : (pl?.id || null);
-    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null,
+    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null,
       ambientes: ambsDaqui.map(a => ({ id: a.id, nome: a.nome, sigla: a.sigla, med: a.med || {} })), areaMemorial: pav ? '' : V.imovel.areaMemorial, trena });
     if (!r) return;
     const id = db.uid(); await db.salvarFoto(id, r.blob);
     if (pl && pl.id !== fundoId) await db.excluirFoto(pl.id);
     const mudou = pl && !d && V.ncs.some(n => n.croqui && daPlanta(n));
     r.ambientes.forEach(x => { const a = V.ambientes.find(y => y.id === x.id); if (a) a.med = x.med; });
-    dono.planta = { id, desenho: { itens: r.itens, fundoId, escala: r.escala } }; salvar(); telaPlanta(pavId);
+    // papel ampliado: as marcações das NCs mudam de fração para continuarem no mesmo ponto do desenho
+    if (r.mapa && d && (r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0)) V.ncs.forEach(n => { if (n.croqui && daPlanta(n)) n.croqui = { x: (n.croqui.x * r.mapa.w0 + r.mapa.ox) / r.mapa.w1, y: (n.croqui.y * r.mapa.h0 + r.mapa.oy) / r.mapa.h1 }; });
+    dono.planta = { id, desenho: { itens: r.itens, fundoId, escala: r.escala, papel: r.papel } }; salvar(); telaPlanta(pavId);
     toast(mudou ? 'Croqui salvo. Confira as marcações já feitas: a posição pode ter mudado.' : 'Croqui salvo.');
   };
   const rem = $('#plrem');
@@ -1222,6 +1245,7 @@ async function previaFicha(n, num) {
 async function telaLaudo() {
   const resto = (ehCaut() ? `Cautelar ${V.imovel.endereco}` : `${V.imovel.empreendimento} ${V.imovel.unidade}`).trim();
   const nome = `Laudo ${V.numero.replace(/\//g, '_')} ${V.revisao}${resto ? ` - ${resto}` : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  const E0 = cfg.ler(), rt0 = rtDaEmpresa(E0), engA = E0.engenheiros.find(e => e.id === V.responsavel.engId) || E0.engenheiros.find(e => e.nome === V.responsavel.nome), pedeRT = !!rt0 && precisaAssRT(E0, engA);
   app.innerHTML = `${topo('Laudo em PDF', `#/v/${V.id}`)}
   <main class="pad">
     <div class="gerando" id="ger"><div class="spin"></div><p id="etapa">Preparando o laudo…</p></div>
@@ -1231,6 +1255,7 @@ async function telaLaudo() {
       <button class="btn sec grande" id="baixar">Salvar na pasta Downloads</button>
       <button class="btn sec" id="ver">Ver o PDF</button>
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
+      ${pedeRT ? `<button class="btn sec" id="assrt">${rt0.assinaturaId ? 'Refazer a assinatura de ' : 'Colher a assinatura de '}${esc(rt0.nome)} (responsável técnico)</button>` : ''}
       <p class="mini">"Compartilhar" abre a lista de apps do celular: escolha Samsung Notes, Drive, WhatsApp ou e-mail.</p>
     </div>
   </main>`;
@@ -1249,6 +1274,7 @@ async function telaLaudo() {
     $('#baixar').onclick = () => { baixar(blob, nome); toast('PDF salvo em Downloads.'); };
     $('#ver').onclick = () => { location.href = URL.createObjectURL(blob); };
     $('#reass').onclick = () => assinarLaudo(() => telaLaudo());
+    if ($('#assrt')) $('#assrt').onclick = () => assinarRT(() => telaLaudo());
   } catch (e) {
     console.error(e);
     $('#ger').innerHTML = `<p>Não foi possível gerar o PDF: ${esc(e.message)}</p>`;
@@ -1274,6 +1300,7 @@ async function telaEmpresa() {
     <p class="mini">Use {empresa}, {do(a)}, {responsável} e {registro}: o app troca pelos dados. Prévia: <i id="prev">${esc(cfg.textoApresentacao(E))}</i></p>
     <h2>Responsável técnico e equipe <small>${E.engenheiros.length}</small> ${btnI('assinatura')}</h2>
     <p class="mini">O <b>responsável técnico</b> da empresa é fixo: aparece na apresentação, na capa, na folha de controle e na assinatura de todos os laudos. A <b>equipe</b> são os profissionais que fazem as vistorias: quem elaborou o laudo, se for outro, aparece na folha de controle e na assinatura ao lado do responsável técnico. O primeiro da lista é o padrão dos laudos novos.</p>
+    <p class="mini">"Pode assinar sozinho(a)": o laudo sai só com a assinatura de quem elaborou. Hoje essa liberação é feita aqui, neste aparelho. Na versão com contas de usuário, ela ficará restrita ao gestor e aos co-administradores que ele indicar.</p>
     <datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="lista">${E.engenheiros.map((g, i) => `<div class="cartao eng">
       <div class="form">
@@ -1281,6 +1308,7 @@ async function telaEmpresa() {
         <div class="linha2"><input data-en="${i}" data-k="titulo" list="cargos" value="${esc(g.titulo)}" placeholder="Cargo (ex.: Engenheira Civil)"><input data-en="${i}" data-k="crea" value="${esc(g.crea)}" placeholder="Registro (CREA-SP nº …, CAU nº …, CFT nº …)"></div>
         <div class="ass-prev">${g.assinaturaId ? `<img data-engass="${g.assinaturaId}" alt="Assinatura">` : '<span class="mini">Sem assinatura salva.</span>'}</div>
         <label class="chk"><input type="radio" name="rt" data-enrt="${i}" ${E.rtId === g.id ? 'checked' : ''}> Responsável técnico da empresa</label>
+        ${(E.rtId || E.engenheiros[0]?.id) !== g.id ? `<label class="chk"><input type="checkbox" data-ensoz="${i}" ${g.assinaSozinho ? 'checked' : ''}> Pode assinar os laudos sozinho(a), sem a assinatura do responsável técnico</label>` : ''}
         <div class="pav-b"><button class="btn sec mini-btn" data-enass="${i}">${g.assinaturaId ? 'Assinar de novo' : 'Criar assinatura'}</button>${i ? `<button class="btn sec mini-btn" data-enpad="${i}">Tornar padrão</button>` : '<span class="mini t">padrão de quem vistoria</span>'}${E.engenheiros.length > 1 && E.rtId !== g.id ? `<button class="btn link" data-enrem="${i}">Remover</button>` : ''}</div>
       </div></div>`).join('')}</div>
     <button class="btn sec" id="enadd">+ Adicionar profissional</button>
@@ -1338,8 +1366,9 @@ async function telaEmpresa() {
     const r = await assinar({ nome: `${esc(g.nome)} · ${esc(g.crea)}`, semPadrao: true });
     if (!r?.blob) return;
     if (g.assinaturaId) await db.excluirFoto(g.assinaturaId);
-    g.assinaturaId = db.uid(); await db.salvarFoto(g.assinaturaId, r.blob); urls.delete(g.assinaturaId); guardar(); re();
+    g.assinaturaId = db.uid(); await db.salvarFoto(g.assinaturaId, r.blob); g.assinaturaMeta = r.meta || null; urls.delete(g.assinaturaId); guardar(); re();
   });
+  app.querySelectorAll('[data-ensoz]').forEach(el => el.onchange = () => { E.engenheiros[el.dataset.ensoz].assinaSozinho = el.checked; guardar(); });
   app.querySelectorAll('[data-enrt]').forEach(r => r.onchange = () => { E.rtId = E.engenheiros[r.dataset.enrt].id; guardar(); re(); });
   app.querySelectorAll('[data-enpad]').forEach(b => b.onclick = () => { const [g] = E.engenheiros.splice(+b.dataset.enpad, 1); E.engenheiros.unshift(g); guardar(); re(); });
   app.querySelectorAll('[data-enrem]').forEach(b => b.onclick = () => confirmar(`Remover ${E.engenheiros[b.dataset.enrem].nome || 'este engenheiro'} da lista? Os laudos já feitos não mudam.`, 'Remover', () => {

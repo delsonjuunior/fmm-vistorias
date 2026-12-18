@@ -106,6 +106,17 @@ if (CEN === 'cedif' || CEN === 'cvia') {
   v.ncs.forEach(n => { const a = v.ambientes.find(x => x.id === n.ambId); n.descricao = `Constatou-se ${n.titulo.toLowerCase()} ${via ? 'no' : 'no ambiente'} ${a.nome}, ${n.local}${n.abertura ? `, com abertura de ${n.abertura} mm` : ''}${n.medida2 ? `${n.abertura ? ' e' : ', com'} extensão aproximada de ${n.medida2} m` : ''}.`; });
 }
 for (const a of v.ambientes) if (a.tipo !== 'G' && a.tipo !== 'P') { a.fotoGeral = await F(a.nome); }
+if (Q.get('ass')) {   // assinatura de teste (traço azul que passa da linha) e, com &aut=1, o responsável técnico sem assinatura
+  const c = document.createElement('canvas'); c.width = 600; c.height = 240; const g = c.getContext('2d'); g.strokeStyle = '#1b3a8a'; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(10, 190); g.bezierCurveTo(100, 20, 160, 230, 260, 100); g.bezierCurveTo(320, 20, 380, 210, 500, 130); g.stroke();
+  fotos.sigA = await new Promise(r => c.toBlob(r, 'image/png'));
+  v.assinatura = { id: 'sigA', meta: { base: 0.8, w: 300, lw: 620 } };
+}
+if (Q.get('eq')) {    // equipamentos fora de ordem, uns com foto
+  const { ler, salvar } = await import('./js/config.js'); const E = ler();
+  for (const id of ['cel', 'martelo', 'tomada']) { const e = E.equipamentos.find(x => x.id === id); if (e) { e.fotoId = `eqf-${id}`; fotos[e.fotoId] = await foto(id, '#8a6fa0', 600, 450); } }
+  salvar(E); v.equipamentos = ['martelo', 'higro', 'cel', 'incl', 'tomada', 'termo', 'trena'];
+}
 try {
   const t0 = performance.now();
   const blob = await gerarPDF(v, { lerFoto: async id => fotos[id], etapa: t => document.getElementById('st').textContent = t, so: Q.get('prev') ? v.ncs[0].id : null });

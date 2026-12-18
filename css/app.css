@@ -228,3 +228,18 @@ input[type=color]{height:48px;padding:4px}
 .fld.dim input{width:100%;border:1.5px solid var(--linha);border-radius:8px;padding:8px;font:inherit;text-align:center}
 .amb-t tr.ext td{border-top:0;padding-top:0}
 .amb-t tr.ext .btn.link{font-size:12px;padding:2px 0}
+
+/* ---- 1.6: zoom, papel ampliável, diagnóstico da caneta, janela de opções ---- */
+.an-tw{flex:1;min-width:0;min-height:0;position:relative;display:flex}
+.an-tw .an-tela{flex:1}
+.pap.an-tela{overflow:auto;align-items:flex-start;justify-content:flex-start;-webkit-overflow-scrolling:touch}
+.an-tela canvas{margin:auto;flex:none}
+.zoom-flut{position:absolute;right:14px;top:12px;display:flex;gap:4px;align-items:center;background:rgba(255,255,255,.94);border:1px solid var(--linha);border-radius:12px;padding:4px;box-shadow:0 1px 6px rgba(0,0,0,.16)}
+.zoom-flut button{min-width:42px;min-height:42px;border:0;background:#fff;border-radius:9px;font:700 18px Mont,sans-serif;color:var(--graf)}
+.zoom-flut button:active{background:var(--terra2)}
+.zoom-flut span{min-width:44px;text-align:center;font:700 12px Mont,sans-serif;color:var(--cinza)}
+.pen-diag{position:absolute;left:12px;bottom:10px;background:rgba(29,26,25,.72);color:#fff;border-radius:8px;padding:3px 8px;font:600 11px Mont,sans-serif;pointer-events:none}
+.papel-bar button{flex:1 1 45%}
+.opcoes{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.opcoes .btn{text-align:left;display:flex;flex-direction:column;gap:2px}
+.opcoes .btn small{font:500 11.5px Carlito,sans-serif;opacity:.85;white-space:normal}

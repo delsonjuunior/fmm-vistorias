@@ -51,7 +51,7 @@ export function sumario(X) {
 }
 
 export function corpo(X) {
-  const { v, P, via, im, vi, c, C, MM, p, ul, h2, h3, T, th, tabela, kv, tag, centro, nota, dataBR, lista, pl, semPonto, inicialMin, inicialMai, nr } = X;
+  const { v, P, via, im, vi, c, C, MM, p, ul, h2, h3, T, th, tabela, kv, tag, centro, rowV, nota, dataBR, lista, pl, semPonto, inicialMin, inicialMai, nr } = X;
   const K = v.cautelar, o = K.obra || {};
   const out = [];
   const B = t => T(t, { bold: true });
@@ -150,22 +150,25 @@ export function corpo(X) {
     p(`Os quadros abaixo apresentam, para cada ${P.amb}, a situação dos elementos verificados. Os elementos com anomalia remetem às fichas do item 8.`),
     tabela(['*', '*', '*', '*'], [[th(P.ambs, { alignment: 'center' }), th('Itens verificados', { alignment: 'center' }), th('Anomalias', { alignment: 'center' }), th('Não verificados', { alignment: 'center' })],
       [T(String(X.ambsU.length), { alignment: 'center', bold: true }), T(String(X.nItens), { alignment: 'center', bold: true }), T(String(X.nNC), { alignment: 'center', bold: true, color: C.terra }), T(String(X.nNA), { alignment: 'center', bold: true })]]));
+
   for (const a of X.ordem) {
+    const fg = X.img[a.fotoGeral];   // foto geral do ambiente: ao lado da tabela dele
+    const WC = fg ? [34 * MM, 28 * MM, 14 * MM, X.LARG - 44 * MM - 4 * MM - 76 * MM] : [40 * MM, 32 * MM, 24 * MM, X.LARG - 96 * MM];
     const grupos = X.gruposDoAmbiente(a, v), nAmb = X.ncsOrd.filter(n => n.ambId === a.id), linhas = [], sem = [];
     for (const g of grupos) {
       const ncs = nAmb.filter(n => g.itens.some(i => i.id === n.itemId)), st = g.itens.map(i => a.itens[i.id] || {}), na = st.filter(x => x.s === 'NA' || !x.s);
       const mot = arr => [...new Set(arr.map(x => (x.motivo || 'sem resposta').toLowerCase()))].join(', ');
-      if (ncs.length) linhas.push([g.nome, centro([tag('nc')]), T(ncs.map(n => X.nums[n.id]).join(' · '), { alignment: 'center' }), ncs.map(n => n.titulo).join('; ')]);
-      else if (st.every(x => x.s === 'IN')) linhas.push([g.nome, centro([tag('in')]), T('—', { alignment: 'center' }), '']);
-      else if (na.length === st.length) linhas.push([g.nome, centro([tag('na')]), T('—', { alignment: 'center' }), inicialMai(mot(na))]);
-      else if (na.length) linhas.push([g.nome, centro([tag('c')]), T('—', { alignment: 'center' }), `${pl(na.length, 'item não verificado', 'itens não verificados')} (${mot(na)})`]);
+      if (ncs.length) linhas.push(rowV(WC, [g.nome, centro([tag('nc')]), T(ncs.map(n => X.nums[n.id]).join(' · '), { alignment: 'center' }), ncs.map(n => n.titulo).join('; ')]));
+      else if (st.every(x => x.s === 'IN')) linhas.push(rowV(WC, [g.nome, centro([tag('in')]), T('—', { alignment: 'center' }), '']));
+      else if (na.length === st.length) linhas.push(rowV(WC, [g.nome, centro([tag('na')]), T('—', { alignment: 'center' }), inicialMai(mot(na))]));
+      else if (na.length) linhas.push(rowV(WC, [g.nome, centro([tag('c')]), T('—', { alignment: 'center' }), `${pl(na.length, 'item não verificado', 'itens não verificados')} (${mot(na)})`]));
       else sem.push(g.nome);
     }
-    if (sem.length) linhas.push([sem.length > 1 ? lista(sem.map((x, i) => (i ? x.toLowerCase() : x))) : sem[0], centro([tag('c')]), T('—', { alignment: 'center' }), '']);
+    if (sem.length) linhas.push(rowV(WC, [sem.length > 1 ? lista(sem.map((x, i) => (i ? x.toLowerCase() : x))) : sem[0], centro([tag('c')]), T('—', { alignment: 'center' }), '']));
     if (!linhas.length) continue;
     out.push({ stack: [
       { columns: [{ width: '*', text: X.nomeA(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: nAmb.length ? pl(nAmb.length, 'anomalia', 'anomalias') : 'sem anomalias', font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
-      tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= 14 });
+      fg ? { columns: [{ width: 44 * MM, stack: [X.figura(fg, [44 * MM, 33 * MM], 'Foto geral')], margin: [0, 2, 0, 0] }, { width: '*', stack: [tabela([WC[0], WC[1], WC[2], '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])] }], columnGap: 4 * MM } : tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= 14 });
   }
 
   // ===== 8. FICHAS =====
@@ -210,7 +213,7 @@ export function termo(X) {
     p(`Declaro que acompanhei a vistoria cautelar de vizinhança realizada em ${dataBR(v.vistoria.data)} n${alvo(X)}${!via && K.ocupanteCond ? `, na condição de ${K.ocupanteCond.toLowerCase()}` : ''}, e que foi dado acesso aos ${P.ambs} relacionados neste laudo${v.vistoria.naoAcessados ? `, exceto ${X.inicialMin(semPonto(v.vistoria.naoAcessados))}` : ''}.`),
     p('A assinatura deste termo atesta apenas o acompanhamento da vistoria e não implica concordância ou discordância com as constatações do laudo.'),
     { stack: [
-      X.assOc ? { image: X.assOc.url, fit: [62 * MM, 22 * MM], alignment: 'center', margin: [0, 0, 0, 1] } : { text: ' ', margin: [0, 18 * MM, 0, 0] },
+      X.assOc ? X.imgAss(X.assOc, X.mOc, LA) : X.brancoAss(),
       { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.8, lineColor: C.graf }], margin: [0, 0, 0, 5] },
       { text: K.ocupante || 'Nome: ______________________________', font: 'Mont', bold: true, fontSize: 10, alignment: 'center' },
       { text: [!via && K.ocupanteCond, K.ocupanteTel].filter(Boolean).join(' · '), alignment: 'center', fontSize: 10, margin: [0, 2, 0, 0] }],

@@ -62,6 +62,14 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - checklist: tomadas de uso específico em todos os cômodos, chuveiro elétrico separado nos banheiros, nome e sigla do ambiente sempre visíveis;
    - laudo: o responsável técnico da empresa é fixo; quem elaborou aparece na capa, na folha de controle e na assinatura; cargos sugeridos (engenheiro, arquiteto, técnico); fotos gerais no item 1.1, centralizadas conforme a quantidade.
 
+13. Segundo ajuste após o uso (1.6):
+   - borracha da caneta mais robusta (guarda o estado do botão mesmo antes do toque) e uma linha pequena "Caneta: botões …" no croqui para diagnóstico;
+   - croqui: apagar só meio quadrado da parede por vez; papel quadriculado ampliável nos 4 lados; zoom (botões, pinça e ferramenta Mover tela);
+   - elementos: janela só muda de largura; bacia, gás, ar-condicionado, registro, ralo, fogão e geladeira mudam só proporcionalmente; pia, lavatório e tanque mantêm a cuba no centro e só a bancada cresce; texto pode girar;
+   - cota: a primeira define a escala; as seguintes perguntam se corrigem a parede, só anotam ou reajustam a escala; esticar uma parede move as ligadas nela; portas ficam embaixo, na aba Elementos;
+   - assinatura sai na altura da linha onde foi feita; colher a assinatura do responsável técnico uma vez (tela do laudo ou ao assinar); opção "pode assinar sozinho(a)" por profissional;
+   - laudo: sumário clicável no texto; ícones de status centralizados nas tabelas; foto geral do ambiente ao lado da tabela dele (o Anexo C deixou de existir); equipamentos em ordem de função e com a imagem centralizada.
+
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 

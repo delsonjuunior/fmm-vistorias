@@ -51,7 +51,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     const cv = $('#ncv'), g = cv.getContext('2d');
     const foto = new Image();
     let W = 1, H = 1, base = 1, kTela = 1, dpr = 1;
-    let ferr = 'seta', sel = -1, acao = null, penVisto = false, longo = null;
+    let ferr = 'seta', sel = -1, acao = null, penVisto = false, longo = null, penHover = false;
     const pilha = JSON.parse(JSON.stringify(itens || []));
     const hist = [JSON.stringify(pilha)], refazer = [];
     const padrao = { cor: '#B15C34', e: 4, trac: false, pre: 'sem', op: 0.22 };
@@ -150,7 +150,9 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       }
       return -1;
     }
-    const borracha = e => e.pointerType === 'pen' && ((e.buttons & 32) || (e.buttons & 2) || e.button === 5 || e.button === 2);
+    // botão da S Pen (ou ponta de borracha, ou botão direito do mouse); também vale o botão visto enquanto a caneta paira sobre a tela
+    const botaoCaneta = e => !!((e.buttons & 2) || (e.buttons & 32) || e.button === 2 || e.button === 5);
+    const borracha = e => e.pointerType !== 'touch' && (botaoCaneta(e) || (e.pointerType === 'pen' && penHover));
     function apagarEm(x, y) {
       const i = acerta(x, y);
       if (i >= 0) { pilha.splice(i, 1); sel = -1; acao.apagou = true; selecionar(-1); }
@@ -173,7 +175,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     function ajusta(prop, val) { padrao[prop] = val; const it = pilha[sel]; if (it) { it[prop] = val; grava(); } painel(it || padrao); desenhar(); }
 
     cv.addEventListener('pointerdown', async e => {
-      if (e.pointerType === 'pen') penVisto = true;
+      if (e.pointerType === 'pen') { penVisto = true; penHover = penHover || botaoCaneta(e); }
       if (penVisto && e.pointerType === 'touch') return; // mão apoiada na tela
       e.preventDefault();
       const [x, y] = ponto(e);
@@ -206,7 +208,9 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       const alvo = acerta(x, y);
       if (alvo >= 0) longo = setTimeout(() => { if (acao?.tipo === 'nova' && !acao.moveu) { acao = { tipo: 'mover', x0: x, y0: y, orig: JSON.parse(JSON.stringify(pilha[alvo])) }; selecionar(alvo); if (navigator.vibrate) navigator.vibrate(15); } }, 480);
     });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'pen') penHover = false; });
     cv.addEventListener('pointermove', e => {
+      if (e.pointerType === 'pen') penHover = botaoCaneta(e);
       if (!acao || (penVisto && e.pointerType === 'touch')) return;
       const [x, y] = ponto(e);
       if (acao.tipo !== 'borracha' && borracha(e)) { clearTimeout(longo); acao = { tipo: 'borracha' }; }   // apertou o botão da caneta no meio do traço

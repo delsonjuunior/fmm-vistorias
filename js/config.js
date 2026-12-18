@@ -1,6 +1,6 @@
 // Dados da empresa, identidade visual e equipamentos (tela "Empresa"). Fica neste aparelho.
 // Imagens (logo, fotos dos equipamentos, assinatura padrão) ficam no banco de fotos; aqui só os ids.
-import { EQUIPAMENTOS } from './roteiro.js';
+import { EQUIPAMENTOS, ordenarEq } from './roteiro.js';
 
 const CHAVE = 'fmm-empresa';
 
@@ -55,5 +55,6 @@ export function textoApresentacao(c = ler(), r = c.resp) {
 export function sincronizar(c) {
   const rt = c.engenheiros.find(e => e.id === c.rtId) || c.engenheiros[0];
   if (rt) { c.rtId = rt.id; c.resp = { nome: rt.nome, titulo: rt.titulo, crea: rt.crea }; c.assinaturaId = rt.assinaturaId || null; }
+  if (c.equipamentos) c.equipamentos = ordenarEq(c.equipamentos);   // lista na ordem de função (imagens, medidas, infiltração, elétrica, nível)
 }
 export const engenheiro = id => ler().engenheiros.find(e => e.id === id) || ler().engenheiros[0];

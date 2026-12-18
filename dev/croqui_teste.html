@@ -1,0 +1,7 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste do croqui</title>
+<link rel="stylesheet" href="../css/app.css"></head><body>
+<script type="module">
+import { editarCroqui } from '../js/croqui.js';
+window.r = null;
+editarCroqui({ ambientes: [{ id: 'a', nome: 'Sala', sigla: 'SALA', med: {} }] }).then(x => { window.r = x; });
+</script></body></html>

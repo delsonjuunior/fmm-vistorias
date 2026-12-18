@@ -113,12 +113,14 @@ export function assinar({ salva = null, nome = '', semPadrao = false, titulo = '
       // recorta o espaço vazio e exporta em PNG transparente
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       tracos.forEach(t => t.p.forEach(q => { x0 = Math.min(x0, q.x - q.w); y0 = Math.min(y0, q.y - q.w); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.w); }));
-      const pad = 6, k = 3, out = document.createElement('canvas');
-      out.width = Math.ceil((x1 - x0 + 2 * pad) * k); out.height = Math.ceil((y1 - y0 + 2 * pad) * k);
-      const c = out.getContext('2d'); c.translate((pad - x0) * k, (pad - y0) * k);
+      // o recorte vai até a linha de assinatura (se o traço passar dela, vai até o fim do traço); guarda onde a linha ficou para o PDF repetir a posição
+      const cr = cv.getBoundingClientRect(), lr = m.querySelector('.ass-linha').getBoundingClientRect(), yLinha = lr.top - cr.top, lw = lr.width;
+      const pad = 6, k = 3, out = document.createElement('canvas'), yTopo = y0 - pad, yFim = Math.max(y1 + pad, yLinha), altura = yFim - yTopo;
+      out.width = Math.ceil((x1 - x0 + 2 * pad) * k); out.height = Math.ceil(altura * k);
+      const c = out.getContext('2d'); c.translate((pad - x0) * k, -yTopo * k);
       tracos.forEach(t => desenharTraco(c, t, k));
       const blob = await new Promise(r => out.toBlob(r, 'image/png'));
-      sair({ blob, padrao: !!m.querySelector('#apad')?.checked });
+      sair({ blob, padrao: !!m.querySelector('#apad')?.checked, meta: { base: Math.max(0.05, Math.min(1, (yLinha - yTopo) / altura)), w: x1 - x0 + 2 * pad, lw } });
     };
     addEventListener('resize', tamanho);
     requestAnimationFrame(tamanho);

@@ -153,7 +153,7 @@ export function corpo(X) {
 
   for (const a of X.ordem) {
     const fg = X.img[a.fotoGeral];   // foto geral do ambiente: ao lado da tabela dele
-    const WC = fg ? [34 * MM, 28 * MM, 14 * MM, X.LARG - 44 * MM - 4 * MM - 76 * MM] : [40 * MM, 32 * MM, 24 * MM, X.LARG - 96 * MM];
+    const WC = [40 * MM, 32 * MM, 24 * MM, X.LARG - 96 * MM];
     const grupos = X.gruposDoAmbiente(a, v), nAmb = X.ncsOrd.filter(n => n.ambId === a.id), linhas = [], sem = [];
     for (const g of grupos) {
       const ncs = nAmb.filter(n => g.itens.some(i => i.id === n.itemId)), st = g.itens.map(i => a.itens[i.id] || {}), na = st.filter(x => x.s === 'NA' || !x.s);
@@ -168,7 +168,7 @@ export function corpo(X) {
     if (!linhas.length) continue;
     out.push({ stack: [
       { columns: [{ width: '*', text: X.nomeA(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: nAmb.length ? pl(nAmb.length, 'anomalia', 'anomalias') : 'sem anomalias', font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
-      fg ? { columns: [{ width: 44 * MM, stack: [X.figura(fg, [44 * MM, 33 * MM], 'Foto geral')], margin: [0, 2, 0, 0] }, { width: '*', stack: [tabela([WC[0], WC[1], WC[2], '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])] }], columnGap: 4 * MM } : tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= 14 });
+      ...(fg ? [{ ...centro([X.figura(fg, [110 * MM, 74 * MM], 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
   }
 
   // ===== 8. FICHAS =====

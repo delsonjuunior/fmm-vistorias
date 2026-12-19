@@ -25,7 +25,7 @@ const nc = async (a, itemId, titulo, nfotos = 1, extra = {}) => {
   if (!n.descricao) n.descricao = `Constatou-se ${titulo.toLowerCase()} no ambiente ${a.nome}, ${n.local}.`;
   a.itens[itemId] = { s: 'NC' }; v.ncs.push(n); return n;
 };
-const planta = async t => { const id = await F(`PLANTA ${t}`, 1600, 1100); return { id }; };
+const planta = async t => { const id = await F(`PLANTA ${t}`, 1600, 1100); return location.search.includes('med=1') ? { id, idMed: await F(`MEDIDAS ${t}`, 1600, 1100) } : { id }; };
 
 if (CEN === 'apto' || CEN === 'rev') {
   v.tipoLaudo = 'recebimento'; v.opcionais.areas = true; v.pacotes = ['U'];
@@ -35,6 +35,8 @@ if (CEN === 'apto' || CEN === 'rev') {
   amb('Unidade acessível', 'ACESS.', 'P', { pac: 'U' });
   const g = amb('Geral do imóvel', 'GERAL', 'G');
   v.planta = await planta('apto');
+  if (location.search.includes('art=1')) { v.opcionais.art = true; v.responsavel.art = '123456'; v.artFotos = [{ id: await F('ART pagina 1', 1240, 1754) }]; v.artAss = { on: true, local: 'Santos', data: '2026-12-18', y: 85 }; }
+  if (location.search.includes('med=1')) { v.opcionais.areas = true; }
   await nc(s, 'ele-tomada', 'Tomada sem energia', 1, { destaque: 'uso' });
   await nc(s, 'ele-tomada', 'Tomada com polaridade invertida', 2, { local: 'parede da TV' });
   await nc(s, 'dim-medidas', 'Dimensão interna divergente do projeto', 1, { medida: '5,20 × 6,90', unidade: 'm', requisito: 'Projeto arquitetônico: 5,25 × 7,05 m; tolerância adotada de ±1%' });

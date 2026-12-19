@@ -70,6 +70,15 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - assinatura sai na altura da linha onde foi feita; colher a assinatura do responsável técnico uma vez (tela do laudo ou ao assinar); opção "pode assinar sozinho(a)" por profissional;
    - laudo: sumário clicável no texto; ícones de status centralizados nas tabelas; foto geral do ambiente ao lado da tabela dele (o Anexo C deixou de existir); equipamentos em ordem de função e com a imagem centralizada.
 
+14. Terceiro ajuste após o uso (1.7):
+   - borracha da caneta: agora entende o botão da S Pen pelo modo que o Samsung envia (botões 1 → 0); a linha de diagnóstico mostra o que a caneta manda;
+   - paredes: selecionar pega só o vão entre junções; a cota "Corrigir a parede" arrasta as paredes ligadas (podem ficar fora de esquadro);
+   - cotas de todas as paredes como no desenho técnico: editáveis (corrigem a parede), móveis, ocultáveis e excluíveis;
+   - portas: giro com 1 ou 2 folhas, correr com 1 ou 2 folhas e porta camarão;
+   - ferramenta Área: pinta o cômodo, calcula a área (fora de esquadro) e preenche a aba Ambientes;
+   - dois croquis no laudo (não conformidades, com ou sem cotas; e medidas/áreas);
+   - laudo: foto geral grande e centralizada antes da tabela; tabelas com status centralizados; assinatura opcional na ART.
+
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 

@@ -202,7 +202,7 @@ async function telaInicio() {
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
         <span class="mini">${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b></span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 1.6 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 1.7 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -686,10 +686,15 @@ function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf 
     } catch (err) { msg.textContent = `Não foi possível ler o PDF: ${err.message}.`; msg.classList.add('t'); }
   };
   const art = $('#artnum'); if (art) art.oninput = () => { V.responsavel.art = art.value; salvar(); };
+  const aa = $('#artass'); if (aa) { const g = () => { V.artAss = { on: aa.checked, local: $('#artloc').value, data: $('#artdat').value, y: +$('#arty').value || 85 }; salvar(); $('#artassc').hidden = !aa.checked; }; aa.onchange = g; ['#artloc', '#artdat', '#arty'].forEach(s => $(s).oninput = g); }
 }
 const telaFotosImovel = () => telaListaFotos({ titulo: ehVia() ? 'Fotos gerais da via' : 'Fotos gerais do imóvel', chaveLista: 'fotosImovel', ajuda: ehVia() ? 'Vista geral do trecho nos dois sentidos, esquinas, placas com o nome da rua e números de referência. Saem no item 4 do laudo.' : 'Fachada do prédio ou da casa, acesso, porta da unidade, medidores. Saem no item 4 do laudo.', legendaPh: 'Legenda (ex.: fachada principal)' });
 const telaArt = () => telaListaFotos({ titulo: 'ART', chaveLista: 'artFotos', pdf: true, ajuda: 'A ART entra no Anexo A ocupando a folha inteira, sem cabeçalho, como o documento original. Pode ter quantas páginas forem necessárias.', legendaPh: 'Página',
-  extra: `<label class="fld">Nº da ART<input id="artnum" value="${esc(V.responsavel.art)}" inputmode="numeric"></label>` });
+  extra: `<label class="fld">Nº da ART<input id="artnum" value="${esc(V.responsavel.art)}" inputmode="numeric"></label>
+    <label class="chk"><input type="checkbox" id="artass" ${V.artAss?.on ? 'checked' : ''}> Assinar a ART neste laudo (use só se a ART enviada ainda não estiver assinada)</label>
+    <div id="artassc" ${V.artAss?.on ? '' : 'hidden'}><div class="linha2"><label class="fld">Local<input id="artloc" value="${esc(V.artAss?.local ?? V.imovel?.cidade ?? '')}"></label><label class="fld">Data<input id="artdat" type="date" value="${esc(V.artAss?.data ?? new Date().toISOString().slice(0, 10))}"></label></div>
+    <label class="fld">Altura da assinatura na última página (% a partir do topo)<input id="arty" type="number" min="40" max="95" value="${V.artAss?.y ?? 85}"></label>
+    <p class="mini">A assinatura do responsável técnico (cadastrada em Empresa) entra com local e data no rodapé da última página da ART. Ajuste a altura para cair no espaço livre.</p></div>` });
 
 // ---------- planta e croqui (uma geral e, nos edifícios, uma por pavimento) ----------
 async function telaPlanta(pavId = null) {
@@ -716,7 +721,7 @@ async function telaPlanta(pavId = null) {
     <a class="btn prim grande" href="#/v/${V.id}">Ir para os ambientes ›</a>
   </main>`;
   if (pl) $('#plimg').src = await urlFoto(pl.id);
-  const apagarPlanta = async () => { if (!pl) return; await db.excluirFoto(pl.id); if (pl.desenho?.fundoId && pl.desenho.fundoId !== pl.id) await db.excluirFoto(pl.desenho.fundoId); };
+  const apagarPlanta = async () => { if (!pl) return; if (pl.idMed) await db.excluirFoto(pl.idMed); await db.excluirFoto(pl.id); if (pl.desenho?.fundoId && pl.desenho.fundoId !== pl.id) await db.excluirFoto(pl.desenho.fundoId); };
   const limparMarcas = () => V.ncs.forEach(n => { if (daPlanta(n)) n.croqui = null; });
   $('#plin').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -735,16 +740,18 @@ async function telaPlanta(pavId = null) {
   $('#desenhar').onclick = async () => {
     const d = pl?.desenho;
     const fundoId = d ? d.fundoId : (pl?.id || null);
-    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null,
+    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {},
       ambientes: ambsDaqui.map(a => ({ id: a.id, nome: a.nome, sigla: a.sigla, med: a.med || {} })), areaMemorial: pav ? '' : V.imovel.areaMemorial, trena });
     if (!r) return;
     const id = db.uid(); await db.salvarFoto(id, r.blob);
+    let idMed = null; if (r.blobMed) { idMed = db.uid(); await db.salvarFoto(idMed, r.blobMed); }
+    if (pl?.idMed) await db.excluirFoto(pl.idMed);
     if (pl && pl.id !== fundoId) await db.excluirFoto(pl.id);
     const mudou = pl && !d && V.ncs.some(n => n.croqui && daPlanta(n));
     r.ambientes.forEach(x => { const a = V.ambientes.find(y => y.id === x.id); if (a) a.med = x.med; });
     // papel ampliado: as marcações das NCs mudam de fração para continuarem no mesmo ponto do desenho
     if (r.mapa && d && (r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0)) V.ncs.forEach(n => { if (n.croqui && daPlanta(n)) n.croqui = { x: (n.croqui.x * r.mapa.w0 + r.mapa.ox) / r.mapa.w1, y: (n.croqui.y * r.mapa.h0 + r.mapa.oy) / r.mapa.h1 }; });
-    dono.planta = { id, desenho: { itens: r.itens, fundoId, escala: r.escala, papel: r.papel } }; salvar(); telaPlanta(pavId);
+    dono.planta = { id, ...(idMed ? { idMed } : {}), desenho: { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes } }; salvar(); telaPlanta(pavId);
     toast(mudou ? 'Croqui salvo. Confira as marcações já feitas: a posição pode ter mudado.' : 'Croqui salvo.');
   };
   const rem = $('#plrem');
@@ -866,7 +873,7 @@ function telaPavs() {
     const p = V.pavs[+b.dataset.prem], ambs = V.ambientes.filter(a => a.pavId === p.id), ncs = V.ncs.filter(n => ambs.some(a => a.id === n.ambId));
     confirmar(`Remover ${pavNome(p)}?${ambs.length ? ` Os ${ambs.length} ambiente(s) dele${ncs.length ? `, as ${ncs.length} NC(s) e as fotos` : ''} também serão excluídos.` : ''}`, 'Remover', () => {
       ncs.forEach(excluirFotosNC); ambs.forEach(a => { if (a.fotoGeral) db.excluirFoto(a.fotoGeral); });
-      if (p.planta) { db.excluirFoto(p.planta.id); if (p.planta.desenho?.fundoId) db.excluirFoto(p.planta.desenho.fundoId); }
+      if (p.planta) { if (p.planta.idMed) db.excluirFoto(p.planta.idMed); db.excluirFoto(p.planta.id); if (p.planta.desenho?.fundoId) db.excluirFoto(p.planta.desenho.fundoId); }
       V.ncs = V.ncs.filter(n => !ncs.includes(n)); V.ambientes = V.ambientes.filter(a => !ambs.includes(a)); V.pavs = V.pavs.filter(x => x !== p);
       if (A.unidades.length) A.gerado = false;
       salvar(); re();
@@ -979,7 +986,7 @@ function telaAmbiente(ambId) {
   const medAr = () => {
     const p = $('#medar'); if (!p) return;
     const k = conferirDim(a, V.opcionais.tolDim);
-    p.textContent = k.l && k.c ? `Área: ${f2(k.l * k.c + extrasArea())} m²` : (trena.conectada() ? 'Trena conectada: toque num campo e meça.' : 'Dá para medir com a trena Bosch: conecte numa ficha de NC ou no croqui.');
+    p.textContent = a.med?.ar ? `Área pelo croqui: ${a.med.ar} m²${k.l && k.c ? ` (largura × comprimento: ${f2(k.l * k.c + extrasArea())} m²)` : ""}` : k.l && k.c ? `Área: ${f2(k.l * k.c + extrasArea())} m²` : (trena.conectada() ? 'Trena conectada: toque num campo e meça.' : 'Dá para medir com a trena Bosch: conecte numa ficha de NC ou no croqui.');
     const box = $('#medconf'), msgs = [];
     const pct = d => `${d > 0 ? '+' : ''}${d.toFixed(1).replace('.', ',')}%`;
     if (k.dl !== null) msgs.push(`Largura ${f2(k.l)} × projeto ${f2(k.lp)}: ${pct(k.dl)}`);

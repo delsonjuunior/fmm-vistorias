@@ -243,3 +243,7 @@ input[type=color]{height:48px;padding:4px}
 .opcoes{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .opcoes .btn{text-align:left;display:flex;flex-direction:column;gap:2px}
 .opcoes .btn small{font:500 11.5px Carlito,sans-serif;opacity:.85;white-space:normal}
+
+/* rodada 1.7 */
+.opcoes { max-height: 52vh; overflow-y: auto; }
+.sel-bar button.on { background: #B15C34; color: #fff; border-color: #B15C34; }

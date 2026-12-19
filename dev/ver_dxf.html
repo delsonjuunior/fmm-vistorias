@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Conferir DXF</title><body style="margin:0;background:#fff">
+<script>
+// Leitor simples e independente do gerador, só para conferir visualmente um DXF (R12): window.ver(texto)
+window.ver = t => {
+  const l = t.split(/\r?\n/), tg = []; for (let i = 0; i + 1 < l.length; i += 2) tg.push([+l[i], l[i + 1]]);
+  const es = []; let e = null, sec = ''; tg.forEach(([c, v], i) => { if (c === 0) { e = { t: v, g: {} }; if (v !== 'SECTION') { if (sec === 'ENTITIES') es.push(e); } } else if (c === 2 && e.t === 'SECTION') sec = v; else if (e) e.g[c] = v; });
+  const cor = { PAREDES: '#000', PORTAS: '#b50', JANELAS: '#09a', ELEMENTOS: '#777', COTAS: '#22c', TEXTOS: '#000', AREAS: '#a60', LIVRE: '#c0c', TITULO: '#a33' };
+  const cv = document.createElement('canvas'); cv.width = 1400; cv.height = 900; document.body.replaceChildren(cv); const c = cv.getContext('2d');
+  const mx = +tg[tg.findIndex(x => x[1] === '$EXTMAX') + 1][1], my = +tg[tg.findIndex(x => x[1] === '$EXTMAX') + 2][1], k = Math.min(1340 / (mx + 1), 860 / (my + 1)), X = x => 40 + x * k, Y = y => 870 - y * k;
+  let pl = null; const n = {};
+  es.forEach(({ t, g }) => { n[t] = (n[t] || 0) + 1; c.strokeStyle = c.fillStyle = cor[g[8]] || 'red'; c.lineWidth = g[8] === 'PAREDES' ? 2.5 : 1; c.setLineDash(g[6] === 'DASHED' ? [5, 4] : []); c.beginPath();
+    if (t === 'LINE') { c.moveTo(X(+g[10]), Y(+g[20])); c.lineTo(X(+g[11]), Y(+g[21])); c.stroke(); }
+    else if (t === 'CIRCLE') { c.arc(X(+g[10]), Y(+g[20]), g[40] * k, 0, 7); c.stroke(); }
+    else if (t === 'ARC') { c.arc(X(+g[10]), Y(+g[20]), g[40] * k, -g[50] * Math.PI / 180, -g[51] * Math.PI / 180, true); c.stroke(); }
+    else if (t === 'POLYLINE') pl = { p: [], f: +g[70] & 1, d: g[6] }; else if (t === 'VERTEX') pl.p.push([+g[10], +g[20]]);
+    else if (t === 'SEQEND') { pl.p.forEach((p, i) => (i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1])))); if (pl.f) c.closePath(); c.stroke(); }
+    else if (t === 'TEXT') { c.save(); c.translate(X(+g[11]), Y(+g[21])); c.rotate(-g[50] * Math.PI / 180); c.font = `${g[40] * k / 0.72}px Arial`; c.textAlign = +g[72] === 1 ? 'center' : 'left'; c.textBaseline = +g[73] === 2 ? 'middle' : 'bottom'; c.fillText(g[1], 0, 0); c.restore(); } });
+  return n;
+};
+</script>

@@ -2,6 +2,8 @@
 // A foto original nunca é alterada: as formas ficam numa camada (itens) e o app gera uma cópia com elas para o laudo.
 // Toque longo numa forma já feita (ou toque com "Selecionar") reabre a edição: cor, espessura, borda, preenchimento e posição.
 
+import { camadaCaneta } from './caneta.js';
+
 const CORES = ['#B15C34', '#1d1a19', '#ffffff', '#F2C230', '#D9342B', '#2B7BE4'];
 const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta'], ['apagar', '⌫', 'Borracha']];
 
@@ -49,6 +51,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     document.body.style.overflow = 'hidden';
     const $ = s => m.querySelector(s);
     const cv = $('#ncv'), g = cv.getContext('2d');
+    const tela = $('.an-tela');
     const foto = new Image();
     let W = 1, H = 1, base = 1, kTela = 1, dpr = 1;
     let ferr = 'seta', sel = -1, acao = null, penVisto = false, longo = null, penHover = false;
@@ -157,7 +160,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       const i = acerta(x, y);
       if (i >= 0) { pilha.splice(i, 1); sel = -1; acao.apagou = true; selecionar(-1); }
     }
-    cv.addEventListener('contextmenu', e => e.preventDefault());
+
     function selecionar(i) {
       sel = i; const it = pilha[i];
       $('#nsel').textContent = it ? `Editando: ${FERR.find(f => f[0] === it.t)[2].toLowerCase()}` : 'Nova forma';
@@ -174,7 +177,16 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     // muda a forma selecionada (e o padrão das próximas)
     function ajusta(prop, val) { padrao[prop] = val; const it = pilha[sel]; if (it) { it[prop] = val; grava(); } painel(it || padrao); desenhar(); }
 
-    cv.addEventListener('pointerdown', async e => {
+    // traço com o botão da S Pen apertado (ver caneta.js)
+    let apagouBotao = false;
+    const noPapel = (cx, cy) => { const r = cv.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; };
+    const camada = camadaCaneta({
+      tela, cv,
+      apagar: (cx, cy) => { penVisto = true; if (!noPapel(cx, cy)) return; clearTimeout(longo); acao = { tipo: 'borracha' }; apagarEm(...ponto({ clientX: cx, clientY: cy })); if (acao.apagou) apagouBotao = true; acao = null; },
+      fim: () => { if (apagouBotao) { apagouBotao = false; grava(); desenhar(); } },
+    });
+    tela.addEventListener('pointerdown', async e => {
+      if (!noPapel(e.clientX, e.clientY)) return;
       if (e.pointerType === 'pen') { penVisto = true; penHover = penHover || botaoCaneta(e); }
       if (penVisto && e.pointerType === 'touch') return; // mão apoiada na tela
       e.preventDefault();
@@ -208,8 +220,8 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       const alvo = acerta(x, y);
       if (alvo >= 0) longo = setTimeout(() => { if (acao?.tipo === 'nova' && !acao.moveu) { acao = { tipo: 'mover', x0: x, y0: y, orig: JSON.parse(JSON.stringify(pilha[alvo])) }; selecionar(alvo); if (navigator.vibrate) navigator.vibrate(15); } }, 480);
     });
-    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'pen') penHover = false; });
-    cv.addEventListener('pointermove', e => {
+    tela.addEventListener('pointerleave', e => { if (e.pointerType === 'pen') penHover = false; });
+    tela.addEventListener('pointermove', e => {
       if (e.pointerType === 'pen') penHover = botaoCaneta(e);
       if (!acao || (penVisto && e.pointerType === 'touch')) return;
       const [x, y] = ponto(e);
@@ -251,8 +263,8 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       } else grava();
       desenhar();
     };
-    cv.addEventListener('pointerup', soltar);
-    cv.addEventListener('pointercancel', soltar);
+    tela.addEventListener('pointerup', soltar);
+    tela.addEventListener('pointercancel', soltar);
 
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
       ferr = b.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
@@ -276,7 +288,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     $('#nu').onclick = () => { if (hist.length < 2) return; refazer.push(hist.pop()); volta(hist[hist.length - 1]); };
     $('#nr').onclick = () => { if (!refazer.length) return; const s = refazer.pop(); hist.push(s); volta(s); };
 
-    const sair = r => { m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); resolver(r); };
+    const sair = r => { camada.remover(); m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); resolver(r); };
     $('#nx').onclick = () => sair(null);
     $('#nok').onclick = async () => {
       if (!pilha.length) return sair({ blob: null, itens: [] });

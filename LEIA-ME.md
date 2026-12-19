@@ -79,6 +79,15 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - dois croquis no laudo (não conformidades, com ou sem cotas; e medidas/áreas);
    - laudo: foto geral grande e centralizada antes da tabela; tabelas com status centralizados; assinatura opcional na ART.
 
+15. Correção das cotas e da caneta (1.8):
+   - cota: a medida corrige a parede mesmo com divisória, porta aberta ou parede torta no meio, e mede também entre cantos desencontrados. A cota fica presa à parede, mostra sempre o tamanho real dela e mantém as medidas já confirmadas; se não fecharem, o app avisa;
+   - editar a medida de uma cota existente também corrige a parede; pontas novas grudam nos cantos existentes; portas e elementos acompanham a parede;
+   - botão da S Pen: no Android o navegador trata o traço com o botão como seleção de texto e não entrega o toque ao app. Uma camada transparente (js/caneta.js) lê essa seleção e apaga por onde a caneta passa (croqui e fotos);
+   - testes automáticos das cotas em dev/croqui_cotas.html (chamar testar()).
+16. Croqui avulso, sem laudo (1.9):
+   - em "Nova vistoria ou croqui", opção "Só o croqui (sem laudo)": um ou mais desenhos (pavimentos, cobertura, detalhes), com planta de fundo opcional;
+   - folha em PDF com a identidade da empresa (A4 ou A3, deitada ou em pé, em escala técnica ou ocupando a folha), arquivo DXF para CAD (metros, com camadas) e imagem PNG;
+   - o DWG é um formato fechado: abra o DXF no AutoCAD e use "Salvar como". Conferência visual do DXF em dev/ver_dxf.html.
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 

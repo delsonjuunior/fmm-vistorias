@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir sem internet. Ao mudar qualquer arquivo, aumente a versão.
-const V = 'fmm-v10';
-const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'js/config.js', 'js/desenho.js', 'js/comotestar.js', 'js/artpdf.js', 'js/croqui.js', 'js/anotacao.js', 'js/pacotes.js', 'js/roteiro-cautelar.js', 'js/enquadrar.js', 'js/pdfcautelar.js',
+const V = 'fmm-v12';
+const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'js/config.js', 'js/desenho.js', 'js/comotestar.js', 'js/artpdf.js', 'js/croqui.js', 'js/anotacao.js', 'js/ajuste.js', 'js/caneta.js', 'js/cad.js', 'js/pacotes.js', 'js/roteiro-cautelar.js', 'js/enquadrar.js', 'js/pdfcautelar.js',
   'vendor/pdfmake.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'manifest.webmanifest', 'assets/fmm-logo-completo-terracota.svg', 'assets/fmm-logo-simbolo-terracota.svg',
   'assets/Montserrat_400Regular.ttf', 'assets/Montserrat_600SemiBold.ttf', 'assets/Montserrat_700Bold.ttf',

@@ -1,0 +1,58 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste das cotas</title>
+<link rel="stylesheet" href="../css/app.css"></head><body>
+<script type="module">
+// Testes automáticos da correção de paredes pela cota (dados fictícios). Abrir no navegador e chamar await testar().
+import { editarCroqui } from '../js/croqui.js';
+const W = 1600, H = 1240, dorme = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s);
+const cp = (x, y) => { const r = q('#dcv').getBoundingClientRect(); return [r.left + x * r.width / W, r.top + y * r.height / H]; };
+const ev = (t, x, y, o = {}) => { const [cx, cy] = cp(x, y); q('#dcv').dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', clientX: cx, clientY: cy, buttons: t === 'pointerup' ? 0 : 1, button: 0, bubbles: true, cancelable: true, pressure: .5, ...o })); };
+const arrasta = async (a, b, c, d) => { ev('pointerdown', a, b); ev('pointermove', (a + c) / 2, (b + d) / 2); ev('pointermove', c, d); ev('pointerup', c, d); await dorme(15); };
+const ferr = k => q(`[data-f="${k}"]`).click();
+const cota = async (a, b, c, d, v, op = 'parede') => {
+  ferr('cota'); await arrasta(a, b, c, d); const i = q('.modal .txt-in'); if (!i) return 'sem janela';
+  i.value = String(v).replace('.', ','); q('.modal [data-r="1"]').click(); await dorme(15);
+  if (!q('.opcoes')) return 'direto'; const b2 = q(`.opcoes [data-o="${op}"]`); if (b2) { b2.click(); await dorme(40); const s = q('.opcoes [data-o="sim"]'); if (s) { const t = s.closest('.caixa').innerText.split('\n\n')[1]; s.click(); await dorme(30); return 'CONFLITO: ' + t; } return 'ok'; }
+  q('.opcoes [data-o="anotar"]').click(); await dorme(15); return 'SEM OPCAO';
+};
+const abrir = itens => { const p = editarCroqui({ itens, escala: { upm: 100 }, ambientes: [] }); return dorme(60).then(() => p); };
+async function caso(itens, passos) {
+  let fim; const p = editarCroqui({ itens, escala: { upm: 100 }, ambientes: [] }).then(r => { fim = r; }); await dorme(60);
+  const res = []; for (const c of passos) res.push(typeof c === 'function' ? await c() : await cota(...c));
+  q('#dok').click(); await p; return { res, itens: fim.itens };
+}
+const L = (...a) => ({ t: 'linha', a }), R = (...a) => ({ t: 'ret', a });
+const mede = (it, x, y) => { // comprimento do vão de parede mais perto do ponto
+  let b = null; for (const o of it) if (o.t === 'linha') { const [x1, y1, x2, y2] = o.a, l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2, t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2)), d = Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1)); if (!b || d < b.d) b = { d, l: Math.sqrt(l2) / 100 }; } return b && +b.l.toFixed(2); };
+const soltas = it => { const p = it.filter(o => o.t === 'linha').flatMap(o => [[o.a[0], o.a[1]], [o.a[2], o.a[3]]]); return p.filter((a, i) => !p.some((b, j) => i !== j && Math.hypot(a[0] - b[0], a[1] - b[1]) < 2)).length; };
+const cotas = it => it.filter(o => o.t === 'cota').map(o => { const a = o.b || o.a; return (o.b ? '' : 'solta ') + (o.v && !o.b ? 'anotada ' + o.v : +(Math.hypot(a[2] - a[0], a[3] - a[1]) / 100).toFixed(2)); });
+window.testar = async () => {
+  const out = {}; let r;
+  r = await caso([R(200, 200, 600, 400)], [[200, 140, 800, 140, 5.5], [860, 200, 860, 600, 4], [200, 660, 800, 660, 5.5], [140, 200, 140, 600, 4]]);
+  out['1 retangulo, 4 cotas (5,5/4/5,5/4)'] = [r.res, mede(r.itens, 480, 200), mede(r.itens, 770, 400), mede(r.itens, 480, 600), mede(r.itens, 200, 400), 'pontas soltas ' + soltas(r.itens), cotas(r.itens)];
+  r = await caso([R(200, 200, 600, 400), L(500, 200, 500, 600)], [[200, 140, 800, 140, 6.6]]);
+  out['2 parede externa com divisoria no meio: total 6,6'] = [r.res, cotas(r.itens), r.itens.filter(o => o.t === 'linha' && Math.abs(o.a[1] - 200) < 5 && Math.abs(o.a[3] - 200) < 5).map(o => o.a), 'soltas ' + soltas(r.itens)];
+  r = await caso([L(200, 200, 500, 200), L(600, 200, 800, 200), L(800, 200, 800, 600), L(800, 600, 200, 600), L(200, 600, 200, 200)], [[200, 140, 800, 140, 6.3]]);
+  out['3 parede com vao de porta apagado: total 6,3'] = [r.res, cotas(r.itens), r.itens.filter(o => o.t === 'linha' && o.a[1] < 230 && o.a[3] < 230).map(o => o.a), 'soltas ' + soltas(r.itens)];
+  r = await caso([L(200, 200, 800, 200), L(800, 200, 720, 600), L(720, 600, 200, 600), L(200, 600, 200, 200)], [[860, 200, 860, 600, 4.4]]);
+  out['4 parede torta: 4,4'] = [r.res, mede(r.itens, 760, 400), cotas(r.itens), 'soltas ' + soltas(r.itens)];
+  r = await caso([R(200, 200, 600, 400)], [[200, 140, 800, 140, 5.47], () => { ferr('linha'); return arrasta(740, 200, 1000, 200); }, [740, 140, 1000, 140, 3], [200, 140, 740, 140, 5.2]]);
+  out['5 parede nova ligada a canto ja corrigido'] = [r.res, cotas(r.itens), 'soltas ' + soltas(r.itens)];
+  r = await caso([R(200, 200, 600, 400), L(500, 200, 500, 600)], [[560, 200, 560, 600, 3.7]]);
+  out['6 divisoria interna: 3,7'] = [r.res, mede(r.itens, 500, 400), cotas(r.itens), 'soltas ' + soltas(r.itens)];
+  r = await caso([R(200, 200, 600, 400)], [[200, 140, 800, 140, 6], async () => { ferr('sel'); ev('pointerdown', 500, 130); ev('pointerup', 500, 130); await dorme(20); const i = q('#dl'); if (!i) return 'nao selecionou'; i.value = '5'; i.dispatchEvent(new Event('change')); await dorme(40); const b = q('.opcoes [data-o="parede"]'); if (b) b.click(); await dorme(20); return q('#dsel').innerText.split('\n')[0]; }]);
+  out['7 editar cota existente no painel: 5'] = [r.res, mede(r.itens, 400, 200), cotas(r.itens)];
+  r = await caso([R(200, 200, 400, 400), R(600, 200, 400, 400)], [[200, 140, 600, 140, 3.6], [600, 140, 1000, 140, 4.2], [200, 660, 600, 660, 3.6]]);
+  out['8 dois comodos com parede em comum'] = [r.res, cotas(r.itens), 'soltas ' + soltas(r.itens), 'linhas ' + r.itens.filter(o => o.t === 'linha').length];
+  r = await caso([R(200, 200, 600, 400)], [[200, 140, 800, 140, 5], [860, 200, 860, 600, 4], [200, 660, 800, 660, 20]]);
+  out['9 medida impossivel avisa'] = [r.res, cotas(r.itens), 'soltas ' + soltas(r.itens)];
+  r = await caso([L(200, 200, 900, 200), L(900, 200, 900, 500), L(900, 500, 600, 500), L(600, 500, 600, 800), L(600, 800, 200, 800), L(200, 800, 200, 200)], [[200, 860, 900, 860, 7.5], [200, 140, 900, 140, 7.5], [200, 900, 600, 900, 4.2], [960, 200, 960, 500, 3.1], [140, 200, 140, 800, 6.3]]);
+  out['10 L: total embaixo (cantos desencontrados) e lados'] = [r.res, cotas(r.itens), 'soltas ' + soltas(r.itens), r.itens.filter(o => o.t === 'linha').map(o => o.a.join(' '))];
+  r = await caso([R(200, 200, 600, 400), { t: 'porta', k: 'giro', a: [400, 600, 480, 600] }, { t: 'porta', k: 'giro', a: [800, 300, 800, 380] }], [[200, 140, 800, 140, 5], [200, 660, 800, 660, 5]]);
+  out['11 portas acompanham a parede'] = [r.res, r.itens.filter(o => o.t === 'porta').map(o => o.a.join(' ')), cotas(r.itens)];
+  r = await caso([R(400, 200, 600, 400)], [[400, 140, 1000, 140, 14]]);
+  out['12 cresce alem do papel'] = [r.res, cotas(r.itens), 'soltas ' + soltas(r.itens), r.itens.filter(o => o.t === 'linha').map(o => o.a.join(' '))];
+  return out;
+};
+window.abrirVisual = itens => { editarCroqui({ itens, escala: { upm: 100 }, ambientes: [{ id: 'a', nome: 'Sala', sigla: 'SALA', med: {} }] }).then(r => { window.r = r; }); };
+Object.assign(window, { ev, arrasta, ferr, cota, dorme, q, cp, L, R });
+</script></body></html>

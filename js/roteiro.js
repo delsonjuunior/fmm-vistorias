@@ -153,6 +153,7 @@ export const TIPOS_LAUDO = [
   { id: 'inspecao', nome: 'Inspeção predial', desc: 'IBAPE 2025 e ABNT NBR 16747', ativo: false },
   { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obra vizinha: uma edificação (casa, prédio) ou um trecho de rua por laudo. Constata o estado de conservação (ABNT NBR 13752:2024)', ativo: true },
   { id: 'patologia', nome: 'Investigação de manifestação patológica', desc: 'Fissuras, umidade, destacamentos', ativo: false },
+  { id: 'croqui', nome: 'Só o croqui (sem laudo)', desc: 'Desenho livre do local para visita técnica, inspeção de infiltração, orçamento etc. Exporta em PDF com a identidade da empresa, CAD (DXF) e imagem', ativo: true },
 ];
 
 // Documentos pedidos ao contratante, por tipo de laudo. g: gênero/número para a concordância (ms, fs, mp, fp)

@@ -940,3 +940,55 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
   const info2 = { total: info1.contou, pag: { ...info1.pag } };
   return gerar(montar(info2));
 }
+
+// ---------- folha do croqui avulso (sem laudo), com a identidade visual da empresa ----------
+// folhas: [{ nome, blob, recorte: {w, h}, upm, escala }]; d: { titulo, cliente, endereco, assunto, data, autor, obs, papel: 'A4'|'A3', orient: 'auto'|'h'|'v', modo: 'tec'|'fit' }
+const ESCALAS = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000];
+export async function gerarFolhaCroqui(folhas, d, { lerFoto }) {
+  const rec = await carregar(), E = cfg.ler(); aplicarCores(E.cor, E.cor2);
+  let logo; const bl = E.logoId ? await lerFoto(E.logoId) : null;
+  if (bl) { const l = await png(bl, 900), s = Math.min(34 * MM / l.w, 16 * MM / l.h); logo = { image: l.url, width: l.w * s }; }
+  else logo = { svg: rec.logo.replace(/#B15C34/gi, C.terra), width: 27.7 * MM };
+  const contato = [E.nome, E.site, E.telefone].filter(Boolean).join(' · '), M = 12 * MM, RODAPE = 15 * MM;
+  const curto = d.papel === 'A3' ? 841.89 : 595.28, longo = d.papel === 'A3' ? 1190.55 : 841.89;
+  const linhasDe = (t, w, tam = 9.5) => String(t).split('\n').reduce((s, l) => s + Math.max(1, Math.ceil(largura(l, false, tam) / w * 1.08)), 0);
+
+  // monta a folha numa orientação e diz que tamanho o desenho alcança nela
+  const estudar = (f, deitada, i) => {
+    const w = deitada ? longo : curto, h = deitada ? curto : longo, u = w - 2 * M, porLinha = deitada ? 4 : 2;
+    const campos = esc => {   // quem e onde em cima; data, escala e folha numa linha só
+      const a = [['Contratante', d.cliente], ['Local', d.endereco], ['Assunto', d.assunto], ['Elaborado por', d.autor]].filter(c => c[1]), r = []; for (let k = 0; k < a.length; k += porLinha) r.push(a.slice(k, k + porLinha));
+      return [...r, [['Data', d.data ? dataBR(d.data) : ''], ['Escala', esc], ['Folha', folhas.length > 1 ? `${i + 1} de ${folhas.length}` : '']].filter(c => c[1])];
+    };
+    const lins = campos('1:100');
+    const hl = lins.map(l => Math.max(...l.map(c => linhasDe(c[1], u / l.length - 12))) * 11.6 + 17), hObs = d.obs ? linhasDe(d.obs, u - 14) * 11.6 + 17 : 0;
+    const hCar = hl.reduce((a, b) => a + b, 0) + hObs, topo = 28 * MM, yCar = h - RODAPE - 2 * MM - hCar, aw = u - 5 * MM, ah = yCar - 6 * MM - topo - 5 * MM;
+    const ptm = 1000 * MM, mw = f.recorte.w / f.upm, mh = f.recorte.h / f.upm;   // tamanho real do desenho, em metros
+    const N = d.modo === 'tec' && f.escala ? ESCALAS.find(e => mw * ptm / e <= aw && mh * ptm / e <= ah) : null;
+    const k = N ? ptm / N / f.upm : Math.min(aw / f.recorte.w, ah / f.recorte.h);
+    return { w, h, u, topo, yCar, hCar, k, N, lins: campos(N ? `1:${N}` : 'Sem escala'), hl, hObs, deitada };
+  };
+  const ct = [];
+  let orient1 = 'landscape';
+  for (let i = 0; i < folhas.length; i++) {
+    const f = folhas[i], im = await jpeg(f.blob, 3600, 0.92);
+    const op = d.orient === 'h' ? [estudar(f, true, i)] : d.orient === 'v' ? [estudar(f, false, i)] : [estudar(f, true, i), estudar(f, false, i)].sort((a, b) => b.k - a.k || (f.recorte.w >= f.recorte.h ? 0 : 1));
+    const p = op[0], or = p.deitada ? 'landscape' : 'portrait', { w, h, u, topo, yCar } = p; if (!i) orient1 = or;
+    const em = (x, y, o) => ({ ...o, absolutePosition: { x, y } }), iw = f.recorte.w * p.k, ih = f.recorte.h * p.k, fh = yCar - 6 * MM - topo;
+    ct.push({ text: ' ', fontSize: 1, ...(i ? { pageBreak: 'before', pageOrientation: or } : {}) });
+    const hr = RODAPE + 5 * MM;
+    if (E.onda !== false) ct.push(em(0, h - hr, { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hr}" viewBox="0 0 ${w} ${hr}"><path fill="${C.bege}" d="M0,${hr * 0.4} C${w * 0.27},${hr * 0.2} ${w * 0.57},${hr * 0.57} ${w},${hr * 0.17} L${w},${hr} L0,${hr} Z"/></svg>`, width: w }));
+    ct.push(em(M, 10 * MM, { table: { widths: [u - 40 * MM], body: [[{ text: d.titulo || 'Croqui da edificação', font: 'Mont', bold: true, fontSize: 17, color: C.terra, lineHeight: 1 }], ...(f.nome ? [[{ text: f.nome, font: 'Mont', italics: true, fontSize: 10.5, color: C.graf }]] : [])] }, layout: 'noBorders' }));
+    ct.push(em(w - M - logo.width, 7.5 * MM, logo));
+    ct.push(em(M, topo, { canvas: [{ type: 'rect', x: 0, y: 0, w: u, h: fh, color: '#ffffff', lineWidth: 0.7, lineColor: C.bege2 }] }));
+    ct.push(em(M + (u - iw) / 2, topo + (fh - ih) / 2, { image: im.url, width: iw, height: ih }));
+    ct.push(em(M, yCar - 4.6 * MM, { text: 'Croqui esquemático, com medidas tomadas no local. Não substitui projeto nem levantamento cadastral.', fontSize: 7.5, color: C.cinza, italics: true }));
+    const bordas = { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.bege2, vLineColor: () => C.bege2, paddingLeft: () => 6, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 0 };
+    let y = yCar; const cel = ([t, v]) => ({ stack: [{ text: t.toUpperCase(), font: 'Mont', bold: true, fontSize: 5.8, color: C.terra, characterSpacing: 0.4 }, { text: String(v), fontSize: 9.5, color: C.graf, lineHeight: 1 }], fillColor: '#ffffff' });
+    p.lins.forEach((l, q) => { const alt = p.hl[q] ?? 28; ct.push(em(M, y, { table: { widths: l.map(() => u / l.length - 11.6), heights: [alt - 3.6], body: [l.map(cel)] }, layout: bordas })); y += alt; });
+    if (d.obs) ct.push(em(M, y, { table: { widths: [u - 11.6], heights: [p.hObs - 3.6], body: [[cel(['Observações', d.obs])]] }, layout: bordas }));
+    if (E.rodape !== false) ct.push(em(M, h - 7.5 * MM, { text: contato, font: 'Mont', italics: true, fontSize: 7.3, color: C.terra }));
+  }
+  const dd = { pageSize: d.papel === 'A3' ? 'A3' : 'A4', pageOrientation: orient1, pageMargins: [M, 5, M, 5], info: { title: d.titulo || 'Croqui', author: E.nome, creator: 'FMM Vistorias' }, defaultStyle: { font: 'Carlito', fontSize: 10, color: C.graf }, content: ct };
+  return new Promise((ok, erro) => { try { window.pdfMake.createPdf(dd, LAYOUTS, FONTES, rec.vfs).getBlob(ok); } catch (e) { erro(e); } });
+}

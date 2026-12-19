@@ -112,6 +112,7 @@ function ligarAjuda(raiz = app) {
 
 function novaVistoria(tipoLaudo, objeto = 'edificacao') {
   const E = cfg.ler(), eng = E.engenheiros[0];
+  if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
   const caut = tipoLaudo === 'cautelar';
   const nomeG = caut ? (objeto === 'viario' ? 'Geral do logradouro' : 'Geral da edificação') : tipoLaudo === 'areas' ? 'Geral da edificação' : 'Geral do imóvel';
   const tipoIm = tipoLaudo === 'areas' ? 'edificio' : tipoLaudo === 'obra' || caut ? 'casa' : 'apartamento';
@@ -143,6 +144,7 @@ function normalizar(v) {
   v.equipamentos ??= cfg.ler().equipamentos.filter(e => e.marcado).map(e => e.id);
   v.fotosImovel ??= []; v.artFotos ??= []; v.planta ??= null; v.assinatura ??= null;
   if (v.tipoLaudo === 'cautelar') v.cautelar = { objeto: 'edificacao', ocupante: '', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '', idade: '', estrutura: '', cobertura: '', padrao: '', conservacao: '', extensao: '', largura: '', pavimento: '', calcadas: '', drenagem: '', trafego: '', assOcupante: null, ...v.cautelar, obra: { desc: '', executora: '', endereco: '', distancia: '', inicio: '', ...(v.cautelar?.obra || {}) } };
+  if (v.tipoLaudo === 'croqui') { v.croqui = { titulo: 'Croqui da edificação', assunto: '', obs: '', mostrarAutor: true, papel: 'A4', orient: 'auto', modo: 'tec', folhas: [], ...v.croqui }; if (!v.croqui.folhas.length) v.croqui.folhas.push({ id: db.uid(), nome: '', planta: null }); }
   v.ncs.forEach(n => { n.medida2 ??= ''; if (n.descricao?.includes('{local preciso}')) n.descricao = ''; });
   return v;
 }
@@ -171,6 +173,7 @@ async function rota() {
   if (p[0] === 'v' && p[1]) {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
     if (!V) { location.hash = ''; return; }
+    if (V.tipoLaudo === 'croqui') return telaCroqui();
     const t = { dados: telaDados, fotos: telaFotosImovel, art: telaArt, laudo: telaLaudo, pavs: telaPavs, rev: telaRevistoria };
     if (p[2] === 'planta') return telaPlanta(p[3] || null);
     if (t[p[2]]) return t[p[2]]();
@@ -193,16 +196,16 @@ async function telaInicio() {
   const lista = (await db.listarVistorias()).map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
   app.innerHTML = `${topo('FMM Vistorias')}
   <main class="pad">
-    <a class="btn prim grande" href="#/nova">+ Nova vistoria</a>
+    <a class="btn prim grande" href="#/nova">+ Nova vistoria ou croqui</a>
     <a class="cartao fino" href="#/empresa"><b>Empresa</b><span>Dados da empresa, logo e cores do laudo, responsável técnico, assinatura e equipamentos</span></a>
-    <h2>Vistorias neste aparelho <small>${lista.length}</small></h2>
+    <h2>Trabalhos neste aparelho <small>${lista.length}</small></h2>
     <div class="lista">${lista.map(v => `<a class="cartao" href="#/v/${v.id}">
         <span class="mini t">${esc(TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome)}</span>
-        <b>${v.tipoLaudo === 'cautelar' ? `${v.cautelar?.objeto === 'viario' ? 'Via pública' : 'Edificação'} · ${esc(v.imovel.endereco || 'endereço?')}` : `${esc(v.imovel.empreendimento || 'Sem empreendimento')} · ${esc(v.imovel.unidade || 'unidade?')}`}</b>
+        <b>${v.tipoLaudo === 'croqui' ? `${esc(v.croqui.titulo || 'Croqui')}${v.imovel.endereco ? ` · ${esc(v.imovel.endereco)}` : ''}` : v.tipoLaudo === 'cautelar' ? `${v.cautelar?.objeto === 'viario' ? 'Via pública' : 'Edificação'} · ${esc(v.imovel.endereco || 'endereço?')}` : `${esc(v.imovel.empreendimento || 'Sem empreendimento')} · ${esc(v.imovel.unidade || 'unidade?')}`}</b>
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
-        <span class="mini">${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b></span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ainda.</p>'}</div>
+        <span class="mini">${v.tipoLaudo === 'croqui' ? `${v.croqui.folhas.filter(f => f.planta).length} desenho(s)` : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 1.7 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 1.9 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -211,13 +214,13 @@ async function telaInicio() {
 }
 
 function telaTipoLaudo() {
-  app.innerHTML = `${topo('Nova vistoria', '#/')}
+  app.innerHTML = `${topo('Novo trabalho', '#/')}
   <main class="pad">
-    <h2>Qual laudo será feito?</h2>
+    <h2>O que será feito?</h2>
     <div class="lista">${TIPOS_LAUDO.map(t => `<button class="cartao opc ${t.ativo ? '' : 'off'}" data-tl="${t.id}" ${t.ativo ? '' : 'disabled'}>
       <b>${esc(t.nome)}</b><span>${esc(t.desc)}</span>${t.ativo ? '' : '<span class="selo">em breve</span>'}</button>`).join('')}</div>
   </main>`;
-  const criar = async (tl, obj) => { const v = novaVistoria(tl, obj); await db.salvarVistoria(v); V = v; location.hash = `#/v/${v.id}/dados`; };
+  const criar = async (tl, obj) => { const v = novaVistoria(tl, obj); await db.salvarVistoria(v); V = v; location.hash = `#/v/${v.id}${tl === 'croqui' ? '' : '/dados'}`; };
   app.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => {
     if (b.dataset.tl !== 'cautelar') return criar(b.dataset.tl);
     modal(`<h2>Vistoria cautelar: o que será vistoriado?</h2><p class="mini">${esc(INFO.cautelarObj)}</p>`, [
@@ -758,6 +761,98 @@ async function telaPlanta(pavId = null) {
   if (rem) rem.onclick = () => confirmar('Remover a planta e o desenho? As marcações feitas nela também saem.', 'Remover', async () => {
     limparMarcas(); await apagarPlanta(); dono.planta = null; salvar(); telaPlanta(pavId);
   });
+}
+
+// ---------- croqui avulso (sem laudo): um ou mais desenhos, folha da empresa em PDF, CAD e imagem ----------
+async function telaCroqui() {
+  const K = V.croqui, eng = cfg.ler().engenheiros, prontas = K.folhas.filter(f => f.planta?.vet), semEsc = prontas.filter(f => !f.planta.desenho.escala);
+  const chips = (rot, cam, op) => `<div class="fld"><span class="rot">${rot}</span><div class="chips">${op.map(([k, t]) => `<button class="chip ${pegar(cam) === k ? 'on' : ''}" data-ck="${cam}" data-v="${k}">${t}</button>`).join('')}</div></div>`;
+  app.innerHTML = `${topo('Croqui', '#/')}
+  <main class="pad form">
+    ${K.folhas.map((f, i) => `<section class="cartao folha">
+      ${K.folhas.length > 1 || f.nome ? `<label class="fld">Nome deste desenho<input type="text" data-c="croqui.folhas.${i}.nome" value="${esc(f.nome)}" placeholder="ex.: Térreo, Cobertura, Detalhe do banheiro"></label>` : ''}
+      ${f.planta ? `<div class="planta"><img data-foto="${f.planta.id}" alt="Croqui ${i + 1}"></div>` : '<div class="semfoto">Nenhum desenho ainda</div>'}
+      <div class="linha2"><button class="btn prim" data-des="${i}">${f.planta?.desenho ? '✎ Editar o desenho' : f.planta ? '✎ Desenhar por cima' : '✎ Desenhar'}</button>
+        ${f.planta ? `<button class="btn sec" data-rem="${i}">${K.folhas.length > 1 ? 'Excluir este desenho' : 'Apagar e recomeçar'}</button>` : `<label class="btn sec">Usar uma planta de fundo<input type="file" accept="image/*,application/pdf,.pdf" data-fundo="${i}" hidden></label>`}</div>
+      ${!f.planta && K.folhas.length > 1 ? `<button class="btn link" data-rem="${i}">Remover esta folha</button>` : ''}
+    </section>`).join('')}
+    <button class="btn sec" id="mais">+ Outro desenho (pavimento, cobertura, detalhe)</button>
+    <p class="mini" id="cmsg"></p>
+
+    <h2>Dados da folha</h2>
+    <p class="mini">Tudo é opcional: o que ficar em branco não aparece.</p>
+    ${campo('Título', 'croqui.titulo', 'text', 'placeholder="Croqui da edificação"')}
+    ${campo('Contratante', 'cliente.nome')}
+    ${campo('Local (endereço, unidade)', 'imovel.endereco')}
+    ${campo('Assunto', 'croqui.assunto', 'text', 'placeholder="ex.: Inspeção de infiltração"')}
+    ${campo('Data da visita', 'vistoria.data', 'date')}
+    ${campo('Observações', 'croqui.obs', 'area')}
+    <label class="fld">Elaborado por<select id="aut"><option value="">Não mostrar</option>${eng.map(e => `<option value="${esc(e.id)}" ${K.mostrarAutor && V.responsavel.engId === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select></label>
+
+    <h2>Exportar</h2>
+    ${chips('Papel', 'croqui.papel', [['A4', 'A4'], ['A3', 'A3']])}
+    ${chips('Posição da folha', 'croqui.orient', [['auto', 'Automática'], ['h', 'Deitada'], ['v', 'Em pé']])}
+    ${chips('Tamanho do desenho', 'croqui.modo', [['tec', 'Em escala (1:50, 1:100…)'], ['fit', 'Ocupar a folha']])}
+    ${semEsc.length ? '<p class="mini">⚠ Há desenho sem escala: no croqui, desenhe uma ↔ Cota e informe a medida real. Sem isso, a folha sai "Sem escala" e o CAD sai com tamanho aproximado.</p>' : ''}
+    <button class="btn prim grande" id="xpdf" ${prontas.length ? '' : 'disabled'}>Folha em PDF (identidade da empresa)</button>
+    <button class="btn sec grande" id="xdxf" ${prontas.length ? '' : 'disabled'}>Arquivo para AutoCAD (DXF)</button>
+    <button class="btn sec grande" id="xpng" ${prontas.length ? '' : 'disabled'}>Imagem (PNG)</button>
+    <p class="mini">O DXF abre direto no AutoCAD e em outros programas de CAD, em metros e com camadas separadas. Para ter o DWG, abra o DXF no AutoCAD e use "Salvar como". Para medir no papel, imprima o PDF em 100%, sem "ajustar à página".</p>
+
+    <button class="btn link" id="exp">Salvar cópia de segurança (.json)</button>
+    <button class="btn link" id="del">Excluir este croqui</button>
+  </main>`;
+  app.querySelectorAll('[data-foto]').forEach(async i => { i.src = await urlFoto(i.dataset.foto); });
+  app.querySelectorAll('[data-c]').forEach(i => i.oninput = () => { definir(i.dataset.c, i.value); salvar(); });
+  app.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { definir(b.dataset.ck, b.dataset.v); salvar(); b.parentNode.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#aut').onchange = e => { const x = eng.find(g => g.id === e.target.value); K.mostrarAutor = !!x; if (x) V.responsavel = { ...V.responsavel, nome: x.nome, titulo: x.titulo, crea: x.crea, engId: x.id }; salvar(); };
+  $('#mais').onclick = () => { K.folhas.push({ id: db.uid(), nome: '', planta: null }); salvar(); telaCroqui(); };
+  const apagar = async p => { if (p) for (const id of new Set([p.id, p.desenho?.fundoId].filter(Boolean))) await db.excluirFoto(id); };
+  app.querySelectorAll('[data-rem]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.rem, f = K.folhas[i], tirar = async () => { await apagar(f.planta); if (K.folhas.length > 1) K.folhas.splice(i, 1); else f.planta = null; salvar(); telaCroqui(); };
+    if (f.planta) confirmar('Apagar este desenho? Não dá para desfazer.', 'Apagar', tirar); else tirar();
+  });
+  app.querySelectorAll('[data-fundo]').forEach(inp => inp.onchange = async e => {
+    const a = e.target.files[0]; if (!a) return; const f = K.folhas[+inp.dataset.fundo];
+    try {
+      let blob;
+      if (a.type === 'application/pdf' || /\.pdf$/i.test(a.name)) { $('#cmsg').textContent = 'Lendo o PDF da planta…'; blob = (await (await import('./artpdf.js')).paginasDoPdf(a))[0]; } else blob = await db.prepararFoto(a, 2400);
+      const id = db.uid(); await db.salvarFoto(id, blob); f.planta = { id }; salvar(); telaCroqui();
+    } catch (err) { $('#cmsg').textContent = `Não foi possível ler o arquivo: ${err.message}.`; }
+  });
+  app.querySelectorAll('[data-des]').forEach(b => b.onclick = async () => {
+    const f = K.folhas[+b.dataset.des], p = f.planta, d = p?.desenho, fundoId = d ? d.fundoId : (p?.id || null);
+    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {}, trena, avulso: true });
+    if (!r) return;
+    const id = db.uid(); await db.salvarFoto(id, r.blob); if (p && p.id !== fundoId) await db.excluirFoto(p.id);
+    f.planta = { id, vet: r.vet, recorte: r.recorte, upm: r.upm, desenho: { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes } };
+    salvar(); telaCroqui(); toast('Croqui salvo.');
+  });
+
+  const base = [K.titulo || 'Croqui', V.imovel.endereco].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90);
+  // oferece compartilhar (quando o aparelho aceita o tipo de arquivo) ou salvar em Downloads
+  const entregar = (arqs, ver = false) => {
+    const pode = navigator.canShare && navigator.canShare({ files: arqs });
+    modal(`<h2>Arquivo pronto</h2><p>${arqs.map(a => `${esc(a.name)} <span class="mini">(${Math.max(1, Math.round(a.size / 1024))} KB)</span>`).join('<br>')}</p>`, [
+      { t: 'Fechar', f: () => {} }, ...(ver ? [{ t: 'Ver', f: () => { location.href = URL.createObjectURL(arqs[0]); } }] : []),
+      { t: 'Salvar em Downloads', prim: !pode, f: () => { arqs.forEach((a, i) => setTimeout(() => baixar(a, a.name), i * 400)); toast('Salvo em Downloads.'); } },
+      ...(pode ? [{ t: 'Compartilhar', prim: true, f: async () => { try { await navigator.share({ files: arqs, title: base }); } catch (e) { if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use "Salvar em Downloads".'); } } }] : [])]);
+  };
+  const gerar = (id, fn) => { $(id).onclick = async () => { const b = $(id), t = b.textContent; b.disabled = true; b.textContent = 'Gerando…'; try { await fn(); } catch (e) { console.error(e); toast(`Não foi possível gerar: ${e.message}`, 5000); } b.disabled = false; b.textContent = t; }; };
+  gerar('#xpdf', async () => {
+    const { gerarFolhaCroqui } = await import('./pdf.js'), r = V.responsavel;
+    const folhas = await Promise.all(prontas.map(async f => ({ nome: f.nome, blob: await db.lerFoto(f.planta.id), recorte: f.planta.recorte, upm: f.planta.upm, escala: !!f.planta.desenho.escala })));
+    const blob = await gerarFolhaCroqui(folhas, { titulo: K.titulo, cliente: V.cliente.nome, endereco: V.imovel.endereco, assunto: K.assunto, data: V.vistoria.data, obs: K.obs, papel: K.papel, orient: K.orient, modo: K.modo, autor: K.mostrarAutor && r.nome ? [r.nome, r.titulo, r.crea].filter(Boolean).join(' · ') : '' }, { lerFoto: id => db.lerFoto(id) });
+    entregar([new File([blob], `${base}.pdf`, { type: 'application/pdf' })], true);
+  });
+  gerar('#xdxf', async () => {
+    const { gerarDXF } = await import('./cad.js');
+    const blob = gerarDXF(prontas.map(f => ({ nome: f.nome, vet: f.planta.vet, upm: f.planta.upm, escala: !!f.planta.desenho.escala })), K.titulo || 'Croqui');
+    entregar([new File([blob], `${base}.dxf`, { type: 'application/dxf' })]);
+  });
+  gerar('#xpng', async () => entregar(await Promise.all(prontas.map(async (f, i) => new File([await db.lerFoto(f.planta.id)], `${base}${prontas.length > 1 ? ` - ${(f.nome || i + 1).toString().replace(/[\\/:*?"<>|]+/g, ' ')}` : ''}.png`, { type: 'image/png' })))));
+  $('#exp').onclick = async () => baixar(await db.exportarVistoria(V, todasFotos(V)), `${base}.json`);
+  $('#del').onclick = () => confirmar('Excluir este croqui deste aparelho? Não dá para desfazer.', 'Excluir', async () => { clearTimeout(timer); for (const id of todasFotos(V)) await db.excluirFoto(id); await db.excluirVistoria(V.id); location.hash = ''; });
 }
 
 // Marcar o local da NC tocando na planta do ambiente dela (tela cheia)

@@ -78,7 +78,8 @@ export const GRUPOS = [
     { id: 'hid-registro', o: 'Registros (funcionamento, acabamento)', c: 'Abrir e fechar', nc: 'Registro com mau funcionamento', tipos: 'MC' },
     { id: 'hid-cuba', o: 'Estanqueidade de pias, cubas e lavatórios (sifão, válvula)', c: 'Encher a cuba, soltar e verificar embaixo com lanterna', nc: 'Vazamento em sifão / válvula de cuba', tipos: 'MC' },
     { id: 'hid-bacia', o: 'Bacia sanitária (fixação, descarga, vazamento na base)', c: 'Acionar a descarga 2×', nc: 'Bacia com vazamento / descarga com mau funcionamento', tipos: 'M', d: 'uso' },
-    { id: 'hid-chuveiro', o: 'Chuveiro e ducha higiênica (vazão, vazamento)', c: 'Abrir', nc: 'Chuveiro / ducha com vazamento ou baixa vazão', tipos: 'M' },
+    { id: 'hid-chuveiro', o: 'Chuveiro (vazão, vazamento, fixação)', c: 'Abrir', nc: 'Chuveiro com vazamento ou baixa vazão', tipos: 'M', antes: { o: 'Chuveiro e ducha higiênica (vazão, vazamento)', nc: 'Chuveiro / ducha com vazamento ou baixa vazão' } },
+    { id: 'hid-ducha', o: 'Ducha higiênica (vazão, vazamento, fixação)', c: 'Abrir', nc: 'Ducha higiênica com vazamento ou baixa vazão', tipos: 'M', como: 'hid-chuveiro', l2: true },
     { id: 'hid-ralo', o: 'Ralos (escoamento, resíduos de obra, grelha)', c: 'Despejar água; olhar dentro', nc: 'Ralo obstruído ou com resíduos de obra' },
     { id: 'hid-fecho', o: 'Ralos (fecho hídrico, mau cheiro)', c: 'Verificar se mantém água', nc: 'Ralo sem fecho hídrico (retorno de odor)' },
     { id: 'hid-imper', o: 'Impermeabilização aparente e rodapé do box', c: 'Visual: manchas no teto do andar de baixo, se acessível', nc: 'Indício de falha de impermeabilização', tipos: 'MV', ref: 'ABNT NBR 9575' },
@@ -95,19 +96,27 @@ export const GRUPOS = [
   ]},
   { id: 'gas', nome: 'Gás', tipos: 'C', itens: [
     { id: 'gas-ponto', o: 'Ponto de gás (tampão, registro, identificação)', c: 'Visual (sem teste de estanqueidade). Gás não ligado → Não avaliado', nc: 'Ponto de gás sem registro / tampão', d: 'seg' },
-    { id: 'gas-vent', o: 'Abrigo / ventilação permanente', c: 'Visual', nc: 'Ausência de ventilação permanente', d: 'seg' },
+    { id: 'gas-vent', o: 'Ventilação permanente', c: 'Visual', nc: 'Ausência de ventilação permanente', d: 'seg', antes: { o: 'Abrigo / ventilação permanente', nc: 'Ausência de ventilação permanente' } },
+    { id: 'gas-abrigo', o: 'Abrigo de gás (porta, ventilação, identificação)', c: 'Visual', nc: 'Abrigo de gás sem ventilação ou identificação', d: 'seg', l2: true },
   ]},
   { id: 'geral', nome: 'Geral do imóvel', tipos: 'G', itens: [
     { id: 'ger-quadro-id', o: 'Quadro de distribuição: identificação dos circuitos', c: 'Visual', nc: 'Circuitos do quadro sem identificação' },
-    { id: 'ger-dr', o: 'Quadro: DR e DPS presentes; disjuntores conforme o projeto', c: 'Visual (sem abrir o barramento)', nc: 'Ausência de DR / DPS no quadro', d: 'seg', ref: 'DR ≤ 30 mA obrigatório em banheiros, cozinha, área de serviço e áreas externas (ABNT NBR 5410, 5.1.3.2.2)' },
+    { id: 'ger-dr', o: 'Quadro: dispositivo DR presente', c: 'Visual (sem abrir o barramento)', nc: 'Ausência de DR no quadro', d: 'seg', ref: 'DR ≤ 30 mA obrigatório em banheiros, cozinha, área de serviço e áreas externas (ABNT NBR 5410, 5.1.3.2.2)', antes: { o: 'Quadro: DR e DPS presentes; disjuntores conforme o projeto', nc: 'Ausência de DR / DPS no quadro' } },
+    { id: 'ger-dps', o: 'Quadro: DPS presente (proteção contra surtos)', c: 'Visual (sem abrir o barramento)', nc: 'Ausência de DPS no quadro', d: 'seg', ref: 'ABNT NBR 5410', como: 'ger-dr', l2: true },
+    { id: 'ger-disj', o: 'Quadro: disjuntores conforme o projeto', c: 'Visual (sem abrir o barramento)', nc: 'Disjuntores em desacordo com o projeto', d: 'seg', ref: 'ABNT NBR 5410', como: 'ger-dr', l2: true },
     { id: 'ger-dr-teste', o: 'Teste do DR (botão "T")', c: 'Apertar o botão de teste e conferir o desarme', nc: 'Dispositivo DR sem funcionamento no teste', d: 'seg', ref: 'ABNT NBR 5410, 5.1.3.2.2' },
     { id: 'ger-quadro-acab', o: 'Quadro: acabamento, tampa, fixação', c: 'Visual', nc: 'Quadro com tampa / acabamento deficiente' },
-    { id: 'ger-interfone', o: 'Interfone / campainha', c: 'Acionar', nc: 'Interfone / campainha sem funcionamento' },
-    { id: 'ger-medidores', o: 'Medidores (água, gás, energia) e registro geral', c: 'Localizar e verificar acesso', nc: 'Registro geral sem identificação / sem acesso' },
+    { id: 'ger-interfone', o: 'Interfone', c: 'Acionar', nc: 'Interfone sem funcionamento', antes: { o: 'Interfone / campainha', nc: 'Interfone / campainha sem funcionamento' } },
+    { id: 'ger-campainha', o: 'Campainha', c: 'Acionar', nc: 'Campainha sem funcionamento', como: 'ger-interfone', l2: true },
+    { id: 'ger-medidores', o: 'Registro geral de água (identificação, acesso, funcionamento)', c: 'Localizar e verificar acesso', nc: 'Registro geral sem identificação ou sem acesso', antes: { o: 'Medidores (água, gás, energia) e registro geral', nc: 'Registro geral sem identificação / sem acesso' } },
+    { id: 'ger-med-agua', o: 'Medidor de água (identificação, acesso)', c: 'Localizar e verificar acesso', nc: 'Medidor de água sem identificação ou sem acesso', como: 'ger-medidores', l2: true },
+    { id: 'ger-med-gas', o: 'Medidor de gás (identificação, acesso)', c: 'Localizar e verificar acesso', nc: 'Medidor de gás sem identificação ou sem acesso', como: 'ger-medidores', l2: true },
+    { id: 'ger-med-ener', o: 'Medidor de energia (identificação, acesso)', c: 'Localizar e verificar acesso', nc: 'Medidor de energia sem identificação ou sem acesso', como: 'ger-medidores', l2: true },
     { id: 'ger-pedireito', o: 'Pé-direito (amostragem)', c: 'Trena laser Bosch GLM 50-27 C', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser Bosch GLM 50-27 C' },
     { id: 'ger-limpeza', o: 'Limpeza final (resíduos de obra, respingos)', c: 'Visual em todos os ambientes', nc: 'Imóvel com resíduos de obra / respingos' },
     { id: 'ger-memorial', o: 'Conformidade com o memorial (acabamentos)', c: 'Comparar com o memorial', nc: 'Acabamento divergente do memorial descritivo' },
-    { id: 'ger-vaga', o: 'Vaga de garagem / depósito (número, demarcação)', c: 'Visual + trena', nc: 'Vaga com demarcação divergente' },
+    { id: 'ger-vaga', o: 'Vaga de garagem (número, demarcação, dimensões)', c: 'Visual + trena', nc: 'Vaga com demarcação divergente', antes: { o: 'Vaga de garagem / depósito (número, demarcação)', nc: 'Vaga com demarcação divergente' } },
+    { id: 'ger-deposito', o: 'Depósito (número, porta, acabamento)', c: 'Visual + trena', nc: 'Depósito em desacordo com o contrato', como: 'ger-vaga', l2: true },
   ]},
 ];
 
@@ -132,7 +141,7 @@ export const GRUPO_DIM = { id: 'dim', nome: 'Dimensões', tipos: 'SMCV', itens: 
 ]};
 
 // Grupos de itens de um ambiente: roteiro da unidade, pacote (tipo P) ou cautelar
-export function gruposDoAmbiente(a, v) {
+function gruposBase(a, v) {
   if (a.tipo === 'P') { const p = pacote(a.pac); return p ? p.grupos.map(g => ({ ...g, tipos: 'P' })) : []; }
   if (v?.tipoLaudo === 'cautelar') { const obj = v.cautelar?.objeto || 'edificacao'; return GRUPOS_CAUTELAR.filter(g => g.tipos.includes(a.tipo) && (!g.obj || g.obj === obj)); }
   const out = itensDoTipo(a.tipo);
@@ -140,6 +149,13 @@ export function gruposDoAmbiente(a, v) {
   return out;
 }
 export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR];
+// Itens que eram conjuntos ("spa / ofurô / hidro") foram separados na versão 2.0. Laudos começados antes, já com resposta nesses itens,
+// continuam com a lista antiga (v.lista = 1), para não aparecerem itens sem resposta num laudo pronto.
+export const ITENS_SEPARADOS = () => TODOS_GRUPOS.flatMap(g => g.itens).filter(i => i.antes).map(i => i.id);
+export function gruposDoAmbiente(a, v) {
+  const gs = gruposBase(a, v); if (v?.lista === 2) return gs;
+  return gs.map(g => (g.itens.some(i => i.l2 || i.antes) ? { ...g, itens: g.itens.filter(i => !i.l2).map(i => (i.antes ? { ...i, ...i.antes } : i)) } : g));
+}
 export const grupoDoItem = id => TODOS_GRUPOS.find(g => g.itens.some(i => i.id === id));
 export function acharItem(id) {
   for (const g of TODOS_GRUPOS) for (const i of g.itens) if (i.id === id) return { ...i, grupo: g.nome };

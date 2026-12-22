@@ -7,10 +7,10 @@ import { editarCroqui } from './croqui.js';
 import { anotarFoto } from './anotacao.js';
 import { enquadrarFoto } from './enquadrar.js';
 import { COMO_TESTAR } from './comotestar.js';
-import { TIPOS_AMBIENTE, AMBIENTES_SUGERIDOS, AMBIENTES_AREAS, MOTIVOS_NA, TIPOS_LAUDO, TIPOS_IMOVEL, CONDICOES, PACOTES, pacote, docsDe, gruposDoAmbiente, acharItem } from './roteiro.js';
+import { TIPOS_AMBIENTE, AMBIENTES_SUGERIDOS, AMBIENTES_AREAS, MOTIVOS_NA, TIPOS_LAUDO, TIPOS_IMOVEL, CONDICOES, PACOTES, pacote, docsDe, gruposDoAmbiente, acharItem, ITENS_SEPARADOS } from './roteiro.js';
 import { PACOTES_PADRAO } from './pacotes.js';
 import { TIPOS_AMB_CAUTELAR, AMBIENTES_CAUTELAR, ROTULOS_CAUTELAR, CONSERVACAO, anomalias, acharAnom, classeFissura } from './roteiro-cautelar.js';
-import { numerarNCs, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, prefixo } from './laudo.js';
+import { numerarNCs, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsPlanta, prefixo } from './laudo.js';
 
 // ---------- máscaras: telefone, CPF/CNPJ ----------
 const digitos = s => String(s || '').replace(/\D/g, '');
@@ -89,7 +89,7 @@ const INFO = {
   ocupante: 'Quem acompanha a vistoria pelo imóvel vistoriado (proprietário, locatário, síndico). Não precisa ser o contratante: na cautelar, quem contrata costuma ser o responsável pela obra vizinha.',
   anom: 'Tipo da anomalia constatada, pela legenda do laudo. Para fissuras, basta informar a abertura medida com o fissurômetro: o app classifica em fissura, trinca, rachadura, fenda ou brecha.',
   revisao: 'A revistoria verifica, depois dos reparos, cada NC do laudo anterior. O app cria uma cópia do laudo (o R00 fica guardado como estava), e você marca cada NC como corrigida, parcialmente corrigida ou não corrigida, com novas fotos.',
-  opcionais: 'Ligue só o que vai entrar neste laudo. ART: anexa o PDF da ART (cada página ocupa uma folha inteira) no Anexo A. Croqui: você envia ou desenha a planta no começo e marca cada NC nela; sai no Anexo B. Fotos gerais do imóvel: fachada, acesso, porta da unidade; saem no item 4. Medição de áreas: largura, comprimento e pé-direito de cada ambiente, medidos com a trena; o laudo traz o quadro de áreas e compara a soma com a área do memorial.',
+  opcionais: 'Ligue só o que vai entrar neste laudo. ART: anexa o PDF da ART (cada página ocupa uma folha inteira) no Anexo A. Croqui: você envia ou desenha a planta no começo e marca cada NC nela; sai no item 7 do laudo, junto do quadro-resumo. Fotos gerais do imóvel: fachada, acesso, porta da unidade; saem no item 4. Medição de áreas: largura, comprimento e pé-direito de cada ambiente, medidos com a trena; o laudo traz o quadro de áreas e compara a soma com a área do memorial.',
   condicao: 'Como o contratante se relaciona com o imóvel. O texto do laudo concorda com o tratamento: "Sra." gera "proprietária", "inscrita" etc.',
   doc: 'Digite só os números: o app coloca pontos e traço sozinho. Com 11 dígitos vira CPF; com 14, CNPJ. O app confere os dígitos verificadores.',
   assinatura: 'Assine com a S Pen (ou o dedo) no espaço da tela. A pressão da caneta muda a espessura do traço, como no Samsung Notes. A assinatura entra no item 11 do PDF, acima da linha.',
@@ -99,7 +99,7 @@ const INFO = {
   requisito: 'O que deveria estar atendido: a norma (com o item) ou o memorial descritivo. No laudo sai como "Requisito de referência". O app já sugere o critério do roteiro.',
   medida: 'Valor medido em campo, comparado com o requisito. Use o instrumento indicado. Só a trena (medidas em metros) recebe o valor por Bluetooth.',
   destaque: 'USO: impede ou prejudica o uso normal (ex.: tomada sem energia, porta que não fecha). SEGURANÇA: risco aos usuários (ex.: guarda-corpo solto, falta de DR). Nenhum: as demais.',
-  croqui: 'Toque na planta no ponto da NC. O número aparece no croqui do Anexo B.',
+  croqui: 'Toque na planta no ponto da NC. O número aparece no croqui do item 7 do laudo.',
   medAmb: 'Medidas internas, de face a face das paredes acabadas, com a trena laser. A área é calculada sozinha (largura × comprimento). Entram no quadro de áreas do item 4.2 do laudo. Também dá para preencher no croqui, na aba Ambientes.',
   fotos: 'Ao menos uma foto por NC. Use a legenda para dizer o que a foto mostra (ex.: "água parada após o teste").',
 };
@@ -145,6 +145,7 @@ function normalizar(v) {
   v.fotosImovel ??= []; v.artFotos ??= []; v.planta ??= null; v.assinatura ??= null;
   if (v.tipoLaudo === 'cautelar') v.cautelar = { objeto: 'edificacao', ocupante: '', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '', idade: '', estrutura: '', cobertura: '', padrao: '', conservacao: '', extensao: '', largura: '', pavimento: '', calcadas: '', drenagem: '', trafego: '', assOcupante: null, ...v.cautelar, obra: { desc: '', executora: '', endereco: '', distancia: '', inicio: '', ...(v.cautelar?.obra || {}) } };
   if (v.tipoLaudo === 'croqui') { v.croqui = { titulo: 'Croqui da edificação', assunto: '', obs: '', mostrarAutor: true, papel: 'A4', orient: 'auto', modo: 'tec', folhas: [], ...v.croqui }; if (!v.croqui.folhas.length) v.croqui.folhas.push({ id: db.uid(), nome: '', planta: null }); }
+  v.lista ??= ITENS_SEPARADOS().some(id => v.ambientes.some(a => a.itens?.[id]?.s)) ? 1 : 2;
   v.ncs.forEach(n => { n.medida2 ??= ''; if (n.descricao?.includes('{local preciso}')) n.descricao = ''; });
   return v;
 }
@@ -205,7 +206,7 @@ async function telaInicio() {
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
         <span class="mini">${v.tipoLaudo === 'croqui' ? `${v.croqui.folhas.filter(f => f.planta).length} desenho(s)` : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 1.9 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 2.0 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -260,7 +261,7 @@ function telaDados() {
     <h2>Opcionais do laudo ${btnI('opcionais')}</h2>
     <div class="chaves">
       ${chave('ART', 'opcionais.art', 'Anexo A: o PDF da ART, cada página numa folha inteira')}
-      ${chave('Croqui', 'opcionais.croqui', caut ? 'Planta ou croqui com a localização de cada anomalia; Anexo B' : 'Envie a planta ou desenhe o croqui antes de começar; Anexo B')}
+      ${chave('Croqui', 'opcionais.croqui', caut ? 'Planta ou croqui com a localização de cada anomalia; sai no item 7' : 'Envie a planta ou desenhe o croqui antes de começar; sai no item 7')}
       ${chave(via ? 'Fotos gerais da via' : 'Fotos gerais do imóvel', 'opcionais.fotosImovel', via ? 'Vista geral do trecho, esquinas, referências' : 'Fachada, acesso, porta da unidade')}
       ${caut ? '' : chave('Medição de áreas', 'opcionais.areas', 'Medidas de cada ambiente (trena), conferência com o projeto e comparação com o memorial; item 4.2')}
       ${chave('Exibir o CPF ou CNPJ no laudo', 'cliente.exibirCpf', 'O documento é sempre pedido no cadastro')}
@@ -713,18 +714,21 @@ async function telaPlanta(pavId = null) {
   <main class="pad form">
     ${V.pavs.length ? `<div class="chips">${outras.map(o => `<a class="chip ${o.id === pavId ? 'on' : ''}" href="#/v/${V.id}/planta${o.id ? `/${o.id}` : ''}">${esc(o.nome)}${o.pl ? ' ✓' : ''}</a>`).join('')}</div>
       <p class="mini">Cada pavimento pode ter a sua planta. Os ambientes de um pavimento sem planta usam a planta geral.</p>` : ''}
-    <p class="mini">Envie a planta (imagem ou PDF) ou desenhe o croqui no próprio app. Dá também para desenhar por cima da planta enviada. Em cada ficha, toque em "Marcar na planta". O croqui sai no Anexo B.</p>
+    <p class="mini">Envie a planta (imagem ou PDF) ou desenhe o croqui no próprio app. Dá também para desenhar por cima da planta enviada. Em cada ficha, toque em "Marcar na planta". O croqui sai no item 7 do laudo, junto do quadro-resumo.</p>
     ${pl ? `<div class="planta" id="pl"><img id="plimg" alt="Planta">${V.ncs.filter(n => n.croqui && daPlanta(n)).map(n => `<span class="pino" style="left:${n.croqui.x * 100}%;top:${n.croqui.y * 100}%">${nums[n.id].slice(3)}</span>`).join('')}</div>` : '<div class="semfoto">Nenhuma planta ainda</div>'}
     <div class="linha2">
       <button class="btn prim" id="desenhar">${pl?.desenho ? 'Editar o desenho' : pl ? 'Desenhar por cima' : 'Desenhar o croqui'}</button>
       <label class="btn sec">${pl ? 'Trocar a planta' : 'Enviar a planta'}<input type="file" accept="image/*,application/pdf,.pdf" id="plin" hidden></label>
     </div>
     <p class="mini" id="plmsg"></p>
+    ${listaRevisoes(pl, 'p')}
     ${pl ? '<button class="btn link" id="plrem">Remover a planta</button>' : ''}
     <a class="btn prim grande" href="#/v/${V.id}">Ir para os ambientes ›</a>
   </main>`;
   if (pl) $('#plimg').src = await urlFoto(pl.id);
-  const apagarPlanta = async () => { if (!pl) return; if (pl.idMed) await db.excluirFoto(pl.idMed); await db.excluirFoto(pl.id); if (pl.desenho?.fundoId && pl.desenho.fundoId !== pl.id) await db.excluirFoto(pl.desenho.fundoId); };
+  const apagarPlanta = async () => { for (const id of new Set(idsPlanta(pl).filter(Boolean))) await db.excluirFoto(id); };
+  ligarRevisoes(() => dono, () => telaPlanta(pavId), () => { if (V.ncs.some(n => n.croqui && daPlanta(n))) setTimeout(() => toast('Confira as marcações das fichas: a posição pode ter mudado.', 5000), 2500); });
+  app.querySelectorAll('.rev-cro [data-foto]').forEach(async i => { i.src = await urlFoto(i.dataset.foto); });
   const limparMarcas = () => V.ncs.forEach(n => { if (daPlanta(n)) n.croqui = null; });
   $('#plin').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -736,9 +740,9 @@ async function telaPlanta(pavId = null) {
         blob = (await paginasDoPdf(f))[0];
       } else blob = await db.prepararFoto(f, 2400);
     } catch (err) { $('#plmsg').textContent = `Não foi possível ler o arquivo: ${err.message}.`; return; }
-    await apagarPlanta();
+    const hist = pl?.desenho ? (({ hist: h = [], ...ant }) => [...h, ant])(pl) : pl?.hist || []; if (pl && !pl.desenho) await db.excluirFoto(pl.id);   // o desenho anterior vira revisão guardada
     const id = db.uid(); await db.salvarFoto(id, blob);
-    dono.planta = { id }; salvar(); telaPlanta(pavId);
+    dono.planta = { id, hist, rev: hist.length ? (hist.at(-1).rev || 0) + 1 : 0, em: new Date().toISOString() }; salvar(); telaPlanta(pavId);
   };
   $('#desenhar').onclick = async () => {
     const d = pl?.desenho;
@@ -748,18 +752,48 @@ async function telaPlanta(pavId = null) {
     if (!r) return;
     const id = db.uid(); await db.salvarFoto(id, r.blob);
     let idMed = null; if (r.blobMed) { idMed = db.uid(); await db.salvarFoto(idMed, r.blobMed); }
-    if (pl?.idMed) await db.excluirFoto(pl.idMed);
-    if (pl && pl.id !== fundoId) await db.excluirFoto(pl.id);
+    const desenho = { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes }, rv = proximaRevisao(pl, desenho);
+    if (!rv) { if (pl.idMed) await db.excluirFoto(pl.idMed); if (pl.id !== fundoId) await db.excluirFoto(pl.id); }
     const mudou = pl && !d && V.ncs.some(n => n.croqui && daPlanta(n));
     r.ambientes.forEach(x => { const a = V.ambientes.find(y => y.id === x.id); if (a) a.med = x.med; });
     // papel ampliado: as marcações das NCs mudam de fração para continuarem no mesmo ponto do desenho
-    if (r.mapa && d && (r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0)) V.ncs.forEach(n => { if (n.croqui && daPlanta(n)) n.croqui = { x: (n.croqui.x * r.mapa.w0 + r.mapa.ox) / r.mapa.w1, y: (n.croqui.y * r.mapa.h0 + r.mapa.oy) / r.mapa.h1 }; });
-    dono.planta = { id, ...(idMed ? { idMed } : {}), desenho: { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes } }; salvar(); telaPlanta(pavId);
-    toast(mudou ? 'Croqui salvo. Confira as marcações já feitas: a posição pode ter mudado.' : 'Croqui salvo.');
+    if (r.mapa && d && (r.mapa.q || r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0)) V.ncs.forEach(n => {
+      if (!n.croqui || !daPlanta(n)) return; let x = n.croqui.x * r.mapa.w0, y = n.croqui.y * r.mapa.h0; for (let i = 0; i < (r.mapa.q || 0); i++) [x, y] = [-y, x];
+      n.croqui = { x: (x + r.mapa.ox) / r.mapa.w1, y: (y + r.mapa.oy) / r.mapa.h1 };
+    });
+    dono.planta = { id, ...(idMed ? { idMed } : {}), desenho, ...(rv || { rev: pl.rev || 0, em: pl.em, hist: pl.hist || [] }) }; salvar(); telaPlanta(pavId);
+    toast(mudou ? 'Croqui salvo. Confira as marcações já feitas: a posição pode ter mudado.' : rv ? `Croqui salvo como ${nRev(dono.planta)}.${dono.planta.hist.length ? ' A revisão anterior continua guardada.' : ''}` : 'Sem mudanças no desenho: a revisão continua a mesma.');
   };
   const rem = $('#plrem');
-  if (rem) rem.onclick = () => confirmar('Remover a planta e o desenho? As marcações feitas nela também saem.', 'Remover', async () => {
+  if (rem) rem.onclick = () => confirmar('Remover a planta, o desenho e todas as revisões? As marcações feitas nela também saem.', 'Remover', async () => {
     limparMarcas(); await apagarPlanta(); dono.planta = null; salvar(); telaPlanta(pavId);
+  });
+}
+
+// ---------- revisões do croqui: salvar nunca sobrepõe o desenho anterior ----------
+const nRev = p => `R${String(p?.rev || 0).padStart(2, '0')}`;
+const copiaDesenho = d => JSON.stringify([d.itens, d.escala, d.papel, d.opcoes]);
+// planta anterior → { rev, em, hist } da nova; null se nada mudou no desenho
+function proximaRevisao(p, desenho) {
+  if (!p?.desenho) return { rev: p?.hist?.length ? (p.hist.at(-1).rev || 0) + 1 : 0, em: new Date().toISOString(), hist: p?.hist || [] };
+  if (copiaDesenho(p.desenho) === copiaDesenho(desenho)) return null;
+  const { hist = [], ...ant } = p; return { rev: (p.rev || 0) + 1, em: new Date().toISOString(), hist: [...hist, ant] };
+}
+const dataHora = s => (s ? new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const listaRevisoes = (p, chave) => (p?.hist?.length ? `<details class="cfg"><summary>Revisões anteriores (${p.hist.length}) · atual: ${nRev(p)}</summary><div class="form">${[...p.hist].reverse().map(h => `<div class="rev-cro"><img data-foto="${h.id}" alt="Croqui ${nRev(h)}"><div><b>${nRev(h)}</b> <span class="mini">${dataHora(h.em)}</span><div class="pav-b"><button class="btn sec mini-btn" data-rvolta="${chave}|${h.rev || 0}">Usar esta</button><button class="btn link" data-rexc="${chave}|${h.rev || 0}">Excluir</button></div></div></div>`).join('')}<p class="mini">"Usar esta" cria uma revisão nova igual à escolhida: nenhuma se perde.</p></div></details>` : p?.desenho ? `<p class="mini">Revisão ${nRev(p)}${p.em ? ` · ${dataHora(p.em)}` : ''}. Ao salvar uma alteração, o app cria a revisão seguinte e guarda esta.</p>` : '');
+// donoDe(chave) devolve o objeto que tem .planta
+function ligarRevisoes(donoDe, re, nova = () => {}) {
+  app.querySelectorAll('[data-rvolta]').forEach(b => b.onclick = () => {
+    const [ch, r] = b.dataset.rvolta.split('|'), o = donoDe(ch), h = o.planta.hist.find(x => (x.rev || 0) === +r); if (!h) return;
+    confirmar(`Voltar ao desenho da ${nRev(h)}? A ${nRev(o.planta)} continua guardada.`, 'Usar esta', async () => {
+      const { hist, ...ant } = o.planta, n = JSON.parse(JSON.stringify(h));
+      for (const k of ['id', 'idMed']) if (n[k]) { const bl = await db.lerFoto(n[k]); if (bl) { n[k] = db.uid(); await db.salvarFoto(n[k], bl); } }
+      o.planta = { ...n, rev: (ant.rev || 0) + 1, em: new Date().toISOString(), hist: [...hist, ...(ant.desenho ? [ant] : [])] }; nova(o); salvar(); re(); toast(`Desenho da ${nRev(h)} em uso, como ${nRev(o.planta)}.`);
+    });
+  });
+  app.querySelectorAll('[data-rexc]').forEach(b => b.onclick = () => {
+    const [ch, r] = b.dataset.rexc.split('|'), o = donoDe(ch), i = o.planta.hist.findIndex(x => (x.rev || 0) === +r); if (i < 0) return;
+    confirmar(`Excluir a ${nRev(o.planta.hist[i])}? Não dá para desfazer.`, 'Excluir', async () => { const [h] = o.planta.hist.splice(i, 1), usados = new Set(idsPlanta(o.planta)); for (const id of new Set(idsPlanta(h))) if (id && !usados.has(id)) await db.excluirFoto(id); salvar(); re(); });
   });
 }
 
@@ -774,6 +808,7 @@ async function telaCroqui() {
       ${f.planta ? `<div class="planta"><img data-foto="${f.planta.id}" alt="Croqui ${i + 1}"></div>` : '<div class="semfoto">Nenhum desenho ainda</div>'}
       <div class="linha2"><button class="btn prim" data-des="${i}">${f.planta?.desenho ? '✎ Editar o desenho' : f.planta ? '✎ Desenhar por cima' : '✎ Desenhar'}</button>
         ${f.planta ? `<button class="btn sec" data-rem="${i}">${K.folhas.length > 1 ? 'Excluir este desenho' : 'Apagar e recomeçar'}</button>` : `<label class="btn sec">Usar uma planta de fundo<input type="file" accept="image/*,application/pdf,.pdf" data-fundo="${i}" hidden></label>`}</div>
+      ${listaRevisoes(f.planta, i)}
       ${!f.planta && K.folhas.length > 1 ? `<button class="btn link" data-rem="${i}">Remover esta folha</button>` : ''}
     </section>`).join('')}
     <button class="btn sec" id="mais">+ Outro desenho (pavimento, cobertura, detalhe)</button>
@@ -807,10 +842,12 @@ async function telaCroqui() {
   app.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { definir(b.dataset.ck, b.dataset.v); salvar(); b.parentNode.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); });
   $('#aut').onchange = e => { const x = eng.find(g => g.id === e.target.value); K.mostrarAutor = !!x; if (x) V.responsavel = { ...V.responsavel, nome: x.nome, titulo: x.titulo, crea: x.crea, engId: x.id }; salvar(); };
   $('#mais').onclick = () => { K.folhas.push({ id: db.uid(), nome: '', planta: null }); salvar(); telaCroqui(); };
-  const apagar = async p => { if (p) for (const id of new Set([p.id, p.desenho?.fundoId].filter(Boolean))) await db.excluirFoto(id); };
+  const apagar = async p => { for (const id of new Set(idsPlanta(p).filter(Boolean))) await db.excluirFoto(id); };
+  const novaRev = o => { K.rev = (K.rev ?? Math.max(0, ...K.folhas.map(f => (f === o ? 0 : f.planta?.rev || 0)))) + 1; if (K.folhas.length === 1 && o?.planta) o.planta.rev = K.rev = Math.max(K.rev, o.planta.rev || 0); };
+  ligarRevisoes(i => K.folhas[+i], telaCroqui, novaRev);
   app.querySelectorAll('[data-rem]').forEach(b => b.onclick = async () => {
-    const i = +b.dataset.rem, f = K.folhas[i], tirar = async () => { await apagar(f.planta); if (K.folhas.length > 1) K.folhas.splice(i, 1); else f.planta = null; salvar(); telaCroqui(); };
-    if (f.planta) confirmar('Apagar este desenho? Não dá para desfazer.', 'Apagar', tirar); else tirar();
+    const i = +b.dataset.rem, f = K.folhas[i], tirar = async () => { await apagar(f.planta); if (f.planta?.vet) novaRev(); if (K.folhas.length > 1) K.folhas.splice(i, 1); else f.planta = null; salvar(); telaCroqui(); };
+    if (f.planta) confirmar('Apagar este desenho e todas as revisões dele? Não dá para desfazer.', 'Apagar', tirar); else tirar();
   });
   app.querySelectorAll('[data-fundo]').forEach(inp => inp.onchange = async e => {
     const a = e.target.files[0]; if (!a) return; const f = K.folhas[+inp.dataset.fundo];
@@ -824,12 +861,14 @@ async function telaCroqui() {
     const f = K.folhas[+b.dataset.des], p = f.planta, d = p?.desenho, fundoId = d ? d.fundoId : (p?.id || null);
     const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {}, trena, avulso: true });
     if (!r) return;
-    const id = db.uid(); await db.salvarFoto(id, r.blob); if (p && p.id !== fundoId) await db.excluirFoto(p.id);
-    f.planta = { id, vet: r.vet, recorte: r.recorte, upm: r.upm, desenho: { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes } };
-    salvar(); telaCroqui(); toast('Croqui salvo.');
+    const desenho = { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes }, rv = proximaRevisao(p, desenho), primeira = !K.folhas.some(x => x.planta?.vet) && K.rev == null;
+    const id = db.uid(); await db.salvarFoto(id, r.blob); if (!rv && p.id !== fundoId) await db.excluirFoto(p.id);
+    f.planta = { id, vet: r.vet, recorte: r.recorte, upm: r.upm, desenho, ...(rv || { rev: p.rev || 0, em: p.em, hist: p.hist || [] }) };
+    if (primeira) K.rev = 0; else if (rv) novaRev(f);
+    salvar(); telaCroqui(); toast(rv ? `Croqui salvo como ${nRev(f.planta)}.${f.planta.hist.length ? ' A revisão anterior continua guardada.' : ''}` : 'Sem mudanças no desenho: a revisão continua a mesma.');
   });
 
-  const base = [K.titulo || 'Croqui', V.imovel.endereco].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90);
+  const base = [K.titulo || 'Croqui', V.imovel.endereco].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) + ` - ${nRev({ rev: K.rev ?? K.folhas[0]?.planta?.rev })}`;
   // oferece compartilhar (quando o aparelho aceita o tipo de arquivo) ou salvar em Downloads
   const entregar = (arqs, ver = false) => {
     const pode = navigator.canShare && navigator.canShare({ files: arqs });
@@ -842,7 +881,7 @@ async function telaCroqui() {
   gerar('#xpdf', async () => {
     const { gerarFolhaCroqui } = await import('./pdf.js'), r = V.responsavel;
     const folhas = await Promise.all(prontas.map(async f => ({ nome: f.nome, blob: await db.lerFoto(f.planta.id), recorte: f.planta.recorte, upm: f.planta.upm, escala: !!f.planta.desenho.escala })));
-    const blob = await gerarFolhaCroqui(folhas, { titulo: K.titulo, cliente: V.cliente.nome, endereco: V.imovel.endereco, assunto: K.assunto, data: V.vistoria.data, obs: K.obs, papel: K.papel, orient: K.orient, modo: K.modo, autor: K.mostrarAutor && r.nome ? [r.nome, r.titulo, r.crea].filter(Boolean).join(' · ') : '' }, { lerFoto: id => db.lerFoto(id) });
+    const blob = await gerarFolhaCroqui(folhas, { titulo: K.titulo, revisao: nRev({ rev: K.rev ?? K.folhas[0]?.planta?.rev }), cliente: V.cliente.nome, endereco: V.imovel.endereco, assunto: K.assunto, data: V.vistoria.data, obs: K.obs, papel: K.papel, orient: K.orient, modo: K.modo, autor: K.mostrarAutor && r.nome ? [r.nome, r.titulo, r.crea].filter(Boolean).join(' · ') : '' }, { lerFoto: id => db.lerFoto(id) });
     entregar([new File([blob], `${base}.pdf`, { type: 'application/pdf' })], true);
   });
   gerar('#xdxf', async () => {
@@ -968,7 +1007,7 @@ function telaPavs() {
     const p = V.pavs[+b.dataset.prem], ambs = V.ambientes.filter(a => a.pavId === p.id), ncs = V.ncs.filter(n => ambs.some(a => a.id === n.ambId));
     confirmar(`Remover ${pavNome(p)}?${ambs.length ? ` Os ${ambs.length} ambiente(s) dele${ncs.length ? `, as ${ncs.length} NC(s) e as fotos` : ''} também serão excluídos.` : ''}`, 'Remover', () => {
       ncs.forEach(excluirFotosNC); ambs.forEach(a => { if (a.fotoGeral) db.excluirFoto(a.fotoGeral); });
-      if (p.planta) { if (p.planta.idMed) db.excluirFoto(p.planta.idMed); db.excluirFoto(p.planta.id); if (p.planta.desenho?.fundoId) db.excluirFoto(p.planta.desenho.fundoId); }
+      for (const id of new Set(idsPlanta(p.planta).filter(Boolean))) db.excluirFoto(id);
       V.ncs = V.ncs.filter(n => !ncs.includes(n)); V.ambientes = V.ambientes.filter(a => !ambs.includes(a)); V.pavs = V.pavs.filter(x => x !== p);
       if (A.unidades.length) A.gerado = false;
       salvar(); re();
@@ -1052,6 +1091,7 @@ function telaAmbiente(ambId) {
       ${a.tipo !== 'G' ? `<button class="btn perigo" id="delamb">Remover do laudo</button>` : ''}
     </div></details>` : ''}`}
     ${conf ? `<div class="bloco med-amb"><span class="rot">Medidas do ambiente (m) ${btnI('medAmb')}</span>
+      ${trena.barra()}
       <div class="linha3"><label class="fld">Largura<input data-med="l" value="${esc(a.med?.l || '')}" inputmode="decimal"></label><label class="fld">Comprimento<input data-med="c" value="${esc(a.med?.c || '')}" inputmode="decimal"></label><label class="fld">Pé-direito<input data-med="pd" value="${esc(a.med?.pd || '')}" inputmode="decimal"></label></div>
       <div class="linha3"><label class="fld">Largura no projeto<input data-med="lp" value="${esc(a.med?.lp || '')}" inputmode="decimal"></label><label class="fld">Comprimento no projeto<input data-med="cp" value="${esc(a.med?.cp || '')}" inputmode="decimal"></label><span></span></div>
       <div id="medex"></div><p class="mini" id="medar"></p><div id="medconf"></div></div>` : ''}
@@ -1065,6 +1105,13 @@ function telaAmbiente(ambId) {
     }).join('')}
   </main>`;
 
+  // a medida da trena vai para o campo tocado; sem campo tocado, para o primeiro vazio (largura, comprimento, pé-direito)
+  const alvoTrena = inp => trena.receberEm(v => {
+    const cs = [...app.querySelectorAll('[data-med="l"],[data-med="c"],[data-med="pd"]')], c = inp && document.body.contains(inp) ? inp : cs.find(x => !x.value); if (!c) return;
+    c.value = f2(v); c.oninput(); if (navigator.vibrate) navigator.vibrate(60); toast(`Medida recebida: ${c.value} m`);
+    const nx = cs[cs.indexOf(c) + 1]; if (cs.includes(c) && nx && !nx.value) { inp = nx; if (document.activeElement === c) nx.focus(); }
+  });
+  if (conf) alvoTrena(null);
   // Partes extras (ambiente em L ou irregular): cada parte é um retângulo somado à área
   const extrasArea = () => (a.med?.extra || []).reduce((s, p) => { const l = numBR(p.l), c = numBR(p.c); return s + (l && c ? l * c : 0); }, 0);
   const desenhaExtras = () => {
@@ -1073,7 +1120,7 @@ function telaAmbiente(ambId) {
       <button class="btn link" id="aex">+ parte (ambiente em L ou irregular)</button>`;
     box.querySelectorAll('[data-ex]').forEach(inp => {
       inp.oninput = () => { a.med.extra[inp.dataset.ex][inp.dataset.k] = inp.value.trim(); salvar(); medAr(); };
-      inp.onfocus = () => trena.receberEm(v => { inp.value = v.toFixed(2).replace('.', ','); inp.oninput(); });
+      inp.onfocus = () => alvoTrena(inp);
     });
     box.querySelectorAll('[data-rex]').forEach(b => b.onclick = () => { a.med.extra.splice(+b.dataset.rex, 1); salvar(); desenhaExtras(); medAr(); });
     $('#aex').onclick = () => { a.med = { ...a.med, extra: [...(a.med?.extra || []), { l: '', c: '' }] }; salvar(); desenhaExtras(); };
@@ -1081,7 +1128,7 @@ function telaAmbiente(ambId) {
   const medAr = () => {
     const p = $('#medar'); if (!p) return;
     const k = conferirDim(a, V.opcionais.tolDim);
-    p.textContent = a.med?.ar ? `Área pelo croqui: ${a.med.ar} m²${k.l && k.c ? ` (largura × comprimento: ${f2(k.l * k.c + extrasArea())} m²)` : ""}` : k.l && k.c ? `Área: ${f2(k.l * k.c + extrasArea())} m²` : (trena.conectada() ? 'Trena conectada: toque num campo e meça.' : 'Dá para medir com a trena Bosch: conecte numa ficha de NC ou no croqui.');
+    p.textContent = a.med?.ar ? `Área pelo croqui: ${a.med.ar} m²${k.l && k.c ? ` (largura × comprimento: ${f2(k.l * k.c + extrasArea())} m²)` : ""}` : k.l && k.c ? `Área: ${f2(k.l * k.c + extrasArea())} m²` : (trena.conectada() ? 'Trena conectada: toque num campo e meça.' : 'Toque num campo e meça com a trena, ou digite.');
     const box = $('#medconf'), msgs = [];
     const pct = d => `${d > 0 ? '+' : ''}${d.toFixed(1).replace('.', ',')}%`;
     if (k.dl !== null) msgs.push(`Largura ${f2(k.l)} × projeto ${f2(k.lp)}: ${pct(k.dl)}`);
@@ -1102,7 +1149,7 @@ function telaAmbiente(ambId) {
   };
   app.querySelectorAll('[data-med]').forEach(inp => {
     inp.onchange = inp.oninput = () => { a.med = { ...a.med, [inp.dataset.med]: inp.value.trim() }; salvar(); medAr(); };
-    inp.onfocus = () => trena.receberEm(v => { inp.value = v.toFixed(2).replace('.', ','); inp.oninput(); });
+    inp.onfocus = () => alvoTrena(inp);
   });
   desenhaExtras(); medAr();
   if (a.fotoGeral) urlFoto(a.fotoGeral).then(u => { const i = $('#fg'); if (i) i.src = u; });
@@ -1120,7 +1167,7 @@ function telaAmbiente(ambId) {
   if (del) del.onclick = () => removerAmbiente(a, () => { location.hash = `#/v/${V.id}`; });
 
   app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
-    const it = acharItem(b.dataset.info), ct = COMO_TESTAR[it.id];
+    const it = acharItem(b.dataset.info), ct = COMO_TESTAR[it.id] || COMO_TESTAR[it.como];
     modal(`<h2>${esc(it.o)}</h2>
       <p class="mini"><b>${caut ? 'Como verificar' : 'Instrumento'}:</b> ${esc(it.c)}</p>
       ${ct ? `<p><b>Como testar, passo a passo</b></p><ol class="passos">${ct.p.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
@@ -1201,7 +1248,7 @@ function telaNC(ncId) {
   const ANS = caut ? anomalias(V.cautelar.objeto) : [];
   const an = caut ? acharAnom(V.cautelar.objeto, n.anom) : null;
   const cls = caut && an && an.fis ? classeFissura(n.abertura) : null;
-  const botTrena = rot => `<button class="btn sec" id="trena">${trena.conectada() ? rot : 'Conectar a trena Bosch'}</button><p class="mini" id="trmsg">${trena.conectada() ? `Conectada: ${esc(trena.nome())}. Toque no campo e meça pelo botão da trena.` : 'Feche o MeasureOn, ligue a trena e toque em "Parear" na janela que abrir.'}</p>`;
+  const botTrena = () => trena.barra();
 
   app.innerHTML = `${topo(`${num} · ${a.sigla}`, `#/v/${V.id}/a/${a.id}`)}
   <main class="pad form">
@@ -1294,8 +1341,7 @@ function telaNC(ncId) {
   const mk = $('#marcar'); if (mk) mk.onclick = () => marcarNaPlanta(n, num, () => telaNC(ncId));
   $('#previa').onclick = () => previaFicha(n, num);
 
-  const bt = $('#trena');
-  if (bt) {
+  if (app.querySelector('[data-trena]')) {
     // A medida vai para o campo tocado por último (ou o primeiro campo de medida): nada de redesenhar a tela
     let alvo = app.querySelector('[data-trena]');
     app.querySelectorAll('[data-trena]').forEach(i => i.addEventListener('focus', () => { alvo = i; }));
@@ -1308,18 +1354,6 @@ function telaNC(ncId) {
       if (navigator.vibrate) navigator.vibrate(60);
       toast(`Medida recebida: ${alvo.value} m`);
     });
-    bt.onclick = async () => {
-      const msg = $('#trmsg');
-      try {
-        if (!trena.conectada()) {
-          bt.disabled = true; msg.textContent = 'Procurando a trena… toque em "Parear" na janela que abrir.';
-          await trena.conectar();
-          bt.textContent = 'Medir com a trena'; msg.textContent = `Conectada: ${trena.nome()}. Toque no campo e meça pelo botão da trena.`;
-        } else { await trena.medir(); }
-      } catch (e) {
-        msg.textContent = e.name === 'NotFoundError' ? 'Nenhuma trena escolhida.' : `Não foi possível usar a trena: ${e.message}`;
-      } finally { bt.disabled = false; }
-    };
   }
 }
 // Título padrão da anomalia: o tipo + o elemento do item (ex.: "Trinca em parede")
@@ -1331,8 +1365,9 @@ function tituloAnom(x, it) {
 
 // Prévia: gera só a ficha num PDF de uma página e mostra como imagem
 async function previaFicha(n, num) {
-  const m = modal(`<h2>Prévia da ${esc(num)}</h2><div class="previa" id="prv"><div class="spin"></div><p class="mini">Montando a página…</p></div>`, [{ t: 'Fechar', prim: true, f: () => {} }]);
+  const m = modal(`<div class="previa-topo"><button class="btn sec" id="prvolta">‹ Voltar</button><h2>Prévia da ${esc(num)}</h2></div><div class="previa" id="prv"><div class="spin"></div><p class="mini">Montando a página…</p></div>`, [{ t: '‹ Voltar para a ficha', prim: true, f: () => {} }]);
   m.querySelector('.caixa').classList.add('larga');
+  m.querySelector('#prvolta').onclick = () => m.remove();
   try {
     const [{ gerarPDF }, { paginasDoPdf }] = await Promise.all([import('./pdf.js'), import('./artpdf.js')]);
     const blob = await gerarPDF(V, { lerFoto: id => db.lerFoto(id), so: n.id });

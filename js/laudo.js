@@ -45,7 +45,7 @@ export function numerarNCs(v) {
 // Foto usada no laudo: a cópia anotada, senão a enquadrada, senão a original
 export const fotoLaudo = f => f.vis || f.enqId || f.id;
 const idsFoto = f => [f.id, f.vis, f.enqId];
-const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId] : []);
+export const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId, ...(p.hist || []).flatMap(idsPlanta)] : []);
 // Todas as fotos da vistoria (para excluir, copiar ou exportar)
 export function todasFotos(v) {
   return [...new Set([

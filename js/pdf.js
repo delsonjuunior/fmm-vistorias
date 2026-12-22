@@ -331,8 +331,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
   const areaTot = medidos.reduce((s, x) => s + areaDe(x), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
   const temOc = caut && !!(v.cautelar?.ocupante || assOc);
-  const temA = !!op.art, temB = croquis.length > 0, temC = false, temD = temOc;
-  const anexos = [temA && 'A – ART', temB && (croquis.some(q => q.imgMed) ? 'B – Croquis' : 'B – Croqui'), temC && 'C – Fotos gerais', temD && 'D – Termo de acompanhamento'].filter(Boolean);
+  const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed), temC = false, temD = temOc;
+  const anexos = [temA && 'A – ART', temB && 'B – Croqui de medidas', temC && 'C – Fotos gerais', temD && 'D – Termo de acompanhamento'].filter(Boolean);
   const nFotos = ids.filter(id => img[id]).length;
 
   // contagens
@@ -377,7 +377,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     const ct = [];
     const folhas = info.total ? String(info.total) : '00';
     // dados e peças de layout para o módulo da cautelar (o resto entra mais abaixo)
-    const X = { v, P, im, via, caut, local, fotosImovel, ncsPorAmb, nomeA, dataBR, semPonto, inicialMin };
+    const X = { v, P, im, via, caut, local, fotosImovel, temCq, ncsPorAmb, nomeA, dataBR, semPonto, inicialMin };
 
     // ===== CAPA =====
     ct.push(
@@ -421,7 +421,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       if (fotosImovel.length) sum.splice(2, 0, ['1.1 Fotos gerais do imóvel', 's1-1', 2]);
       if (medidos.length) sum.push(['4.1 Medição de áreas', 's4-2', 2]);
       sum.push(['5. Diretrizes e procedimentos adotados', 's5', 1], ['5.1 Fase inicial e documental', 's5-1', 2], ['5.2 Vistoria', 's5-2', 2], ['5.3 Equipamentos', 's5-3', 2], ['5.4 Normas e referências', 's5-4', 2],
-        ['6. Documentos considerados', 's6', 1], ['7. Quadro-resumo por ambiente', 's7', 1], ['8. Constatações — fichas de não conformidade', 's8', 1]);
+        ['6. Documentos considerados', 's6', 1], ['7. Quadro-resumo por ambiente', 's7', 1], ...(temCq ? [['7.1 Croqui de localização das não conformidades', 's7-1', 2], ['7.2 Situação por ambiente', 's7-2', 2]] : []), ['8. Constatações — fichas de não conformidade', 's8', 1]);
       ncsPorAmb.forEach((x, i) => sum.push([`8.${i + 1} ${tituloAmb(x.a)}`, `s8-${i + 1}`, 2]));
       if (rev) sum.push(['9. Resultado da revistoria', 's9r', 1]);
       sum.push([`${N.an}. Análise das observações`, 's9', 1], [`${N.co}. Conclusão`, 's10', 1], [`${N.en}. Encerramento`, 's11', 1]);
@@ -430,7 +430,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     if (anexos.length) {
       sum.push(['Anexos', temA ? idA : temB ? 'aB' : temC ? 'aC' : 'aD', 0]);
       if (temA) sum.push(['Anexo A — Anotação de Responsabilidade Técnica (ART)', idA, 2]);
-      if (temB) sum.push([`Anexo B — ${croquis.some(q => q.imgMed) ? 'Croquis de localização' : 'Croqui de localização'} ${caut ? 'das anomalias' : 'das não conformidades'}${croquis.some(q => q.imgMed) ? ' e de medidas' : ''}`, 'aB', 2]);
+      if (temB) sum.push(['Anexo B — Croqui de medidas e áreas', 'aB', 2]);
       if (temC) sum.push([`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC', 2]);
       if (temD) sum.push(['Anexo D — Termo de acompanhamento da vistoria', 'aD', 2]);
     }
@@ -463,8 +463,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
         ...(caut ? [] : [[T(prox, { alignment: 'center' }), T('—', { alignment: 'center' }), `Revistoria após os reparos ${P.execDe} (a realizar, se necessária)`]])]),
       h2('Legenda'),
       tabela([40 * MM, '*'], [[th('Sigla / termo'), th('Significado')],
-        caut ? [T('AN-01, AN-02…', { bold: true }), `Anomalia nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temB ? ' e no croqui (anexo B)' : ''}.`]
-          : [T('NC-01, NC-02…', { bold: true }), `Não conformidade nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temB ? ' e no croqui (anexo B)' : ''}.`],
+        caut ? [T('AN-01, AN-02…', { bold: true }), `Anomalia nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temCq ? ' e no croqui (item 7.1)' : ''}.`]
+          : [T('NC-01, NC-02…', { bold: true }), `Não conformidade nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temCq ? ' e no croqui (item 7.1)' : ''}.`],
         [T('R00, R01…', { bold: true }), caut ? 'Revisão do laudo: R00 é a emissão inicial.' : 'Revisão do laudo: R00 é a emissão inicial; R01 é a atualização após a revistoria.'],
         [T('ART', { bold: true }), 'Anotação de Responsabilidade Técnica, registrada no CREA.'],
         [T('NBR', { bold: true }), 'Norma técnica brasileira publicada pela ABNT.']]),
@@ -501,7 +501,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       const fotosR = rev ? (n.rev?.fotos || []).filter(f => img[fid(f)]).map((f, i) => ({ im: img[fid(f)], leg: `Revistoria ${num}.${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })) : [];
       const onde = a.tipo === 'P' ? (it.grupo || a.nome) : `${nomeA(a)}${it.grupo && it.grupo !== a.nome ? ` · ${it.grupo}` : ''}`;
       const dados = [
-        dt('Localização'), T(`${onde}${n.local ? ` · ${semPonto(n.local)}` : ''}${n.croqui && temB ? ` (ponto ${num.slice(3)} do croqui, anexo B)` : ''}.`),
+        dt('Localização'), T(`${onde}${n.local ? ` · ${semPonto(n.local)}` : ''}${n.croqui && temCq ? ` (ponto ${num.slice(3)} do croqui, item 7.1)` : ''}.`),
         dt('Descrição'), T(NH(n.descricao || `Constatou-se ${inicialMin(n.titulo)}.`)),
       ];
       if (caut) {
@@ -557,8 +557,26 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       return { image: img.url, width: w, height: h, alignment: 'center', margin: [0, ZASS - acima, 0, abaixo ? -abaixo : 1] };
     };
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
-    Object.assign(X, { encerramento: t => encerramento(t), ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, naMotivos, cidade, nomeC, quem, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
+    Object.assign(X, { encerramento: t => encerramento(t), ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, naMotivos, cidade, nomeC, quem, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
       p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
+    // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
+    const T71 = `7.1 Croqui de localização das ${caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
+    const croquiNoQuadro = () => {
+      if (!temCq) return []; const termo = caut ? 'anomalia' : 'não conformidade', out = [];
+      croquis.forEach((cq, i) => {
+        out.push({ unbreakable: true, stack: [...(i ? [] : [h3(T71, 's7-1', false), p(`Croqui esquemático, sem escala, sobre a planta ${P.objDe}${v.tipoLaudo === 'recebimento' ? ', com a mesma nomenclatura de ambientes da construtora' : ''}. Os números correspondem às fichas do item 8.${croquis.length > 1 ? ' Há uma planta para cada pavimento com planta própria.' : ''}`)]),
+          ...(cq.nome ? [{ text: cq.nome, font: 'Mont', bold: true, fontSize: 9, color: C.terra, margin: [0, 4, 0, 2] }] : []),
+          { image: cq.img.url, fit: [LARG, (i ? 125 : 118) * MM], alignment: 'center', margin: [0, 2, 0, 8] }] });
+        if (cq.ncs.length) out.push(tabela([18 * MM, 50 * MM, '*'], [[th('Nº', { alignment: 'center' }), th(via ? 'Trecho' : 'Ambiente'), th(inicialMai(termo))],
+          ...cq.ncs.map(n => [T(nums[n.id].slice(3), { alignment: 'center', bold: true, color: C.terra }), tituloAmb(v.ambientes.find(a => a.id === n.ambId)), `${n.titulo}${n.croqui ? '' : ' (sem marcação no croqui)'}`])]));
+        else out.push(nota(`Nenhuma ${termo} nos ambientes desta planta.`));
+      });
+      const semPlanta = ncsOrd.filter(n => !croquis.some(cq => cq.ncs.includes(n)));
+      if (semPlanta.length) out.push(nota(`Sem planta: ${lista(semPlanta.map(n => nums[n.id]))}.`));
+      return out;
+    };
+    let deu72 = !temCq; const titulo72 = () => (deu72 ? [] : (deu72 = true, [{ ...h3(T72, 's7-2', false), margin: [0, 6, 0, 6] }]));   // fica no bloco do primeiro ambiente, para não sobrar sozinho no fim da página
+    Object.assign(X, { croquiNoQuadro, titulo72 });
     if (caut) ct.push(...CAUT.corpo(X));
     else {
 
@@ -684,7 +702,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
         `Levantamento da documentação disponibilizada, como ${lista(docs.slice(0, 3).map(d => d.frase || `${{ ms: 'o', fs: 'a', mp: 'os', fp: 'as' }[d.g]} ${inicialMin(d.t.replace(/ \(.*\)/, ''))}`))}, conforme o item 6.`]),
       h3('5.2 Vistoria', 's5-2'),
       p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso por todos os ambientes ${P.objDe}${vi.acompanhantes ? `, acompanhada por ${semPonto(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
-      p(`Cada não conformidade foi identificada por número sequencial (NC-01, NC-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, a extensão, quando mensurável, e o requisito não atendido.${temB ? ' A localização de cada não conformidade consta também do croqui do Anexo B.' : ''}`),
+      p(`Cada não conformidade foi identificada por número sequencial (NC-01, NC-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, a extensão, quando mensurável, e o requisito não atendido.${temCq ? ' A localização de cada não conformidade consta também do croqui do item 7.1.' : ''}`),
       ...(amTxt ? [amTxt] : []),
       h3('5.3 Equipamentos', 's5-3'),
       p(eqs.length ? `Foram utilizados durante a vistoria os seguintes equipamentos de auxílio à inspeção: ${eqs.map(e => `${e.nome.toLowerCase()} ${e.modelo}${e.uso ? `, para ${e.uso}` : ''}`).join('; ')}.` : 'A vistoria foi realizada por inspeção sensorial, com registro fotográfico.'),
@@ -729,6 +747,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       p('Os quadros abaixo apresentam, para cada ambiente, a situação dos sistemas verificados. Os itens não conformes remetem às fichas do item 8.'),
       { columns: [card(v.ambientes.filter(a => a.tipo !== 'P').length, 'ambientes vistoriados'), card(nItens, 'itens verificados'), card(nNC, nNC === 1 ? 'não conformidade' : 'não conformidades', true),
         card(seg.length, seg.length === 1 ? 'afeta a segurança' : 'afetam a segurança'), card(nNA, nNA === 1 ? 'item não avaliado' : 'itens não avaliados')], columnGap: 3 * MM, margin: [0, 2, 0, 10] });
+    ct.push(...croquiNoQuadro());
     for (const a of ordem) {
       const fg = img[a.fotoGeral];   // foto geral do ambiente: fica ao lado da tabela dele
       const W7 = [40 * MM, 32 * MM, 24 * MM, LARG - 96 * MM];
@@ -751,7 +770,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       if (conformes.length) linhas.push(rowV(W7, [conformes.length > 1 ? lista(conformes.map((x, i) => (i ? x.toLowerCase() : x))) : conformes[0], centro([tag('c')]), T('—', { alignment: 'center' }), conformes.length > 1 ? `${nConf} itens sem não conformidade` : '']));
       const nIt = grupos.reduce((s, g) => s + g.itens.length, 0);
       const TABAMB = () => tabela([W7[0], W7[1], W7[2], '*'], [[th('Sistema'), th('Status', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas]);
-      ct.push({ stack: [
+      ct.push({ stack: [...titulo72(),
         { columns: [{ width: '*', text: tituloAmb(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: `${nAmb.length ? pl(nAmb.length, 'não conformidade', 'não conformidades') : 'sem não conformidades'} · ${nIt} itens`, font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
         ...(fg ? [{ ...centro([figura(fg, [110 * MM, 74 * MM], 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), TABAMB(),
       ], unbreakable: linhas.length <= (fg ? 7 : 14) });
@@ -803,7 +822,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       if (nNC) {
         const su = [seg.length && `${seg.length === 1 ? 'a não conformidade' : 'as não conformidades'} ${lista(seg)} ${seg.length === 1 ? 'afeta' : 'afetam'} a segurança dos usuários`, uso.length && `${seg.length ? '' : (uso.length === 1 ? 'a não conformidade ' : 'as não conformidades ')}${lista(uso)}, o uso normal ${P.objDe}`].filter(Boolean);
         ct.push(
-          p([B('a) Condição geral: '), `${sujeito} ${pl(nNC, 'não conformidade, descrita', 'não conformidades, descritas')} no item 8${temB ? ` e ${nNC === 1 ? 'localizada' : 'localizadas'} no Anexo B` : ''}, em desacordo com ${P.base} e as normas técnicas aplicáveis;`]),
+          p([B('a) Condição geral: '), `${sujeito} ${pl(nNC, 'não conformidade, descrita', 'não conformidades, descritas')} no item 8${temCq ? ` e ${nNC === 1 ? 'localizada' : 'localizadas'} no croqui do item 7.1` : ''}, em desacordo com ${P.base} e as normas técnicas aplicáveis;`]),
           p([B('b) Segurança e uso: '), su.length ? `${su.join('; ')}; ${seg.length + uso.length === 1 ? 'ela deve ser corrigida' : 'elas devem ser corrigidas'} antes da ocupação;` : `não foram constatadas não conformidades que afetem a segurança dos usuários ou o uso normal ${P.objDe};`]),
           p([B('c) Itens não avaliados: '), nNA ? `${naTxt} na revistoria;` : 'todos os itens previstos foram avaliados;']),
           p([B('d) Recebimento: '), 'recomenda-se que o contratante ', B(`não assine o ${P.termo} sem ressalvas`), `, que registre nesse termo as não conformidades constatadas e que anexe a ele este laudo, solicitando ${P.execA} a correção ${nNC === 1 ? 'dela' : 'de todas elas'};`]),
@@ -861,22 +880,10 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
         { table: { widths: ['*'], heights: [150 * MM], body: [[{ text: [{ text: `ART nº ${r.art || '—'}\n`, font: 'Mont', bold: true, color: C.terra, fontSize: 12 }, 'Página da ART a anexar.'], alignment: 'center', color: C.cinza2, margin: [0, 65 * MM, 0, 0] }]] },
           layout: { hLineWidth: () => 1, vLineWidth: () => 1, hLineColor: () => C.bege2, vLineColor: () => C.bege2, hLineStyle: () => ({ dash: { length: 3, space: 2 } }), vLineStyle: () => ({ dash: { length: 3, space: 2 } }) } });
     }
-    if (temB) {
-      const termo = caut ? 'anomalia' : 'não conformidade', termoP = caut ? 'anomalias' : 'não conformidades';
-      croquis.forEach((cq, i) => {
-        ct.push({ text: '', pageBreak: 'before' }, ...(i === 0 ? [h2(`Anexo B — ${croquis.some(q => q.imgMed) ? 'Croquis de localização' : 'Croqui de localização'} das ${termoP}${croquis.some(q => q.imgMed) ? ' e de medidas' : ''}`, 'aB')] : []),
-          ...(cq.nome ? [h3(cq.nome, undefined, false)] : []),
-          ...(i === 0 ? [p(`Croqui esquemático, sem escala, sobre a planta ${P.objDe}${v.tipoLaudo === 'recebimento' ? ', com a mesma nomenclatura de ambientes da construtora' : ''}. Os números correspondem às fichas do item 8.${croquis.length > 1 ? ' Há uma planta para cada pavimento com planta própria.' : ''}`)] : []),
-          { image: cq.img.url, fit: [LARG, (cq.nome ? 128 : 135) * MM], alignment: 'center', margin: [0, 2, 0, 8] });
-        if (cq.ncs.length) ct.push(tabela([18 * MM, 50 * MM, '*'], [[th('Nº', { alignment: 'center' }), th(via ? 'Trecho' : 'Ambiente'), th(inicialMai(termo))],
-          ...cq.ncs.map(n => [T(nums[n.id].slice(3), { alignment: 'center', bold: true, color: C.terra }), tituloAmb(v.ambientes.find(a => a.id === n.ambId)), `${n.titulo}${n.croqui ? '' : ' (sem marcação no croqui)'}`])]));
-        else ct.push(nota(`Nenhuma ${termo} nos ambientes desta planta.`));
-        if (cq.imgMed) ct.push({ text: '', pageBreak: 'before' }, h3(`Croqui de medidas e áreas${cq.nome ? ` — ${cq.nome}` : ''}`, undefined, false),
-          p('Croqui esquemático com as cotas das paredes e as áreas dos ambientes, calculadas sobre o desenho (face a face das paredes), inclusive nos cômodos fora de esquadro. As medidas servem à constatação e não constituem levantamento cadastral.'),
-          { image: cq.imgMed.url, fit: [LARG, (cq.nome ? 150 : 158) * MM], alignment: 'center', margin: [0, 2, 0, 8] });
-      });
-      const semPlanta = ncsOrd.filter(n => !croquis.some(cq => cq.ncs.includes(n)));
-      if (semPlanta.length) ct.push(nota(`Sem planta: ${lista(semPlanta.map(n => nums[n.id]))}.`));
+    if (temB) {   // Anexo B: só os croquis de medidas (o de localização fica no item 7)
+      croquis.filter(q => q.imgMed).forEach((cq, i) => ct.push({ text: '', pageBreak: 'before' }, ...(i === 0 ? [h2('Anexo B — Croqui de medidas e áreas', 'aB')] : []), ...(cq.nome ? [h3(cq.nome, undefined, false)] : []),
+        ...(i === 0 ? [p('Croqui esquemático com as cotas das paredes e as áreas dos ambientes, calculadas sobre o desenho (face a face das paredes), inclusive nos cômodos fora de esquadro. As medidas servem à constatação e não constituem levantamento cadastral.')] : []),
+        { image: cq.imgMed.url, fit: [LARG, (cq.nome ? 150 : 158) * MM], alignment: 'center', margin: [0, 2, 0, 8] }));
     }
     if (temC) {
       ct.push({ text: '', pageBreak: 'before' }, h2(`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC'),
@@ -958,7 +965,7 @@ export async function gerarFolhaCroqui(folhas, d, { lerFoto }) {
     const w = deitada ? longo : curto, h = deitada ? curto : longo, u = w - 2 * M, porLinha = deitada ? 4 : 2;
     const campos = esc => {   // quem e onde em cima; data, escala e folha numa linha só
       const a = [['Contratante', d.cliente], ['Local', d.endereco], ['Assunto', d.assunto], ['Elaborado por', d.autor]].filter(c => c[1]), r = []; for (let k = 0; k < a.length; k += porLinha) r.push(a.slice(k, k + porLinha));
-      return [...r, [['Data', d.data ? dataBR(d.data) : ''], ['Escala', esc], ['Folha', folhas.length > 1 ? `${i + 1} de ${folhas.length}` : '']].filter(c => c[1])];
+      return [...r, [['Data', d.data ? dataBR(d.data) : ''], ['Revisão', d.revisao], ['Escala', esc], ['Folha', folhas.length > 1 ? `${i + 1} de ${folhas.length}` : '']].filter(c => c[1])];
     };
     const lins = campos('1:100');
     const hl = lins.map(l => Math.max(...l.map(c => linhasDe(c[1], u / l.length - 12))) * 11.6 + 17), hObs = d.obs ? linhasDe(d.obs, u - 14) * 11.6 + 17 : 0;

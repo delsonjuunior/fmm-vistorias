@@ -8,7 +8,7 @@ const cp = (x, y) => { const r = q('#dcv').getBoundingClientRect(); return [r.le
 const ev = (t, x, y, o = {}) => { const [cx, cy] = cp(x, y); q('#dcv').dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', clientX: cx, clientY: cy, buttons: t === 'pointerup' ? 0 : 1, button: 0, bubbles: true, cancelable: true, pressure: .5, ...o })); };
 const arrasta = async (a, b, c, d) => { ev('pointerdown', a, b); ev('pointermove', (a + c) / 2, (b + d) / 2); ev('pointermove', c, d); ev('pointerup', c, d); await dorme(15); };
 const ferr = k => q(`[data-f="${k}"]`).click();
-const cota = async (a, b, c, d, v, op = 'parede') => {
+const cota = async (a, b, c, d, v, op = window.OPC || 'parede') => {
   ferr('cota'); await arrasta(a, b, c, d); const i = q('.modal .txt-in'); if (!i) return 'sem janela';
   i.value = String(v).replace('.', ','); q('.modal [data-r="1"]').click(); await dorme(15);
   if (!q('.opcoes')) return 'direto'; const b2 = q(`.opcoes [data-o="${op}"]`); if (b2) { b2.click(); await dorme(40); const s = q('.opcoes [data-o="sim"]'); if (s) { const t = s.closest('.caixa').innerText.split('\n\n')[1]; s.click(); await dorme(30); return 'CONFLITO: ' + t; } return 'ok'; }
@@ -25,7 +25,7 @@ const mede = (it, x, y) => { // comprimento do vão de parede mais perto do pont
   let b = null; for (const o of it) if (o.t === 'linha') { const [x1, y1, x2, y2] = o.a, l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2, t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2)), d = Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1)); if (!b || d < b.d) b = { d, l: Math.sqrt(l2) / 100 }; } return b && +b.l.toFixed(2); };
 const soltas = it => { const p = it.filter(o => o.t === 'linha').flatMap(o => [[o.a[0], o.a[1]], [o.a[2], o.a[3]]]); return p.filter((a, i) => !p.some((b, j) => i !== j && Math.hypot(a[0] - b[0], a[1] - b[1]) < 2)).length; };
 const cotas = it => it.filter(o => o.t === 'cota').map(o => { const a = o.b || o.a; return (o.b ? '' : 'solta ') + (o.v && !o.b ? 'anotada ' + o.v : +(Math.hypot(a[2] - a[0], a[3] - a[1]) / 100).toFixed(2)); });
-window.testar = async () => {
+window.testar = async (opc = 'parede') => { window.OPC = opc;
   const out = {}; let r;
   r = await caso([R(200, 200, 600, 400)], [[200, 140, 800, 140, 5.5], [860, 200, 860, 600, 4], [200, 660, 800, 660, 5.5], [140, 200, 140, 600, 4]]);
   out['1 retangulo, 4 cotas (5,5/4/5,5/4)'] = [r.res, mede(r.itens, 480, 200), mede(r.itens, 770, 400), mede(r.itens, 480, 600), mede(r.itens, 200, 400), 'pontas soltas ' + soltas(r.itens), cotas(r.itens)];
@@ -54,5 +54,5 @@ window.testar = async () => {
   return out;
 };
 window.abrirVisual = itens => { editarCroqui({ itens, escala: { upm: 100 }, ambientes: [{ id: 'a', nome: 'Sala', sigla: 'SALA', med: {} }] }).then(r => { window.r = r; }); };
-Object.assign(window, { ev, arrasta, ferr, cota, dorme, q, cp, L, R });
+Object.assign(window, { caso, mede, soltas, cotas, ev, arrasta, ferr, cota, dorme, q, cp, L, R });
 </script></body></html>

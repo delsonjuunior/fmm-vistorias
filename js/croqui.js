@@ -3,8 +3,8 @@
 // Abas: Elementos (inserir e ajustar) e Ambientes (medidas L × C, partes extras para ambientes em L, área e pé-direito).
 // Funciona com S Pen, dedo e mouse. Com a S Pen, toques da mão são ignorados; o botão da caneta (ou a ponta de borracha) apaga.
 
-import { montarRede, acharAlvo, resolver as ajustarRede } from './ajuste.js';
-import { camadaCaneta } from './caneta.js';
+import { montarRede, acharAlvo, esticar, resolver as ajustarRede } from './ajuste.js';
+import { camadaCaneta, filtroMao } from './caneta.js';
 import { gravador, cortarParede } from './cad.js';
 
 const LW0 = 1600, LH0 = 1240;   // papel inicial (proporção do Anexo B); pode ser ampliado
@@ -26,6 +26,12 @@ const LIB = {
   gas: { n: 'Ponto de gás', s: 'Gás', w: 0.25, d: 0.25, enc: true, ed: 'prop' },
   registro: { n: 'Registro', s: 'Registro', w: 0.14, d: 0.14, enc: true, ed: 'prop' },
   janela: { n: 'Janela', s: 'Janela', w: 1.2, d: 0.15, enc: true, parede: true, ed: 'w' },
+  // estrutura e shafts (g = 'e'): traço técnico, com a identificação dentro
+  pilar: { n: 'Pilar', s: 'Pilar', w: 0.3, d: 0.3, enc: false, g: 'e' },
+  viga: { n: 'Viga (projeção)', s: 'Viga', w: 3, d: 0.15, enc: false, g: 'e' },
+  shaftE: { n: 'Shaft de esgoto', s: 'Shaft esgoto', w: 0.5, d: 0.5, enc: true, g: 'e' },
+  shaftP: { n: 'Shaft de água pluvial', s: 'Shaft pluvial', w: 0.5, d: 0.5, enc: true, g: 'e' },
+  shaftA: { n: 'Shaft de água pressurizada', s: 'Shaft água', w: 0.5, d: 0.5, enc: true, g: 'e' },
   fogao: { n: 'Fogão', s: 'Fogão', w: 0.55, d: 0.6, enc: true, h: true, ed: 'prop' },
   geladeira: { n: 'Geladeira', s: 'Geladeira', w: 0.7, d: 0.7, enc: true, h: true, ed: 'prop' },
   tv: { n: 'TV / painel', s: 'TV', w: 1.0, d: 0.1, enc: true, h: true, ed: 'w' },
@@ -33,13 +39,34 @@ const LIB = {
   sofa: { n: 'Sofá', s: 'Sofá', w: 2.0, d: 0.9, enc: true, h: true },
   mesa: { n: 'Mesa', s: 'Mesa', w: 1.6, d: 0.9, enc: false, h: true },
   armario: { n: 'Guarda-roupa / armário', s: 'Armário', w: 1.8, d: 0.6, enc: true, h: true },
+  cadeira: { n: 'Cadeira', s: 'Cadeira', w: 0.45, d: 0.5, enc: false, h: true },
+  lavar: { n: 'Máquina de lavar roupa', s: 'Lava-roupa', w: 0.65, d: 0.65, enc: true, h: true },
+  louca: { n: 'Máquina de lavar louça', s: 'Lava-louça', w: 0.6, d: 0.6, enc: true, h: true },
+  micro: { n: 'Forno / micro-ondas', s: 'Forno / micro', w: 0.6, d: 0.45, enc: true, h: true },
+  poltrona: { n: 'Poltrona', s: 'Poltrona', w: 0.85, d: 0.85, enc: false, h: true },
+  centro: { n: 'Mesa de centro', s: 'Mesa centro', w: 1.0, d: 0.6, enc: false, h: true },
+  criado: { n: 'Criado-mudo', s: 'Criado-mudo', w: 0.45, d: 0.4, enc: true, h: true },
+  escriv: { n: 'Escrivaninha', s: 'Escrivaninha', w: 1.2, d: 0.6, enc: true, h: true },
+  banheira: { n: 'Banheira', s: 'Banheira', w: 1.6, d: 0.75, enc: true, h: true },
 };
 
-function simbolo(c, tipo, w, d, u) {
+// cadeiras ao redor da mesa: [x, y, giro] em metros; primeiro os lados maiores, depois as cabeceiras
+const MAX_CAD = 8, FORA_CAD = 0.36;
+function cadeiras(q, w, d) {
+  const [a, b, e, r] = [[0, 0, 0, 0], [1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], w >= 1.15 ? [2, 2, 0, 0] : [1, 1, 1, 1], [2, 2, 1, 0], [2, 2, 1, 1], [3, 3, 1, 0], [3, 3, 1, 1]][Math.max(0, Math.min(MAX_CAD, q || 0))], out = [];
+  const lado = (n, y, g) => { for (let i = 0; i < n; i++) out.push([w * ((i + 0.5) / n - 0.5), y, g, Math.min(0.45, w / n * 0.86)]); };
+  lado(a, -d / 2 - 0.14, 0); lado(b, d / 2 + 0.14, Math.PI);
+  if (e) out.push([-w / 2 - 0.14, 0, -Math.PI / 2, Math.min(0.45, d * 0.86)]); if (r) out.push([w / 2 + 0.14, 0, Math.PI / 2, Math.min(0.45, d * 0.86)]);
+  return out;
+}
+
+function simbolo(c, tipo, w, d, u, it = {}) {
   const x0 = -w / 2, y0 = -d / 2;
   const R = (x, y, ww, hh) => c.strokeRect(x, y, ww, hh);
   const E = (cx, cy, rx, ry, fill) => { c.beginPath(); c.ellipse(cx, cy, Math.max(rx, 0.5), Math.max(ry, 0.5), 0, 0, 2 * Math.PI); fill ? c.fill() : c.stroke(); };
-  const T = (s, size) => { c.font = `700 ${size}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, 0, 0); };
+  // rótulo do elemento: fica em pé mesmo com o elemento girado (it.tr = giro próprio do rótulo, quando o desenho é girado com os textos)
+  const gt = (it.tr || 0) - (it.r || 0), deLado = Math.abs(Math.sin(gt)) > 0.7;
+  const T = (s, size, y = 0) => { c.save(); c.rotate(gt); c.translate(0, y); c.font = `700 ${size}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, 0, 0); c.restore(); };
   switch (tipo) {
     case 'bacia': R(x0, y0, w, d * 0.26); E(0, y0 + d * 0.26 + d * 0.37, w * 0.46, d * 0.36); break;
     case 'lavatorio': { R(x0, y0, w, d); const rx = Math.min(0.17 * u, w * 0.4), ry = Math.min(0.13 * u, d * 0.38); E(0, 0, rx, ry); E(0, -(d / 2 + ry) / 2, Math.min(w, d) * 0.04, Math.min(w, d) * 0.04, true); break; }
@@ -60,21 +87,37 @@ function simbolo(c, tipo, w, d, u) {
     case 'tv': R(x0, y0, w, d); c.fillRect(x0, y0, w, d * 0.35); break;
     case 'cama': R(x0, y0, w, d); R(x0 + w * 0.07, y0 + d * 0.04, w * 0.38, d * 0.16); R(x0 + w * 0.55, y0 + d * 0.04, w * 0.38, d * 0.16); c.beginPath(); c.moveTo(x0, y0 + d * 0.36); c.lineTo(-x0, y0 + d * 0.36); c.stroke(); break;
     case 'sofa': R(x0, y0, w, d); R(x0, y0, w, d * 0.28); R(x0, y0, w * 0.1, d); R(x0 + w * 0.9, y0, w * 0.1, d); break;
-    case 'mesa': R(x0, y0, w, d); R(x0 + w * 0.06, y0 + d * 0.1, w * 0.88, d * 0.8); break;
+    case 'mesa': cadeiras(it.q, w / u, d / u).forEach(([x, y, g, l]) => { c.save(); c.translate(x * u, y * u); c.rotate(g); c.strokeRect(-l * u / 2, -0.2 * u, l * u, 0.34 * u); c.strokeRect(-l * u * 0.44, -0.27 * u, l * u * 0.88, 0.07 * u); c.restore(); });
+      c.save(); c.fillStyle = '#fff'; c.fillRect(x0, y0, w, d); c.restore(); R(x0, y0, w, d); R(x0 + w * 0.06, y0 + d * 0.1, w * 0.88, d * 0.8); break;
     case 'armario': R(x0, y0, w, d); c.beginPath(); c.moveTo(x0, y0); c.lineTo(-x0, -y0); c.moveTo(-x0, y0); c.lineTo(x0, -y0); c.stroke(); break;
+    case 'pilar': { R(x0, y0, w, d); c.beginPath(); const n = 4; for (let i = 1; i < n * 2; i++) { const a = i / n, x1 = Math.min(1, a), y1 = Math.max(0, a - 1); c.moveTo(x0 + w * x1, y0 + d * y1); c.lineTo(x0 + w * y1, y0 + d * x1); } c.stroke(); break; }
+    case 'viga': c.setLineDash([12, 7]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(-x0, y0); c.lineTo(-x0, -y0); c.lineTo(x0, -y0); c.closePath(); c.stroke(); c.setLineDash([]); if (w > u * 0.5) { c.save(); c.translate(0, -y0 + 0.11 * u); if (Math.cos(gt) < -0.01 || (Math.abs(Math.cos(gt)) <= 0.01 && Math.sin(gt) < 0)) c.rotate(Math.PI); c.font = `700 ${Math.max(0.12 * u, 11)}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('VIGA', 0, 0); c.restore(); } break;
+    case 'shaftE': case 'shaftP': case 'shaftA': {
+      R(x0, y0, w, d); const m = Math.min(w, d) * 0.1; R(x0 + m, y0 + m, w - 2 * m, d - 2 * m); c.beginPath(); c.moveTo(x0 + m, y0 + m); c.lineTo(-x0 - m, -y0 - m); c.stroke();
+      const s = { shaftE: 'ESG', shaftP: 'PLUV', shaftA: 'ÁGUA' }[tipo], [tw, td] = deLado ? [d, w] : [w, d], t = Math.min(tw / s.length * 1.15, td * 0.34); c.save(); c.rotate(gt); c.fillStyle = '#fff'; c.fillRect(-t * s.length * 0.36, -t * 0.62, t * s.length * 0.72, t * 1.24); c.restore(); T(s, t); break;
+    }
+    case 'cadeira': R(x0, y0 + d * 0.14, w, d * 0.86); R(x0 + w * 0.06, y0, w * 0.88, d * 0.14); break;
+    case 'lavar': R(x0, y0, w, d); c.beginPath(); c.moveTo(x0, y0 + d * 0.16); c.lineTo(-x0, y0 + d * 0.16); c.stroke(); E(0, d * 0.08, Math.min(w, d) * 0.33, Math.min(w, d) * 0.33); T('LR', Math.min(w, d) * 0.24); break;
+    case 'louca': R(x0, y0, w, d); R(x0 + w * 0.1, y0 + d * 0.1, w * 0.8, d * 0.66); c.beginPath(); c.moveTo(x0, y0 + d * 0.86); c.lineTo(-x0, y0 + d * 0.86); c.stroke(); T('LL', Math.min(w, d) * 0.26); break;
+    case 'micro': R(x0, y0, w, d); R(x0 + w * 0.08, y0 + d * 0.14, w * 0.62, d * 0.72); [-0.2, 0, 0.2].forEach(q => E(w * 0.36, d * q, Math.min(w, d) * 0.04, Math.min(w, d) * 0.04, true)); break;
+    case 'poltrona': R(x0, y0, w, d); R(x0, y0, w, d * 0.24); R(x0, y0 + d * 0.24, w * 0.18, d * 0.76); R(x0 + w * 0.82, y0 + d * 0.24, w * 0.18, d * 0.76); break;
+    case 'centro': R(x0, y0, w, d); break;
+    case 'criado': R(x0, y0, w, d); E(0, 0, Math.min(w, d) * 0.25, Math.min(w, d) * 0.25); break;
+    case 'escriv': { R(x0, y0, w, d); const cw = Math.min(0.42 * u, w * 0.6); R(-cw / 2, -y0 + 0.05 * u, cw, 0.4 * u); break; }
+    case 'banheira': { R(x0, y0, w, d); const m = Math.min(w, d) * 0.12, r = (d - 2 * m) / 2, xb = -x0 - m - r; c.beginPath(); c.moveTo(xb, -r); c.lineTo(x0 + m, -r); c.lineTo(x0 + m, r); c.lineTo(xb, r); c.moveTo(xb, -r); c.arc(xb, 0, r, -Math.PI / 2, Math.PI / 2); c.stroke(); E(x0 + m * 2.2, 0, m * 0.3, m * 0.3); break; }
   }
 }
 
 // reg(f): registra uma função que recebe a medida da trena enquanto a janela está aberta (reg(null) ao fechar)
-function pedirTexto(titulo, valor = '', ph = '', modo = 'text', { nota = '', reg = null } = {}) {
+function pedirTexto(titulo, valor = '', ph = '', modo = 'text', { nota = '', reg = null, barra = null } = {}) {
   return new Promise(ok => {
     const d = document.createElement('div');
     d.className = 'modal'; d.style.zIndex = 70;
-    d.innerHTML = `<div class="caixa"><h2>${titulo}</h2>${nota ? `<p class="mini">${nota}</p>` : ''}<input class="txt-in" placeholder="${ph}" inputmode="${modo}">
+    d.innerHTML = `<div class="caixa"><h2>${titulo}</h2>${nota ? `<p class="mini">${nota}</p>` : ''}<input class="txt-in" placeholder="${ph}" inputmode="${modo}">${barra ? barra() : ''}
       <div class="mbot"><button class="btn sec" data-r="0">Cancelar</button><button class="btn prim" data-r="1">OK</button></div></div>`;
     document.body.appendChild(d);
     const inp = d.querySelector('input'); inp.value = valor; setTimeout(() => { inp.focus(); inp.select(); }, 50);
-    if (reg) reg(v => { inp.value = fmt(v); });
+    if (reg) reg(v => { inp.value = fmt(v); if (navigator.vibrate) navigator.vibrate(60); });
     const fim = r => { if (reg) reg(null); d.remove(); ok(r ? inp.value.trim() : null); };
     d.querySelector('[data-r="0"]').onclick = () => fim(false);
     d.querySelector('[data-r="1"]').onclick = () => fim(true);
@@ -126,7 +169,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       <div class="an-corpo">
         <div class="an-tw"><div class="pap an-tela"><canvas id="dcv"></canvas></div>
           <div class="zoom-flut"><button id="zmenos" title="Afastar">－</button><span id="zpct">100%</span><button id="zmais" title="Aproximar">＋</button><button id="zfit" title="Ver o papel inteiro">⤢</button></div>
-          <div class="pen-diag" id="dpen" hidden></div></div>
+          <div class="sel-flut" id="dbar" hidden></div></div>
         <div class="an-lado">
           <div class="an-abas" ${avulso ? 'hidden' : ''}><button data-aba="el" class="on">Elementos</button><button data-aba="amb">Ambientes</button></div>
           <div id="aba-el">
@@ -139,13 +182,16 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
               <button data-f="portac" title="Porta de correr"><canvas width="88" height="60" data-pico="correr"></canvas>Porta de correr</button>
               <button data-f="portacam" title="Porta camarão (sanfonada)"><canvas width="88" height="60" data-pico="camarao"></canvas>Porta camarão</button>
             </div>
-            <label class="chk"><input type="checkbox" id="dhum"> Planta humanizada (cama, sofá, mesa, TV, fogão, geladeira…)</label>
+            <label class="chk"><input type="checkbox" id="dhum"> Planta humanizada (móveis e eletrodomésticos)</label>
             <div class="an-rot">Cotas das paredes</div>
             <div class="sel-bar"><button id="cgerar">＋ Gerar cotas de todas as paredes</button><button id="cremover" class="perigo">✕ Remover as geradas</button></div>
             <p class="mini">As cotas saem no padrão do desenho técnico. Toque numa cota para digitar a medida real (a parede é corrigida), arrastar para mudar de lugar, ocultar ou excluir.</p>
             <div class="an-rot">${avulso ? 'O que aparece na folha' : 'Croquis no laudo'}</div>
             <label class="chk"><input type="checkbox" id="cnc"> ${avulso ? 'Mostrar as cotas' : 'Mostrar as cotas no croqui de não conformidades'}</label>
             <label class="chk"><input type="checkbox" id="cmed"> ${avulso ? 'Mostrar as áreas pintadas' : 'Incluir também um croqui de medidas (cotas e áreas)'}</label>
+            <div class="an-rot">Girar o desenho</div>
+            <div class="sel-bar"><button id="gesq">⟲ 90° para a esquerda</button><button id="gdir">⟳ 90° para a direita</button></div>
+            <label class="chk"><input type="checkbox" id="gjunto"> Textos e cotas giram junto (desmarcado: ficam em pé, prontos para ler)</label>
             <div class="an-rot">Papel quadriculado <span id="ptam"></span></div>
             <p class="mini">Precisa de mais espaço? Amplie o papel (10 quadrados por vez) para continuar o desenho.</p>
             <div class="sel-bar papel-bar"><button data-amp="e">← Esquerda</button><button data-amp="t">↑ Cima</button><button data-amp="b">↓ Baixo</button><button data-amp="d">→ Direita</button></div>
@@ -159,10 +205,10 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const $ = s => m.querySelector(s);
     const cv = $('#dcv'), g = cv.getContext('2d');
     const tela = $('.an-tela');
-    let ferr = 'linha', atual = null, penVisto = false, ids = [], acao = null, kTela = 1, recebe = null, marq = null;
+    let ferr = 'linha', atual = null, ids = [], acao = null, kTela = 1, recebe = null, marq = null;
     let LW = papel?.w || LW0, LH = papel?.h || LH0;   // papel quadriculado (pode ser ampliado)
     const LW_ini = LW, LH_ini = LH;
-    let desl = [0, 0];                                 // quanto o desenho andou por ampliar para a esquerda/cima
+    let giros = 0, desl = [0, 0];                                 // quanto o desenho andou por ampliar para a esquerda/cima
     let fr = papel?.fr ? [...papel.fr] : null;         // onde fica a planta de fundo (fixa no papel original)
     let zoom = 1, penHover = false, expo = null;   // expo = {cotas, areas} enquanto gera as imagens do laudo
     const opc = { cotasNC: opcoes.cotasNC ?? avulso, medicao: opcoes.medicao ?? avulso };
@@ -171,7 +217,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     let esc = escala ? { ...escala } : null;
     const pilha = JSON.parse(JSON.stringify(itens || []));
     const ambs = JSON.parse(JSON.stringify(ambientes || []));
-    const foto = () => JSON.stringify({ pilha, esc, papel: [LW, LH, ...desl, fr] });
+    const foto = () => JSON.stringify({ pilha, esc, papel: [LW, LH, ...desl, fr, giros] });
     const hist = [foto()], refazer = [];
     const upm = () => esc?.upm || UPM_PADRAO;
 
@@ -213,7 +259,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       else {
         const dx = lado === 'e' ? P : 0, dy = lado === 't' ? P : 0;
         if (dx) LW += P; if (dy) LH += P;
-        desl = [desl[0] + dx, desl[1] + dy]; fr = [fr[0] + dx, fr[1] + dy, fr[2], fr[3]];
+        desl = [desl[0] + dx, desl[1] + dy]; fr = [fr[0] + dx, fr[1] + dy, ...fr.slice(2)];
         pilha.forEach(it => {
           if (it.t === 'el' || it.t === 'texto' || it.t === 'area') { it.x += dx; it.y += dy; }
           else if (it.t === 'livre') it.p = it.p.map((v, i) => v + (i % 2 ? dy : dx));
@@ -287,7 +333,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     function etiqueta(c, s, x, y, ang = 0, cor = '#2B5F8A', tam = 22) {
       c.save(); c.font = `600 ${tam}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = c.measureText(s).width + 10;
-      c.translate(x, y); let a = ang; if (a > Math.PI / 2 || a < -Math.PI / 2) a += Math.PI; c.rotate(a);
+      c.translate(x, y); let a = leitura(ang); c.rotate(a);
       c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(-w / 2, -24, w, tam); c.fillStyle = cor; c.fillText(s, 0, -24 + tam / 2); c.restore();
     }
     function medLinha(c, a, cor) {
@@ -295,6 +341,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const ang = Math.atan2(y2 - y1, x2 - x1);
       etiqueta(c, medida(L), (x1 + x2) / 2 - Math.sin(ang) * 6, (y1 + y2) / 2 + Math.cos(ang) * 6, ang, cor, 20);
     }
+    const leitura = a => { while (a >= Math.PI / 2 - 0.01) a -= Math.PI; while (a < -Math.PI / 2 - 0.01) a += Math.PI; return a; };   // texto da cota nunca de cabeça para baixo; na vertical, lido da direita
     const FOLHAS_PADRAO = { giro: 1, correr: 2, camarao: 4 };
     const folhas = it => it.f || FOLHAS_PADRAO[it.k] || 1;
     const NOME_PORTA = { giro: 'Porta de giro', correr: 'Porta de correr', camarao: 'Porta camarão' };
@@ -354,13 +401,13 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         c.stroke(); c.setLineDash([]);
         const medL = it.b ? medCota(it) : Math.hypot(x2 - x1, y2 - y1);
         const s = !it.b && it.v ? `${fmt(it.v)} m` : (medida(medL) || 'sem escala');
-        c.translate((x1 + x2) / 2, (y1 + y2) / 2); let a = ang; if (a > Math.PI / 2 || a < -Math.PI / 2) a += Math.PI; c.rotate(a);
+        c.translate((x1 + x2) / 2, (y1 + y2) / 2); let a = leitura(ang) + (it.tv ? Math.PI : 0); c.rotate(a);
         c.font = '600 21px Mont, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
         c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineJoin = 'round'; c.strokeText(s, 0, -4); c.fillText(s, 0, -4);
       } else if (it.t === 'area') {
         const r = regiaoDe(it), am = ambs.find(x => x.id === it.amb), nome = am ? (am.sigla || am.nome) : (it.nome || 'Área');
         if (r?.cv) { c.globalAlpha = 0.4; c.drawImage(r.cv, r.bx, r.by, r.cv.width * r.cell, r.cv.height * r.cell); c.globalAlpha = 1; }
-        const cx = r?.cx ?? it.x, cy = r?.cy ?? it.y;
+        const cx = 0, cy = 0; c.translate(r?.cx ?? it.x, r?.cy ?? it.y); if (it.r) c.rotate(it.r);
         c.font = '700 24px Mont, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.92)'; c.fillStyle = '#5a3a28';
         const l2 = r?.area ? `${fmt(r.area)} m²` : (r?.erro === 'aberto' ? 'cômodo aberto' : '—');
         c.strokeText(nome, cx, cy - 14); c.fillText(nome, cx, cy - 14);
@@ -368,13 +415,13 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       } else if (it.t === 'el') {
         const [w, d] = dimEl(it);
         c.translate(it.x, it.y); c.rotate(it.r); if (it.m) c.scale(-1, 1);
-        c.lineWidth = 2.4; c.fillStyle = cor; simbolo(c, it.k, w, d, upm());
+        c.lineWidth = 2.4; c.fillStyle = cor; simbolo(c, it.k, w, d, upm(), it);
       }
       c.restore();
     }
     function desenharTudo(c, k) { pilha.forEach(it => { if (it.t === 'area') desenharItem(c, it, k); }); pilha.forEach(it => { if (it.t !== 'area') desenharItem(c, it, k); }); }
     function caixaDe(it) {
-      if (it.t === 'el') { const [w, d] = dimEl(it); return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => rot(it, a, b)); }
+      if (it.t === 'el') { let [w, d] = dimEl(it); if (it.k === 'mesa' && it.q) { w += 2 * FORA_CAD * upm(); d += 2 * FORA_CAD * upm(); } return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => rot(it, a, b)); }
       let xs = [], ys = [];
       if (it.t === 'linha' || it.t === 'cota') { xs = [it.a[0], it.a[2]]; ys = [it.a[1], it.a[3]]; if (it.b) { xs.push(it.b[0], it.b[2]); ys.push(it.b[1], it.b[3]); } }
       else if (it.t === 'porta') {
@@ -393,7 +440,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const bbox = it => { const p = caixaDe(it); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
     // pontas de ajuste do item selecionado
     function alcasDe(it) {
-      if (it.t === 'cota' && it.b) return [{ k: 'off', p: [(it.a[0] + it.a[2]) / 2, (it.a[1] + it.a[3]) / 2] }];
+      if (it.t === 'cota' && it.b) return [{ k: 'ca', i: 0, p: [it.a[0], it.a[1]] }, { k: 'ca', i: 1, p: [it.a[2], it.a[3]] }, { k: 'off', p: [(it.a[0] + it.a[2]) / 2, (it.a[1] + it.a[3]) / 2] }];
       if (it.t === 'linha' || it.t === 'cota' || it.t === 'porta') return [{ k: 'p', i: 0, p: [it.a[0], it.a[1]] }, { k: 'p', i: 1, p: [it.a[2], it.a[3]] }];
       if (it.t === 'ret') { const [x, y, w, h] = it.a; return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((p, i) => ({ k: 'c', i, p })); }
       if (it.t === 'el') return [{ k: 'giro', p: alcaGiro(it) }, { k: 'larg', p: alcaLarg(it) }, ...((LIB[it.k].ed || 'wd') === 'wd' ? [{ k: 'prof', p: alcaProf(it) }] : [])];
@@ -403,11 +450,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     function desenhar() {
       const k = cv.width / LW;
       g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-      if (fundoImg?.complete && fundoImg.naturalWidth) {
-        const [rx, ry, rw, rh] = fundoRect(), s = Math.min(rw * k / fundoImg.naturalWidth, rh * k / fundoImg.naturalHeight);
-        const w = fundoImg.naturalWidth * s, h = fundoImg.naturalHeight * s;
-        g.globalAlpha = 0.45; g.drawImage(fundoImg, rx * k + (rw * k - w) / 2, ry * k + (rh * k - h) / 2, w, h); g.globalAlpha = 1;
-      }
+      desenharFundo(g, k, 0.45);
       g.strokeStyle = '#efe7dd'; g.lineWidth = 1;
       for (let x = 0; x <= LW; x += GRADE * 2) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, cv.height); g.stroke(); }
       for (let y = 0; y <= LH; y += GRADE * 2) { g.beginPath(); g.moveTo(0, y * k); g.lineTo(cv.width, y * k); g.stroke(); }
@@ -435,7 +478,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         if (it.t === 'porta') medLinha(g, it.a, '#2B7BE4');
         alcasDe(it).forEach(h => {
           g.fillStyle = h.k === 'giro' || h.k === 'off' ? '#2B7BE4' : '#fff'; g.strokeStyle = '#2B7BE4'; g.lineWidth = 2.4;
-          if (h.k === 'giro' || h.k === 'p' || h.k === 'off') { g.beginPath(); g.arc(h.p[0], h.p[1], 12, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+          if (h.k === 'giro' || h.k === 'p' || h.k === 'ca' || h.k === 'off') { g.beginPath(); g.arc(h.p[0], h.p[1], 12, 0, 2 * Math.PI); g.fill(); g.stroke(); }
           else { g.beginPath(); g.rect(h.p[0] - 10, h.p[1] - 10, 20, 20); g.fill(); g.stroke(); }
         });
       }
@@ -635,8 +678,14 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const nomeItem = it => (it.t === 'el' ? LIB[it.k].n : it.t === 'porta' ? `${NOME_PORTA[it.k] || 'Porta'} (${folhas(it)} folha${folhas(it) > 1 ? 's' : ''})` : { area: 'Área', linha: 'Parede', ret: 'Cômodo', livre: 'Traço livre', texto: `Texto "${it.s}"`, cota: it.b ? 'Cota da parede' : 'Cota' }[it.t]);
     const comprimento = it => Math.hypot(it.a[2] - it.a[0], it.a[3] - it.a[1]);
     const dimInput = (id, rot, val, un = 'm') => `<label class="fld dim"><span>${rot}</span><input id="${id}" inputmode="decimal" value="${val}" placeholder="${un}"></label>`;
+    // botão flutuante sobre o desenho: abre a medida da cota ou da parede selecionada
+    function barraSel() {
+      const b = $('#dbar'), it = unico(); b.hidden = !(it && (it.t === 'cota' || (it.t === 'linha' && esc))); if (b.hidden) return;
+      const L = it.t === 'cota' && it.b ? medCota(it) : comprimento(it), v = !it.b && it.v ? `${fmt(it.v)} m` : medida(L);
+      b.innerHTML = `<button id="dbmed">✎ ${v || 'Informar a medida'}</button>${trena?.conectada?.() ? '<span>ou meça com a trena</span>' : ''}`; $('#dbmed').onclick = () => editarMedida(it);
+    }
     function painelSel() {
-      const box = $('#dsel');
+      const box = $('#dsel'); barraSel();
       if (!ids.length) { box.innerHTML = ''; return; }
       if (ids.length > 1) {
         box.innerHTML = `<div class="an-rot">${ids.length} itens selecionados</div>
@@ -656,7 +705,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           : `<div class="dim-grid">${dimInput('dw', 'Largura (cm)', cmW, 'cm')}${dimInput('dd', 'Profundidade (cm)', cmD, 'cm')}</div>${['pia', 'lavatorio', 'tanque'].includes(it.k) ? '<p class="mini">A cuba mantém o tamanho e fica no centro; só a bancada cresce.</p>' : ''}`;
       }
       else if (it.t === 'linha' || it.t === 'porta') dims = esc ? `<div class="dim-grid">${dimInput('dl', it.t === 'porta' ? 'Largura do vão (m)' : 'Comprimento (m)', fmt(comprimento(it) / esc.upm))}</div>${it.t === 'linha' ? '<p class="mini">Ao mudar a medida, a parede é corrigida e as paredes ligadas nela acompanham.</p>' : ''}` : '<p class="mini">Para digitar medidas, defina a escala com uma ↔ Cota.</p>';
-      else if (it.t === 'cota' && it.b) dims = esc ? `<div class="dim-grid">${dimInput('dl', 'Medida real da parede (m)', fmt(medCota(it) / esc.upm))}</div><p class="mini">Ao digitar outra medida, escolha Corrigir a parede: as ligadas nela são arrastadas e as medidas já confirmadas são mantidas. Arraste a cota para afastá-la ou aproximá-la da parede.</p>` : '';
+      else if (it.t === 'cota' && it.b) dims = esc ? `<div class="dim-grid">${dimInput('dl', 'Medida real da parede (m)', fmt(medCota(it) / esc.upm))}</div><p class="mini">Toque de novo na cota para digitar ou medir com a trena. Se a medida for outra, você escolhe entre mover a parede inteira ou puxar só o ponto. As bolinhas das pontas mudam o início e o fim. Arraste a cota para afastá-la ou aproximá-la da parede.</p>` : '';
       else if (it.t === 'cota') dims = `<div class="dim-grid">${dimInput('dl', esc ? 'Medida real informada (m)' : 'Medida real (m) — define a escala', esc ? fmt(it.v || comprimento(it) / esc.upm) : '')}</div>${esc ? '<p class="mini">Ao digitar outra medida, o app pergunta se deve corrigir a parede, só anotar ou ajustar a escala.</p>' : ''}`;
       else if (it.t === 'ret') dims = esc ? `<div class="dim-grid">${dimInput('dw', 'Largura (m)', fmt(it.a[2] / esc.upm))}${dimInput('dd', 'Comprimento (m)', fmt(it.a[3] / esc.upm))}</div>` : '<p class="mini">Para digitar medidas, defina a escala com uma ↔ Cota.</p>';
       box.innerHTML = `<div class="an-rot">Selecionado: ${escHtml(nomeItem(it))}${graus != null ? `<span>${graus}°</span>` : ''}</div>
@@ -671,6 +720,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           ${it.t === 'texto' ? '<button data-s="txt">✎ Renomear</button>' : ''}
           <button data-s="dup">⧉ Duplicar</button><button data-s="del" class="perigo">✕ Excluir</button>
         </div>
+        ${it.k === 'mesa' ? `<div class="an-rot">Cadeiras</div><div class="sel-bar cad-bar">${Array.from({ length: MAX_CAD + 1 }, (_, n) => `<button data-s="q-${n}" class="${(it.q || 0) === n ? 'on' : ''}">${n || 'sem'}</button>`).join('')}</div>` : ''}
         ${el ? `<label class="chk"><input type="checkbox" id="denc" ${it.enc ? 'checked' : ''}> Encaixe na face da parede ${it.enc ? (it.ok ? '<b class="ok">✓ encaixado</b>' : '<small>(aproxime de uma parede)</small>') : ''}</label>` : ''}`;
       box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => acaoPainel(b.dataset.s));
       const enc = $('#denc'); if (enc) enc.onchange = () => { it.enc = enc.checked; encaixar(it); grava(); painelSel(); desenhar(); };
@@ -687,7 +737,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       } else if (it.t === 'cota') {
         medir(v => aplicarMedida(it, v));
       } else if (it.t === 'linha') {
-        medir(async v => { const r = await corrigirParede(null, { pts: it.a.slice() }, v); if (r === 'ok') it.fx = 1; });
+        medir(v => medirParede(it, v));
       } else if (it.t === 'porta') {
         mudou('#dl', v => { const L = comprimento(it) || 1, ux = L > 1 ? (it.a[2] - it.a[0]) / L : 1, uy = L > 1 ? (it.a[3] - it.a[1]) / L : 0; it.a[2] = Math.round((it.a[0] + ux * v * esc.upm) * 10) / 10; it.a[3] = Math.round((it.a[1] + uy * v * esc.upm) * 10) / 10; });
       } else if (it.t === 'ret') {
@@ -695,6 +745,118 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         mudou('#dd', v => { it.a[3] = Math.round(v * esc.upm * 10) / 10; });
       }
     }
+    // ---- cota de parede a parede e ajuste da parede inteira ----
+    // direção principal da planta (quase sempre 0°: horizontal e vertical)
+    function eixosPlanta() {
+      const h = {}; let b = null;
+      const as = paredes().map(([a, c, d, e]) => { const L = Math.hypot(d - a, e - c), g0 = Math.atan2(e - c, d - a) * 180 / Math.PI; return [((g0 + 45) % 90 + 90) % 90 - 45, L]; });
+      as.forEach(([g0, L]) => { const k = Math.round(g0); h[k] = (h[k] || 0) + L; if (b === null || h[k] > h[b]) b = k; });
+      let s = 0, p = 0; as.forEach(([g0, L]) => { if (Math.abs(g0 - b) < 1.5) { s += g0 * L; p += L; } }); let r = p ? s / p : 0; if (Math.abs(r) < 0.6) r = 0;
+      const c = Math.cos(r * Math.PI / 180), q = Math.sin(r * Math.PI / 180); return [[c, q], [-q, c]];
+    }
+    // eixo da planta mais próximo da direção (dx, dy), no mesmo sentido dela; null se estiver muito inclinada
+    function eixoPara(dx, dy) {
+      const L = Math.hypot(dx, dy) || 1; let b = null, bc = Math.cos(20 * Math.PI / 180);
+      eixosPlanta().forEach(u => { const c = (dx * u[0] + dy * u[1]) / L; if (Math.abs(c) > bc) { bc = Math.abs(c); b = c < 0 ? [-u[0], -u[1]] : u; } }); return b;
+    }
+    // parede atravessada na ponta da cota: devolve o ponto exato sobre ela
+    function paredeNaPonta(x, y, u, tol = 34) {
+      let b = null;
+      paredes().forEach(([x1, y1, x2, y2]) => {
+        const L = Math.hypot(x2 - x1, y2 - y1); if (L < 12) return; const dx = (x2 - x1) / L, dy = (y2 - y1) / L; if (Math.abs(dx * u[0] + dy * u[1]) > 0.42) return;
+        const den = u[0] * dy - u[1] * dx, rx = x1 - x, ry = y1 - y, t = (rx * dy - ry * dx) / den, w = (rx * u[1] - ry * u[0]) / den;
+        if (w < -8 || w > L + 8 || Math.abs(t) > tol || (b && Math.abs(t) >= Math.abs(b.t))) return; b = { t, x: x + u[0] * t, y: y + u[1] * t };
+      });
+      return b;
+    }
+    function deParedeAParede(q) {
+      const u = eixoPara(q[2] - q[0], q[3] - q[1]); if (!u) return null;
+      const mx = -u[1], my = u[0], md = ((q[0] + q[2]) * mx + (q[1] + q[3]) * my) / 2, pr = (x, y) => { const d = md - (x * mx + y * my); return [x + mx * d, y + my * d]; };
+      const A = paredeNaPonta(...pr(q[0], q[1]), u), B = paredeNaPonta(...pr(q[2], q[3]), u); if (!A || !B) return null;
+      const L = (B.x - A.x) * u[0] + (B.y - A.y) * u[1]; return L > 15 ? { pp: true, pts: [A.x, A.y, B.x, B.y], u, L } : null;
+    }
+    // dá para mover a parede inteira? devolve a direção e os dois níveis que a medida separa
+    function faixaDe(al, v) {
+      const [a, b, c, d] = al.pts, u = eixoPara(...(al.u || [c - a, d - b])); if (!u) return null;
+      const s0 = a * u[0] + b * u[1], s1 = c * u[0] + d * u[1], h = al.u ? 0 : Math.abs(-(c - a) * u[1] + (d - b) * u[0]), alvo = v * esc.upm;
+      if (Math.abs(s1 - s0) < 12 || alvo <= h * 1.02) return null; return { u, s0, s1, v: Math.sqrt(alvo * alvo - h * h) };
+    }
+    function caberNoPapel() {   // a planta cresceu para fora do papel: amplia
+      for (let q = 0; q < 12 && Math.max(LW, LH) + GRADE * 20 <= 6400; q++) {
+        const ls = paredes(); if (!ls.length) return; const xs = ls.flatMap(a => [a[0], a[2]]), ys = ls.flatMap(a => [a[1], a[3]]);
+        const l = Math.min(...xs) < 10 ? 'e' : Math.min(...ys) < 10 ? 't' : Math.max(...xs) > LW - 10 ? 'd' : Math.max(...ys) > LH - 10 ? 'b' : ''; if (!l) break; ampliar(l, true);
+      }
+    }
+    // move a parede inteira na direção da medida. c = cota ou parede medida. Devolve 'ok', 'anotar', null (cancelou) ou false.
+    async function corrigirInteira(c, al, v) {
+      const fx = faixaDe(al, v); if (!fx) return false;
+      const { u } = fx, P = (x, y) => x * u[0] + y * u[1], conf = [];
+      pilha.forEach(o => {
+        const q = o === c || !o.fx ? null : o.t === 'cota' ? o.b : o.t === 'linha' ? o.a : null; if (!q || (o.u && Math.abs(o.u[0] * u[0] + o.u[1] * u[1]) < 0.9)) return;   // medida em outra direção não limita esta
+        const s0 = P(q[0], q[1]), s1 = P(q[2], q[3]); if (Math.abs(s1 - s0) > 3) conf.push({ s0, s1, o });
+      });
+      const r = esticar(paredes().flatMap(a => [P(a[0], a[1]), P(a[2], a[3])]), fx, conf);
+      if (r.conflitos.length) {
+        const ms = [...new Set(r.conflitos.map(k => { const o = conf[k].o; return `${fmt((o.t === 'cota' ? medCota(o) : comprimento(o)) / esc.upm)} m`; }))].join(', ');
+        const op = await pedirOpcao('As medidas não fecham', `Com ${fmt(v)} m neste trecho, não dá para manter também: ${ms}. Confira as medidas no local.`, [
+          ['sim', 'Corrigir mesmo assim', 'vale a medida nova e as outras mudam no desenho'], ...(c.t === 'cota' ? [['anotar', 'Só anotar a medida', 'o desenho não muda']] : [])]);
+        if (op !== 'sim') return op; r.conflitos.forEach(k => delete conf[k].o.fx);
+      }
+      const guarda = ids.map(i => pilha[i]); normalizarParedes(); ids = guarda.map(o => pilha.indexOf(o)).filter(i => i >= 0);
+      const pt = (x, y) => { const s = P(x, y), d = r.f(s) - s; return [x + u[0] * d, y + u[1] * d]; }, par = a => [...pt(a[0], a[1]), ...pt(a[2], a[3])].map(R1);
+      const soltas = pilha.filter(o => o.t === 'linha').flatMap(o => [[o.a[0], o.a[1]], [o.a[2], o.a[3]]]), naPonta = (x, y) => soltas.some(q => Math.hypot(q[0] - x, q[1] - y) < 8), pts = par(al.pts);
+      pilha.forEach(o => {
+        if (o.t === 'linha') o.a = par(o.a);
+        else if (o.t === 'porta') {   // a porta mantém a largura; só estica se for o próprio vão entre duas paredes
+          if (naPonta(o.a[0], o.a[1]) && naPonta(o.a[2], o.a[3])) o.a = par(o.a);
+          else { const mx = (o.a[0] + o.a[2]) / 2, my = (o.a[1] + o.a[3]) / 2, [nx, ny] = pt(mx, my); o.a = o.a.map((z, i) => R1(z + (i % 2 ? ny - my : nx - mx))); }
+        } else if (o.t === 'el' || o.t === 'texto' || o.t === 'area') [o.x, o.y] = pt(o.x, o.y);
+        else if (o.t === 'livre') { for (let i = 0; i < o.p.length; i += 2) { const [a, b] = pt(o.p[i], o.p[i + 1]); o.p[i] = R1(a); o.p[i + 1] = R1(b); } }
+        else if (o.t === 'cota' && o !== c) { if (o.b) { o.b = par(o.b); recalcCota(o); } else o.a = par(o.a); }
+      });
+      if (c.t === 'cota') ligarCota(c, pts, al.u ? u : undefined, al.pp); else c.fx = 1;
+      caberNoPapel(); pilha.forEach(x => { if (x.t === 'el') encaixar(x); });
+      return 'ok';
+    }
+    // cotas de parede a parede acompanham a parede em que encostam quando ela é arrastada
+    const presas = () => pilha.filter(c => c.t === 'cota' && c.pp && c.b).flatMap(c => [0, 1].flatMap(j => {
+      let b = null, bd = 5; pilha.forEach(o => { if (o.t !== 'linha') return; const d = dSegPt(c.b[j * 2], c.b[j * 2 + 1], ...o.a); if (d < bd) { bd = d; b = o; } }); if (!b) return [];
+      const [x1, y1, x2, y2] = b.a, L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1; return [[c, j, b, ((c.b[j * 2] - x1) * (x2 - x1) + (c.b[j * 2 + 1] - y1) * (y2 - y1)) / L2]];
+    }));
+    const segurar = pr => (pr || []).forEach(([c, j, o, t]) => { const L0 = medCota(c); c.b[j * 2] = o.a[0] + (o.a[2] - o.a[0]) * t; c.b[j * 2 + 1] = o.a[1] + (o.a[3] - o.a[1]) * t; recalcCota(c); if (Math.abs(medCota(c) - L0) > 0.5) delete c.fx; });
+    // arrastar a ponta de uma cota: gruda no canto ou na parede mais próxima
+    function moverPonta(c, j, x, y) {
+      const u = eixoCota(c), n = [-u[1], u[0]], P = (a, b) => a * u[0] + b * u[1], N = (a, b) => a * n[0] + b * n[1], s = P(x, y), la = N(c.a[0], c.a[1]), k = 1 - j;
+      const outro = P(c.b[k * 2], c.b[k * 2 + 1]); if ((j ? s - outro : outro - s) < 12) return;
+      const na = [u[0] * s + n[0] * la, u[1] * s + n[1] * la], pw = paredeNaPonta(na[0], na[1], u, 22); let q = null;
+      if (c.pp && pw) q = [pw.x, pw.y];
+      else { let bd = 20; const base = N(c.b[k * 2], c.b[k * 2 + 1]); paredes().forEach(a => [0, 2].forEach(i => { const d = Math.abs(P(a[i], a[i + 1]) - s) + Math.abs(N(a[i], a[i + 1]) - base) / 60; if (d < bd) { bd = d; q = [a[i], a[i + 1]]; } })); if (!q && pw) q = [pw.x, pw.y]; }
+      if (!q) { const bn = c.pp ? la : N(c.b[j * 2], c.b[j * 2 + 1]); q = [u[0] * s + n[0] * bn, u[1] * s + n[1] * bn]; }
+      c.u = u; c.b[j * 2] = R1(q[0]); c.b[j * 2 + 1] = R1(q[1]); c.off = la - N(c.b[0], c.b[1]); c.man = 1; delete c.fx; recalcCota(c);
+    }
+    function deslizar(c, x, y) {   // cota de parede a parede levada para o lado
+      const u = eixoCota(c), n = [-u[1], u[0]], la = x * n[0] + y * n[1];
+      [0, 1].forEach(j => { const d = la - (c.b[j * 2] * n[0] + c.b[j * 2 + 1] * n[1]); c.b[j * 2] += n[0] * d; c.b[j * 2 + 1] += n[1] * d; });
+      const r = deParedeAParede(c.b); if (r) { const L0 = medCota(c); c.b = r.pts.map(R1); if (Math.abs(medCota(c) - L0) > 1) delete c.fx; } c.off = 0; recalcCota(c);
+    }
+    async function editarMedida(it) {   // toque na cota (ou na parede): digitar ou medir com a trena
+      const L = it.t === 'cota' ? (it.b ? medCota(it) : comprimento(it)) : comprimento(it), at = it.v || (esc ? L / esc.upm : null);
+      const r = await pedirTexto('Medida real (em metros)', at ? fmt(at) : '', 'ex.: 3,85', 'decimal', { nota: esc ? (at ? `No desenho: ${fmt(L / esc.upm)} m.` : '') : 'Esta primeira medida define a escala do croqui.', reg: f => { recebe = f || recebeGeral; }, barra: trena?.barra });
+      const v = r === null ? null : num(r); if (v && v > 0) await informar(it, v);
+    }
+    async function informar(it, v) {
+      if (it.t === 'cota') await aplicarMedida(it, v); else await medirParede(it, v);
+      ids = [pilha.indexOf(it)].filter(k => k >= 0); grava(); painelSel(); desenhar();
+    }
+    // comprimento digitado (ou da trena) numa parede selecionada
+    async function medirParede(it, v) {
+      if (!esc) { alert('Defina a escala primeiro: desenhe uma ↔ Cota sobre uma medida conhecida.'); return; }
+      const al = { pts: it.a.slice(), L: comprimento(it) }; if (Math.abs(v * esc.upm - al.L) / al.L <= 0.004) { it.fx = 1; return; }
+      let op = 'parede'; if (faixaDe(al, v)) op = await pedirOpcao('Como corrigir esta parede?', `Desenhado: ${fmt(al.L / esc.upm)} m · Informado: ${fmt(v)} m.`, OP_PAREDE);
+      if (op === 'inteira') await corrigirInteira(it, al, v);
+      else if (op === 'parede') { const r = await corrigirParede(null, al, v); if (r === 'ok') it.fx = 1; }
+    }
+    const OP_PAREDE = [['inteira', 'Mover a parede inteira', 'sem entortar: o desenho se ajusta em proporção e os cantos continuam no esquadro'], ['parede', 'Puxar só este ponto', 'move só o canto medido; as paredes ligadas nele podem sair do esquadro']];
     // paredes ligadas pela ponta (mesmo ponto) acompanham quando a ponta de uma delas é arrastada
     function acoplados(px, py, exceto) {
       const r = [];
@@ -702,18 +864,18 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       return r;
     }
     const maiorVao = () => 3.2 * upm();   // maior abertura (porta) entendida como continuação da mesma parede
-    // o que a cota está medindo: um vão, uma parede inteira (com divisórias e portas no meio) ou a distância entre dois cantos
+    // o que a cota está medindo: de parede a parede, um vão, uma parede inteira (com divisórias e portas no meio) ou a distância entre dois cantos
     function paredeSobCota(c) {
-      const rede = montarRede(pecasDeParedes(), maiorVao()); let al = null;
-      if (c.b) { const a = rede.no(c.b[0], c.b[1]), b = rede.no(c.b[2], c.b[3]); if (a >= 0 && b >= 0 && a !== b) al = { a, b, u: c.u, L: medCota(c) }; }
-      if (!al) al = acharAlvo(rede, c.a);
-      return al && { pts: [...rede.nos[al.a], ...rede.nos[al.b]], u: al.u, L: al.L };
+      const rede = montarRede(pecasDeParedes(), maiorVao()), nosDe = al => al && { pts: [...rede.nos[al.a], ...rede.nos[al.b]], u: al.u, L: al.L };
+      if (c.b && c.pp) return { pp: true, pts: c.b.slice(), u: eixoCota(c), L: medCota(c), nos: nosDe(acharAlvo(rede, c.a)) };
+      if (c.b) { const a = rede.no(c.b[0], c.b[1]), b = rede.no(c.b[2], c.b[3]); return a >= 0 && b >= 0 && a !== b ? nosDe({ a, b, u: c.u, L: medCota(c) }) : { pts: c.b.slice(), u: eixoCota(c), L: medCota(c), semNo: true }; }
+      const al = nosDe(acharAlvo(rede, c.a)), pp = deParedeAParede(c.a); return pp ? { ...pp, nos: al } : al;
     }
     // prende a cota na parede: daqui em diante ela mostra sempre o tamanho real da parede e anda junto com ela
-    function ligarCota(c, pts, u) {
+    function ligarCota(c, pts, u, pp) {
       const nova = !c.b, mx = (c.a[0] + c.a[2]) / 2, my = (c.a[1] + c.a[3]) / 2;
       c.b = pts.map(R1); if (u) c.u = u; else delete c.u; delete c.v; c.fx = 1;
-      if (nova) { c.man = 1; c.off = offEm(c, mx, my); }
+      if (pp) { c.pp = 1; c.man = 1; c.off = 0; } else if (nova || c.pp) { delete c.pp; c.man = 1; c.off = offEm(c, mx, my); }
       recalcCota(c);
     }
     // a medida real v (em metros) corrige as paredes. As ligadas são arrastadas (podem sair de esquadro); medidas já confirmadas são mantidas.
@@ -746,7 +908,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         rede.ar.forEach(e => { const A = rede.nos[e.i], B = rede.nos[e.j], d = dSegPt(pt[0], pt[1], A[0], A[1], B[0], B[1]); if (d < bd) { bd = d; b = e; } });
         if (b) anexos.push([o, pt, b]);
       });
-      const novo = n => r.nos[n].map(R1);
+      const novo = n => r.nos[n].map(R1), trechoEm = (x, y) => { let b = null, bd = 6; rede.ar.forEach(e => { const d = dSegPt(x, y, ...rede.nos[e.i], ...rede.nos[e.j]); if (d < bd) { bd = d; b = e; } }); return b; };
       const levar = (n, e) => {   // posição e giro de um ponto ligado ao trecho e, depois do ajuste
         const g = N => { const A = N[e.i], B = N[e.j], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; return { A, L, ux: (B[0] - A[0]) / L, uy: (B[1] - A[1]) / L }; };
         const o = g(rede.nos), d = g(r.nos), dx = n[0] - o.A[0], dy = n[1] - o.A[1], t = (dx * o.ux + dy * o.uy) / o.L * d.L, h = -dx * o.uy + dy * o.ux;
@@ -760,33 +922,31 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       });
       const cotas = pilha.filter(o => o.t === 'cota' && o.b && o !== c).map(o => [o, rede.no(o.b[0], o.b[1]), rede.no(o.b[2], o.b[3])]);
       rede.ar.forEach(e => { if (!e.virt) lins[e.l].a = [...novo(e.i), ...novo(e.j)]; });
-      cotas.forEach(([o, a, b]) => { if (a >= 0) [o.b[0], o.b[1]] = novo(a); if (b >= 0) [o.b[2], o.b[3]] = novo(b); recalcCota(o); });
+      cotas.forEach(([o, a, b]) => { [a, b].forEach((n, j) => { let q = n >= 0 ? novo(n) : null; if (!q) { const e = trechoEm(o.b[j * 2], o.b[j * 2 + 1]); if (e) { const z = levar([o.b[j * 2], o.b[j * 2 + 1]], e); q = [R1(z.x), R1(z.y)]; } } if (q) [o.b[j * 2], o.b[j * 2 + 1]] = q; }); recalcCota(o); });
       if (c) ligarCota(c, [...novo(al.a), ...novo(al.b)], al.u);
-      for (let q = 0; q < 12 && Math.max(LW, LH) + GRADE * 20 <= 6400; q++) {   // a planta cresceu para fora do papel: amplia
-        const xs = lins.flatMap(o => [o.a[0], o.a[2]]), ys = lins.flatMap(o => [o.a[1], o.a[3]]);
-        const l = Math.min(...xs) < 10 ? 'e' : Math.min(...ys) < 10 ? 't' : Math.max(...xs) > LW - 10 ? 'd' : Math.max(...ys) > LH - 10 ? 'b' : ''; if (!l) break; ampliar(l, true);
-      }
+      caberNoPapel();
       pilha.forEach(x => { if (x.t === 'el') encaixar(x); });
       return 'ok';
     }
     // medida real informada numa cota: confirma a parede ou pergunta o que deve ser ajustado. Devolve false se a pessoa cancelar.
     async function aplicarMedida(c, v) {
-      const alvo = paredeSobCota(c), L = alvo ? alvo.L : comprimento(c);
+      const alvo = paredeSobCota(c), L = alvo ? alvo.L : comprimento(c), liga = () => { if (alvo) ligarCota(c, alvo.pts, alvo.u, alvo.pp); else delete c.v; };
       if (!esc) {
         const usa = alvo && Math.abs(alvo.L - comprimento(c)) <= comprimento(c) * 0.12;
-        esc = { upm: (usa ? alvo.L : comprimento(c)) / v }; if (usa) ligarCota(c, alvo.pts, alvo.u); else delete c.v;
+        esc = { upm: (usa ? alvo.L : comprimento(c)) / v }; if (usa) liga(); else delete c.v;
         pilha.forEach(it => { if (it.t === 'el') encaixar(it); }); return true;
       }
       const cur = L / esc.upm;
-      if (Math.abs(v - cur) / cur <= 0.004) { if (alvo) ligarCota(c, alvo.pts, alvo.u); else delete c.v; return true; }
-      const op = await pedirOpcao('A medida é diferente da desenhada', `Desenhado: ${fmt(cur)} m · Informado: ${fmt(v)} m. ${alvo ? 'O que você quer ajustar?' : 'Não há parede ao lado desta cota para corrigir: desenhe a cota paralela à parede, de ponta a ponta.'}`, [
-        ...(alvo ? [['parede', 'Corrigir a parede', `a parede de ${fmt(cur)} m passa a ter ${fmt(v)} m e arrasta as paredes ligadas nela`]] : []),
+      if (Math.abs(v - cur) / cur <= 0.004) { liga(); return true; }
+      const puxa = alvo && (alvo.pp ? alvo.nos : alvo.semNo ? null : alvo), op = await pedirOpcao('A medida é diferente da desenhada', `Desenhado: ${fmt(cur)} m · Informado: ${fmt(v)} m. ${alvo ? 'O que você quer ajustar?' : 'Não há parede nas pontas nem ao lado desta cota para corrigir: desenhe a cota de uma parede até a outra.'}`, [
+        ...(alvo && faixaDe(alvo, v) ? [OP_PAREDE[0]] : []), ...(puxa ? [OP_PAREDE[1]] : []),
         ['anotar', 'Só anotar a medida', 'a cota mostra o valor informado e o desenho não muda'],
         ['escala', 'Ajustar a escala de todo o croqui', 'todas as medidas mudam na mesma proporção']]);
       if (!op) return false;
-      let r = op; if (op === 'parede') { r = await corrigirParede(c, alvo, v); if (r === null) return false; }
-      if (r === 'anotar' || r === false) { delete c.b; delete c.u; delete c.off; delete c.fx; c.v = v; }
-      else if (r === 'escala') { esc = { ...esc, upm: L / v }; if (alvo) ligarCota(c, alvo.pts, alvo.u); else delete c.v; pilha.forEach(it => { if (it.t === 'el') encaixar(it); }); }
+      let r = op; if (op === 'inteira') r = await corrigirInteira(c, alvo, v); else if (op === 'parede') r = await corrigirParede(c, puxa, v);
+      if (r === null) return false;
+      if (r === 'anotar' || r === false) { delete c.b; delete c.u; delete c.off; delete c.fx; delete c.pp; c.v = v; }
+      else if (r === 'escala') { esc = { ...esc, upm: L / v }; liga(); pilha.forEach(it => { if (it.t === 'el') encaixar(it); }); }
       return true;
     }
     async function acaoPainel(s) {
@@ -807,17 +967,18 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         if (s === 'esp') it.m = !it.m;
         else if (s.startsWith('k-')) { it.k = s.slice(2); it.f = FOLHAS_PADRAO[it.k]; }
         else if (s.startsWith('f-')) it.f = +s.slice(2);
+        else if (s.startsWith('q-')) it.q = +s.slice(2);
         else if (s === 'oc') it.oc = !it.oc;
         else if (s === 'troca') it.a = [it.a[2], it.a[3], it.a[0], it.a[1]];
         else if (s === 'cesc') { const v = it.v || comprimento(it) / esc.upm, L = comprimento(it); if (L > 0) { esc = { ...esc, upm: L / v }; delete it.v; pilha.forEach(x => { if (x.t === 'el') encaixar(x); }); } }
-        else if (s === 'cpar') { const alvo = paredeSobCota(it); if (alvo) { await corrigirParede(it, alvo, it.v || comprimento(it) / esc.upm); ids = [pilha.indexOf(it)]; } }
+        else if (s === 'cpar') { const alvo = paredeSobCota(it); if (alvo) { await aplicarMedida(it, it.v || comprimento(it) / esc.upm); ids = [pilha.indexOf(it)]; } }
         else if (s === 'txt') { const t = await pedirTexto('Nome do ambiente', it.s); if (t) it.s = t; }
         else if (it.t === 'porta') { const [x1, y1, x2, y2] = it.a; it.a = [x2, y2, x1, y1]; if (s === 'esq') it.m = !it.m; }
         else { it.r = (it.r || 0) + (s === 'dir' ? 1 : -1) * Math.PI / 2; if (it.t === 'el') { it.enc = false; it.ok = false; } }
       }
       grava(); painelSel(); desenhar();
     }
-    function selecionar(lista) { ids = [...new Set(lista)].filter(i => i >= 0 && i < pilha.length); painelSel(); desenhar(); }
+    function selecionar(lista) { if (lista.length && !$('#aba-amb').hidden) m.querySelector('[data-aba="el"]').click(); ids = [...new Set(lista)].filter(i => i >= 0 && i < pilha.length); painelSel(); desenhar(); }
     function contar() {
       const n = {}; pilha.forEach(it => { if (it.t === 'el') n[it.k] = (n[it.k] || 0) + 1; });
       m.querySelectorAll('[data-cnt]').forEach(s => { s.textContent = n[s.dataset.cnt] ? `×${n[s.dataset.cnt]}` : ''; });
@@ -829,7 +990,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const temHum = pilha.some(it => it.t === 'el' && humanizado(it.k));
       const ver = $('#dhum').checked || temHum;
       if (temHum) $('#dhum').checked = true;
-      $('#egrade').innerHTML = `<div class="el-grade">${Object.entries(LIB).filter(([k, l]) => ver || !l.h).map(([k, l]) => `<button data-el="${k}" title="Inserir ${l.n}"><canvas width="88" height="60" data-ico="${k}"></canvas>${l.s}<span class="cnt" data-cnt="${k}"></span></button>`).join('')}</div>`;
+      const gr = f => `<div class="el-grade">${Object.entries(LIB).filter(([, l]) => f(l)).map(([k, l]) => `<button data-el="${k}" title="Inserir ${l.n}"><canvas width="88" height="60" data-ico="${k}"></canvas>${l.s}<span class="cnt" data-cnt="${k}"></span></button>`).join('')}</div>`;
+      $('#egrade').innerHTML = `${gr(l => !l.h && !l.g)}<div class="an-rot">Estrutura e shafts</div>${gr(l => l.g === 'e')}${ver ? `<div class="an-rot">Móveis e eletrodomésticos</div>${gr(l => l.h)}` : ''}`;
       m.querySelectorAll('[data-ico]').forEach(cvs => {
         const c = cvs.getContext('2d'), l = LIB[cvs.dataset.ico], s = Math.min(70 / l.w, 44 / l.d, 160);
         c.translate(44, 30); c.strokeStyle = '#3A2E29'; c.fillStyle = '#3A2E29'; c.lineWidth = 2; simbolo(c, cvs.dataset.ico, l.w * s, l.d * s, s);
@@ -850,7 +1012,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         const passos = anel === 0 ? 1 : anel * 6;
         for (let p = 0; p < passos; p++) { const a = (2 * Math.PI * p) / passos, px = cx0 + Math.cos(a) * anel * 70, py = cy0 + Math.sin(a) * anel * 70; if (livre(px, py)) { x = px; y = py; break outer; } }
       }
-      const el = { t: 'el', k, x, y, r: ult ? ult.r : 0, m: false, enc: l.enc };
+      const el = { t: 'el', k, x, y, r: ult ? ult.r : 0, m: false, enc: l.enc, ...(k === 'mesa' ? { q: ult?.q ?? 4 } : {}) };
       encaixar(el); pilha.push(el); grava(); usar('sel'); selecionar([pilha.length - 1]);
     }
     $('#dhum').onchange = grade;
@@ -858,6 +1020,28 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     $('#cnc').checked = opc.cotasNC; $('#cmed').checked = opc.medicao;
     $('#cnc').onchange = () => { opc.cotasNC = $('#cnc').checked; }; $('#cmed').onchange = () => { opc.medicao = $('#cmed').checked; };
 
+    // gira o desenho inteiro 90° (com a planta de fundo). junto = textos e cotas giram com o desenho; senão ficam em pé para leitura
+    function girar90() {
+      const H = LH, pt = (x, y) => [H - y, x], par = a => [...pt(a[0], a[1]), ...pt(a[2], a[3])], junto = $('#gjunto').checked;
+      if (!fr && fundoImg) fr = [0, 0, LW, LH];
+      pilha.forEach(o => {
+        const a0 = o.t === 'cota' ? Math.atan2(o.a[3] - o.a[1], o.a[2] - o.a[0]) : 0;
+        if (o.t === 'ret') { const [x, y, w, h] = o.a; o.a = [H - y - h, x, h, w]; }
+        else if (o.t === 'livre') { for (let i = 0; i < o.p.length; i += 2) [o.p[i], o.p[i + 1]] = pt(o.p[i], o.p[i + 1]); }
+        else if (o.a) { o.a = par(o.a); if (o.b) o.b = par(o.b); if (o.u) o.u = [-o.u[1], o.u[0]]; }
+        else { [o.x, o.y] = pt(o.x, o.y); if (o.t === 'el') { o.r = (o.r || 0) + Math.PI / 2; if (junto) o.tr = (o.tr || 0) + Math.PI / 2; else delete o.tr; } else o.r = junto ? (o.r || 0) + Math.PI / 2 : 0; }
+        if (o.t === 'cota') { const quer = leitura(a0) + (o.tv ? Math.PI : 0) + Math.PI / 2, tem = leitura(a0 + Math.PI / 2); if (junto && Math.cos(quer - tem) < 0) o.tv = 1; else delete o.tv; }
+      });
+      if (fr) fr = [H - fr[1] - fr[3], fr[0], fr[3], fr[2], ((fr[4] || 0) + 1) % 4];
+      desl = [H - desl[1], desl[0]]; giros = (giros + 1) % 4; [LW, LH] = [LH, LW];
+    }
+    function girarDesenho(n) { for (let i = 0; i < n; i++) girar90(); ids = []; grava(); painelSel(); tamanho(); }
+    $('#gesq').onclick = () => girarDesenho(3); $('#gdir').onclick = () => girarDesenho(1);
+    function desenharFundo(c, k, alfa) {
+      if (!(fundoImg?.complete && fundoImg.naturalWidth)) return;
+      const [rx, ry, rw, rh, q = 0] = fundoRect(), [bw, bh] = q % 2 ? [rh, rw] : [rw, rh], s = Math.min(bw * k / fundoImg.naturalWidth, bh * k / fundoImg.naturalHeight), w = fundoImg.naturalWidth * s, h = fundoImg.naturalHeight * s;
+      c.save(); c.globalAlpha = alfa; c.translate((rx + rw / 2) * k, (ry + rh / 2) * k); c.rotate(q * Math.PI / 2); c.drawImage(fundoImg, -w / 2, -h / 2, w, h); c.restore();
+    }
     // ---- aba Ambientes (com partes extras para ambientes que não são retangulares) ----
     function abaAmb() {
       const box = $('#aba-amb');
@@ -887,11 +1071,17 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       box.querySelectorAll('[data-rex]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.rex.split('.').map(Number); ambs[i].med.extra.splice(j, 1); abaAmb(); });
       atual();
     }
-    const recebeAmb = v => {
-      const el = document.activeElement;
-      if ((el?.dataset?.am !== undefined || el?.dataset?.ex !== undefined) && m.contains(el)) { el.value = fmt(v); el.dispatchEvent(new Event('input')); const nx = [...m.querySelectorAll('[data-am],[data-ex]')]; const i = nx.indexOf(el); if (nx[i + 1]) nx[i + 1].focus(); }
+    // medida da trena com nenhuma janela aberta: vai para a cota (ou parede) selecionada; na aba Ambientes, para o campo tocado por último
+    let campoAmb = null; m.addEventListener('focusin', e => { if (e.target.dataset?.am !== undefined || e.target.dataset?.ex !== undefined) campoAmb = e.target; });
+    let ocupada = false;
+    const recebeGeral = async v => {
+      const it = unico();
+      if (it && (it.t === 'cota' || it.t === 'linha')) { if (ocupada || document.querySelector('.modal')) return; ocupada = true; if (navigator.vibrate) navigator.vibrate(60); try { await informar(it, v); } finally { ocupada = false; } return; }
+      if ($('#aba-amb').hidden) return;
+      const cs = [...m.querySelectorAll('[data-am],[data-ex]')], el = m.contains(campoAmb) ? campoAmb : cs.find(x => !x.value); if (!el) return;
+      el.value = fmt(v); el.dispatchEvent(new Event('input')); const nx = cs[cs.indexOf(el) + 1]; if (nx) { nx.focus(); campoAmb = nx; }
     };
-    recebe = recebeAmb;
+    recebe = recebeGeral;
     if (trena?.receberEm) trena.receberEm(v => recebe && recebe(v));
     m.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
       m.querySelectorAll('[data-aba]').forEach(x => x.classList.toggle('on', x === b));
@@ -911,11 +1101,6 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const botaoCaneta = e => !!((e.buttons & 2) || (e.buttons & 32) || e.button === 2 || e.button === 5);
     const penSemPrincipal = e => e.pointerType === 'pen' && !(e.buttons & 1) && (e.type === 'pointerdown' || e.pressure > 0);
     const borracha = e => e.pointerType !== 'touch' && (botaoCaneta(e) || penSemPrincipal(e) || (e.pointerType === 'pen' && penHover));
-    function diag(e) {   // mostra o que a caneta está enviando (ajuda a achar problemas com o botão)
-      if (e.pointerType !== 'pen') return;
-      const d = $('#dpen'); d.hidden = false;
-      d.textContent = `Caneta: ${e.type.replace('pointer', '')} · botões ${e.buttons} · botão ${e.button} · pressão ${e.pressure.toFixed(2)}${borracha(e) ? ' → BORRACHA' : ''}`;
-    }
     // apaga em (x, y): paredes e traços livres só no trecho tocado (meio quadrado); o resto sai inteiro
     function apagarEm(x, y) {
       const i = acerta(x, y); if (i < 0) return;
@@ -953,11 +1138,11 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     }
 
     // traço com o botão da S Pen apertado (o navegador não entrega como toque: ver caneta.js)
-    let apagouBotao = false;
+    let apagouBotao = false, dono = null, donoT = ''; const mao = filtroMao();
     const noPapel = (cx, cy) => { const r = cv.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; };
     const camada = camadaCaneta({
-      tela, cv, info: s => { const d = $('#dpen'); d.hidden = false; d.textContent = s; },
-      apagar: (cx, cy) => { penVisto = true; if (!noPapel(cx, cy)) return; if (acao) cancelarAcao(); acao = { tipo: 'borracha' }; apagarEm(...ponto({ clientX: cx, clientY: cy })); if (acao.apagou) apagouBotao = true; acao = null; },
+      tela, cv,
+      apagar: (cx, cy) => { mao.usou(); if (!noPapel(cx, cy)) return; if (acao) cancelarAcao(); acao = { tipo: 'borracha' }; apagarEm(...ponto({ clientX: cx, clientY: cy })); if (acao.apagou) apagouBotao = true; acao = null; },
       fim: () => { if (apagouBotao) { apagouBotao = false; grava(); painelSel(); desenhar(); } },
     });
     tela.addEventListener('pointerleave', e => { if (e.pointerType === 'pen') penHover = false; });
@@ -967,18 +1152,21 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     function cancelarAcao() {
       if (acao?.tipo === 'mover' && acao.moveu) acao.origs.forEach(([k, o]) => { pilha[k] = JSON.parse(JSON.stringify(o)); });
       if (acao?.tipo === 'alca' && ids.length === 1) { pilha[ids[0]] = JSON.parse(JSON.stringify(acao.orig)); (acao.acopl || []).forEach(([o, i, ox, oy]) => { o.a[i * 2] = ox; o.a[i * 2 + 1] = oy; }); (acao.cl || []).forEach(([c, , ob]) => { c.b = ob.slice(); recalcCota(c); }); }
+      if (acao) segurar(acao.pr);
       acao = null; atual = null; marq = null; painelSel(); desenhar();
     }
     tela.addEventListener('pointerdown', async e => {
+      mao.ver(e); if (mao.mao(e)) return;   // mão apoiada enquanto a caneta está em uso
       if (!noPapel(e.clientX, e.clientY) && ferr !== 'mao') return;
       if (e.pointerType === 'touch') {
         toques.set(e.pointerId, [e.clientX, e.clientY]);
         if (toques.size === 2) { cancelarAcao(); const [cx, cy, d] = centroToques(); gest = { d0: d, z0: zoom, cx, cy }; return; }
         if (gest) return;
       }
-      if (e.pointerType === 'pen') { penVisto = true; penHover = penHover || botaoCaneta(e); diag(e); }
+      if (e.pointerType === 'pen') penHover = penHover || botaoCaneta(e);
+      if (acao) { if ((e.pointerType === 'pen' && donoT === 'touch') || (e.isPrimary && donoT === e.pointerType)) cancelarAcao(); else return; }   // a caneta tem prioridade sobre a mão apoiada
+      dono = e.pointerId; donoT = e.pointerType;
       if (ferr === 'mao') { e.preventDefault(); const t = $('.an-tela'); cv.setPointerCapture(e.pointerId); acao = { tipo: 'pan', sx: e.clientX, sy: e.clientY, l: t.scrollLeft, tp: t.scrollTop }; return; }
-      if (penVisto && e.pointerType === 'touch') return; // apoio da mão sobre a tela
       e.preventDefault();
       const [x, y] = ponto(e);
       if (borracha(e)) { cv.setPointerCapture(e.pointerId); atual = null; acao = { tipo: 'borracha', ult: [x, y] }; apagarEm(x, y); return; }
@@ -991,7 +1179,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           cv.setPointerCapture(e.pointerId);
           const acopl = it.t === 'linha' && h.k === 'p' ? acoplados(it.a[h.i * 2], it.a[h.i * 2 + 1], it).map(([o, i]) => [o, i, o.a[i * 2], o.a[i * 2 + 1]]) : [];
           const cl = it.t === 'linha' && h.k === 'p' ? cotasLigadas(it.a[h.i * 2], it.a[h.i * 2 + 1]).map(([c, j]) => [c, j, c.b.slice()]) : [];
-          acao = { tipo: 'alca', h, orig: JSON.parse(JSON.stringify(it)), moveu: true, acopl, cl }; return;
+          acao = { tipo: 'alca', h, x0: x, y0: y, orig: JSON.parse(JSON.stringify(it)), moveu: true, acopl, cl, pr: it.t === 'linha' ? presas() : [] }; return;
         }
       }
       if (ferr === 'sel' || ferr === 'multi') {
@@ -999,6 +1187,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         // o item já selecionado tem prioridade (assim dá para mover um elemento novo mesmo sobreposto a outro)
         let i = ids.length === 1 && perto(pilha[ids[0]], x, y) <= tol ? ids[0] : acerta(x, y);
         if (i >= 0 && ids.length > 1 && ids.includes(acerta(x, y))) i = acerta(x, y);
+        const ja = i >= 0 && ids.length === 1 && ids[0] === i;
         if (i < 0) { cv.setPointerCapture(e.pointerId); acao = { tipo: 'marq', x0: x, y0: y, base: ferr === 'multi' ? ids.slice() : [], moveu: false }; if (ferr === 'sel') selecionar([]); return; }
         if (ferr === 'sel' && !ids.includes(i) && (pilha[i].t === 'linha' || pilha[i].t === 'ret')) i = paredeEm(i, x, y);   // seleciona só o vão tocado
         if (ferr === 'multi') { selecionar(ids.includes(i) ? ids.filter(k => k !== i) : [...ids, i]); }
@@ -1006,25 +1195,25 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         if (!ids.includes(i)) return;
         cv.setPointerCapture(e.pointerId);
         const junto = ids.some(k => pilha[k].t === 'linha') ? pilha.map((o, k) => k).filter(k => !ids.includes(k) && pilha[k].t === 'cota' && pilha[k].b && ids.some(q => pilha[q].t === 'linha' && mesmoPar(pilha[q].a, pilha[k].b))) : [];   // a cota acompanha a parede movida
-        acao = { tipo: 'mover', x0: x, y0: y, moveu: false, toque: i, origs: [...ids, ...junto].map(k => [k, JSON.parse(JSON.stringify(pilha[k]))]) };
+        acao = { tipo: 'mover', x0: x, y0: y, moveu: false, toque: i, ja, pr: ids.some(k => pilha[k].t === 'linha') ? presas().filter(q => !ids.includes(pilha.indexOf(q[0]))) : [], origs: [...ids, ...junto].map(k => [k, JSON.parse(JSON.stringify(pilha[k]))]) };
         return;
       }
       if (ferr === 'area') { await tocarArea(x, y); return; }
       if (ferr === 'texto') { const s = await pedirTexto('Nome do ambiente', '', 'ex.: DORM. 1'); if (s) { pilha.push({ t: 'texto', x: snap(x), y: snap(y), s, r: 0 }); grava(); desenhar(); } return; }
       if (ferr === 'apagar') { cv.setPointerCapture(e.pointerId); atual = null; acao = { tipo: 'borracha', ferr: true, ult: [x, y] }; apagarEm(x, y); return; }
       cv.setPointerCapture(e.pointerId);
-      acao = { tipo: 'novo', ini: ferr === 'livre' ? [x, y] : ima(x, y, { parede: ferr !== 'cota' }) };
+      acao = { tipo: 'novo', x0: x, y0: y, ini: ferr === 'livre' ? [x, y] : ima(x, y, { parede: ferr !== 'cota' }) };
       atual = ferr === 'livre' ? { t: 'livre', p: [x, y] } : null;
     });
     tela.addEventListener('pointermove', e => {
-      if (e.pointerType === 'pen') { penHover = botaoCaneta(e); diag(e); }
+      mao.ver(e); if (e.pointerType === 'pen') penHover = botaoCaneta(e);
       if (e.pointerType === 'touch' && toques.has(e.pointerId)) toques.set(e.pointerId, [e.clientX, e.clientY]);
-      if (!acao && !gest && ferr !== 'mao' && e.pointerType === 'pen' && penSemPrincipal(e)) { cv.setPointerCapture(e.pointerId); atual = null; acao = { tipo: 'borracha' }; const [px, py] = ponto(e); apagarEm(px, py); return; }
+      if (!acao && !gest && ferr !== 'mao' && e.pointerType === 'pen' && penSemPrincipal(e)) { cv.setPointerCapture(e.pointerId); dono = e.pointerId; donoT = 'pen'; atual = null; acao = { tipo: 'borracha' }; const [px, py] = ponto(e); apagarEm(px, py); return; }
       if (gest) {
         if (toques.size >= 2) { const [cx, cy, d] = centroToques(), t = $('.an-tela'); t.scrollLeft -= cx - gest.cx; t.scrollTop -= cy - gest.cy; gest.cx = cx; gest.cy = cy; zoomar(gest.z0 * d / gest.d0, cx, cy); }
         return;
       }
-      if (!acao || (penVisto && e.pointerType === 'touch' && acao.tipo !== 'pan')) return;
+      if (!acao || e.pointerId !== dono) return;
       if (acao.tipo === 'pan') { const t = $('.an-tela'); t.scrollLeft = acao.l - (e.clientX - acao.sx); t.scrollTop = acao.tp - (e.clientY - acao.sy); return; }
       const [x, y] = ponto(e);
       // o botão da caneta foi apertado no meio de um traço: vira borracha
@@ -1034,6 +1223,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         for (let i = 1; i <= n; i++) { acao = ac; apagarEm(ax + (x - ax) * i / n, ay + (y - ay) * i / n); } return;
       }
       if (acao.tipo === 'alca') {
+        if (!acao.andou) { if (pxTela(x - acao.x0, y - acao.y0) < 6) return; acao.andou = true; }   // só toque na alça não muda nada
         const it = unico(), o = acao.orig, h = acao.h;
         if (h.k === 'giro') {
           let a = it.t === 'texto' ? Math.atan2(y - it.y, x - it.x) + Math.PI / 2 : Math.atan2(y - it.y, x - it.x) - Math.PI / 2;
@@ -1045,8 +1235,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           it.w = w; encaixar(it);
         }
         else if (h.k === 'prof') { const [, ly] = local(it, x, y); it.d = Math.max(0.05, Math.round(Math.abs(ly) * 2 / upm() * 100) / 100); encaixar(it); }
-        else if (h.k === 'p') { const [nx, ny] = ima(x, y, { parede: it.t !== 'cota', fora: [it, ...(acao.acopl || []).map(q => q[0])] }); delete it.fx; (acao.cl || []).forEach(q => delete q[0].fx); (acao.acopl || []).forEach(q => delete q[0].fx); it.a[h.i * 2] = nx; it.a[h.i * 2 + 1] = ny; (acao.acopl || []).forEach(([ob, i]) => { ob.a[i * 2] = nx; ob.a[i * 2 + 1] = ny; }); (acao.cl || []).forEach(([c, j]) => { c.b[j * 2] = nx; c.b[j * 2 + 1] = ny; recalcCota(c); }); }
-        else if (h.k === 'off') { it.off = offEm(it, x, y); recalcCota(it); }
+        else if (h.k === 'p') { const [nx, ny] = ima(x, y, { parede: it.t !== 'cota', fora: [it, ...(acao.acopl || []).map(q => q[0])] }); delete it.fx; (acao.cl || []).forEach(q => delete q[0].fx); (acao.acopl || []).forEach(q => delete q[0].fx); it.a[h.i * 2] = nx; it.a[h.i * 2 + 1] = ny; (acao.acopl || []).forEach(([ob, i]) => { ob.a[i * 2] = nx; ob.a[i * 2 + 1] = ny; }); (acao.cl || []).forEach(([c, j]) => { c.b[j * 2] = nx; c.b[j * 2 + 1] = ny; recalcCota(c); }); segurar(acao.pr); }
+        else if (h.k === 'ca') moverPonta(it, h.i, x, y);
+        else if (h.k === 'off') { if (it.pp) deslizar(it, x, y); else { it.off = offEm(it, x, y); recalcCota(it); } }
         else if (h.k === 'c') {
           const [ax, ay, aw, ah] = o.a, cantos = [[ax, ay], [ax + aw, ay], [ax + aw, ay + ah], [ax, ay + ah]], fx = cantos[(h.i + 2) % 4][0], fy = cantos[(h.i + 2) % 4][1], nx = snap(x), ny = snap(y);
           it.a = [Math.min(fx, nx), Math.min(fy, ny), Math.abs(nx - fx), Math.abs(ny - fy)];
@@ -1067,14 +1258,15 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           else if (it.t === 'texto') { it.x = snap(o.x + dx); it.y = snap(o.y + dy); }
           else if (it.t === 'area') { it.x = o.x + dx; it.y = o.y + dy; }
           else if (it.t === 'cota' && o.b) {
-            if (acao.origs.length === 1) {   // cota de parede: arrastar só afasta ou aproxima da parede
+            if (acao.origs.length === 1 && o.pp) { it.b = o.b.slice(); const [ux, uy] = eixoCota(o), q = -dx * uy + dy * ux; deslizar(it, o.a[0] - uy * q, o.a[1] + ux * q); }
+            else if (acao.origs.length === 1) {   // cota de parede: arrastar só afasta ou aproxima da parede
               const [ux, uy] = eixoCota(o); let off = Math.round((o.off - dx * uy + dy * ux) / 2) * 2; if (Math.abs(off) < 12) off = off < 0 ? -12 : 12;
               it.off = off; recalcCota(it);
             } else { const sx = snap(dx), sy = snap(dy); it.b = o.b.map((v, i) => v + (i % 2 ? sy : sx)); it.a = o.a.map((v, i) => v + (i % 2 ? sy : sx)); }
           }
           else if (it.t === 'livre') it.p = o.p.map((v, i) => v + (i % 2 ? dy : dx));
           else { const sx = snap(dx), sy = snap(dy); it.a = o.a.map((v, i) => (it.t === 'ret' && i > 1 ? v : v + (i % 2 ? sy : sx))); }
-        });
+        }); segurar(acao.pr);
         desenhar(); return;
       }
       const ini = acao.ini;
@@ -1101,18 +1293,22 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       }
       if (a.tipo === 'mover') {
         if (a.moveu) grava();
+        else if (ferr === 'sel' && a.ja && unico()?.t === 'cota') { painelSel(); desenhar(); await editarMedida(unico()); return; }   // segundo toque na cota: abre a medida
         else if (ferr === 'sel' && ids.length > 1) selecionar([a.toque]);   // toque num item do grupo (sem arrastar) = só ele
         painelSel(); desenhar(); return;
       }
-      if (a.tipo === 'alca') { grava(); painelSel(); desenhar(); return; }
-      const n = atual; atual = null;
+      if (a.tipo === 'alca') { if (a.andou) grava(); painelSel(); desenhar(); if (!a.andou && unico()?.t === 'cota') await editarMedida(unico()); return; }   // toque no número da cota: abre a medida
+      const n = atual || (ferr === 'cota' ? { t: 'cota', a: [a.x0, a.y0, a.x0, a.y0] } : null); atual = null;
       if (n?.t === 'cota') {
         const L = comprimento(n); desenhar();
-        if (L < 20) return;
+        if (L < 20) {   // só um toque com a ferramenta Cota: edita a cota que está ali
+          let k = -1, bd = Math.max(26, 18 / kTela); pilha.forEach((o, i) => { if (o.t !== 'cota') return; const d = perto(o, a.x0, a.y0); if (d < bd) { bd = d; k = i; } });
+          if (k >= 0) { usar('sel'); selecionar([k]); await editarMedida(pilha[k]); } return;
+        }
         const cur = esc ? L / esc.upm : null;
         const r = await pedirTexto('Quanto mede esse trecho na realidade? (em metros)', cur ? fmt(cur) : '', 'ex.: 3,85', 'decimal', {
           nota: esc ? 'A escala já está definida. Se a medida for diferente da desenhada, você escolhe a seguir o que ajustar.' : 'Esta primeira medida define a escala do croqui: tudo passa a sair no tamanho real.' + (trena?.conectada?.() ? ' Trena conectada: faça a medida agora.' : ''),
-          reg: f => { recebe = f || recebeAmb; },
+          reg: f => { recebe = f || recebeGeral; }, barra: trena?.barra,
         });
         if (r === null) { desenhar(); return; }
         const v = num(r);
@@ -1129,7 +1325,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     };
     const fimToque = e => {
       if (e.pointerType === 'pen') penHover = botaoCaneta(e) && e.type === 'pointerup' ? penHover : false;
-      if (e.pointerType === 'touch') { toques.delete(e.pointerId); if (gest) { if (!toques.size) gest = null; return; } }
+      mao.ver(e); if (e.pointerType === 'touch') { toques.delete(e.pointerId); if (gest) { if (!toques.size) gest = null; return; } }
+      if (e.pointerId !== dono) return;
       soltar();
     };
     tela.addEventListener('pointerup', fimToque);
@@ -1143,7 +1340,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => usar(b.dataset.f));
     const volta = s => {
       const o = JSON.parse(s); pilha.length = 0; pilha.push(...o.pilha); esc = o.esc; ids = [];
-      if (o.papel) { LW = o.papel[0]; LH = o.papel[1]; desl = [o.papel[2], o.papel[3]]; fr = o.papel[4] || null; }
+      if (o.papel) { LW = o.papel[0]; LH = o.papel[1]; desl = [o.papel[2], o.papel[3]]; fr = o.papel[4] || null; giros = o.papel[5] || 0; }
       painelSel(); grade(); tamanho();
     };
     $('#du').onclick = () => { if (hist.length < 2) return; refazer.push(hist.pop()); volta(hist[hist.length - 1]); };
@@ -1165,11 +1362,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         expo = cfg;
         const out = document.createElement('canvas'); out.width = Math.round(rec[2] * k); out.height = Math.round(rec[3] * k);
         const c = out.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, out.width, out.height); c.translate(-rec[0] * k, -rec[1] * k);
-        if (fundoImg?.complete && fundoImg.naturalWidth) {
-          const [rx, ry, rw, rh] = fundoRect(), s = Math.min(rw * k / fundoImg.naturalWidth, rh * k / fundoImg.naturalHeight);
-          const w = fundoImg.naturalWidth * s, h = fundoImg.naturalHeight * s;
-          c.globalAlpha = 0.5; c.drawImage(fundoImg, rx * k + (rw * k - w) / 2, ry * k + (rh * k - h) / 2, w, h); c.globalAlpha = 1;
-        }
+        desenharFundo(c, k, 0.5);
         desenharTudo(c, k); expo = null;
         return new Promise(r => out.toBlob(r, 'image/png'));
       };
@@ -1183,7 +1376,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         pilha.forEach(o => { if (o.t === 'el' && o.k === 'janela') { const [l] = dimEl(o), [a, b] = rot(o, -l / 2, 0), [c, d] = rot(o, l / 2, 0); abert.push([a, b, c, d]); } });
         expo = { cotas: true, areas: true };
         pilha.forEach(o => {
-          g2.camada = { linha: 'PAREDES', ret: 'PAREDES', porta: 'PORTAS', cota: 'COTAS', texto: 'TEXTOS', area: 'AREAS', livre: 'LIVRE' }[o.t] || (o.k === 'janela' ? 'JANELAS' : 'ELEMENTOS');
+          g2.camada = { linha: 'PAREDES', ret: 'PAREDES', porta: 'PORTAS', cota: 'COTAS', texto: 'TEXTOS', area: 'AREAS', livre: 'LIVRE' }[o.t] || (o.k === 'janela' ? 'JANELAS' : o.k === 'pilar' || o.k === 'viga' ? 'ESTRUTURA' : /^shaft/.test(o.k) ? 'SHAFTS' : 'ELEMENTOS');
           if (o.t === 'linha' || o.t === 'ret') lados(o).forEach(a => cortarParede(a, abert).forEach(s => { g2.beginPath(); g2.moveTo(s[0], s[1]); g2.lineTo(s[2], s[3]); g2.stroke(); }));
           else desenharItem(g2, o, 1);
         });
@@ -1192,7 +1385,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       }
       const blob = await imagem({ cotas: opc.cotasNC, areas: false });
       const blobMed = opc.medicao ? await imagem({ cotas: true, areas: true }) : null;
-      sair({ blob, blobMed, opcoes: { ...opc }, itens: pilha, escala: esc, ambientes: ambs, papel: { w: LW, h: LH, ...(fr ? { fr } : {}) }, mapa: { w0: LW_ini, h0: LH_ini, ox: desl[0], oy: desl[1], w1: LW, h1: LH } });
+      sair({ blob, blobMed, opcoes: { ...opc }, itens: pilha, escala: esc, ambientes: ambs, papel: { w: LW, h: LH, ...(fr ? { fr } : {}) }, mapa: { w0: LW_ini, h0: LH_ini, ox: desl[0], oy: desl[1], w1: LW, h1: LH, q: giros } });
     };
     grade();
     m.querySelectorAll('[data-pico]').forEach(cvs => { const c = cvs.getContext('2d'); desenharItem(c, { t: 'porta', k: cvs.dataset.pico, a: cvs.dataset.pico === 'giro' ? [16, 50, 56, 50] : cvs.dataset.pico === 'camarao' ? [8, 22, 80, 22] : [8, 36, 80, 36] }, 1); });

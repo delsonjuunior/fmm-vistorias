@@ -238,7 +238,6 @@ input[type=color]{height:48px;padding:4px}
 .zoom-flut button{min-width:42px;min-height:42px;border:0;background:#fff;border-radius:9px;font:700 18px Mont,sans-serif;color:var(--graf)}
 .zoom-flut button:active{background:var(--terra2)}
 .zoom-flut span{min-width:44px;text-align:center;font:700 12px Mont,sans-serif;color:var(--cinza)}
-.pen-diag{position:absolute;left:12px;bottom:10px;background:rgba(29,26,25,.72);color:#fff;border-radius:8px;padding:3px 8px;font:600 11px Mont,sans-serif;pointer-events:none}
 .papel-bar button{flex:1 1 45%}
 .opcoes{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .opcoes .btn{text-align:left;display:flex;flex-direction:column;gap:2px}
@@ -257,3 +256,17 @@ input[type=color]{height:48px;padding:4px}
 .cartao.folha{gap:10px}
 .cartao.folha .planta img{max-height:46vh;object-fit:contain}
 .an-abas[hidden]{display:none}
+.tr-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.tr-barra .mini{flex:1 1 160px;margin:0}
+.tr-ok{color:#2F7D5B;font-weight:600}
+.ass-area .ass-linha,.ass-area .ass-nome{pointer-events:none}
+.sel-flut{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.96);border:1px solid var(--linha);border-radius:12px;padding:5px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.sel-flut[hidden]{display:none}
+.sel-flut button{border:0;background:var(--terra);color:#fff;border-radius:9px;min-height:42px;padding:0 16px;font:700 14px Mont,sans-serif}
+.sel-flut span{font:600 12px Mont,sans-serif;color:#2F7D5B;padding-right:8px}
+.sel-bar.cad-bar button{flex:1 1 9%;min-width:36px}
+.previa-topo{position:sticky;top:-18px;z-index:2;background:#fff;display:flex;align-items:center;gap:12px;margin:-18px -18px 10px;padding:12px 18px;border-bottom:1px solid var(--linha)}
+.previa-topo h2{margin:0;font-size:17px}
+.rev-cro{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #e8dfd6}
+.rev-cro img{width:96px;height:72px;object-fit:contain;background:#fff;border:1px solid #e0d5ca;border-radius:6px;flex:none}
+#ngiro .sel-bar{display:grid;grid-template-columns:1fr 1fr}

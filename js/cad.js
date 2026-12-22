@@ -56,7 +56,7 @@ export function cortarParede([x1, y1, x2, y2], aberturas) {
   return livres.map(([p, q]) => [x1 + ux * p, y1 + uy * p, x1 + ux * q, y1 + uy * q]);
 }
 
-const CAMADAS = { PAREDES: 7, PORTAS: 30, JANELAS: 4, ELEMENTOS: 8, COTAS: 5, TEXTOS: 7, AREAS: 34, LIVRE: 6, TITULO: 14 };
+const CAMADAS = { PAREDES: 7, PORTAS: 30, JANELAS: 4, ELEMENTOS: 8, ESTRUTURA: 1, SHAFTS: 3, COTAS: 5, TEXTOS: 7, AREAS: 34, LIVRE: 6, TITULO: 14 };
 // desenhos: [{ nome, vet, upm (unidades por metro), escala (true se a escala foi definida) }], postos lado a lado
 export function gerarDXF(desenhos, titulo = 'Croqui') {
   const ent = [], n = v => (Math.round(v * 1e5) / 1e5).toString(); let dx = 0, x0 = 0, y0 = 0, x1 = 1, y1 = 1;

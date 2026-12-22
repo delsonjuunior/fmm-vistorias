@@ -88,6 +88,14 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - em "Nova vistoria ou croqui", opção "Só o croqui (sem laudo)": um ou mais desenhos (pavimentos, cobertura, detalhes), com planta de fundo opcional;
    - folha em PDF com a identidade da empresa (A4 ou A3, deitada ou em pé, em escala técnica ou ocupando a folha), arquivo DXF para CAD (metros, com camadas) e imagem PNG;
    - o DWG é um formato fechado: abra o DXF no AutoCAD e use "Salvar como". Conferência visual do DXF em dev/ver_dxf.html.
+17. Ajustes após o uso (2.0):
+   - revisões: salvar o croqui com mudanças cria R01, R02… e guarda as anteriores (abrir, voltar a usar ou excluir); a revisão sai no nome do arquivo e no carimbo da folha;
+   - cota: valor digitado ou da trena; segundo toque na cota edita o valor e as bolinhas mudam início e fim; corrige movendo a parede inteira (js/ajuste.js, `esticar`) ou puxando só o ponto;
+   - trena: botão de conectar no croqui, nas medidas do ambiente e na ficha; o app agora liga o envio automático das medidas;
+   - pilar, viga, shafts (esgoto, pluvial, água), móveis e eletrodomésticos novos, mesa com 0 a 8 cadeiras; giro do desenho inteiro de 90 em 90°;
+   - desenho com o dedo em todos os editores; borracha na assinatura; formas da foto giram e espelham, 15 cores; "Voltar" na prévia da ficha;
+   - croqui das não conformidades no item 7.1 do laudo (o Anexo B fica só com o croqui de medidas);
+   - itens que juntavam várias coisas foram separados. Laudos já respondidos na lista antiga continuam com ela (`v.lista` = 1).
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 

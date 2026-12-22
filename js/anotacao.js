@@ -2,9 +2,9 @@
 // A foto original nunca é alterada: as formas ficam numa camada (itens) e o app gera uma cópia com elas para o laudo.
 // Toque longo numa forma já feita (ou toque com "Selecionar") reabre a edição: cor, espessura, borda, preenchimento e posição.
 
-import { camadaCaneta } from './caneta.js';
+import { camadaCaneta, filtroMao } from './caneta.js';
 
-const CORES = ['#B15C34', '#1d1a19', '#ffffff', '#F2C230', '#D9342B', '#2B7BE4'];
+const CORES = ['#B15C34', '#D9342B', '#F27C1F', '#F2C230', '#7BC043', '#1E8E4E', '#17A2A8', '#2B7BE4', '#1B3A8A', '#7A3FC0', '#E83E8C', '#7A4B2A', '#1d1a19', '#8A8A8A', '#ffffff'];
 const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta'], ['apagar', '⌫', 'Borracha']];
 
 function pedirTexto(titulo, valor = '') {
@@ -43,6 +43,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
           <div class="an-rot">Preenchimento</div>
           <div class="an-seg tres" id="npre"><button data-pr="sem">Sem</button><button data-pr="sol">Sólido</button><button data-pr="tra">Transparente</button></div>
           <div id="nopw"><div class="an-rot">Opacidade <span id="nopv"></span></div><input type="range" id="nop" min="5" max="90" step="1"></div>
+          <div id="ngiro" hidden><div class="an-rot">Girar e espelhar</div><div class="sel-bar"><button data-g="esq">⟲ 90°</button><button data-g="dir">⟳ 90°</button><button data-g="hor">⇋ Espelhar</button><button data-g="ver">⇅ Espelhar</button></div></div>
           <div class="an-acoes"><button class="btn sec" id="ndel" disabled>Excluir forma</button><button class="btn prim" id="ndup" disabled>Duplicar</button></div>
           <p class="mini" id="ndica">Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.</p>
         </div>
@@ -54,7 +55,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     const tela = $('.an-tela');
     const foto = new Image();
     let W = 1, H = 1, base = 1, kTela = 1, dpr = 1;
-    let ferr = 'seta', sel = -1, acao = null, penVisto = false, longo = null, penHover = false;
+    let ferr = 'seta', sel = -1, acao = null, longo = null, penHover = false, dono = null, donoT = ''; const mao = filtroMao();
     const pilha = JSON.parse(JSON.stringify(itens || []));
     const hist = [JSON.stringify(pilha)], refazer = [];
     const padrao = { cor: '#B15C34', e: 4, trac: false, pre: 'sem', op: 0.22 };
@@ -77,6 +78,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     function corA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
     function forma(c, it, k) {
       const lw = px(it) * k;
+      if (it.r && !comPontos(it)) { const [cx, cy] = centro(it); c.save(); c.translate(cx * k, cy * k); c.rotate(it.r); c.translate(-cx * k, -cy * k); forma(c, { ...it, r: 0 }, k); c.restore(); return; }
       c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = it.cor; c.lineWidth = lw;
       if (it.trac) c.setLineDash([lw * 2.6, lw * 1.8]);
       const enche = () => { if (it.pre === 'sem') return; c.fillStyle = it.pre === 'sol' ? it.cor : corA(it.cor, it.op); c.fill(); };
@@ -115,11 +117,19 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       if (it.t === 'texto') { const fs = px(it) * 6; g.save(); g.font = `700 ${fs}px Mont, Arial, sans-serif`; const w = g.measureText(it.s).width; g.restore(); return [it.a[0], it.a[1], it.a[0] + w, it.a[1] + fs * 1.15]; }
       return norm(it.a);
     }
+    // giro e espelho: seta, linha e caneta giram os próprios pontos; retângulo, círculo e texto guardam o ângulo (it.r)
+    const comPontos = it => it.t === 'seta' || it.t === 'linha' || it.t === 'livre';
+    const centro = it => { const [x0, y0, x1, y1] = caixa(it); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+    const gira = (x, y, [cx, cy], a) => { const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy; return [cx + dx * c - dy * s, cy + dx * s + dy * c]; };
+    const mapear = (it, f) => { const v = it.p || it.a; for (let i = 0; i < v.length; i += 2) [v[i], v[i + 1]] = f(v[i], v[i + 1]); };
+    function girarItem(it, a, base = it) { if (comPontos(it)) { const c = centro(base), v = (base.p || base.a).slice(); it[it.p ? 'p' : 'a'] = v; mapear(it, (x, y) => gira(x, y, c, a)); } else it.r = (base.r || 0) + a; }
+    function espelhar(it, vert) { const c = centro(it); if (comPontos(it)) mapear(it, (x, y) => (vert ? [x, 2 * c[1] - y] : [2 * c[0] - x, y])); else it.r = -(it.r || 0); }
+    const alcaGiro = it => { const [x0, y0, x1, y1] = caixa(it), c = centro(it), d = 34 / kTela, fora = y0 - d < 6 / kTela; return gira(c[0], fora ? y1 + d : y0 - d, c, it.r || 0); };
     // alças: extremidades (seta/linha) ou cantos da caixa (demais, exceto texto)
     function alcas(it) {
       if (it.t === 'seta' || it.t === 'linha') return [[it.a[0], it.a[1]], [it.a[2], it.a[3]]];
       if (it.t === 'texto') return [];
-      const [x0, y0, x1, y1] = caixa(it); return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      const [x0, y0, x1, y1] = caixa(it), c = centro(it); return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => gira(p[0], p[1], c, it.r || 0));
     }
     function desenhar() {
       const k = cv.width / W;
@@ -130,17 +140,21 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       const it = pilha[sel];
       if (it) {
         const [x0, y0, x1, y1] = caixa(it), pad = 6 * dpr;
-        g.save(); g.strokeStyle = '#2B7BE4'; g.lineWidth = 1.6 * dpr; g.setLineDash([6 * dpr, 4 * dpr]);
-        g.strokeRect(x0 * k - pad, y0 * k - pad, (x1 - x0) * k + 2 * pad, (y1 - y0) * k + 2 * pad); g.setLineDash([]);
+        const [ccx, ccy] = centro(it), [gx, gy] = alcaGiro(it);
+        g.save(); g.translate(ccx * k, ccy * k); g.rotate(it.r || 0); g.translate(-ccx * k, -ccy * k);
+        g.strokeStyle = '#2B7BE4'; g.lineWidth = 1.6 * dpr; g.setLineDash([6 * dpr, 4 * dpr]);
+        g.strokeRect(x0 * k - pad, y0 * k - pad, (x1 - x0) * k + 2 * pad, (y1 - y0) * k + 2 * pad); g.restore(); g.save(); g.strokeStyle = '#2B7BE4'; g.lineWidth = 2 * dpr;
+        g.beginPath(); g.arc(gx * k, gy * k, 10 * dpr, 0, 2 * Math.PI); g.fillStyle = '#2B7BE4'; g.fill(); g.strokeStyle = '#fff'; g.stroke(); g.beginPath(); g.arc(gx * k, gy * k, 4.5 * dpr, -2.4, 1.6); g.stroke(); g.strokeStyle = '#2B7BE4';
         alcas(it).forEach(([x, y]) => { g.beginPath(); g.arc(x * k, y * k, 9 * dpr, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2.4 * dpr; g.stroke(); });
         g.restore();
       }
     }
-    function acerta(x, y) {
+    function acerta(xT, yT) {
       const tol = 14 / kTela;
-      const dSeg = (x1, y1, x2, y2) => { const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2; const t = L2 ? Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2)) : 0; return Math.hypot(x - (x1 + t * (x2 - x1)), y - (y1 + t * (y2 - y1))); };
+      const dSegP = (x, y, x1, y1, x2, y2) => { const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2; const t = L2 ? Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2)) : 0; return Math.hypot(x - (x1 + t * (x2 - x1)), y - (y1 + t * (y2 - y1))); };
       for (let i = pilha.length - 1; i >= 0; i--) {
-        const it = pilha[i], t = tol + px(it) / 2;
+        const it = pilha[i], t = tol + px(it) / 2, [x, y] = it.r && !comPontos(it) ? gira(xT, yT, centro(it), -it.r) : [xT, yT];
+        const dSeg = (...q) => dSegP(x, y, ...q);
         if (it.t === 'seta' || it.t === 'linha') { if (dSeg(...it.a) < t) return i; }
         else if (it.t === 'livre') { for (let j = 2; j < it.p.length; j += 2) if (dSeg(it.p[j - 2], it.p[j - 1], it.p[j], it.p[j + 1]) < t) return i; }
         else if (it.t === 'texto') { const [x0, y0, x1, y1] = caixa(it); if (x >= x0 - t && x <= x1 + t && y >= y0 - t && y <= y1 + t) return i; }
@@ -164,7 +178,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     function selecionar(i) {
       sel = i; const it = pilha[i];
       $('#nsel').textContent = it ? `Editando: ${FERR.find(f => f[0] === it.t)[2].toLowerCase()}` : 'Nova forma';
-      $('#ndel').disabled = $('#ndup').disabled = !it;
+      $('#ndel').disabled = $('#ndup').disabled = !it;  $('#ngiro').hidden = !it;
       painel(it || padrao); desenhar();
     }
     function painel(p) {
@@ -182,13 +196,15 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     const noPapel = (cx, cy) => { const r = cv.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; };
     const camada = camadaCaneta({
       tela, cv,
-      apagar: (cx, cy) => { penVisto = true; if (!noPapel(cx, cy)) return; clearTimeout(longo); acao = { tipo: 'borracha' }; apagarEm(...ponto({ clientX: cx, clientY: cy })); if (acao.apagou) apagouBotao = true; acao = null; },
+      apagar: (cx, cy) => { mao.usou(); if (!noPapel(cx, cy)) return; clearTimeout(longo); acao = { tipo: 'borracha' }; apagarEm(...ponto({ clientX: cx, clientY: cy })); if (acao.apagou) apagouBotao = true; acao = null; },
       fim: () => { if (apagouBotao) { apagouBotao = false; grava(); desenhar(); } },
     });
     tela.addEventListener('pointerdown', async e => {
+      mao.ver(e); if (mao.mao(e)) return;   // mão apoiada enquanto a caneta está em uso
+      if (acao) { if ((e.pointerType === 'pen' && donoT === 'touch') || (e.isPrimary && donoT === e.pointerType)) { clearTimeout(longo); if (acao.orig && pilha[sel]) pilha[sel] = acao.orig; acao = null; desenhar(); } else return; }
       if (!noPapel(e.clientX, e.clientY)) return;
-      if (e.pointerType === 'pen') { penVisto = true; penHover = penHover || botaoCaneta(e); }
-      if (penVisto && e.pointerType === 'touch') return; // mão apoiada na tela
+      dono = e.pointerId; donoT = e.pointerType;
+      if (e.pointerType === 'pen') penHover = penHover || botaoCaneta(e);
       e.preventDefault();
       const [x, y] = ponto(e);
       // botão da S Pen (ou ponta de borracha) e ferramenta Borracha: apagam a forma sob a caneta
@@ -196,6 +212,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       // alça da forma selecionada
       const it = pilha[sel];
       if (it) {
+        const [gx, gy] = alcaGiro(it); if (Math.hypot(gx - x, gy - y) < 24 / kTela) { cv.setPointerCapture(e.pointerId); const orig = JSON.parse(JSON.stringify(it)), c = centro(it); acao = { tipo: 'giro', orig, c, a0: Math.atan2(y - c[1], x - c[0]), x0: x, y0: y }; return; }
         const hi = alcas(it).findIndex(([hx, hy]) => Math.hypot(hx - x, hy - y) < 22 / kTela);
         if (hi >= 0) { cv.setPointerCapture(e.pointerId); acao = { tipo: 'alca', hi, orig: JSON.parse(JSON.stringify(it)), x0: x, y0: y }; return; }
       }
@@ -222,8 +239,8 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     });
     tela.addEventListener('pointerleave', e => { if (e.pointerType === 'pen') penHover = false; });
     tela.addEventListener('pointermove', e => {
-      if (e.pointerType === 'pen') penHover = botaoCaneta(e);
-      if (!acao || (penVisto && e.pointerType === 'touch')) return;
+      mao.ver(e);       if (e.pointerType === 'pen') penHover = botaoCaneta(e);
+      if (!acao || e.pointerId !== dono) return;
       const [x, y] = ponto(e);
       if (acao.tipo !== 'borracha' && borracha(e)) { clearTimeout(longo); acao = { tipo: 'borracha' }; }   // apertou o botão da caneta no meio do traço
       if (acao.tipo === 'borracha') { if (ferr === 'apagar' || borracha(e)) apagarEm(x, y); return; }
@@ -237,6 +254,9 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
         const it = pilha[sel], o = acao.orig;
         if (it.t === 'livre') it.p = o.p.map((v, i) => v + (i % 2 ? dy : dx));
         else it.a = o.a.map((v, i) => v + (i % 2 ? dy : dx));
+      } else if (acao.tipo === 'giro') {
+        let a = Math.atan2(y - acao.c[1], x - acao.c[0]) - acao.a0; const f = (comPontos(acao.orig) ? 0 : acao.orig.r || 0) + a, q = Math.round(f / (Math.PI / 4)) * (Math.PI / 4); if (Math.abs(f - q) < 0.07) a += q - f;   // ímã a cada 45°
+        girarItem(pilha[sel], a, acao.orig);
       } else if (acao.tipo === 'alca') {
         const it = pilha[sel], o = acao.orig;
         if (it.t === 'seta' || it.t === 'linha') { it.a[acao.hi * 2] = x; it.a[acao.hi * 2 + 1] = y; }
@@ -246,12 +266,15 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
           if (it.t === 'livre') {
             const sx = (x - fx) / ((acao.hi === 0 || acao.hi === 3 ? x0 : x1) - fx || 1), sy = (y - fy) / ((acao.hi < 2 ? y0 : y1) - fy || 1);
             it.p = o.p.map((v, i) => (i % 2 ? fy + (v - fy) * sy : fx + (v - fx) * sx));
+          } else if (o.r) {   // forma girada: o canto oposto fica parado na tela
+            const c0 = centro(o), F = gira(fx, fy, c0, o.r), nc = [(F[0] + x) / 2, (F[1] + y) / 2], [ax, ay] = gira(F[0], F[1], nc, -o.r), [bx, by] = gira(x, y, nc, -o.r); it.a = [ax, ay, bx, by];
           } else it.a = [fx, fy, x, y];
         }
       }
       desenhar();
     });
-    const soltar = () => {
+    const soltar = e => {
+      if (e) { mao.ver(e); if (e.pointerId !== dono) return; }
       clearTimeout(longo);
       if (!acao) return;
       const a = acao; acao = null;
@@ -268,7 +291,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
 
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
       ferr = b.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
-      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as alças redimensionam.' : ferr === 'texto' ? 'Toque onde vai o texto.' : ferr === 'apagar' ? 'Borracha: toque ou passe sobre uma forma para apagá-la. Com a S Pen, o botão da caneta também apaga.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
+      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as bolinhas brancas redimensionam e a azul gira.' : ferr === 'texto' ? 'Toque onde vai o texto.' : ferr === 'apagar' ? 'Borracha: toque ou passe sobre uma forma para apagá-la. Com a S Pen, o botão da caneta também apaga.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
       if (ferr !== 'sel') selecionar(-1);
     });
     m.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => ajusta('cor', b.dataset.cor));
@@ -284,6 +307,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       if (d.p) d.p = d.p.map(v => v + off); else d.a = d.a.map(v => v + off);
       pilha.push(d); grava(); selecionar(pilha.length - 1);
     };
+    m.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = pilha[sel]; if (!it) return; const g0 = b.dataset.g; if (g0 === 'esq' || g0 === 'dir') girarItem(it, (g0 === 'dir' ? 1 : -1) * Math.PI / 2, JSON.parse(JSON.stringify(it))); else espelhar(it, g0 === 'ver'); grava(); desenhar(); });
     const volta = s => { pilha.length = 0; pilha.push(...JSON.parse(s)); selecionar(-1); };
     $('#nu').onclick = () => { if (hist.length < 2) return; refazer.push(hist.pop()); volta(hist[hist.length - 1]); };
     $('#nr').onclick = () => { if (!refazer.length) return; const s = refazer.pop(); hist.push(s); volta(s); };

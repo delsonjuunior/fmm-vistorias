@@ -101,7 +101,9 @@ export const GRUPOS_CAUTELAR = [
     { id: 'cX-prumo-ed', o: 'Prumo de paredes e cantos externos; sinais de recalque (degraus, portas que arrastam)', c: 'Nível laser, prumo ou inclinômetro Huepar DL141 em cantos de referência', nc: 'Indício de desaprumo ou recalque', an: 19, medida: '%', mlabel: 'Desvio medido', instr: 'inclinômetro digital Huepar DL141' },
   ]},
   { id: 'cT-tel', nome: 'Telhado', tipos: 'T', itens: [
-    { id: 'cT-telhas', o: 'Telhas, cumeeiras e rufos (quebras, deslocamentos)', c: 'Visual de ponto seguro, janela, drone ou binóculo (NR-35)', nc: 'Telha quebrada / deslocada', an: 13 },
+    { id: 'cT-telhas', o: 'Telhas (quebras, deslocamentos)', c: 'Visual de ponto seguro, janela, drone ou binóculo (NR-35)', nc: 'Telha quebrada ou deslocada', an: 13, antes: { o: 'Telhas, cumeeiras e rufos (quebras, deslocamentos)', nc: 'Telha quebrada / deslocada' } },
+    { id: 'cT-cumeeira', o: 'Cumeeiras (quebras, deslocamentos)', c: 'Visual de ponto seguro, janela, drone ou binóculo (NR-35)', nc: 'Cumeeira quebrada ou deslocada', an: 13, l2: true },
+    { id: 'cT-rufos', o: 'Rufos (soltos, sem vedação)', c: 'Visual de ponto seguro, janela, drone ou binóculo (NR-35)', nc: 'Rufo solto ou sem vedação', an: 13, l2: true },
     { id: 'cT-calhas', o: 'Calhas e condutores (danos, vazamentos)', c: 'Visual', nc: 'Calha danificada', an: 13 },
     { id: 'cT-madeira', o: 'Estrutura do telhado: madeira ou metálica (trincas, flechas, corrosão)', c: 'Visual pelo ático, se houver acesso', nc: 'Peça da estrutura do telhado danificada', an: 15 },
   ]},

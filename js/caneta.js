@@ -69,3 +69,14 @@ export function camadaCaneta({ tela, cv, apagar, fim, info = () => {} }) {
   document.addEventListener('selectionchange', aoSelecionar);
   return { remover() { clearTimeout(relogio); ro.disconnect(); document.removeEventListener('selectionchange', aoSelecionar); removeEventListener('pointerup', solta, true); removeEventListener('pointercancel', solta, true); } };
 }
+
+// Caneta e dedo convivem: o dedo desenha normalmente. Só é ignorado (mão apoiada) enquanto a caneta está em uso:
+// encostada, pairando sobre a tela ou usada há menos de 1 segundo; ou quando a área de contato é grande demais para um dedo.
+export function filtroMao() {
+  let ult = -1e9, contato = false, usou = false;
+  return {
+    ver(e) { if (e.pointerType !== 'pen') return; usou = true; ult = performance.now(); if (e.type === 'pointerdown') contato = true; if (e.type === 'pointerup' || e.type === 'pointercancel') contato = false; },
+    usou() { usou = true; ult = performance.now(); },
+    mao: e => e.pointerType === 'touch' && (contato || performance.now() - ult < 1000 || (usou && Math.max(e.width || 0, e.height || 0) > 70)),
+  };
+}

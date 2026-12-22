@@ -44,7 +44,7 @@ export function sumario(X) {
     ['3. Pressupostos, ressalvas e condições limitantes', 's3', 1], [`4. Descrição ${via ? 'da via' : 'do imóvel'}`, 's4', 1]];
   if (fotosImovel.length) s.splice(2, 0, [`1.1 Fotos gerais ${via ? 'da via' : 'do imóvel'}`, 's1-1', 2]);
   s.push(['5. Metodologia', 's5', 1], ['5.1 Procedimentos', 's5-1', 2], ['5.2 Classificação das anomalias', 's5-2', 2], ['5.3 Equipamentos', 's5-3', 2], ['5.4 Normas e referências', 's5-4', 2],
-    ['6. Documentos considerados', 's6', 1], [`7. Quadro-resumo por ${P.amb}`, 's7', 1], ['8. Constatações — fichas das anomalias', 's8', 1]);
+    ['6. Documentos considerados', 's6', 1], [`7. Quadro-resumo por ${P.amb}`, 's7', 1], ...(X.temCq ? [['7.1 Croqui de localização das anomalias', 's7-1', 2], [`7.2 Situação por ${via ? 'trecho' : 'ambiente'}`, 's7-2', 2]] : []), ['8. Constatações — fichas das anomalias', 's8', 1]);
   ncsPorAmb.forEach((x, i) => s.push([`8.${i + 1} ${X.nomeA(x.a)}`, `s8-${i + 1}`, 2]));
   s.push(['9. Análise das constatações', 's9', 1], ['10. Conclusão', 's10', 1], ['11. Encerramento', 's11', 1]);
   return s;
@@ -119,7 +119,7 @@ export function corpo(X) {
   // ===== 5. METODOLOGIA =====
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Procedimentos', 's5-1'),
     p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso por todos os ${P.ambs} ${P.objDe} relacionados no item 7. Em cada ${P.amb}, os elementos foram verificados visualmente e registrados em fotografia geral e, quando havia anomalia, em fotografia de detalhe.`),
-    p(`Cada anomalia foi identificada por número sequencial (AN-01, AN-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, o tipo, a abertura medida com fissurômetro e a extensão aproximada, quando mensuráveis.${X.temB ? ' A localização de cada anomalia consta também do croqui do Anexo B.' : ''}`),
+    p(`Cada anomalia foi identificada por número sequencial (AN-01, AN-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, o tipo, a abertura medida com fissurômetro e a extensão aproximada, quando mensuráveis.${X.temCq ? ' A localização de cada anomalia consta também do croqui do item 7.1.' : ''}`),
     h3('5.2 Classificação das anomalias', 's5-2'));
   if (via) {
     out.push(p('As anomalias do pavimento foram nomeadas conforme a terminologia da norma DNIT 005/2003-TER; para guias, sarjetas, calçadas e dispositivos de drenagem, foi adotada a descrição usual do elemento.'),
@@ -150,6 +150,7 @@ export function corpo(X) {
     p(`Os quadros abaixo apresentam, para cada ${P.amb}, a situação dos elementos verificados. Os elementos com anomalia remetem às fichas do item 8.`),
     tabela(['*', '*', '*', '*'], [[th(P.ambs, { alignment: 'center' }), th('Itens verificados', { alignment: 'center' }), th('Anomalias', { alignment: 'center' }), th('Não verificados', { alignment: 'center' })],
       [T(String(X.ambsU.length), { alignment: 'center', bold: true }), T(String(X.nItens), { alignment: 'center', bold: true }), T(String(X.nNC), { alignment: 'center', bold: true, color: C.terra }), T(String(X.nNA), { alignment: 'center', bold: true })]]));
+  out.push(...X.croquiNoQuadro());
 
   for (const a of X.ordem) {
     const fg = X.img[a.fotoGeral];   // foto geral do ambiente: ao lado da tabela dele
@@ -166,7 +167,7 @@ export function corpo(X) {
     }
     if (sem.length) linhas.push(rowV(WC, [sem.length > 1 ? lista(sem.map((x, i) => (i ? x.toLowerCase() : x))) : sem[0], centro([tag('c')]), T('—', { alignment: 'center' }), '']));
     if (!linhas.length) continue;
-    out.push({ stack: [
+    out.push({ stack: [...X.titulo72(),
       { columns: [{ width: '*', text: X.nomeA(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: nAmb.length ? pl(nAmb.length, 'anomalia', 'anomalias') : 'sem anomalias', font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
       ...(fg ? [{ ...centro([X.figura(fg, [110 * MM, 74 * MM], 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
   }

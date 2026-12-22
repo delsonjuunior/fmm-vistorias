@@ -124,3 +124,35 @@ export function resolver(rede, alvo, v, confirmadas = [], fixo = alvo.a) {
   if (r.conflitos.length) { const q = rodar(false, false); if (q.conflitos.length < r.conflitos.length) r = q; }
   return r;
 }
+
+// Ajuste da parede INTEIRA: tudo se move só na direção da cota, por faixas, como o "esticar" do CAD. Retas continuam retas e esquadros continuam no esquadro.
+// niveis = posições das paredes nessa direção; alvo = {s0, s1, v}: a distância entre os níveis s0 e s1 passa a ser v;
+// fixas = [{s0, s1}]: distâncias já confirmadas, que não mudam. A diferença é repartida em proporção entre as faixas livres.
+// Devolve { f: posição antiga → nova, conflitos: [índices das fixas que não fecham] }.
+export function esticar(niveis, alvo, fixas = []) {
+  const t = []; [...niveis, alvo.s0, alvo.s1, ...fixas.flatMap(c => [c.s0, c.s1])].sort((a, b) => a - b).forEach(x => { if (!t.length || x - t[t.length - 1] > 0.6) t.push(x); });
+  const n = t.length - 1, g = t.slice(1).map((x, i) => x - t[i]);
+  const ind = x => t.reduce((b, y, i) => (Math.abs(y - x) < Math.abs(t[b] - x) ? i : b), 0);
+  const cond = (c, v) => ({ i: ind(Math.min(c.s0, c.s1)), j: ind(Math.max(c.s0, c.s1)), v });
+  const tenta = cs => {   // menor mudança proporcional que atende a todas as medidas ao mesmo tempo
+    const m = cs.length, soma = (i, j) => { let s = 0; for (let k = i; k < j; k++) s += g[k]; return s; };
+    const A = cs.map((a, r) => [...cs.map(b => soma(Math.max(a.i, b.i), Math.min(a.j, b.j))), a.v - soma(a.i, a.j), r]);
+    const lam = Array(m).fill(0), piv = [];
+    for (let c = 0, r = 0; c < m; c++) {
+      let p = -1; for (let k = r; k < m; k++) if (Math.abs(A[k][c]) > 1e-6 * (1 + soma(0, n)) && (p < 0 || Math.abs(A[k][c]) > Math.abs(A[p][c]))) p = k; if (p < 0) continue;
+      [A[r], A[p]] = [A[p], A[r]]; for (let k = 0; k < m; k++) if (k !== r) { const f = A[k][c] / A[r][c]; for (let q = c; q <= m; q++) A[k][q] -= f * A[r][q]; }
+      piv.push([r, c]); r++;
+    }
+    piv.forEach(([r, c]) => { lam[c] = A[r][m] / A[r][c]; });
+    const novo = g.map((x, k) => x * (1 + cs.reduce((s, c, q) => s + (k >= c.i && k < c.j ? lam[q] : 0), 0)));
+    const ok = cs.every(c => { let s = 0; for (let k = c.i; k < c.j; k++) s += novo[k]; return Math.abs(s - c.v) < Math.max(0.5, c.v * 0.002); }) && novo.every((x, k) => x > g[k] * 0.12);
+    return ok ? novo : null;
+  };
+  const a = cond(alvo, alvo.v), fx = fixas.map((c, k) => ({ ...cond(c, Math.abs(c.s1 - c.s0)), k })).filter(c => c.j > c.i);
+  let r = tenta([a, ...fx]); const conflitos = [];
+  if (!r) { const boas = [a]; r = tenta(boas); fx.forEach(c => { const q = r && tenta([...boas, c]); if (q) { boas.push(c); r = q; } else conflitos.push(c.k); }); }
+  if (!r) r = g.map((x, k) => (k >= a.i && k < a.j ? x * alvo.v / Math.abs(alvo.s1 - alvo.s0) : x));
+  const nt = [t[0]]; r.forEach(x => nt.push(nt[nt.length - 1] + x));
+  const f = s => { if (s <= t[0]) return s; if (s >= t[n]) return s + nt[n] - t[n]; let k = 0; while (s > t[k + 1]) k++; return nt[k] + (s - t[k]) / g[k] * r[k]; };
+  return { f, conflitos };
+}

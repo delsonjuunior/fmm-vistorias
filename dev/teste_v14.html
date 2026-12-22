@@ -10,7 +10,7 @@ const foto = (t, cor, w = 1200, h = 900) => new Promise(ok => { const c = docume
 const fotos = {}, cores = ['#7a8fa6', '#a0704f', '#6f8f6a', '#8a6fa0', '#a08a5f'];
 let nf = 0;
 const F = async (t, w, h) => { const id = `f${++nf}`; fotos[id] = await foto(t, cores[nf % 5], w, h); return id; };
-const v = { numero: '000/2026', revisao: 'R00', pacotes: [], pavs: [], historico: [], ncs: [], cliente: { tratamento: 'Sra.', nome: 'Cliente Fictícia', cpf: '', condicao: 'proprietario', exibirCpf: false },
+const v = { lista: 2, numero: '000/2026', revisao: 'R00', pacotes: [], pavs: [], historico: [], ncs: [], cliente: { tratamento: 'Sra.', nome: 'Cliente Fictícia', cpf: '', condicao: 'proprietario', exibirCpf: false },
   imovel: { tipo: 'apartamento', unidade: 'Apto 52, Bloco B', empreendimento: 'Residencial Exemplo', construtora: 'Construtora Exemplo Ltda.', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '68,40' },
   vistoria: { data: '2026-12-10', acompanhantes: 'a contratante', representante: '', energia: true, agua: true, gas: false, naoAcessados: '' }, documentos: { memorial: true, planta: true },
   responsavel: Q.get('aut') ? { nome: 'Delson Junior', titulo: 'Técnico em Edificações', crea: 'CFT-TRT nº 000', art: '' } : { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '' },
@@ -122,8 +122,10 @@ if (Q.get('eq')) {    // equipamentos fora de ordem, uns com foto
 try {
   const t0 = performance.now();
   const blob = await gerarPDF(v, { lerFoto: async id => fotos[id], etapa: t => document.getElementById('st').textContent = t, so: Q.get('prev') ? v.ncs[0].id : null });
+  window.pdfBlob = blob;   // para ver as páginas aqui mesmo: await verPaginas(9, 12)
   const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-  await fetch('http://localhost:8766/', { method: 'POST', body: btoa(s) });
+  await fetch('http://localhost:8766/', { method: 'POST', body: btoa(s) }).catch(() => {});
   document.getElementById('st').textContent = `ok ${CEN} ${b.length} bytes ${Math.round(performance.now() - t0)} ms`;
 } catch (e) { document.getElementById('st').textContent = 'ERRO ' + e.message + ' ' + e.stack; }
+window.verPaginas = async (de, ate, w = 480) => { const { paginasDoPdf } = await import('./js/artpdf.js'); window.pgs ??= await paginasDoPdf(window.pdfBlob); document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;display:flex;flex-wrap:wrap;gap:4px;background:#888'; for (const p of window.pgs.slice(de - 1, ate)) { const i = new Image(); i.src = URL.createObjectURL(p); i.style.width = w + 'px'; document.body.append(i); await i.decode(); } return window.pgs.length; };
 </script></body></html>

@@ -44,7 +44,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - itens 1 a 11, com fotos e legendas centralizadas e, se ligado, o quadro de medição de áreas (item 4.2);
    - anexos A, B e C. Na ART, cada página do PDF ocupa uma folha inteira.
 
-   O PDF pode ser compartilhado com o Samsung Notes, o Drive ou o WhatsApp, ou salvo em Downloads.
+   O PDF pode ser aberto ou compartilhado em qualquer aplicativo instalado (leitor de PDF, notas, mensagens, e-mail, nuvem) ou salvo no aparelho.
 10. Cópia de segurança (.json, com as fotos) e importação.
 11. Novidades da 1.4 (e ajustes da 1.5 em teste):
    - vistoria cautelar de vizinhança, com um laudo por edificação (casa ou prédio) e um por via pública (rua, dividida em trechos). As anomalias têm tipo, abertura medida (classe automática: fissura, trinca, rachadura…) e extensão, e o laudo traz o termo de acompanhamento;
@@ -96,6 +96,15 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - desenho com o dedo em todos os editores; borracha na assinatura; formas da foto giram e espelham, 15 cores; "Voltar" na prévia da ficha;
    - croqui das não conformidades no item 7.1 do laudo (o Anexo B fica só com o croqui de medidas);
    - itens que juntavam várias coisas foram separados. Laudos já respondidos na lista antiga continuam com ela (`v.lista` = 1).
+18. Ajustes após o uso (2.1):
+   - croqui: cotas e áreas de face a face, com a espessura das paredes (aba Elementos). A espessura pode ser geral ou de uma parede só; o desenho com a espessura real é opcional. Em `opcoes.esp` = 0 (croquis antigos) a medida continua pelo eixo, e o app pergunta se quer converter;
+   - cotas geradas só onde delimitam os ambientes (largura, comprimento e totais externos), sem trechos parciais;
+   - **Dividir área**: linha tracejada que separa ambientes sem parede entre eles (sala, cozinha, área de serviço);
+   - tamanho das letras do desenho e das cotas, geral ou por texto; mesa redonda; shafts retangulares ou triangulares, também de ar-condicionado e de outro uso, com identificação livre;
+   - fotos: seta cheia e cores separadas para contorno e preenchimento;
+   - trena: tela de conexão do app (procurando, dispositivo identificado, conectada, tentar de novo). A lista de aparelhos é do navegador e não pode ser alterada;
+   - todos os botões "i" funcionam (um só ouvinte em js/app.js) e os textos foram reescritos para quem usa pela primeira vez; os pacotes e a cautelar ganharam passo a passo (js/comotestar2.js);
+   - compartilhamento com texto geral, sem marca de aparelho.
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 
@@ -107,7 +116,7 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 ## Arquivos
 - `index.html`, `css/`, `js/`: o app.
   - `js/roteiro.js`: itens do checklist;
-  - `js/comotestar.js`: passo a passo do "i";
+  - `js/comotestar.js` e `js/comotestar2.js`: passo a passo do "i";
   - `js/pdf.js`: laudo em PDF;
   - `js/config.js`: dados da empresa;
   - `js/croqui.js`: editor do croqui;

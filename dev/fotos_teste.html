@@ -1,0 +1,11 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste das anotações</title><link rel="stylesheet" href="../css/app.css"></head><body>
+<script type="module">
+// Abre o editor de fotos com uma imagem fictícia (parede cinza). window.r = resultado ao concluir.
+import { anotarFoto } from '../js/anotacao.js';
+Element.prototype.setPointerCapture = () => {};
+const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 1600, 1200); gr.addColorStop(0, '#c9c9c9'); gr.addColorStop(1, '#8d9296'); g.fillStyle = gr; g.fillRect(0, 0, 1600, 1200); g.strokeStyle = '#555'; g.lineWidth = 4; g.beginPath(); g.moveTo(300, 200); g.lineTo(700, 520); g.lineTo(900, 900); g.stroke();
+window.q = s => document.querySelector(s); window.dorme = ms => new Promise(r => setTimeout(r, ms));
+window.ev = (t, x, y) => { const r = q('#ncv').getBoundingClientRect(); q('#ncv').dispatchEvent(new PointerEvent(t, { pointerId: 1, isPrimary: true, pointerType: 'mouse', clientX: r.left + x * r.width / 1600, clientY: r.top + y * r.height / 1200, buttons: t === 'pointerup' ? 0 : 1, button: 0, bubbles: true, cancelable: true })); };
+window.arrasta = async (a, b, x, y) => { ev('pointerdown', a, b); ev('pointermove', (a + x) / 2, (b + y) / 2); ev('pointermove', x, y); ev('pointerup', x, y); await dorme(20); };
+window.abrir = (itens = []) => anotarFoto({ src: c.toDataURL('image/jpeg'), itens }).then(r => { window.r = r; });
+</script></body></html>

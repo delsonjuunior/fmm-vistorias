@@ -7,6 +7,7 @@ import { editarCroqui } from './croqui.js';
 import { anotarFoto } from './anotacao.js';
 import { enquadrarFoto } from './enquadrar.js';
 import { COMO_TESTAR } from './comotestar.js';
+import { COMO_MAIS, OQUE } from './comotestar2.js';
 import { TIPOS_AMBIENTE, AMBIENTES_SUGERIDOS, AMBIENTES_AREAS, MOTIVOS_NA, TIPOS_LAUDO, TIPOS_IMOVEL, CONDICOES, PACOTES, pacote, docsDe, gruposDoAmbiente, acharItem, ITENS_SEPARADOS } from './roteiro.js';
 import { PACOTES_PADRAO } from './pacotes.js';
 import { TIPOS_AMB_CAUTELAR, AMBIENTES_CAUTELAR, ROTULOS_CAUTELAR, CONSERVACAO, anomalias, acharAnom, classeFissura } from './roteiro-cautelar.js';
@@ -76,39 +77,45 @@ function toast(msg, ms = 2800) {
 
 // Textos dos botões "i"
 const INFO = {
-  tipoImovel: 'Define a descrição do imóvel no laudo, os ambientes sugeridos e os pacotes de itens ligados por padrão. Trocar o tipo religa os pacotes padrão daquele tipo.',
-  pacotes: 'Cada pacote é um grupo de itens verificado uma vez no laudo (não se repete por ambiente). O app liga os pacotes típicos do tipo de imóvel; ligue ou desligue qualquer um. Toque no "i" de cada pacote para ver o que entra.',
-  complementos: 'Complementos somam itens ao roteiro: Alto padrão (hidro, piso aquecido, automação, pedras naturais…) e Unidade acessível (NBR 9050 dentro da unidade: vãos, alturas, sanitário).',
-  pavs: 'Para edifícios: cada pavimento, faixa de pavimentos-tipo ou bloco é uma pasta de ambientes, com planta e croqui próprios. Sistemas que atendem o prédio todo (elevadores, incêndio, SPDA) ficam nos pacotes, verificados uma vez.',
-  amostra: 'Critério FMM: no mínimo 10% das unidades (arredondado para cima) e nunca menos de 3; ao menos 1 de cada planta; pavimentos inferior, intermediário e último. O sorteio fica registrado e o laudo declara a amostragem como não estatística.',
-  lay: 'Como as fotos desta ficha saem no laudo. Automático: até 2 fotos ao lado do texto e as demais embaixo. Par: 2 lado a lado. Três: 3 em linha. Grade: 2 × 2. Destaque: 1 grande e 2 pequenas. Termográfica: pares visível + térmica com a mesma altura. Faixa: fotos panorâmicas em largura total (perfis do D-Tect).',
-  enq: 'Enquadrar recorta a foto (livre ou numa proporção), gira, endireita e ajusta brilho e contraste. A original continua guardada; o laudo usa a cópia ajustada.',
-  tolDim: 'Diferença admitida entre a dimensão medida e a do projeto, em porcentagem. Fora dela, o app sugere registrar a NC. Critério do responsável técnico: confira com o contrato.',
-  engenheiro: 'Quem fez a vistoria e elaborou o laudo (pode ser engenheiro, arquiteto ou técnico da equipe). O responsável técnico da empresa é fixo e consta em todos os laudos; a equipe, com cargo, registro e assinatura, fica na tela Empresa.',
-  cautelarObj: 'Edificação: uma casa, um prédio ou um galpão por laudo, por dentro e por fora. Via pública: um trecho de rua por laudo (pista, guias, calçadas, drenagem, sinalização).',
-  ocupante: 'Quem acompanha a vistoria pelo imóvel vistoriado (proprietário, locatário, síndico). Não precisa ser o contratante: na cautelar, quem contrata costuma ser o responsável pela obra vizinha.',
-  anom: 'Tipo da anomalia constatada, pela legenda do laudo. Para fissuras, basta informar a abertura medida com o fissurômetro: o app classifica em fissura, trinca, rachadura, fenda ou brecha.',
-  revisao: 'A revistoria verifica, depois dos reparos, cada NC do laudo anterior. O app cria uma cópia do laudo (o R00 fica guardado como estava), e você marca cada NC como corrigida, parcialmente corrigida ou não corrigida, com novas fotos.',
-  opcionais: 'Ligue só o que vai entrar neste laudo. ART: anexa o PDF da ART (cada página ocupa uma folha inteira) no Anexo A. Croqui: você envia ou desenha a planta no começo e marca cada NC nela; sai no item 7 do laudo, junto do quadro-resumo. Fotos gerais do imóvel: fachada, acesso, porta da unidade; saem no item 4. Medição de áreas: largura, comprimento e pé-direito de cada ambiente, medidos com a trena; o laudo traz o quadro de áreas e compara a soma com a área do memorial.',
-  condicao: 'Como o contratante se relaciona com o imóvel. O texto do laudo concorda com o tratamento: "Sra." gera "proprietária", "inscrita" etc.',
-  doc: 'Digite só os números: o app coloca pontos e traço sozinho. Com 11 dígitos vira CPF; com 14, CNPJ. O app confere os dígitos verificadores.',
-  assinatura: 'Assine com a S Pen (ou o dedo) no espaço da tela. A pressão da caneta muda a espessura do traço, como no Samsung Notes. A assinatura entra no item 11 do PDF, acima da linha.',
-  titulo: 'Nome curto da não conformidade: o elemento e o problema (ex.: "Caimento insuficiente do piso do box"). Sem causa e sem "vício" — o recebimento só constata (NBR 13752, 7.3.3.6).',
-  local: 'Onde exatamente está, para a construtora achar: parede, canto, peça, altura. Ex.: "parede da janela, a 1,20 m do piso". O ambiente já entra sozinho.',
-  descricao: 'O app monta o texto com o título e o local. Ajuste se quiser detalhar extensão, quantidade ou como foi constatado. Depois de editado à mão, o texto não é mais refeito sozinho.',
-  requisito: 'O que deveria estar atendido: a norma (com o item) ou o memorial descritivo. No laudo sai como "Requisito de referência". O app já sugere o critério do roteiro.',
-  medida: 'Valor medido em campo, comparado com o requisito. Use o instrumento indicado. Só a trena (medidas em metros) recebe o valor por Bluetooth.',
-  destaque: 'USO: impede ou prejudica o uso normal (ex.: tomada sem energia, porta que não fecha). SEGURANÇA: risco aos usuários (ex.: guarda-corpo solto, falta de DR). Nenhum: as demais.',
-  croqui: 'Toque na planta no ponto da NC. O número aparece no croqui do item 7 do laudo.',
-  medAmb: 'Medidas internas, de face a face das paredes acabadas, com a trena laser. A área é calculada sozinha (largura × comprimento). Entram no quadro de áreas do item 4.2 do laudo. Também dá para preencher no croqui, na aba Ambientes.',
-  fotos: 'Ao menos uma foto por NC. Use a legenda para dizer o que a foto mostra (ex.: "água parada após o teste").',
+  tipoImovel: ['Tipo de imóvel', 'Escolha o que está sendo vistoriado. O app usa essa resposta para:\n- sugerir os ambientes;\n- ligar os grupos de itens mais comuns daquele imóvel;\n- escrever a descrição no laudo.\nSe você trocar o tipo depois, os pacotes voltam ao padrão do novo tipo. Confira a lista de pacotes.'],
+  pacotes: ['Pacotes de itens', 'Um pacote é um grupo de verificações do imóvel como um todo (telhado, bombas, incêndio…). Ele é verificado uma vez só e não se repete em cada ambiente.\n- O app já liga os mais comuns para o tipo de imóvel.\n- Ligue ou desligue conforme o que existe no local.\n- Na dúvida, deixe ligado: dentro dele dá para marcar um item como "Inexistente".'],
+  complementos: ['Complementos', 'São verificações extras, usadas só em alguns imóveis:\n- Alto padrão: banheira de hidromassagem, piso aquecido, automação, pedras naturais.\n- Unidade acessível: medidas da NBR 9050 (norma de acessibilidade), como largura das portas e altura do lavatório.\nLigue só se o imóvel tiver esses itens ou se o contrato pedir.'],
+  pavs: ['Pavimentos e blocos', 'Use em prédios. Cada pavimento, faixa de andares iguais (ex.: 3º ao 10º) ou bloco vira uma pasta, com ambientes, planta e croqui próprios.\nO que atende o prédio inteiro (elevador, incêndio, para-raios) não entra aqui: fica nos pacotes e é verificado uma vez.'],
+  amostra: ['Unidades por amostragem', 'Quando há muitas unidades, vistoria-se uma parte delas.\nCritério da empresa:\n- no mínimo 10% das unidades, arredondado para cima, e nunca menos de 3;\n- ao menos uma de cada planta;\n- andares baixo, intermediário e último.\nO app faz o sorteio e guarda o registro. O laudo informa que a amostragem não é estatística, ou seja, o resultado vale para as unidades vistas.'],
+  lay: ['Arranjo das fotos', 'Escolha como as fotos desta ficha aparecem no laudo:\n- Automático: o app decide pela quantidade. Use este se tiver dúvida.\n- Par: duas lado a lado.\n- Três: três em linha.\n- Grade: duas por linha, em duas linhas.\n- Destaque: uma grande e duas pequenas.\n- Termográfica: foto comum e foto térmica lado a lado, com a mesma altura.\n- Faixa: foto larga ocupando a página.'],
+  tolDim: ['Tolerância das dimensões', 'É a diferença aceita entre a medida do projeto e a medida no local, em porcentagem.\nExemplo: com 5%, um quarto de 3,00 m no projeto é aceito entre 2,85 m e 3,15 m.\nFora disso, o app sugere registrar uma não conformidade. Confira o contrato e combine o valor com o responsável técnico.'],
+  engenheiro: ['Quem fez a vistoria', 'Selecione quem foi ao local e escreveu o laudo. Pode ser engenheiro, arquiteto, técnico em edificações ou estagiário.\nO responsável técnico da empresa é outra pessoa no laudo: ele aparece sempre, em todos os documentos. Quem não pode assinar sozinho, como o estagiário, precisa da assinatura dele.\nPara incluir alguém, use "editar a equipe".'],
+  cautelarObj: ['O que será vistoriado', 'A vistoria cautelar registra como o vizinho estava antes da obra. Faça um laudo para cada:\n- Edificação: uma casa, um prédio ou um galpão, por dentro e por fora;\n- Via pública: um trecho de rua, com pista, guias, calçadas, drenagem e sinalização.'],
+  ocupante: ['Proprietário ou ocupante', 'É quem abriu a porta e acompanhou a vistoria: dono, inquilino, síndico ou responsável.\nNão precisa ser quem contratou. Na cautelar, quem contrata costuma ser a obra ao lado.\nPeça o nome completo e diga que o laudo só registra o estado do imóvel, sem apontar culpados.'],
+  anom: ['Tipo de anomalia', 'Anomalia é o defeito encontrado. Escolha na lista o que mais se parece com o que você vê.\nPara fissuras, encoste o fissurômetro (cartão com linhas de várias larguras) e digite a abertura em milímetros: o app escolhe sozinho entre fissura, trinca, rachadura, fenda ou brecha.'],
+  revisao: ['Revistoria', 'É a volta ao imóvel depois dos reparos.\n- O app copia o laudo anterior, que continua guardado como estava.\n- Em cada não conformidade, marque: corrigida, parcialmente corrigida ou não corrigida.\n- Tire uma foto nova do mesmo ponto e do mesmo ângulo da anterior.\n- Defeito que não existia antes entra como não conformidade nova.'],
+  opcionais: ['Opcionais do laudo', 'Ligue só o que vai entrar neste laudo:\n- ART: anexa o PDF do documento de responsabilidade técnica.\n- Croqui: a planta do imóvel, com o número de cada não conformidade no lugar certo.\n- Fotos gerais: fachada, entrada e porta da unidade.\n- Medição de áreas: largura, comprimento e altura dos ambientes, comparados com o projeto ou memorial.\nDá para ligar ou desligar depois, sem perder o que já foi feito.'],
+  condicao: ['Condição do contratante', 'É a relação de quem contratou com o imóvel: proprietário, síndico, representante…\nO app ajusta o texto do laudo ao tratamento escolhido. Com "Sra.", por exemplo, escreve "proprietária" e "inscrita".'],
+  doc: ['CPF ou CNPJ', 'Digite só os números: o app coloca os pontos e o traço. São 11 números para CPF e 14 para CNPJ.\nSe aparecer aviso, algum número foi digitado errado: confira com o documento.'],
+  assinatura: ['Equipe e assinaturas', 'Cadastre aqui quem faz vistorias, com cargo e registro profissional (CREA, CAU ou CFT).\nPara assinar:\n- use a caneta ou o dedo no espaço da tela;\n- assine com o aparelho deitado, para ter mais espaço;\n- se errar, use a borracha ou limpe e refaça.\nA assinatura fica salva neste aparelho e entra no fim do laudo, acima do nome.'],
+  status: ['Como marcar cada item', 'Olhe ou teste o item e toque em uma opção:\n- Conforme: foi verificado e está certo.\n- Não conforme: tem defeito ou está diferente do previsto. O app abre a ficha para descrever e fotografar.\n- Inexistente: este ambiente não tem esse item (ex.: não há forro).\n- Não avaliado: o item existe, mas não deu para verificar (sem água, sem energia, sem acesso). Escolha o motivo.\nO "i" de cada item mostra o passo a passo do teste. Na dúvida entre conforme e não conforme, fotografe e fale com o responsável técnico.'],
+  statusCaut: ['Como marcar cada item', 'Na cautelar não se julga se está certo ou errado: registra-se o que existe.\n- Sem anomalia: foi olhado e não há dano visível.\n- Com anomalia: há fissura, mancha ou outro dano. O app abre a ficha para descrever, medir e fotografar.\n- Inexistente: o local não tem esse item.\n- Não verificado: existe, mas não deu para ver (móveis, sem acesso, não autorizado). Escolha o motivo.\nRegistre também os danos pequenos e antigos: é o que permite comparar depois da obra.'],
+  titulo: ['Título', 'Escreva em poucas palavras o elemento e o defeito.\n- Bom: "Caimento insuficiente do piso do box".\n- Evite: "Problema no banheiro" (vago) ou "Piso mal feito" (opinião).\nNão escreva a causa nem a palavra "vício": no recebimento, o laudo só constata (NBR 13752, 7.3.3.6).'],
+  local: ['Local exato', 'Descreva de um jeito que outra pessoa ache o ponto sem você.\n- Diga a parede, o canto e a altura.\n- Exemplo: "parede da janela, a 1,20 m do piso, à direita".\nO nome do ambiente já entra sozinho.'],
+  descricao: ['Descrição no laudo', 'O app monta o texto com o título e o local. Complete, se precisar, com:\n- tamanho ou quantidade (ex.: "em 4 peças");\n- como foi constatado (ex.: "por percussão com martelo").\nDescreva só o que viu e mediu, sem opinião. Depois que você edita à mão, o app não refaz mais o texto sozinho.'],
+  requisito: ['Requisito de referência', 'É a regra que o item deveria atender: uma norma técnica, com o número do item, ou o memorial descritivo (a lista de materiais prometidos).\nO app já sugere quando há critério no roteiro. Se não souber qual norma usar, deixe a sugestão ou deixe em branco e consulte o responsável técnico. Não invente número de norma.'],
+  medida: ['Valor medido', 'Digite o número lido no instrumento indicado, na unidade que aparece ao lado (mm, m ou %).\n- Meça duas vezes e anote o pior resultado.\n- Fotografe o instrumento no local, com o número visível.\n- Medidas em metros podem vir direto da trena com Bluetooth.'],
+  destaque: ['Destaque', 'Chama a atenção para o que é mais urgente:\n- Uso: impede ou atrapalha o uso normal (tomada sem energia, porta que não fecha).\n- Segurança: pode machucar alguém (guarda-corpo solto, falta de DR no quadro).\n- Nenhum: os demais casos, como defeitos de acabamento.\nSe houver risco imediato, avise o responsável na hora, sem esperar o laudo.'],
+  croqui: ['Local no croqui', 'Toque na planta, no ponto onde está o defeito. Aparece um número, o mesmo que identifica a não conformidade no laudo.\nTocou no lugar errado? Toque de novo no ponto certo.'],
+  medAmb: ['Medidas do ambiente', 'Como medir:\n- Encoste a trena numa parede e aponte para a parede em frente, reta, a cerca de 1 m do piso.\n- Largura e comprimento são de face a face, ou seja, só o espaço livre entre as paredes prontas.\n- Pé-direito é a altura do piso pronto até o teto ou forro.\nCom a trena conectada, toque no campo e meça: o valor entra sozinho. Sem ela, digite.\nA área é calculada pelo app (largura × comprimento). Se o ambiente for em L, acrescente outra parte ou pinte a área no croqui.\nOs campos "no projeto" são opcionais e servem para comparar com a planta. Tudo sai no quadro de áreas do laudo.'],
+  fotos: ['Fotos', 'Tire pelo menos duas por não conformidade:\n- uma de longe, para mostrar onde é;\n- uma de perto, com o defeito nítido e, se houver medida, o instrumento encostado.\nNa legenda, diga o que a foto mostra (ex.: "água parada após o teste"). Em Anotar, use setas e círculos para apontar o defeito.\nEvite pessoas, documentos e objetos pessoais na foto.'],
 };
-const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label="Ajuda">i</button>`;
+// monta o texto do "i": linhas que começam com "- " viram lista
+function textoInfo(k) {
+  const [t, s] = INFO[k] || ['Ajuda', 'Sem informação para este campo.']; let h = '', lista = false;
+  s.split('\n').forEach(l => { const it = l.startsWith('- '); if (it !== lista) { h += it ? '<ul class="passos">' : '</ul>'; lista = it; } const x = esc(it ? l.slice(2) : l), m = it && x.match(/^([^:.(]{2,28}):(.*)$/s); h += it ? `<li>${m ? `<b>${m[1]}:</b>${m[2]}` : x}</li>` : `<p>${x}</p>`; });
+  return `<h2>${esc(t)}</h2>${h}${lista ? '</ul>' : ''}`;
+}
+const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label="Ajuda: ${INFO[k]?.[0] || ''}">i</button>`;
+// um só ouvinte para todas as telas: nenhum "i" fica sem funcionar por falta de ligação na tela
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
-function ligarAjuda(raiz = app) {
-  raiz.querySelectorAll('[data-ajuda]').forEach(b => b.onclick = e => { e.preventDefault(); modal(`<p>${esc(INFO[b.dataset.ajuda])}</p>`, [{ t: 'Entendi', prim: true, f: () => {} }]); });
-}
 
 function novaVistoria(tipoLaudo, objeto = 'edificacao') {
   const E = cfg.ler(), eng = E.engenheiros[0];
@@ -206,7 +213,7 @@ async function telaInicio() {
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
         <span class="mini">${v.tipoLaudo === 'croqui' ? `${v.croqui.folhas.filter(f => f.planta).length} desenho(s)` : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 2.0 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 2.1 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -321,7 +328,6 @@ function telaDados() {
     ${V.opcionais.art ? campo('Nº da ART', 'responsavel.art', 'text', 'inputmode="numeric"') : ''}
     <button class="btn prim grande" id="seguir">${V.opcionais.croqui && !V.planta ? 'Continuar: planta ou croqui ›' : 'Continuar para os ambientes ›'}</button>
   </main>`;
-  ligarAjuda();
   const redesenhar = () => { const y = scrollY; telaDados(); scrollTo(0, y); };
   app.querySelectorAll('[data-c]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
     definir(el.dataset.c, el.type === 'checkbox' ? el.checked : el.value);
@@ -436,7 +442,6 @@ function telaVistoria() {
       <button class="btn perigo" id="del">Excluir vistoria</button>
     </div>
   </main>`;
-  ligarAjuda();
   app.querySelectorAll('[data-rem]').forEach(b => b.onclick = () => removerAmbiente(V.ambientes.find(a => a.id === b.dataset.rem)));
   app.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => {
     const s = sugeridos()[b.dataset.sug];
@@ -666,7 +671,6 @@ function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf 
     </div>
     <a class="btn prim grande" href="#/v/${V.id}">Concluir ›</a>
   </main>`;
-  ligarAjuda();
   app.querySelectorAll('[data-foto]').forEach(img => urlFoto(img.dataset.foto).then(u => img.src = u));
   app.querySelectorAll('[data-leg]').forEach(el => el.oninput = () => { lista[el.dataset.leg].leg = el.value; salvar(); });
   app.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { V.layFotosImovel = b.dataset.lay; salvar(); rota(); });
@@ -772,7 +776,7 @@ async function telaPlanta(pavId = null) {
 
 // ---------- revisões do croqui: salvar nunca sobrepõe o desenho anterior ----------
 const nRev = p => `R${String(p?.rev || 0).padStart(2, '0')}`;
-const copiaDesenho = d => JSON.stringify([d.itens, d.escala, d.papel, d.opcoes]);
+const copiaDesenho = d => JSON.stringify([d.itens, d.escala, d.papel, d.opcoes && { ...d.opcoes, esp: d.opcoes.esp || undefined }]);
 // planta anterior → { rev, em, hist } da nova; null se nada mudou no desenho
 function proximaRevisao(p, desenho) {
   if (!p?.desenho) return { rev: p?.hist?.length ? (p.hist.at(-1).rev || 0) + 1 : 0, em: new Date().toISOString(), hist: p?.hist || [] };
@@ -979,7 +983,6 @@ function telaPavs() {
       <button class="btn prim" id="amger">Gerar os ambientes das unidades sorteadas</button>` : ''}` : ''}
     <a class="btn prim grande" href="#/v/${V.id}">Concluir ›</a>
   </main>`;
-  ligarAjuda();
   const re = () => { const y = scrollY; telaPavs(); scrollTo(0, y); };
   app.querySelectorAll('[data-pv]').forEach(el => el.onchange = () => { const p = V.pavs[el.dataset.pv], k = el.dataset.k; p[k] = ['de', 'ate'].includes(k) ? Math.max(0, parseInt(el.value, 10) || 0) : el.value.trim(); if (p.tipo === 'faixa' && p.ate < p.de) p.ate = p.de; salvar(); re(); });
   app.querySelectorAll('[data-pun]').forEach(b => b.onclick = () => { V.pavs.push({ id: db.uid(), tipo: 'unico', nome: b.dataset.pun }); salvar(); re(); });
@@ -1095,6 +1098,7 @@ function telaAmbiente(ambId) {
       <div class="linha3"><label class="fld">Largura<input data-med="l" value="${esc(a.med?.l || '')}" inputmode="decimal"></label><label class="fld">Comprimento<input data-med="c" value="${esc(a.med?.c || '')}" inputmode="decimal"></label><label class="fld">Pé-direito<input data-med="pd" value="${esc(a.med?.pd || '')}" inputmode="decimal"></label></div>
       <div class="linha3"><label class="fld">Largura no projeto<input data-med="lp" value="${esc(a.med?.lp || '')}" inputmode="decimal"></label><label class="fld">Comprimento no projeto<input data-med="cp" value="${esc(a.med?.cp || '')}" inputmode="decimal"></label><span></span></div>
       <div id="medex"></div><p class="mini" id="medar"></p><div id="medconf"></div></div>` : ''}
+    <p class="mini como-marcar">Como marcar cada item ${btnI(caut ? 'statusCaut' : 'status')}</p>
     ${grupos.map(g => {
       const cond = semCond(g);
       return `<section class="grupo" data-g="${g.id}"><h2>${esc(g.nome)}</h2>
@@ -1167,11 +1171,12 @@ function telaAmbiente(ambId) {
   if (del) del.onclick = () => removerAmbiente(a, () => { location.hash = `#/v/${V.id}`; });
 
   app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
-    const it = acharItem(b.dataset.info), ct = COMO_TESTAR[it.id] || COMO_TESTAR[it.como];
+    const it = acharItem(b.dataset.info), como = V.lista === 2 || caut ? { ...COMO_TESTAR, ...COMO_MAIS } : { ...COMO_MAIS, ...COMO_TESTAR }, ct = como[it.id] || como[it.como];   // na lista antiga, os itens juntos mantêm o texto antigo
     modal(`<h2>${esc(it.o)}</h2>
-      <p class="mini"><b>${caut ? 'Como verificar' : 'Instrumento'}:</b> ${esc(it.c)}</p>
-      ${ct ? `<p><b>Como testar, passo a passo</b></p><ol class="passos">${ct.p.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-        <p><b>Quando é não conforme:</b> ${esc(ct.nc)}</p>${ct.obs ? `<p class="aviso">${esc(ct.obs)}</p>` : ''}` : ''}
+      ${OQUE[it.id] ? `<p><b>O que é:</b> ${esc(OQUE[it.id])}</p>` : ''}
+      <p class="mini"><b>${caut ? 'Como verificar' : 'O que usar'}:</b> ${esc(it.c)}</p>
+      ${ct ? `<p><b>Passo a passo</b></p><ol class="passos">${ct.p.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+        <p><b>${caut ? 'Quando marcar "Com anomalia"' : 'Quando é não conforme'}:</b> ${esc(ct.nc)}</p>${ct.obs ? `<p class="aviso">${esc(ct.obs)}</p>` : ''}` : ''}
       ${it.ref ? `<p><b>Critério de referência:</b> ${esc(it.ref)}</p>` : ''}
       ${caut ? `<p class="mini">Na cautelar não se julga conformidade: registra-se o estado encontrado. Marque <b>Com anomalia</b> para abrir a ficha com foto, abertura e extensão.</p>` : `<p class="mini"><b>Título sugerido da NC:</b> ${esc(it.nc)}</p>`}`, [{ t: 'Fechar', prim: true, f: () => {} }]);
   });
@@ -1281,7 +1286,7 @@ function telaNC(ncId) {
       <label class="btn prim">Tirar foto<input type="file" accept="image/*" capture="environment" id="cam" hidden></label>
       <label class="btn sec">Da galeria<input type="file" accept="image/*" multiple id="gal" hidden></label>
     </div>
-    <p class="mini">Toque em <b>✎ Anotar</b> para marcar a foto com seta, círculo, retângulo, texto ou caneta (S Pen) e em <b>⛶ Enquadrar</b> para recortar, endireitar ou clarear. A foto original é guardada sem alteração.</p>
+    <p class="mini">Toque em <b>✎ Anotar</b> para marcar a foto com seta, círculo, retângulo, texto ou caneta e em <b>⛶ Enquadrar</b> para recortar, endireitar ou clarear. A foto original é guardada sem alteração.</p>
     ${n.fotos.length > 1 ? chipsLay(n.lay) : ''}
     ${rev ? `<div class="bloco rev-bloco"><span class="rot">Revistoria ${esc(V.revisao)} ${btnI('revisao')}</span>
       <div class="sts tres">${REV.map(([k, t]) => `<button class="st st-${k === 'c' ? 'C' : k === 'n' ? 'NC' : 'NA'} ${n.rev?.s === k ? 'on' : ''}" data-rvs="${k}">${t}</button>`).join('')}</div>
@@ -1292,7 +1297,6 @@ function telaNC(ncId) {
     <button class="btn sec" id="previa">Ver a prévia desta ficha no laudo</button>
     <a class="btn prim grande" href="#/v/${V.id}/a/${a.id}">Concluir ficha ›</a>
   </main>`;
-  ligarAjuda();
 
   const desc = app.querySelector('[data-n="descricao"]');
   const refazDesc = () => { if (!n.descManual) { n.descricao = descricaoAuto(n, a); desc.value = n.descricao; } };
@@ -1388,12 +1392,12 @@ async function telaLaudo() {
     <div class="gerando" id="ger"><div class="spin"></div><p id="etapa">Preparando o laudo…</p></div>
     <div id="pronto" hidden>
       <div class="cartao"><b>${esc(nome)}</b><span id="info"></span></div>
-      <button class="btn prim grande" id="compartilhar">Abrir no Samsung Notes / compartilhar</button>
+      <button class="btn prim grande" id="compartilhar">Abrir em aplicativo padrão / Compartilhar</button>
       <button class="btn sec grande" id="baixar">Salvar na pasta Downloads</button>
       <button class="btn sec" id="ver">Ver o PDF</button>
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
       ${pedeRT ? `<button class="btn sec" id="assrt">${rt0.assinaturaId ? 'Refazer a assinatura de ' : 'Colher a assinatura de '}${esc(rt0.nome)} (responsável técnico)</button>` : ''}
-      <p class="mini">"Compartilhar" abre a lista de apps do celular: escolha Samsung Notes, Drive, WhatsApp ou e-mail.</p>
+      <p class="mini">Ao compartilhar, o aparelho mostra os aplicativos disponíveis: escolha um leitor de PDF, um app de notas, de mensagens, de e-mail ou o armazenamento na nuvem. As opções mudam conforme o aparelho.</p>
     </div>
   </main>`;
   try {
@@ -1481,7 +1485,7 @@ async function telaEmpresa() {
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button>
     <a class="btn prim grande" href="#/">Concluir ›</a>
   </main>`;
-  ligarAjuda(); ligarMascaras();
+  ligarMascaras();
   const guardar = () => { cfg.salvar(E); const s = $('#salvo'); if (s) s.textContent = 'salvo ✓'; };
   app.querySelectorAll('[data-e]').forEach(el => el.addEventListener('input', () => {
     const ks = el.dataset.e.split('.'); let o = E; ks.slice(0, -1).forEach(k => { o = o[k]; }); o[ks.at(-1)] = el.value;

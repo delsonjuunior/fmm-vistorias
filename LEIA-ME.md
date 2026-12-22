@@ -105,6 +105,12 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - trena: tela de conexão do app (procurando, dispositivo identificado, conectada, tentar de novo). A lista de aparelhos é do navegador e não pode ser alterada;
    - todos os botões "i" funcionam (um só ouvinte em js/app.js) e os textos foram reescritos para quem usa pela primeira vez; os pacotes e a cautelar ganharam passo a passo (js/comotestar2.js);
    - compartilhamento com texto geral, sem marca de aparelho.
+19. Ajustes após o uso (2.2):
+   - **sair sem perder o trabalho**: croqui, anotação e enquadramento de fotos e assinatura perguntam antes de descartar mudanças, também no "voltar" do aparelho (js/seguro.js). O croqui guarda um rascunho sozinho e oferece recuperar se o app fechar no meio;
+   - **trena em todas as medidas em m ou cm**: vão de porta, janela, móveis, cômodo, espessura de parede, fichas e dados da via ou da obra. A largura e a profundidade entram em sequência;
+   - **medidas tiradas no local são mantidas**: o valor medido fica guardado (`vm` na cota) e nunca é trocado pelo do desenho. Diferença de até 2 cm (ou 0,3%) é aceita como normal de medição;
+   - **medidas que não fecham**: o app mostra a soma dos trechos, a diferença e o que conferir (paredes contadas, geometria, trena). A medida pode ser guardada com ⚠ para conferir depois; o aviso aparece só na tela, não no laudo;
+   - a última alteração digitada é gravada mesmo ao trocar de tela ou de aplicativo em seguida.
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 

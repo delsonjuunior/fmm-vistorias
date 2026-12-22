@@ -69,12 +69,14 @@ export function acharAlvo(rede, q) {
 }
 
 // leva a distância a→b para v (unidades). confirmadas = [{a, b, u?}] mantêm o comprimento atual. fixo = nó preferido para ficar parado.
+// Medida que começa no meio de uma parede: { A: [[nó, peso], …], B: [[nó, peso], …], u, L } (o ponto é a média das pontas da parede).
 // Devolve { nos, conflitos: [índices das confirmadas que não fecham com a nova medida] }.
 export function resolver(rede, alvo, v, confirmadas = [], fixo = alvo.a) {
   const { ar, retas } = rede, p0 = rede.nos;
   const mesmo = c => (c.a === alvo.a && c.b === alvo.b) || (c.a === alvo.b && c.b === alvo.a);
-  const conf = confirmadas.map((c, k) => ({ ...c, k, L: medir(p0, c.a, c.b, c.u) })).filter(c => c.a !== c.b && !(mesmo(c) && !c.u === !alvo.u));
-  const usos = n => conf.filter(c => c.a === n || c.b === n).length;
+  const meias = confirmadas.map((c, k) => ({ ...c, k })).filter(c => c.A), em = (p, C, u) => C.reduce((s, [n, q]) => s + q * (p[n][0] * u[0] + p[n][1] * u[1]), 0);
+  const conf = confirmadas.map((c, k) => (c.A ? { a: 0, b: 0 } : { ...c, k })).map((c, k) => ({ ...c, k, L: c.L ?? medir(p0, c.a, c.b, c.u) })).filter(c => c.a !== c.b && !(mesmo(c) && !c.u === !alvo.u));
+  const usos = n => conf.filter(c => c.a === n || c.b === n).length + meias.filter(c => [...c.A, ...c.B].some(q => q[0] === n)).length;
   let F = fixo, M = fixo === alvo.a ? alvo.b : alvo.a;
   if (usos(M) > usos(F)) [F, M] = [M, F];   // anda a ponta menos comprometida com medidas já confirmadas
   const ini = p0.map(n => n.slice()), L0 = medir(p0, alvo.a, alvo.b, alvo.u), D = v - L0;
@@ -105,6 +107,10 @@ export function resolver(rede, alvo, v, confirmadas = [], fixo = alvo.a) {
       const e = d - c.L, wa = w(c.a), wb = w(c.b), W = wa + wb; if (!W) return Math.abs(e);
       p[c.a][0] += dx * e * wa / W; p[c.a][1] += dy * e * wa / W; p[c.b][0] -= dx * e * wb / W; p[c.b][1] -= dy * e * wb / W; return Math.abs(e);
     };
+    const distMeia = c => {
+      const e = em(p, c.B, c.u) - em(p, c.A, c.u) - c.L, W = [...c.A, ...c.B].reduce((s, [n, q]) => s + q * q * w(n), 0); if (!W) return Math.abs(e);
+      c.B.forEach(([n, q]) => { const k = e * q * w(n) / W; p[n][0] -= c.u[0] * k; p[n][1] -= c.u[1] * k; }); c.A.forEach(([n, q]) => { const k = e * q * w(n) / W; p[n][0] += c.u[0] * k; p[n][1] += c.u[1] * k; }); return Math.abs(e);
+    };
     const alinha = ([n, A, B]) => {
       const dx = p[B][0] - p[A][0], dy = p[B][1] - p[A][1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
       const rx = p[n][0] - p[A][0], ry = p[n][1] - p[A][1], e = rx * nx + ry * ny, t = Math.max(0, Math.min(1, (rx * dx + ry * dy) / (L * L)));
@@ -114,10 +120,10 @@ export function resolver(rede, alvo, v, confirmadas = [], fixo = alvo.a) {
     };
     for (let it = 0; it < 3000; it++) {
       let m = 0; if (comMeio) meio.forEach(c => { m = Math.max(m, alinha(c)); }); if (comVaos) vaos.forEach(c => { m = Math.max(m, dist(c)); });
-      conf.forEach(c => { m = Math.max(m, dist(c)); }); m = Math.max(m, dist(novo)); if (m < 0.02) break;
+      conf.forEach(c => { m = Math.max(m, dist(c)); }); meias.forEach(c => { m = Math.max(m, distMeia(c)); }); m = Math.max(m, dist(novo)); if (m < 0.02) break;
     }
     dist(novo);
-    return { nos: p, conflitos: conf.filter(c => Math.abs(medir(p, c.a, c.b, c.u) - c.L) > Math.max(1, c.L * 0.004)).map(c => c.k) };
+    return { nos: p, conflitos: conf.filter(c => Math.abs(medir(p, c.a, c.b, c.u) - c.L) > (c.tol ?? Math.max(1, c.L * 0.004))).map(c => c.k).concat(meias.filter(c => Math.abs(em(p, c.B, c.u) - em(p, c.A, c.u) - c.L) > (c.tol ?? 1)).map(c => c.k)) };
   };
   let r = rodar(true, true);
   if (r.conflitos.length) r = rodar(false, true);
@@ -127,30 +133,32 @@ export function resolver(rede, alvo, v, confirmadas = [], fixo = alvo.a) {
 
 // Ajuste da parede INTEIRA: tudo se move só na direção da cota, por faixas, como o "esticar" do CAD. Retas continuam retas e esquadros continuam no esquadro.
 // niveis = posições das paredes nessa direção; alvo = {s0, s1, v}: a distância entre os níveis s0 e s1 passa a ser v;
-// fixas = [{s0, s1}]: distâncias já confirmadas, que não mudam. A diferença é repartida em proporção entre as faixas livres.
+// fixas = [{s0, s1, v?, tol?, opc?}]: distâncias já medidas (v = valor, tol = diferença aceita), que não mudam. A diferença é repartida em proporção
+// entre as faixas livres. opc = medida que já não fechava: entra na conta se couber, sem contar como conflito.
 // Devolve { f: posição antiga → nova, conflitos: [índices das fixas que não fecham] }.
 export function esticar(niveis, alvo, fixas = []) {
   const t = []; [...niveis, alvo.s0, alvo.s1, ...fixas.flatMap(c => [c.s0, c.s1])].sort((a, b) => a - b).forEach(x => { if (!t.length || x - t[t.length - 1] > 0.6) t.push(x); });
   const n = t.length - 1, g = t.slice(1).map((x, i) => x - t[i]);
   const ind = x => t.reduce((b, y, i) => (Math.abs(y - x) < Math.abs(t[b] - x) ? i : b), 0);
-  const cond = (c, v) => ({ i: ind(Math.min(c.s0, c.s1)), j: ind(Math.max(c.s0, c.s1)), v });
+  const cond = (c, v) => ({ i: ind(Math.min(c.s0, c.s1)), j: ind(Math.max(c.s0, c.s1)), v, tol: c.tol });
   const tenta = cs => {   // menor mudança proporcional que atende a todas as medidas ao mesmo tempo
     const m = cs.length, soma = (i, j) => { let s = 0; for (let k = i; k < j; k++) s += g[k]; return s; };
     const A = cs.map((a, r) => [...cs.map(b => soma(Math.max(a.i, b.i), Math.min(a.j, b.j))), a.v - soma(a.i, a.j), r]);
     const lam = Array(m).fill(0), piv = [];
-    for (let c = 0, r = 0; c < m; c++) {
-      let p = -1; for (let k = r; k < m; k++) if (Math.abs(A[k][c]) > 1e-6 * (1 + soma(0, n)) && (p < 0 || Math.abs(A[k][c]) > Math.abs(A[p][c]))) p = k; if (p < 0) continue;
-      [A[r], A[p]] = [A[p], A[r]]; for (let k = 0; k < m; k++) if (k !== r) { const f = A[k][c] / A[r][c]; for (let q = c; q <= m; q++) A[k][q] -= f * A[r][q]; }
-      piv.push([r, c]); r++;
+    for (let c = 0; c < m; c++) {   // na ordem da lista: a medida repetida (que depende das anteriores) sobra, e só é aceita se couber na tolerância
+      if (Math.abs(A[c][c]) < 1e-6 * (1 + soma(0, n))) continue;
+      for (let k = 0; k < m; k++) if (k !== c) { const f = A[k][c] / A[c][c]; for (let q = 0; q <= m; q++) A[k][q] -= f * A[c][q]; }
+      piv.push(c);
     }
-    piv.forEach(([r, c]) => { lam[c] = A[r][m] / A[r][c]; });
+    piv.forEach(c => { lam[c] = A[c][m] / A[c][c]; });
     const novo = g.map((x, k) => x * (1 + cs.reduce((s, c, q) => s + (k >= c.i && k < c.j ? lam[q] : 0), 0)));
-    const ok = cs.every(c => { let s = 0; for (let k = c.i; k < c.j; k++) s += novo[k]; return Math.abs(s - c.v) < Math.max(0.5, c.v * 0.002); }) && novo.every((x, k) => x > g[k] * 0.12);
+    const ok = cs.every(c => { let s = 0; for (let k = c.i; k < c.j; k++) s += novo[k]; return Math.abs(s - c.v) < Math.max(0.5, c.v * 0.002, c.tol || 0); }) && novo.every((x, k) => x > g[k] * 0.12);
     return ok ? novo : null;
   };
-  const a = cond(alvo, alvo.v), fx = fixas.map((c, k) => ({ ...cond(c, Math.abs(c.s1 - c.s0)), k })).filter(c => c.j > c.i);
-  let r = tenta([a, ...fx]); const conflitos = [];
-  if (!r) { const boas = [a]; r = tenta(boas); fx.forEach(c => { const q = r && tenta([...boas, c]); if (q) { boas.push(c); r = q; } else conflitos.push(c.k); }); }
+  const a = cond(alvo, alvo.v), fx = fixas.map((c, k) => ({ ...cond(c, c.v ?? Math.abs(c.s1 - c.s0)), k, opc: c.opc })).filter(c => c.j > c.i);
+  const certas = fx.filter(c => !c.opc), conflitos = []; let boas = [...certas, a], r = tenta(boas);   // as já medidas primeiro: valem mais que a nova
+  if (!r) { boas = [{ ...a, tol: 0 }]; r = tenta(boas); certas.forEach(c => { const q = r && tenta([...boas, c]); if (q) { boas.push(c); r = q; } else conflitos.push(c.k); }); }
+  fx.filter(c => c.opc).forEach(c => { const q = r && tenta([...boas, c]); if (q) { boas.push(c); r = q; } });
   if (!r) r = g.map((x, k) => (k >= a.i && k < a.j ? x * alvo.v / Math.abs(alvo.s1 - alvo.s0) : x));
   const nt = [t[0]]; r.forEach(x => nt.push(nt[nt.length - 1] + x));
   const f = s => { if (s <= t[0]) return s; if (s >= t[n]) return s + nt[n] - t[n]; let k = 0; while (s > t[k + 1]) k++; return nt[k] + (s - t[k]) / g[k] * r[k]; };

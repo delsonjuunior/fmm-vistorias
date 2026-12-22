@@ -278,3 +278,9 @@ input[type=color]{height:48px;padding:4px}
 .tr-ic{width:64px;height:64px;border-radius:50%;background:var(--terra2);color:var(--terra);display:flex;align-items:center;justify-content:center;font-size:30px;margin:4px auto 12px}.tr-ic.ok{background:#DDEEE6;color:var(--verde);font-weight:700}
 .tr-tela h2{justify-content:center;text-align:center;font-size:18px}.tr-tela .mbot:empty{display:none}
 .como-marcar{display:flex;align-items:center;gap:8px;margin:14px 0 0}ul.passos{list-style:disc}
+
+/* ---- 2.2: medidas para conferir, perguntas antes de sair, campo da vez na trena ---- */
+.nota-op p{margin:0 0 8px}.confere{margin:0 0 4px;padding-left:18px}.confere li{margin:4px 0}
+#dconf .aviso{margin-bottom:10px}.aviso .sel-bar{margin-top:8px}.aviso .confere{font-size:12.5px}.aviso p{margin:6px 0}
+.fld.dim input.alvo{border-color:#2F7D5B;box-shadow:0 0 0 2px #DDEEE6}
+.sel-flut{flex-wrap:wrap;max-width:calc(100% - 24px)}

@@ -1,6 +1,7 @@
 // Assinatura com a S Pen em tela cheia (o editor do croqui fica em croqui.js).
 // Funciona com caneta, dedo e mouse (Pointer Events). A borracha apaga só o trecho tocado; o botão da S Pen também apaga.
 import { camadaCaneta, filtroMao } from './caneta.js';
+import { guardarVoltar, saidaSegura } from './seguro.js';
 
 const LW = 1600, LH = 1240;   // tamanho lógico do croqui (proporção do Anexo B)
 const GRADE = 20;             // passo da grade (unidades lógicas)
@@ -137,8 +138,9 @@ export function assinar({ salva = null, nome = '', semPadrao = false, titulo = '
     m.querySelector('#aborr').onclick = () => modo(!modoBorr);
     m.querySelector('#aund').onclick = () => { if (!hist.length) return; tracos = JSON.parse(hist.pop()); redesenhar(); };
     m.querySelector('#alimpa').onclick = () => { if (!tracos.length) return; guardar(); tracos = []; modo(false); redesenhar(); };
-    const sair = r => { camada.remover(); fechar(); removeEventListener('resize', tamanho); resolver(r); };
-    m.querySelector('#ax').onclick = () => sair(null);
+    const sair = async r => { camada.remover(); fechar(); removeEventListener('resize', tamanho); await soltarVoltar(); resolver(r); };
+    const cancelar = saidaSegura({ mudou: () => tracos.length > 0, texto: 'A assinatura feita agora ainda não foi usada.', salvar: () => m.querySelector('#aok').click(), rotulo: 'Usar esta assinatura', sair }), soltarVoltar = guardarVoltar(cancelar);
+    m.querySelector('#ax').onclick = cancelar;
     const bs = m.querySelector('#asalva'); if (bs) bs.onclick = () => sair({ usarSalva: true });
     m.querySelector('#aok').onclick = async () => {
       if (!tracos.some(t => t.p.length)) { alert('Assine no espaço acima da linha.'); return; }

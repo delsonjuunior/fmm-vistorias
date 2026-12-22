@@ -61,11 +61,14 @@ let V = null;
 let timer = null;
 const urls = new Map();
 
+let pendente = null;   // o que falta gravar: guardado à parte, porque a pessoa pode mudar de tela antes dos 0,3 s
+async function gravarJa() { clearTimeout(timer); const v = pendente; pendente = null; if (!v) return; await db.salvarVistoria(v); const s = $('#salvo'); if (s) s.textContent = 'salvo ✓'; }
 function salvar() {
-  clearTimeout(timer);
+  clearTimeout(timer); if (pendente && pendente !== V) db.salvarVistoria(pendente); pendente = V;
   const s = $('#salvo'); if (s) s.textContent = 'salvando…';
-  timer = setTimeout(async () => { await db.salvarVistoria(V); const s2 = $('#salvo'); if (s2) s2.textContent = 'salvo ✓'; }, 300);
+  timer = setTimeout(gravarJa, 300);
 }
+addEventListener('pagehide', gravarJa); document.addEventListener('visibilitychange', () => { if (document.hidden) gravarJa(); });
 async function urlFoto(id) {
   if (!urls.has(id)) { const b = await db.lerFoto(id); urls.set(id, b ? URL.createObjectURL(b) : ''); }
   return urls.get(id);
@@ -174,7 +177,7 @@ const excluirFotosNC = n => { n.fotos.forEach(excluirFotoAnot); (n.rev?.fotos ||
 
 // ---------- rotas ----------
 async function rota() {
-  trena.receberEm(null);
+  trena.receberEm(null); await gravarJa();
   const p = location.hash.replace(/^#\/?/, '').split('/');
   if (p[0] === 'nova') return telaTipoLaudo();
   if (p[0] === 'empresa') { V = null; return telaEmpresa(); }
@@ -213,7 +216,7 @@ async function telaInicio() {
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
         <span class="mini">${v.tipoLaudo === 'croqui' ? `${v.croqui.folhas.filter(f => f.planta).length} desenho(s)` : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 2.1 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 2.2 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -286,20 +289,21 @@ function telaDados() {
     ${campo('O que será executado (ex.: construção de edifício de 12 pavimentos, com subsolo)', 'cautelar.obra.desc', 'area')}
     ${campo('Responsável pela obra (construtora ou órgão)', 'cautelar.obra.executora')}
     ${campo('Endereço da obra', 'cautelar.obra.endereco')}
-    <div class="linha2">${campo('Distância aproximada do imóvel (m)', 'cautelar.obra.distancia', 'text', 'inputmode="decimal"')}${campo('Início previsto da obra', 'cautelar.obra.inicio', 'date')}</div>` : ''}
+    <div class="linha2">${campo('Distância aproximada do imóvel (m)', 'cautelar.obra.distancia', 'text', 'inputmode="decimal" data-tm')}${campo('Início previsto da obra', 'cautelar.obra.inicio', 'date')}</div>${trena.barra()}` : ''}
     <h2>${rotDados}</h2>
     ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Nome da obra ou do local (opcional)' : 'Empreendimento', 'imovel.empreendimento')}
     ${caut || V.tipoLaudo === 'areas' ? '' : campo(V.tipoLaudo === 'obra' ? 'Complemento (ex.: casa 2, lote 14)' : 'Unidade (ex.: Apto 52, Bloco B, vaga 31)', 'imovel.unidade')}
     ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Empresa executora (construtora ou empreiteira)' : 'Construtora / incorporadora', 'imovel.construtora')}
     ${campo(via ? 'Logradouro e trecho (ex.: Rua das Flores, do nº 100 ao nº 300)' : 'Endereço (rua e número)', 'imovel.endereco')}
     ${caut && !via ? campo('Complemento (ex.: casa 2, apto 31)', 'imovel.unidade') : ''}
-    <div class="linha2">${campo('Cidade/UF', 'imovel.cidade')}${caut ? (via ? campo('Extensão do trecho (m)', 'cautelar.extensao', 'text', 'inputmode="decimal"') : campo('Área construída aproximada (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')) : campo(V.tipoLaudo === 'recebimento' ? 'Área privativa no memorial (m²)' : V.tipoLaudo === 'obra' ? 'Área da obra no projeto (m²)' : 'Área construída (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')}</div>
+    <div class="linha2">${campo('Cidade/UF', 'imovel.cidade')}${caut ? (via ? campo('Extensão do trecho (m)', 'cautelar.extensao', 'text', 'inputmode="decimal" data-tm') : campo('Área construída aproximada (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')) : campo(V.tipoLaudo === 'recebimento' ? 'Área privativa no memorial (m²)' : V.tipoLaudo === 'obra' ? 'Área da obra no projeto (m²)' : 'Área construída (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')}</div>
     ${caut && !via ? `${opcoes('Uso', 'cautelar.uso', ['Residencial', 'Comercial', 'Misto', 'Industrial', 'Institucional'])}
     <div class="linha2">${campo('Nº de pavimentos', 'cautelar.pavimentos', 'text', 'inputmode="numeric"')}${campo('Idade aparente (anos)', 'cautelar.idade', 'text', 'inputmode="numeric"')}</div>
     ${opcoes('Estrutura', 'cautelar.estrutura', ['Concreto armado', 'Alvenaria estrutural', 'Alvenaria autoportante', 'Metálica', 'Madeira'])}
     ${opcoes('Cobertura', 'cautelar.cobertura', ['Telha cerâmica', 'Telha de fibrocimento', 'Telha metálica', 'Laje impermeabilizada', 'Telha de concreto'])}
     ${opcoes('Padrão construtivo', 'cautelar.padrao', ['Simples', 'Médio', 'Alto'])}` : ''}
-    ${via ? `<div class="linha2">${campo('Largura da pista (m)', 'cautelar.largura', 'text', 'inputmode="decimal"')}${campo('Calçadas (material)', 'cautelar.calcadas')}</div>
+    ${via ? `<div class="linha2">${campo('Largura da pista (m)', 'cautelar.largura', 'text', 'inputmode="decimal" data-tm')}${campo('Calçadas (material)', 'cautelar.calcadas')}</div>
+    ${trena.barra()}
     ${opcoes('Pavimento da pista', 'cautelar.pavimento', ['Asfalto', 'Paralelepípedo', 'Bloco intertravado', 'Concreto', 'Sem pavimento'])}
     ${opcoes('Drenagem', 'cautelar.drenagem', ['Bocas de lobo e galerias', 'Só sarjetas', 'Inexistente'])}
     ${opcoes('Tráfego', 'cautelar.trafego', ['Leve', 'Médio', 'Pesado'])}` : ''}
@@ -329,6 +333,9 @@ function telaDados() {
     <button class="btn prim grande" id="seguir">${V.opcionais.croqui && !V.planta ? 'Continuar: planta ou croqui ›' : 'Continuar para os ambientes ›'}</button>
   </main>`;
   const redesenhar = () => { const y = scrollY; telaDados(); scrollTo(0, y); };
+  // campos em metros: a medida da trena vai para o campo tocado por último
+  let campoM = null; app.querySelectorAll('[data-tm]').forEach(i => i.addEventListener('focus', () => { campoM = i; }));
+  trena.receberEm(m => { if (!campoM?.isConnected) return; campoM.value = f2(m); campoM.dispatchEvent(new Event('input')); navigator.vibrate?.(60); toast(`Medida recebida: ${campoM.value} m`); });
   app.querySelectorAll('[data-c]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
     definir(el.dataset.c, el.type === 'checkbox' ? el.checked : el.value);
     salvar();
@@ -473,7 +480,7 @@ function telaVistoria() {
   };
   $('#del').onclick = () => confirmar('Excluir esta vistoria e as fotos dela deste aparelho? Não dá para desfazer.', 'Excluir', async () => {
     for (const id of todasFotos(V)) await db.excluirFoto(id);
-    await db.excluirVistoria(V.id); location.hash = '';
+    clearTimeout(timer); pendente = null; await db.excluirVistoria(V.id); location.hash = '';
   });
 }
 const tiposAmb = () => (ehCaut() ? TIPOS_AMB_CAUTELAR[V.cautelar.objeto] : Object.fromEntries(Object.entries(TIPOS_AMBIENTE).filter(([k]) => k !== 'G')));
@@ -749,11 +756,11 @@ async function telaPlanta(pavId = null) {
     dono.planta = { id, hist, rev: hist.length ? (hist.at(-1).rev || 0) + 1 : 0, em: new Date().toISOString() }; salvar(); telaPlanta(pavId);
   };
   $('#desenhar').onclick = async () => {
-    const d = pl?.desenho;
+    const d = pl?.desenho, rascunho = db.rascunhoCroqui(V.id, pavId || 'geral');
     const fundoId = d ? d.fundoId : (pl?.id || null);
     const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {},
-      ambientes: ambsDaqui.map(a => ({ id: a.id, nome: a.nome, sigla: a.sigla, med: a.med || {} })), areaMemorial: pav ? '' : V.imovel.areaMemorial, trena });
-    if (!r) return;
+      ambientes: ambsDaqui.map(a => ({ id: a.id, nome: a.nome, sigla: a.sigla, med: a.med || {} })), areaMemorial: pav ? '' : V.imovel.areaMemorial, trena, rascunho });
+    if (!r) return rascunho.apagar();
     const id = db.uid(); await db.salvarFoto(id, r.blob);
     let idMed = null; if (r.blobMed) { idMed = db.uid(); await db.salvarFoto(idMed, r.blobMed); }
     const desenho = { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes }, rv = proximaRevisao(pl, desenho);
@@ -765,7 +772,7 @@ async function telaPlanta(pavId = null) {
       if (!n.croqui || !daPlanta(n)) return; let x = n.croqui.x * r.mapa.w0, y = n.croqui.y * r.mapa.h0; for (let i = 0; i < (r.mapa.q || 0); i++) [x, y] = [-y, x];
       n.croqui = { x: (x + r.mapa.ox) / r.mapa.w1, y: (y + r.mapa.oy) / r.mapa.h1 };
     });
-    dono.planta = { id, ...(idMed ? { idMed } : {}), desenho, ...(rv || { rev: pl.rev || 0, em: pl.em, hist: pl.hist || [] }) }; salvar(); telaPlanta(pavId);
+    dono.planta = { id, ...(idMed ? { idMed } : {}), desenho, ...(rv || { rev: pl.rev || 0, em: pl.em, hist: pl.hist || [] }) }; salvar(); db.salvarVistoria(V).then(rascunho.apagar); telaPlanta(pavId);
     toast(mudou ? 'Croqui salvo. Confira as marcações já feitas: a posição pode ter mudado.' : rv ? `Croqui salvo como ${nRev(dono.planta)}.${dono.planta.hist.length ? ' A revisão anterior continua guardada.' : ''}` : 'Sem mudanças no desenho: a revisão continua a mesma.');
   };
   const rem = $('#plrem');
@@ -862,14 +869,14 @@ async function telaCroqui() {
     } catch (err) { $('#cmsg').textContent = `Não foi possível ler o arquivo: ${err.message}.`; }
   });
   app.querySelectorAll('[data-des]').forEach(b => b.onclick = async () => {
-    const f = K.folhas[+b.dataset.des], p = f.planta, d = p?.desenho, fundoId = d ? d.fundoId : (p?.id || null);
-    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {}, trena, avulso: true });
-    if (!r) return;
+    const f = K.folhas[+b.dataset.des], p = f.planta, d = p?.desenho, fundoId = d ? d.fundoId : (p?.id || null), rascunho = db.rascunhoCroqui(V.id, f.id);
+    const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {}, trena, avulso: true, rascunho });
+    if (!r) return rascunho.apagar();
     const desenho = { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes }, rv = proximaRevisao(p, desenho), primeira = !K.folhas.some(x => x.planta?.vet) && K.rev == null;
     const id = db.uid(); await db.salvarFoto(id, r.blob); if (!rv && p.id !== fundoId) await db.excluirFoto(p.id);
     f.planta = { id, vet: r.vet, recorte: r.recorte, upm: r.upm, desenho, ...(rv || { rev: p.rev || 0, em: p.em, hist: p.hist || [] }) };
     if (primeira) K.rev = 0; else if (rv) novaRev(f);
-    salvar(); telaCroqui(); toast(rv ? `Croqui salvo como ${nRev(f.planta)}.${f.planta.hist.length ? ' A revisão anterior continua guardada.' : ''}` : 'Sem mudanças no desenho: a revisão continua a mesma.');
+    salvar(); db.salvarVistoria(V).then(rascunho.apagar); telaCroqui(); toast(rv ? `Croqui salvo como ${nRev(f.planta)}.${f.planta.hist.length ? ' A revisão anterior continua guardada.' : ''}` : 'Sem mudanças no desenho: a revisão continua a mesma.');
   });
 
   const base = [K.titulo || 'Croqui', V.imovel.endereco].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) + ` - ${nRev({ rev: K.rev ?? K.folhas[0]?.planta?.rev })}`;
@@ -895,7 +902,7 @@ async function telaCroqui() {
   });
   gerar('#xpng', async () => entregar(await Promise.all(prontas.map(async (f, i) => new File([await db.lerFoto(f.planta.id)], `${base}${prontas.length > 1 ? ` - ${(f.nome || i + 1).toString().replace(/[\\/:*?"<>|]+/g, ' ')}` : ''}.png`, { type: 'image/png' })))));
   $('#exp').onclick = async () => baixar(await db.exportarVistoria(V, todasFotos(V)), `${base}.json`);
-  $('#del').onclick = () => confirmar('Excluir este croqui deste aparelho? Não dá para desfazer.', 'Excluir', async () => { clearTimeout(timer); for (const id of todasFotos(V)) await db.excluirFoto(id); await db.excluirVistoria(V.id); location.hash = ''; });
+  $('#del').onclick = () => confirmar('Excluir este croqui deste aparelho? Não dá para desfazer.', 'Excluir', async () => { clearTimeout(timer); pendente = null; for (const id of todasFotos(V)) await db.excluirFoto(id); await db.excluirVistoria(V.id); location.hash = ''; });
 }
 
 // Marcar o local da NC tocando na planta do ambiente dela (tela cheia)
@@ -1264,15 +1271,15 @@ function telaNC(ncId) {
     ${caut ? `<div class="bloco"><span class="rot"><span>Abertura e extensão<br><small>abertura com o fissurômetro; extensão com a trena</small></span></span>
       <div class="linha2"><label class="fld">Abertura (mm)<input data-n="abertura" id="abert" value="${esc(n.abertura || '')}" inputmode="decimal"></label><label class="fld">Extensão (m)<input data-n="medida2" data-trena id="ext" value="${esc(n.medida2 || '')}" inputmode="decimal"></label></div>
       <p class="mini" id="clsmsg">${cls ? `Classe pela abertura: <b>${esc(cls.t)}</b> (${esc(cls.d)})` : an?.fis ? 'Informe a abertura para classificar (fissura, trinca, rachadura, fenda ou brecha).' : ''}</p>
-      ${it.medida ? `<label class="fld">${esc(it.mlabel || 'Valor medido')} (${esc(un)})<input data-n="medida" id="medida" value="${esc(n.medida)}" inputmode="decimal"></label>` : ''}
+      ${it.medida ? `<label class="fld">${esc(it.mlabel || 'Valor medido')} (${esc(un)})<input data-n="medida" id="medida" ${un === 'mm' || un === '%' ? '' : 'data-trena'} value="${esc(n.medida)}" inputmode="decimal"></label>` : ''}
       ${botTrena('Medir a extensão com a trena')}</div>` : ''}
     <label class="fld"><span class="rot">Descrição no laudo ${btnI('descricao')}</span><textarea data-n="descricao" rows="3">${esc(n.descricao)}</textarea></label>
     ${n.descManual ? '<button class="btn link" id="refaz">Refazer a descrição automática</button>' : ''}
     ${caut ? '' : `<label class="fld"><span class="rot">Requisito de referência (norma ou memorial) ${btnI('requisito')}</span><textarea data-n="requisito" rows="2" placeholder="ex.: ABNT NBR 13753, item 4.4.3; memorial descritivo, item 5.2">${esc(n.requisito)}</textarea></label>
     ${temMedida ? `<div class="bloco"><span class="rot"><span>${esc(it.mlabel || 'Valor medido')}${it.instr ? `<br><small>com ${esc(it.instr)}</small>` : ''}</span> ${btnI('medida')}</span>
-      <div class="linha2"><input data-n="medida" id="medida" data-trena value="${esc(n.medida)}" inputmode="decimal" placeholder="valor"><input data-n="unidade" value="${esc(un)}" placeholder="unidade (m, mm, %)"></div>
+      <div class="linha2"><input data-n="medida" id="medida" ${un === 'mm' || un === '%' ? '' : 'data-trena'} value="${esc(n.medida)}" inputmode="decimal" placeholder="valor"><input data-n="unidade" value="${esc(un)}" placeholder="unidade (m, mm, %)"></div>
       ${it.extra ? `<label class="fld">${esc(it.extra)}<input data-n="medida2" data-trena value="${esc(n.medida2)}" inputmode="decimal"></label>` : ''}
-      ${un === 'm' || it.extra ? botTrena('Medir com a trena') : ''}
+      ${(un !== 'mm' && un !== '%') || it.extra ? botTrena('Medir com a trena') : ''}
     </div>` : '<button class="btn link" id="addmed">+ Registrar uma medida</button>'}
     <div class="fld"><span class="rot">Destaque ${btnI('destaque')}</span>
       <div class="sts tres">${[['', 'Nenhum'], ['uso', 'USO'], ['seg', 'SEGURANÇA']].map(([k, t]) => `<button class="st ${n.destaque === k ? 'on' : ''}" data-d="${k}">${t}</button>`).join('')}</div>
@@ -1351,12 +1358,13 @@ function telaNC(ncId) {
     app.querySelectorAll('[data-trena]').forEach(i => i.addEventListener('focus', () => { alvo = i; }));
     trena.receberEm(m => {
       if (!alvo || !document.body.contains(alvo)) return;
-      const casas = alvo.dataset.n === 'medida' ? 3 : 2;
-      alvo.value = m.toFixed(casas).replace('.', ','); n[alvo.dataset.n] = alvo.value;
-      if (alvo.dataset.n === 'medida') { n.unidade = 'm'; const u = app.querySelector('[data-n="unidade"]'); if (u) u.value = 'm'; }
+      const princ = alvo.dataset.n === 'medida', uAt = princ ? String(n.unidade || it.medida || 'm').trim().toLowerCase() : 'm', cm = uAt === 'cm', casas = princ ? 3 : 2;
+      if (princ && uAt !== 'm' && !cm) return toast(`Este campo está em ${uAt}. A trena mede em m ou cm: troque a unidade ou digite o valor.`, 5000);
+      alvo.value = (cm ? m * 100 : m).toFixed(cm ? 1 : casas).replace('.', ','); n[alvo.dataset.n] = alvo.value;
+      if (princ) { n.unidade = cm ? 'cm' : 'm'; const u = app.querySelector('[data-n="unidade"]'); if (u) u.value = n.unidade; }
       refazDesc(); salvar();
       if (navigator.vibrate) navigator.vibrate(60);
-      toast(`Medida recebida: ${alvo.value} m`);
+      toast(`Medida recebida: ${alvo.value} ${cm ? 'cm' : 'm'}`);
     });
   }
 }

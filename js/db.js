@@ -36,7 +36,9 @@ export function salvarVistoria(v) {
   v.atualizadoEm = new Date().toISOString();
   return tx('vistorias', 'readwrite', s => s.put(structuredClone(v)));
 }
-export const excluirVistoria = id => tx('vistorias', 'readwrite', s => s.delete(id));
+export const excluirVistoria = async id => { await tx('fotos', 'readwrite', s => s.delete(IDBKeyRange.bound(`rasc-${id}-`, `rasc-${id}-\uffff`))); return tx('vistorias', 'readwrite', s => s.delete(id)); };
+// rascunho de um croqui ainda não salvo (recuperado se o app fechar no meio do desenho)
+export const rascunhoCroqui = (vistId, parte) => { const id = `rasc-${vistId}-${parte}`; return { ler: () => lerFoto(id), gravar: d => salvarFoto(id, d), apagar: () => excluirFoto(id) }; };
 
 export const salvarFoto = (id, blob) => tx('fotos', 'readwrite', s => s.put({ id, blob }));
 export const lerFoto = id => tx('fotos', 'readonly', s => s.get(id)).then(r => r && r.blob);

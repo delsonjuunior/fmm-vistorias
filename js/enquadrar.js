@@ -1,6 +1,8 @@
 // Enquadrar a foto para o laudo: recorte (livre ou numa proporção), girar 90°, endireitar, brilho e contraste.
 // A foto original nunca é alterada: o app guarda os ajustes (para reabrir) e uma cópia enquadrada, usada no laudo.
 
+import { guardarVoltar, saidaSegura } from './seguro.js';
+
 const ASP = [['livre', 'Livre', 0], ['4:3', '4:3', 4 / 3], ['3:4', '3:4', 3 / 4], ['1:1', '1:1', 1], ['16:9', '16:9', 16 / 9], ['3:2', '3:2', 3 / 2]];
 const PADRAO = { r: 0, ang: 0, bri: 0, con: 0, asp: 'livre', crop: null };
 
@@ -59,7 +61,9 @@ export function enquadrarFoto({ src, params = null, titulo = 'Enquadrar a foto' 
     const cv = $('#ecv'), g = cv.getContext('2d');
     const img = new Image();
     let T = null, kTela = 1, acao = null;
-    const sair = r => { m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); resolver(r); };
+    let ini = null; const estado = () => JSON.stringify(p);
+    const sair = async r => { m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); await soltarVoltar(); resolver(r); };
+    const cancelar = saidaSegura({ mudou: () => ini !== null && estado() !== ini, texto: 'Os ajustes desta foto ainda não foram salvos.', salvar: () => $('#eok').click(), sair }), soltarVoltar = guardarVoltar(cancelar);
     const aspV = () => ASP.find(a => a[0] === p.asp)?.[2] || 0;
 
     function refazer(novoCorte) {
@@ -124,7 +128,7 @@ export function enquadrarFoto({ src, params = null, titulo = 'Enquadrar a foto' 
     faixa('#eang', 'ang', true); faixa('#ebri', 'bri', false); faixa('#econ', 'con', false);
     $('#ezer').onclick = () => { Object.assign(p, PADRAO); ['#eang', '#ebri', '#econ'].forEach(s => { $(s).value = 0; }); refazer(true); };
     $('#eorig').onclick = () => sair({ remover: true });
-    $('#ex').onclick = () => sair(null);
+    $('#ex').onclick = cancelar;
     $('#eok').onclick = () => {
       const F = transformar(img, p, 4000), c = p.crop;
       const sw = c.w * F.cv.width, sh = c.h * F.cv.height, k = Math.min(1, 2000 / Math.max(sw, sh));
@@ -133,7 +137,7 @@ export function enquadrarFoto({ src, params = null, titulo = 'Enquadrar a foto' 
       out.toBlob(blob => sair({ blob, params: { ...p } }), 'image/jpeg', 0.9);
     };
     addEventListener('resize', tamanho);
-    img.onload = () => refazer(!p.crop);
+    img.onload = () => { refazer(!p.crop); ini = estado(); };
     img.src = src;
   });
 }

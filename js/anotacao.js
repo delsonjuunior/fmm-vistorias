@@ -3,6 +3,7 @@
 // Toque longo numa forma já feita (ou toque com "Selecionar") reabre a edição: cor, espessura, borda, preenchimento e posição.
 
 import { camadaCaneta, filtroMao } from './caneta.js';
+import { podeFechar, guardarVoltar, saidaSegura } from './seguro.js';
 
 const CORES = ['#B15C34', '#D9342B', '#F27C1F', '#F2C230', '#7BC043', '#1E8E4E', '#17A2A8', '#2B7BE4', '#1B3A8A', '#7A3FC0', '#E83E8C', '#7A4B2A', '#1d1a19', '#8A8A8A', '#ffffff'];
 const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['bloco', '⮕', 'Seta cheia'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta'], ['apagar', '⌫', 'Borracha']];
@@ -16,7 +17,7 @@ function pedirTexto(titulo, valor = '') {
     document.body.appendChild(d);
     const inp = d.querySelector('input'); inp.value = valor; setTimeout(() => inp.focus(), 50);
     const fim = r => { d.remove(); ok(r ? inp.value.trim() : null); };
-    d.querySelector('[data-r="0"]').onclick = () => fim(false);
+    d.querySelector('[data-r="0"]').onclick = async () => { if (await podeFechar(inp.value, valor)) fim(false); };
     d.querySelector('[data-r="1"]').onclick = () => fim(true);
     inp.onkeydown = e => { if (e.key === 'Enter') fim(true); };
   });
@@ -337,8 +338,9 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     $('#nu').onclick = () => { if (hist.length < 2) return; refazer.push(hist.pop()); volta(hist[hist.length - 1]); };
     $('#nr').onclick = () => { if (!refazer.length) return; const s = refazer.pop(); hist.push(s); volta(s); };
 
-    const sair = r => { camada.remover(); m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); resolver(r); };
-    $('#nx').onclick = () => sair(null);
+    const sair = async r => { camada.remover(); m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); await soltarVoltar(); resolver(r); };
+    const ini = JSON.stringify(pilha), cancelar = saidaSegura({ mudou: () => JSON.stringify(pilha) !== ini, texto: 'As marcações que você fez nesta foto ainda não foram salvas.', salvar: () => $('#nok').click(), sair }), soltarVoltar = guardarVoltar(cancelar);
+    $('#nx').onclick = cancelar;
     $('#nok').onclick = async () => {
       if (!pilha.length) return sair({ blob: null, itens: [] });
       const out = document.createElement('canvas'); out.width = W; out.height = H;

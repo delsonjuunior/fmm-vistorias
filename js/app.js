@@ -348,7 +348,7 @@ async function telaInicio() {
   const textoDe = v => semAc([v.numero, v.cliente.nome, v.imovel.empreendimento, v.imovel.unidade, v.imovel.endereco, v.imovel.cidade, v.imovel.construtora, v.croqui?.titulo, dataBR(v.vistoria.data)].join(' '));
   app.innerHTML = `${topo('Laudos e vistorias')}
   <main class="pad">
-    ${menuVisto() ? '' : '<p class="menu-dica">Clientes, dados da empresa e cópia de segurança ficam no menu: toque no logo, aqui em cima.</p>'}
+    ${menuVisto() ? '' : '<p class="menu-dica">Clientes, gestão, dados da empresa e cópia de segurança ficam no menu: toque no logo, aqui em cima.</p>'}
     ${Ap.avisoVersao()}${Ap.avisoInstalar()}
     <a class="btn prim grande" href="#/nova">+ Nova vistoria ou croqui</a>
     ${Copia.lembrete(lista)}

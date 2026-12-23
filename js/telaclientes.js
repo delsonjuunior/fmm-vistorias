@@ -62,7 +62,7 @@ export async function telaClientes(ctx) {
   </main>`;
   const txt = lista.map(x => R.simples([x.nome, x.doc, x.endereco, x.cidade, x.telefone, ...x.edifs.flatMap(e => [e.nome, e.unidade, e.endereco, e.cidade]), ...x.contatos.flatMap(k => [k.nome, k.telefone, k.papel])].join(' ')));
   const filtrar = () => { let n = 0; const ps = R.simples(busca).split(' ').filter(Boolean); app.querySelectorAll('#clis [data-i]').forEach(el => { const x = lista[+el.dataset.i], ok = (filtro === 'arq' ? x.arquivado : !x.arquivado && (filtro === 'todos' || x.perfil === filtro)) && ps.every(p => txt[+el.dataset.i].includes(p)); el.hidden = !ok; n += ok; });
-    $('#nadaf').hidden = !!n; $('#nadaf').textContent = lista.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente ainda. Cadastre o primeiro ou crie as fichas a partir dos laudos.'; };
+    $('#nadaf').hidden = !!n; $('#nadaf').textContent = lista.length ? 'Nenhum cliente encontrado.' : soltos.length ? 'Nenhum cliente ainda. Cadastre o primeiro ou crie as fichas a partir dos laudos.' : 'Nenhum cliente ainda. A ficha guarda imóveis, documentos, contatos e laudos, e preenche o próximo laudo do cliente.'; };
   app.querySelectorAll('[data-gr]').forEach(b => { b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro-cli', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); }; });
   if ($('#busca')) $('#busca').oninput = e => { busca = e.target.value; filtrar(); };
   filtrar(); fotos();

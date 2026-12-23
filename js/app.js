@@ -1,4 +1,4 @@
-// FMM Vistorias — protótipo 3.0 (laudos, clientes e gestão; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
+// FMM Vistorias — protótipo 3.1 (laudos, clientes, gestão e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -25,6 +25,7 @@ import * as Copia from './copia.js';
 import * as Ges from './telagestao.js';
 import * as Srv from './telaservico.js';
 import { telaPrecos } from './telaprecos.js';
+import * as Ia from './telaia.js';
 import { mascaraCep } from './clientes.js';
 import { montarMenu, marcarMenu, botaoMenu, menuVisto } from './menu.js';
 import { cautelarNova, nivelDe } from './cautelar.js';
@@ -147,7 +148,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-aj
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
 
-export const VERSAO = '3.0';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '3.1';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -255,15 +256,16 @@ async function telaDaRota(p) {
   if (p[0] === 'clientes') return Cli.telaClientes(CTX);
   if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3]);
   if (p[0] === 'copia') return Copia.telaCopia(CTX);
-  if (p[0] === 's' && p[1]) return Srv.telaServico(CTX, p[1], p[2]);
+  if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
   if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'novo' ? Ges.telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
-  if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : telaEmpresa(); }
+  if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(); }
   if (p[0] === 'v' && p[1]) {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
     if (!V) { location.hash = ''; return; }
     if (V.tipoLaudo === 'croqui') return telaCroqui();
     const t = { dados: telaDados, fotos: telaFotosImovel, fotosobra: telaFotosObra, art: telaArt, laudo: () => telaLaudo(), previa: () => telaLaudo(true), pavs: telaPavs, rev: () => Rev.telaRevisao(CTX), pend: telaPendencias };
     if (p[2] === 'planta') return telaPlanta(p[3] || null);
+    if (p[2] === 'ia') return Ia.telaIa(CTX, p[3], p[4]);
     if (t[p[2]]) return t[p[2]]();
     if (p[2] === 'a' && p[3]) return telaAmbiente(p[3]);
     if (p[2] === 'nc' && p[3]) return telaNC(p[3]);
@@ -280,7 +282,7 @@ function irPara(tela, alvo) {
   const el = tela === 'dados' ? app.querySelector(alvo === 'numero' ? '[data-raiz="numero"]' : `[data-c="${CSS.escape(alvo)}"]`) || document.getElementById(alvo)
     : TELAS_TEC.test(tela) ? app.querySelector(`[data-c="${CSS.escape(alvo)}"]`) || Tec.abrirSecao(alvo)
       : tela === 'a' ? app.querySelector({ itens: '.item:not(.feito)', foto: '.fotogeral', medidas: '.med-amb' }[alvo] || '#nada')
-        : app.querySelector({ titulo: '[data-n="titulo"]', local: '[data-n="local"]', fotos: '#cam', croqui: '#marcar', revistoria: '.rev-bloco' }[alvo] || '#nada') || (Tec.ehTec(V) ? Tec.abrirSecao(alvo) : null);
+        : app.querySelector({ titulo: '[data-n="titulo"]', local: '[data-n="local"]', descricao: '[data-n="descricao"]', requisito: '[data-n="requisito"]', fotos: '#cam', croqui: '#marcar', revistoria: '.rev-bloco' }[alvo] || '#nada') || (Tec.ehTec(V) ? Tec.abrirSecao(alvo) : null);
   if (!el) return;
   const cx = el.id === 'cam' ? el.closest('.linha2') : el.closest('.fld') || el;
   cx.style.scrollMarginTop = '72px'; cx.scrollIntoView({ block: cx.offsetHeight > innerHeight * .6 ? 'start' : 'center' });   // bloco alto: começa pelo título, abaixo da barra
@@ -677,7 +679,7 @@ function telaPendencias() {
     ${semaforo(l)}
     ${SECOES.map(([k, t]) => { const x = l.filter(p => p.sec === k).sort((a, b) => (a.g === b.g ? 0 : a.g === 'r' ? -1 : 1)); if (!x.length) return ''; const mais = x.length > 8; return `<h2>${t} <small>${x.length}</small></h2><div class="pends">${x.slice(0, mais ? 6 : 8).map(linha).join('')}${mais ? `<details><summary>Ver mais ${x.length - 6}</summary>${x.slice(6).map(linha).join('')}</details>` : ''}</div>`; }).join('')}
     <h2>Emissão</h2>
-    ${Lay.cartaoLaudo(CTX)}
+    ${Lay.cartaoLaudo(CTX)}${Ia.cartaoLaudo(V)}${Ia.cartaoUso(V)}
     ${l.some(p => p.sec === 'itens' && p.link.endsWith('/itens')) ? `<p class="mini">Se emitir assim, os itens sem resposta saem como <b>${Tec.ehTec(V) ? Tec.perfil(V).rot.NA : ehCaut() ? ROTULOS_CAUTELAR.NA : 'Não avaliado'}</b> no laudo.</p>` : ''}
     <div class="acoes topo0">
       <a class="btn sec" href="#/v/${V.id}/previa">Ver uma prévia do laudo inteiro</a>
@@ -1434,7 +1436,7 @@ function telaNC(ncId) {
   app.innerHTML = `${topo(`${num} · ${a.sigla}`, `#/v/${V.id}/a/${a.id}`)}
   <main class="pad form">
     <p class="mini">${esc(nomeAmb(V, a))} · ${esc(it.grupo || '')}${n.novaRev ? ` · <b class="t">nova, constatada na ${esc(V.revistoria?.rev || V.revisao)}</b>` : ''}</p>
-    ${rev ? `${Rev.blocoFicha(CTX, n, opRev)}<h2>Como estava</h2>` : ''}
+    ${rev ? `${Rev.blocoFicha(CTX, n, opRev)}${Ia.botaoFicha(V, n)}<h2>Como estava</h2>` : ''}
     ${caut ? `<label class="fld"><span class="rot">Tipo de anomalia ${btnI('anom')}</span><select id="anom">${ANS.map(x => `<option value="${x.k}" ${String(x.k) === String(n.anom) ? 'selected' : ''}>${esc(String(x.k))} · ${esc(x.t)}${x.d ? ` (${esc(x.d)})` : ''}</option>`).join('')}</select></label>` : ''}
     ${nMod ? `<button class="btn sec" id="usamod">★ Usar um dos meus modelos <small>(${nMod})</small></button>` : ''}
     ${tecn ? Tec.fichaAntes(n, it) : ''}
@@ -1448,6 +1450,7 @@ function telaNC(ncId) {
       ${botTrena('Medir a extensão com a trena')}</div>` : ''}
     <label class="fld"><span class="rot">Descrição no laudo ${btnI('descricao')}</span><textarea data-n="descricao" rows="3">${esc(n.descricao)}</textarea></label>
     ${n.descManual ? '<button class="btn link" id="refaz">Refazer a descrição automática</button>' : ''}
+    ${rev ? '' : Ia.botaoFicha(V, n)}
     ${caut || tecn ? '' : `<label class="fld"><span class="rot">Requisito de referência (norma ou memorial) ${btnI('requisito')}</span><textarea data-n="requisito" rows="2" placeholder="ex.: ABNT NBR 13753, item 4.4.3; memorial descritivo, item 5.2">${esc(n.requisito)}</textarea></label>
     ${temMedida ? `<div class="bloco"><span class="rot"><span>${esc(it.mlabel || 'Valor medido')}${it.instr ? `<br><small>com ${esc(it.instr)}</small>` : ''}</span> ${btnI('medida')}</span>
       <div class="linha2"><input data-n="medida" id="medida" ${un === 'mm' || un === '%' ? '' : 'data-trena'} value="${esc(n.medida)}" inputmode="decimal" placeholder="valor"><input data-n="unidade" value="${esc(un)}" placeholder="unidade (m, mm, %)"></div>
@@ -1580,6 +1583,7 @@ async function telaLaudo(previa = false) {
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
       ${pedeRT ? `<button class="btn sec" id="assrt">${rt0.assinaturaId ? 'Refazer a assinatura de ' : 'Colher a assinatura de '}${esc(rt0.nome)} (responsável técnico)</button>` : ''}
       ${outrosArquivos()}
+      <h2>Entregar ao cliente</h2>${Ia.cartaoMsg(V)}
       <div id="quemr"></div><div id="entr"></div>
       <p class="mini">Ao compartilhar, o aparelho mostra os aplicativos disponíveis: escolha um leitor de PDF, um app de notas, de mensagens, de e-mail ou o armazenamento na nuvem. As opções mudam conforme o aparelho.</p>
     </div>
@@ -1683,6 +1687,7 @@ async function telaEmpresa() {
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button>
     <h2>Normas</h2>
     <a class="cartao fino" href="#/empresa/normas"><b>Normas citadas nos laudos</b><span>Veja a edição de cada norma e troque o ano quando sair uma nova</span></a>
+    <a class="cartao fino" href="#/empresa/ia"><b>Inteligência artificial</b><span>Rascunho de textos e conferência do laudo na ferramenta que você já usa, sem dados do cliente</span></a>
     <a class="btn prim grande" href="#/">Concluir ›</a>
   </main>`;
   ligarMascaras();

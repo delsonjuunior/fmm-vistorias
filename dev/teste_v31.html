@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 3.1 (dados fictícios)</title><base href="../"></head><body><p id="st">Apoio de IA: regras() e limpar() no console. Nada é enviado a nenhuma ferramenta: as respostas são simuladas aqui.</p>
+<script type="module">
+// Regras do apoio de IA com dados fictícios e respostas simuladas.
+import * as db from './js/db.js';
+import * as cfg from './js/config.js';
+import * as I from './js/ia.js';
+import * as A from './js/analise.js';
+import { novaRevisao } from './js/revisao.js';
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const conta = () => { const er = []; let n = 0; return { ok: (t, a, b = true) => { n++; if (!igual(a, b)) er.push(`${t}: deu ${JSON.stringify(a)}, esperado ${JSON.stringify(b)}`); }, fim: () => `${n} verificações, ${er.length} falhas${er.length ? `: ${er.join(' | ')}` : ''}` }; };
+const E0 = { nome: 'Empresa Modelo Engenharia', engenheiros: [{ nome: 'Carla Fictícia Engenheira' }], ia: { qual: 'claude' } };
+const ficha = (id, x = {}) => ({ id, ambId: 'a1', itemId: 'x', titulo: 'Piso com som cavo', destaque: '', descricao: 'Constatou-se piso com som cavo no ambiente Sala, junto à porta.', descManual: false, requisito: 'ABNT NBR 13753, item 4.4.3', medida: '', medida2: '0,60', unidade: '', abertura: '', area: '0,48', local: 'junto à porta', fotos: [{ id: 'f1', leg: 'vista geral' }], criadoEm: `2026-12-01T10:00:0${id.slice(-1)}.000Z`, ...x });
+const receb = (x = {}) => ({ id: 't31-r', criadoEm: '2026-12-01T10:00:00.000Z', versao: '3.1', tipoLaudo: 'recebimento', revisao: 'R00', numero: '900/2026', pavs: [], pacotes: [], ambientes: [{ id: 'a1', nome: 'Sala', sigla: 'SALA', tipo: 'a', itens: {}, extras: [] }], ncs: [ficha('n1'), ficha('n2', { titulo: 'Porta que raspa no piso', descricao: 'Constatou-se porta que raspa no piso.', requisito: '', medida2: '', area: '' })],
+  cliente: { tratamento: 'Sra.', nome: 'Ana Rosa Fictícia', cpf: '529.982.247-25', telefone: '(13) 90000-0001', email: 'ana@exemplo.test' }, imovel: { tipo: 'apartamento', empreendimento: 'Residencial Praia', unidade: 'Apto 52', construtora: 'Construtora Exemplo S.A.', endereco: 'Rua das Flores, 100', cidade: 'Santos/SP' }, vistoria: { data: '2026-12-01', acompanhantes: 'Sr. João Modelo e o zelador', representante: 'Eng. Paulo Exemplo' }, responsavel: { nome: 'Carla Fictícia Engenheira' }, opcionais: {}, equipamentos: [], fotosImovel: [], ...x });
+const resp = `Claro! Seguem os textos:\n\n**[[titulo]]**\nPiso cerâmico com som cavo\n\n[[ Descrição ]]\nConstatou-se som cavo no piso da sala, junto à porta, em área de 0,48 m². A verificação foi feita por percussão.\n\n[[falta]]\n- Medir [a distância] até a parede\n[[fim]]\nQuer que eu ajuste algo?`;
+
+window.regras = async () => {
+  const T = conta(), v = receb(), l = I.pessoais(v, E0), S = s => I.semDados(s, l);
+  // dados pessoais saem; palavras comuns ficam
+  T.ok('nome e apelido', S('A Sra. Ana Rosa Fictícia pediu. Ana Fictícia confirmou, e a Ana assinou.'), 'A Sra. [CONTRATANTE] pediu. [CONTRATANTE] confirmou, e a [CONTRATANTE] assinou.');
+  T.ok('sem acento e em maiúsculas', S('ANA ROSA FICTICIA'), '[CONTRATANTE]'); T.ok('lugar', S('No Residencial Praia, na Rua das Flores, 100, e na Rua das Flores perto da praia.'), 'No [EDIFÍCIO], na [ENDEREÇO], e na [ENDEREÇO] perto da praia.');
+  T.ok('empresa e equipe', S('A Construtora Exemplo S.A. e a Empresa Modelo Engenharia, com Carla e João Modelo.'), 'A [CONSTRUTORA] e a [EMPRESA], com [PROFISSIONAL] e [ACOMPANHANTE].');
+  T.ok('documentos e contatos', S('CPF 111.444.777-35, CNPJ 11.222.333/0001-81, CEP 11060-001, (13) 98888-7777, 13 3222-0000, x@y.com.br, www.site.com, placa ABC1D23'), 'CPF [CPF], CNPJ [CNPJ], CEP [CEP], [TELEFONE], [TELEFONE], [E-MAIL], [LINK] placa [PLACA]');
+  T.ok('quem não está no laudo', S('O síndico Marcos de Souza e a Dona Lúcia disseram. Síndica Marta relatou. O vizinho reclamou.'), 'O síndico [NOME] e a Dona [NOME] disseram. Síndica [NOME] relatou. O vizinho reclamou.');
+  T.ok('não estraga o técnico', S('Fissura de 0,3 mm, NBR 9575, pilar P12, vaga 18, abertura 1.200 mm, NC-001, ano 2026, rosa claro.'), 'Fissura de 0,3 mm, NBR 9575, pilar P12, vaga 18, abertura 1.200 mm, NC-001, ano 2026, rosa claro.');
+  T.ok('volta', I.voltarDados('A [CONTRATANTE] e a [construtora] no [ EDIFÍCIO ], em [medir aqui].', l), 'A Ana Rosa Fictícia e a Construtora Exemplo S.A. no Residencial Praia, em [medir aqui].');
+  T.ok('dois acompanhantes', I.pessoais(receb({ vistoria: { acompanhantes: 'Pedro Alves, Rita Lima' } })).filter(x => /ACOMP/.test(x.t)).map(x => x.t).filter((x, i, a) => a.indexOf(x) === i), ['ACOMPANHANTE', 'ACOMPANHANTE 2']);
+  // pedido de uma ficha
+  v.ncs[0].anot = 'bati com o martelo e a Ana disse que soltou depois da chuva, ligar 13 98888-7777'; const p = I.pedidoFicha(v, v.ncs[0], { E: E0, fotos: 2 }), vaza = /Ana|Rosa|Fictícia|Flores|Residencial|Construtora Exemplo|Carla|João|Paulo|98888|529\.982|ana@/;
+  T.ok('campos do recebimento', p.campos, ['titulo', 'descricao']); T.ok('sem dado pessoal', vaza.test(p.texto), false); T.ok('leva a anotação', /bati com o martelo e a \[CONTRATANTE\] disse/.test(p.texto)); T.ok('leva as medidas', /0,48/.test(p.base)); T.ok('fotos e cuidado do tipo', [/As 2 fotos anexadas/.test(p.texto), /só constata/.test(p.texto), /\[\[fim\]\]$/.test(p.texto)], [true, true, true]);
+  T.ok('melhorar só o que existe', I.pedidoFicha(receb({ ncs: [ficha('n1', { descricao: '' })] }), ficha('n1', { descricao: '' }), { modo: 'melhorar' }).campos, ['titulo']);
+  // resposta
+  const r = I.lerResposta(resp); T.ok('lê os blocos', [r.achou, r.campos.titulo, r.campos.descricao, r.campos.falta], [4, 'Piso cerâmico com som cavo', 'Constatou-se som cavo no piso da sala, junto à porta, em área de 0,48 m². A verificação foi feita por percussão.', '- Medir [a distância] até a parede']);
+  T.ok('texto na mesma linha', I.lerResposta('[[imediata]] nenhuma\n[[rec]]: Refazer o rejunte.').campos, { imediata: '', rec: 'Refazer o rejunte.' }); T.ok('cerca de código', I.lerResposta('```\n[[titulo]]\nPorta solta\n[[fim]]\n```').campos, { titulo: 'Porta solta' });
+  T.ok('sem marcas', [I.lerResposta('Oi, tudo bem?').achou, I.lerResposta('').achou, I.lerResposta(undefined).achou], [0, 0, 0]); T.ok('colou o pedido', [I.lerResposta(p.texto).pedido, I.lerResposta(`${p.texto}\n\n${resp}`).campos.titulo], [true, 'Piso cerâmico com som cavo']);
+  T.ok('barra antes dos colchetes', I.lerResposta('\\[\\[titulo\\]\\]\nPorta solta').campos.titulo, 'Porta solta'); T.ok('marca repetida', I.lerResposta('[[titulo]]\nA\n[[titulo]]\nB').campos.titulo, 'A');
+  // conferência do que veio
+  const c = (s, x = {}) => I.conferir(s, { base: p.base, v, ...x });
+  T.ok('texto bom', c(r.campos.descricao), []); T.ok('converte unidade', c('Área de 4.800 cm² e lado de 600 mm.'), []);
+  T.ok('norma inventada', c('Conforme a NBR 99999.'), ['Cita a NBR 99999, que não está na lista de normas do app. Ela pode não existir: confira.']); T.ok('norma dos dados', c('Conforme a ABNT NBR 13753.'), []); T.ok('norma real fora dos dados', c('Conforme a NBR 9575.'), ['Cita a NBR 9575, que não estava nos dados. Confira se ela se aplica.']);
+  T.ok('edição errada', c('Conforme a NBR 13753:1987.').length, 1); T.ok('lei e NR', c('Ver a NR-35 e a Lei nº 4.591/1964.').length, 2); T.ok('item', c('Conforme o item 5.7.9.'), ['Cita o item 5.7.9, que não estava nos dados. Confira na norma.']); T.ok('item dos dados', c('Conforme o item 4.4.3.'), []);
+  T.ok('valor novo', c('Desnível de 7 mm em 2,30 m.'), ['Traz valores que não estavam nos dados: 7 mm e 2,30 m.']); T.ok('a completar', c('Abertura de [medir a abertura].'), ['Tem trecho para você completar: [medir a abertura].']); T.ok('expressão', c('Trata-se de vício construtivo.'), ['Usa "vício", expressão que este tipo de laudo não deve trazer.']);
+  T.ok('conversa', c('Como uma IA, não consigo ver a foto.'), ['Parece conversa da ferramenta, e não texto do laudo.']); T.ok('preço', c('Custa R$ 500.').length, 1); T.ok('sic e números', [I.temAberto('texto [sic] e [12] e [2024]'), I.temAberto('com [completar a data] aqui')], ['', '[completar a data]']);
+  // usar, registrar e desfazer
+  const n = v.ncs[0], u = I.usar(v, 'nc:n1', 'descricao', 'Texto novo.', 'Claude'); T.ok('usou', [n.descricao, n.descManual, v.ia.usos.length, I.semConferir(v)], ['Texto novo.', true, 1, 1]); T.ok('frase no laudo', [I.notaIA(v, E0).length > 100, I.notaIA(v, { ia: { nota: false } }), I.notaIA(receb(), E0)], [true, '', '']);
+  n.descricao = 'Texto novo, ajustado.'; T.ok('percebe a mudança', I.usosAtivos(v).map(x => x.mudou), [true]); v.ia.ok = '2026-12-23'; T.ok('conferido', I.semConferir(v), 0); I.usar(v, 'nc:n1', 'titulo', 'Título\nem duas linhas.', 'Claude'); T.ok('título em uma linha', [n.titulo, n.titManual, I.semConferir(v)], ['Título em duas linhas', true, 2]);
+  I.desfazer(v, v.ia.usos[1].id); I.desfazer(v, u.id); T.ok('desfez', [n.titulo, !!n.titManual, n.descricao, n.descManual, v.ia.usos.length], ['Piso com som cavo', false, 'Constatou-se piso com som cavo no ambiente Sala, junto à porta.', false, 0]);
+  // desfazer o primeiro uso leva junto o que veio depois no mesmo campo, e a análise volta a valer como conferida
+  { const y = receb(), k = y.ncs[0]; k.tec = { causaTxt: 'antes', ok: true }; const a = I.usar(y, 'nc:n1', 'causaTxt', 'um', 'Claude', ['Cita o item 5.']); I.usar(y, 'nc:n1', 'causaTxt', 'dois', 'Claude'); const b = I.usar(y, 'nc:n2', 'titulo', 'Outro', 'Claude'); T.ok('usou duas vezes', [k.tec.causaTxt, k.tec.ok, I.usosAtivos(y).length, a.av], ['dois', false, 2, ['Cita o item 5.']]);
+    I.desfazer(y, a.id); T.ok('desfez as duas', [k.tec.causaTxt, k.tec.ok, y.ia.usos.map(x => x.id)], ['antes', true, [b.id]]); I.desfazer(y, 'nada'); T.ok('uso que não existe', y.ia.usos.length, 1); }
+  // revisão: a mensagem recomeça, o que veio da IA continua registrado
+  { const y = receb(); I.usar(y, 'nc:n1', 'descricao', 'Texto novo.', 'Claude'); y.ia.msg = 'Olá!'; y.ncs[0].rev = { s: 'a', obs: 'Continua solto.', fotos: [] }; y.ia.usos.push({ id: 'z', em: '', alvo: 'nc:n1', k: 'obsRev', de: '', para: 'Continua solto.' }); const z = novaRevisao(y, 'rep', { id: 't31-r2', hoje: '2026-12-23' });
+    T.ok('revisão', [z.ia.msg, I.usosAtivos(z).map(x => x.k), I.notaIA(z, E0).length > 100, y.ia.msg], [undefined, ['descricao'], true, 'Olá!']); }
+  // mensagem que o app escreve sozinho
+  T.ok('nome na mensagem', ['Sra. Ana Rosa Fictícia', 'Condomínio Edifício Exemplo', 'Construtora Exemplo S.A.', 'Exemplo Obras Ltda.', '', 'Síndico Carlos (turno da tarde)'].map(x => I.nomeNaMensagem('Olá, [NOME]!', x)), ['Olá, Ana!', 'Olá!', 'Olá!', 'Olá!', 'Olá!', 'Olá, Carlos!']);
+  T.ok('mensagem do app', [/^Olá, \[NOME\]!\n\nSegue o laudo da vistoria de recebimento \(Residencial Praia, Apto 52\)/.test(I.mensagemPadrao(v, E0)), /Foram encontrados 2 pontos a corrigir/.test(I.mensagemPadrao(v, E0)), I.mensagemPadrao(v, E0).endsWith(E0.nome)], [true, true, true]);
+  // revisão do laudo
+  const q = I.pedidosLaudo(v, E0), cod = /FICHA ([A-Z]{2}-\d+)/.exec(q[0].texto)[1]; T.ok('uma parte', [q.length, q[0].n, vaza.test(q[0].texto)], [1, 2, false]); const g = receb({ ncs: Array.from({ length: 60 }, (_, i) => ficha(`m${i}`, { descricao: 'Texto de teste. '.repeat(60) })) }), z = I.pedidosLaudo(g, E0); T.ok('divide sem perder ficha', [z.length > 1, z.reduce((s, x) => s + x.n, 0), z.every(x => x.texto.length < 26000)], [true, 60, true]);
+  const pt = I.lerResposta(`[[ponto]]\nficha: ${cod}\ncampo: descrição\nproblema: O título fala em piso e a descrição não diz qual.\nsugestão: Constatou-se som cavo no piso da sala.\nEm duas linhas.\n\n[[ponto]]\n**ficha:** geral\n**campo:** geral\n**problema:** Faltam fotos.\n**sugestao:**\n[[fim]]`).pontos;
+  T.ok('lê os pontos', [pt.length, pt[0].sugestao, pt[1].problema, pt[1].sugestao], [2, 'Constatou-se som cavo no piso da sala.\nEm duas linhas.', 'Faltam fotos.', '']); T.ok('acha a ficha', [I.alvoDoPonto(v, pt[0]).k, I.alvoDoPonto(v, pt[0]).alvo, I.alvoDoPonto(v, pt[1])], ['descricao', 'nc:n1', {}]); T.ok('campo que não existe no tipo', [I.alvoDoPonto(v, { ficha: '1', campo: 'causa' }).k, I.alvoDoPonto(v, { ficha: 'NC-099', campo: 'titulo' })], ['', {}]);
+  // mensagem e proposta
+  const m = I.pedidoMensagem(v, E0); T.ok('mensagem', [vaza.test(m.texto), /Olá, \[NOME\]!/.test(m.texto), /\[\[mensagem\]\]/.test(m.texto), /Total de registros em aberto: 2/.test(m.base)], [false, true, true, true]); const w = I.pedidoProposta({}, { obj: 'Vistoria para a Ana Rosa Fictícia.', inc: 'Visita' }, { tipo: 'Vistoria', nota: 'quer também o croqui', l }); T.ok('proposta', [vaza.test(w.texto), /quer também o croqui/.test(w.base), /\[\[incluido\]\]/.test(w.texto)], [false, true, true]);
+  return T.fim();
+};
+// os mesmos pedidos nos laudos fictícios já semeados pelas páginas de teste anteriores
+window.tipos = async () => {
+  const T = conta(), out = {}; for (const id of ['t25-insp', 't25-inv', 't26-caut', 't26-via', 't26-rec', 't25-insp-R01', 't26-caut-R01', 't25-inv-R01']) {
+    const v = await db.lerVistoria(id); if (!v) { out[id] = 'não existe'; continue; } const l = I.pessoais(v, cfg.ler()), nomes = [v.cliente?.nome, v.imovel?.empreendimento, v.imovel?.endereco, v.imovel?.construtora, v.inspecao?.resp?.nome, v.cautelar?.ocupante, v.cautelar?.obra?.executora, v.responsavel?.nome].filter(s => String(s || '').length > 3);
+    const n = v.ncs.find(x => !x.novaRev) || v.ncs[0], p = I.pedidoFicha(v, n, { E: cfg.ler() }), q = I.pedidosLaudo(v, cfg.ler()), m = I.pedidoMensagem(v, cfg.ler()), tudo = [p, ...q, m].map(x => x.texto).join('\n'); T.ok(`${id} sem nomes`, nomes.filter(s => tudo.includes(s)), []); T.ok(`${id} sem buracos`, /undefined|\[object|NaN/.test(tudo), false);
+    out[id] = { campos: p.campos.join(), ficha: p.texto.length, laudo: q.map(x => x.texto.length), msg: m.texto.length, marcas: l.map(x => x.t).filter((x, i, a) => a.indexOf(x) === i).join() };
+  } return { r: T.fim(), out };
+};
+window.texto = async (id, qual = 'ficha', i = 0) => { const v = await db.lerVistoria(id), E = cfg.ler(); return qual === 'ficha' ? I.pedidoFicha(v, v.ncs[i], { E }).texto : qual === 'laudo' ? I.pedidosLaudo(v, E)[i].texto : I.pedidoMensagem(v, E).texto; };
+window.limpar = async () => { let n = 0; for (const v of await db.listarVistorias()) if (/^t31-/.test(v.id)) { await db.excluirVistoria(v.id); n++; } return n; };
+window.recarregar = async fs => { await Promise.all(fs.map(f => fetch('/' + f, { cache: 'reload' }))); setTimeout(() => location.replace('/dev/teste_v31.html?' + Date.now()), 50); return 'recarregando'; };
+Object.assign(window, { db, cfg, I, A, receb, resp, E0, pronto: true });
+</script></body></html>

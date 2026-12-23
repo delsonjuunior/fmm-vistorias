@@ -104,7 +104,7 @@ export function corpo(X) {
     'O relato e os documentos foram recebidos de boa-fé. O que foi apenas relatado aparece como relato, separado do que foi constatado.',
     'O resultado vale para a data da vistoria. Chuva, uso e reparos feitos depois podem mudar as condições.',
     'Este laudo não garante a ausência de outros problemas ocultos nem atesta a segurança dos locais que não foram verificados.',
-    'A definição de direitos, de culpa e de quem paga o reparo não faz parte deste laudo.']),
+    'A definição de direitos, de culpa e de quem paga o reparo não faz parte deste laudo.', ...X.iaNota]),
     { stack: [h3('Condições desta vistoria', undefined, false), p(K.condicoes(X))], unbreakable: true });
 
   // ===== 4. DESCRIÇÃO =====

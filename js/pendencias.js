@@ -8,6 +8,7 @@ import { patamar, leiLocal } from './roteiro-inspecao.js';
 import { verificando, soTexto, resolvida, resultados, contradiz } from './revisao.js';
 import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
 import { classeFissura, acharAnom } from './roteiro-cautelar.js';
+import { abertosDaFicha, temAberto, semConferir } from './ia.js';
 
 export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 
@@ -93,8 +94,12 @@ export function pendencias(v, x = {}) {
     });
     if (!J.trs.length && vazio(J.trExtra)) por('tec', at.some(h => ['conf', 'prov'].includes(h.st)) ? 'r' : 'a', 'Recuperação', 'terapia/trs', 'nenhum tratamento indicado');
     if (at.some(h => h.st !== 'conf') && !J.inv.length && vazio(J.invExtra)) por('tec', 'a', 'Investigação complementar', 'terapia/invest.invExtra', 'há causa sem confirmação');
-    J.ques.forEach((q, i) => { if (vazio(q.r)) por('tec', 'r', `Quesito ${i + 1}`, `conc/invest.ques.${i}.r`, 'sem resposta'); });
+    J.ques.forEach((q, i) => { if (vazio(q.r) || temAberto(q.r)) por('tec', 'r', `Quesito ${i + 1}`, `conc/invest.ques.${i}.r`, vazio(q.r) ? 'sem resposta' : `falta completar ${temAberto(q.r)}`); });
   }
+  // trecho entre colchetes não pode ir para o laudo; texto que veio da IA precisa de conferência
+  const gAb = v.ia?.usos?.length ? 'r' : 'a', cAb = temAberto((v.inspecao || v.invest)?.conc), qIA = semConferir(v);
+  if (cAb) por('tec', gAb, 'Conclusão', 'conc', `falta completar ${cAb}`);
+  if (qIA) por('fichas', 'a', 'Textos com apoio de IA', 'ia', `${qIA} ainda não ${qIA > 1 ? 'conferidos' : 'conferido'}`);
   // checklist
   if (!v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P')) por('itens', 'r', via ? 'Nenhum trecho cadastrado' : insp || inv ? 'Nenhum local cadastrado' : 'Nenhum ambiente cadastrado', '', 'adicione na lista da vistoria');
   for (const a of ambientesOrdenados(v)) {
@@ -129,6 +134,7 @@ export function pendencias(v, x = {}) {
       if (insp && n.rev.s === 'a' && n.tec?.ini && prazoDe(n) === n.tec.ini.d) pf('a', 'prioridade', `${resultados(v).a[1]}, com a mesma prioridade e o mesmo prazo de antes`);
     }
     if (vazio(n.local) && !n.doc) pf('a', 'local', 'sem o local exato');
+    const ab = abertosDaFicha(n)[0]; if (ab) pf(gAb, ab[0], `falta completar ${ab[1]}`);
     if (l.length) { l.sort((x, y) => (y.g === 'r') - (x.g === 'r')); por('fichas', l[0].g, t, `nc/${n.id}/${l[0].alvo}`, l.map(x => x.det).join('; ')); }
     if (op.croqui && a && plantaDoAmb(v, a) && !n.croqui && !n.doc) por('croqui', 'a', t, `nc/${n.id}/croqui`, 'sem marcação na planta');
   }

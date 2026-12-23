@@ -107,7 +107,7 @@ export function corpo(X) {
     'As unidades privativas só foram verificadas quando aparecem no item 7.',
     'As informações e os documentos foram recebidos de boa-fé e considerados verdadeiros.',
     'O resultado vale para a data da vistoria. As condições mudam com o tempo, o uso e a manutenção.',
-    'Não fazem parte deste laudo projetos, orçamentos e análise jurídica.']),
+    'Não fazem parte deste laudo projetos, orçamentos e análise jurídica.', ...X.iaNota]),
     { stack: [h3('Condições desta vistoria', undefined, false), p(K.condicoes(X))], unbreakable: true });
 
   // ===== 4. DESCRIÇÃO =====

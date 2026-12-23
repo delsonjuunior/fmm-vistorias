@@ -129,7 +129,7 @@ export function corpo(X) {
       'Este laudo não se pronuncia sobre a responsabilidade por danos que venham a ocorrer, nem constitui parecer jurídico.',
       'Foram admitidas como corretas as informações prestadas pelo contratante e por quem acompanhou a vistoria, de boa-fé.',
       ...(AREA_POR.some(a => a[0] === o.area) ? [`A definição dos imóveis e das vias a vistoriar em torno da obra foi feita ${AREA_POR.find(a => a[0] === o.area)[2]}. O que não foi vistoriado fica sem registro do estado anterior.`] : []),
-      `Cabe ao contratante entregar cópia deste laudo ao responsável ${via ? 'pela via' : 'pelo imóvel vistoriado'}, se julgar necessário.`]),
+      `Cabe ao contratante entregar cópia deste laudo ao responsável ${via ? 'pela via' : 'pelo imóvel vistoriado'}, se julgar necessário.`, ...X.iaNota]),
     { stack: [h3('Condições desta vistoria', undefined, false), p(cond.join(' '))], unbreakable: true });
 
   // ===== 4. DESCRIÇÃO =====

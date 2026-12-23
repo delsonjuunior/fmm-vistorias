@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.0
+# FMM Vistorias — protótipo 3.1
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -163,9 +163,19 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **Cópia de segurança**: um arquivo com tudo (laudos, fotos, clientes, gestão e dados da empresa), aviso quando está velha e conferência antes de restaurar;
    - prazos em dias úteis, sem os feriados nacionais. Os da cidade e do estado não entram na conta;
    - preços, textos e valores ficam só no aparelho e na cópia de segurança.
+26. Apoio de IA (3.1). O app monta o pedido, você leva para a ferramenta que já usa (ChatGPT, Claude, Gemini, Copilot ou outra), cola a resposta e aprova texto por texto:
+   - **na ficha**: rascunho da descrição, da causa provável, da consequência e da recomendação, ou só a correção do que já existe. Uma anotação sua, ditada ou digitada, entra no pedido e não sai no laudo;
+   - **em "Para emitir"**: conferência das fichas e da conclusão, com cada ponto ao lado do texto atual;
+   - **mensagem para o cliente**: o app escreve um resumo simples, para copiar ou enviar por WhatsApp e e-mail. A IA é opcional;
+   - **na proposta**: ajuste dos textos ao que o cliente pediu;
+   - **dados pessoais não vão**: nome, endereço, documento, telefone e e-mail viram marcas como [CONTRATANTE] e voltam na resposta. Dá para ver e mudar o pedido antes de copiar;
+   - **conferência**: o app avisa quando a resposta traz norma, item, lei ou valor que não estava nos dados, ou deixa trecho para completar;
+   - **registro**: cada laudo guarda o que veio da IA, com o texto anterior e o botão de voltar. Uma frase no item 3 informa o uso (dá para desligar em **Empresa › Inteligência artificial**);
+   - o app não fala com nenhuma ferramenta de IA. A ligação direta exige uma chave que não pode ficar no aparelho; ela vem com o servidor.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
+- Ligação direta com a IA, sem copiar e colar (depende do servidor).
 
 ## Endereço publicado
 **https://delsonjuunior.github.io/fmm-vistorias/** (GitHub Pages, repositório público delsonjuunior/fmm-vistorias). Só o código fica lá; as vistorias ficam no aparelho.
@@ -201,6 +211,7 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/pdftec.js`, `js/pdfinspecao.js` e `js/pdfinvestigacao.js`: os dois laudos em PDF;
   - `js/revisao.js`, `js/telarevisao.js` e `js/pdfrevisao.js`: regras, telas e páginas da revistoria;
   - `js/telanormas.js`: tela Normas citadas;
+  - `js/ia.js` e `js/telaia.js`: apoio de IA (pedido sem dados pessoais, leitura e conferência da resposta) e as telas;
   - `js/cautelar.js` e `js/telacautelar.js`: regras, croqui de situação e telas da vistoria cautelar;
   - `js/artpdf.js`: leitura de PDF.
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
@@ -212,5 +223,6 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 - `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
 - `dev/teste_v26.html`: cria revisões a partir de laudos fictícios e confere os PDFs (`revisar()`, `ver()`, `limpar()`).
 - `dev/teste_v27.html`: gera laudos fictícios com os modelos de layout.
+- `dev/teste_v31.html`: confere as regras do apoio de IA com respostas simuladas (`regras()`, `tipos()`, `limpar()`).
 - `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

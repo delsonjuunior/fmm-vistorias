@@ -14,6 +14,7 @@ import { quandoObra, textoNivel } from './cautelar.js';
 import * as cfg from './config.js';
 import * as LAY from './layout.js';
 import * as CAPA from './pdfcapa.js';
+import { notaIA } from './ia.js';
 
 const MM = 72 / 25.4;
 const W = 595.28, H = 841.89;
@@ -359,6 +360,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const rec = await carregar();
   const E = cfg.ler();
   aplicarCores(E.cor, E.cor2); aplicarLayout(layout || LAY.doLaudo(v, E));
+  const iaNota = [notaIA(v, E)].filter(Boolean);   // avisa, no item 3, que houve apoio de IA na redação
   const caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario';
   const TEC = v.tipoLaudo === 'inspecao' ? INSP : v.tipoLaudo === 'patologia' ? INVE : null;   // inspeção predial ou investigação: capítulos próprios
   const P = TEC ? TEC.PERFIL : caut ? CAUT.PERFIS[via ? 'viario' : 'edificacao'] : (PERFIS[v.tipoLaudo] || PERFIS.recebimento);
@@ -698,7 +700,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     };
     const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
-    Object.assign(X, { encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
+    Object.assign(X, { iaNota, encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
       p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, comTitulo, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
     // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
     const T71 = `7.1 Croqui de localização das ${TEC ? P.termos : caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
@@ -764,7 +766,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         'As constatações refletem as condições verificadas na data da vistoria e a documentação disponibilizada até a emissão do laudo.',
         'Foram admitidos como corretos as informações e os documentos fornecidos pelo contratante e por terceiros, de boa-fé.',
         'Este laudo não constitui certificação da edificação, garantia de desempenho ou atestado de inexistência de vícios ocultos, que podem se manifestar com o uso.',
-        'Não integram o objeto deste laudo análises de natureza jurídica, documental, fiscal ou registral, nem a definição de responsabilidades pelo custeio das correções.']),
+        'Não integram o objeto deste laudo análises de natureza jurídica, documental, fiscal ou registral, nem a definição de responsabilidades pelo custeio das correções.', ...iaNota]),
       { stack: [h3('Condições desta vistoria', undefined, false), p(condicoes.join(' '))], unbreakable: true },
       tabela(['*', 34 * MM, '*'], [[th('Condição'), th('Situação', { alignment: 'center' }), th('Efeito no laudo')],
         rowV(WS3, ['Energia elétrica', sit(vi.energia, 'Ligada', 'Não ligada'), vi.energia ? 'Testes elétricos realizados' : 'Itens elétricos não avaliados; verificar na revistoria']),

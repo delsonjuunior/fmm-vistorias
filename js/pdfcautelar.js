@@ -3,6 +3,7 @@
 // não indica causa, não avalia estabilidade e não indica reparo. Cada edificação ou trecho de rua é um laudo.
 // As peças de layout (p, tabela, fichas, encerramento…) vêm do pdf.js no objeto X.
 import { ANOM_EDIF, ANOM_VIA, acharAnom, classeFissura } from './roteiro-cautelar.js';
+import { nomeNorma } from './normas.js';
 
 export const anomaliaDe = (v, n) => acharAnom(v.cautelar?.objeto, n.anom);
 export const classe = mm => classeFissura(mm);
@@ -134,8 +135,8 @@ export function corpo(X) {
   out.push(h3('5.3 Equipamentos', 's5-3'),
     p(eqs.length ? `Foram utilizados durante a vistoria os seguintes equipamentos de auxílio à inspeção: ${eqs.map(e => `${e.nome.toLowerCase()} ${e.modelo}${e.uso ? `, para ${e.uso}` : ''}`).join('; ')}.` : 'A vistoria foi realizada por inspeção visual, com fissurômetro, trena e registro fotográfico.'),
     h3('5.4 Normas e referências', 's5-4'),
-    ul(['ABNT NBR 13752:2024 – Perícias de engenharia na construção civil;',
-      ...(via ? ['DNIT 005/2003-TER – Defeitos nos pavimentos flexíveis e semirrígidos – Terminologia;'] : ['ABNT NBR 16747:2020 – Inspeção predial – Diretrizes, conceitos, terminologia e procedimento;', 'ABNT NBR 15575:2021 e emendas – Edificações habitacionais – Desempenho (terminologia dos sistemas);']),
+    ul([`${nomeNorma(13752)};`,
+      ...(via ? ['DNIT 005/2003-TER – Defeitos nos pavimentos flexíveis e semirrígidos – Terminologia;'] : [`${nomeNorma(16747)};`, `${nomeNorma(15575)} (terminologia dos sistemas);`]),
       'Código Civil (Lei nº 10.406/2002), arts. 1.277 e 1.311 – Direitos de vizinhança e obras que possam afetar o prédio vizinho.']));
 
   // ===== 6. DOCUMENTOS =====

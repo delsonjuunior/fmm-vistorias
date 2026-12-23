@@ -7,6 +7,7 @@ import * as CAUT from './pdfcautelar.js';
 import * as INSP from './pdfinspecao.js';
 import * as INVE from './pdfinvestigacao.js';
 import { datasVist, cabe } from './pdftec.js';
+import { listaNormas } from './normas.js';
 import * as cfg from './config.js';
 
 const MM = 72 / 25.4;
@@ -756,18 +757,9 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       ...eqBlocos(),
       h3('5.4 Normas e referências', 's5-4'),
       ul((() => {
-        const base = ['ABNT NBR 13752:2024 – Perícias de engenharia na construção civil', 'ABNT NBR 15575:2021 e emendas – Edificações habitacionais – Desempenho',
-          'ABNT NBR 13753:1996, NBR 13754:1996 e NBR 13755:2017 – Revestimentos cerâmicos', 'ABNT NBR 13749:2013 – Revestimento de paredes e tetos de argamassas inorgânicas',
-          ...(temTipo('MCV') ? ['ABNT NBR 9575:2010 – Impermeabilização – Seleção e projeto'] : []),
-          ...(temTipo('V') ? ['ABNT NBR 14718:2019 – Esquadrias – Guarda-corpos para edificação'] : []),
-          'ABNT NBR 5410:2004 – Instalações elétricas de baixa tensão', 'ABNT NBR 14136 – Plugues e tomadas para uso doméstico',
-          'ABNT NBR 5626:2020 – Sistemas prediais de água fria e água quente', 'ABNT NBR 8160:1999 – Sistemas prediais de esgoto sanitário',
-          ...(v.tipoLaudo === 'areas' ? ['ABNT NBR 9050:2020 – Acessibilidade a edificações, mobiliário, espaços e equipamentos urbanos', 'ABNT NBR 5674:2024 – Manutenção de edificações'] : []),
-          ...pacNomes.flatMap(x => x.normas || []),
-          'ABNT NBR 14037:2024 – Manual de uso, operação e manutenção das edificações', 'ABNT NBR 17170:2022 – Edificações – Garantias'];
-        // sem repetir a mesma norma (a dos pacotes pode coincidir com a da base)
-        const vistos = new Set(), out = [];
-        for (const t of base) { const k = (t.match(/NBR \d+/) || [t])[0]; const nt = t.replace(/[;.]\s*$/, ''); if (vistos.has(k) && /NBR \d+/.test(k)) continue; vistos.add(k); out.push(nt); }
+        // ano e título saem da lista central (normas.js); a mesma norma não se repete
+        const nb = (...l) => l.map(k => `ABNT NBR ${k}`), out = listaNormas([...nb(13752, 15575, 13753, 13754, 13755, 13749), ...(temTipo('MCV') ? nb(9575) : []), ...(temTipo('V') ? nb(14718) : []), ...nb(5410, 14136, 5626, 8160),
+          ...(v.tipoLaudo === 'areas' ? nb(9050, 5674) : []), ...pacNomes.flatMap(x => x.normas || []).map(t => t.replace(/[;.]\s*$/, '')), ...nb(14037, 17170)], []);
         return out.map((t, i) => `${t}${i === out.length - 1 ? '.' : ';'}`);
       })()));
 

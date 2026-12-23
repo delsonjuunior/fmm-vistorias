@@ -206,24 +206,25 @@ export const criterio = k => CRITERIOS.find(c => c.k === k);
 export const patamar = n => criterio(n.tec?.pc)?.p || 0;
 export const PATAMARES = {
   1: 'Compromete a saúde ou a segurança, o funcionamento com possível paralisação, a vida útil ou o custo de recuperação, ou traz risco ao meio ambiente.',
-  2: 'Prejudica parte do funcionamento, sem impedir a operação dos sistemas e sem afetar a saúde e a segurança.',
+  2: 'Prejudica parte do funcionamento, sem impedir a operação dos sistemas e sem afetar a saúde nem a segurança.',
   3: 'Pode ser planejada: não compromete a vida útil nem a durabilidade, ou tem efeito apenas estético.',
 };
 export const GUT = [
   ['g', 'Gravidade', ['Sem dano relevante', 'Dano leve', 'Dano moderado', 'Dano grave', 'Dano muito grave ou risco à vida']],
-  ['u', 'Urgência', ['Pode esperar', 'Pouco urgente', 'Agir em poucos meses', 'Agir em poucas semanas', 'Agir agora']],
+  ['u', 'Urgência', ['Pode esperar', 'Agir no próximo ano', 'Agir em poucos meses', 'Agir em poucas semanas', 'Agir agora']],
   ['t', 'Tendência', ['Não deve piorar', 'Piora em anos', 'Piora em meses', 'Piora em semanas', 'Piora em dias']],
 ];
 export const PRAZOS = [[0, 'Imediato'], [30, 'Até 30 dias'], [90, 'Até 90 dias'], [180, 'Até 6 meses'], [365, 'Até 1 ano'], [730, 'Até 2 anos']];
 export const textoPrazo = d => (PRAZOS.find(p => p[0] === Number(d)) || [])[1] || (d ? `Até ${d} dias` : '');
 export const TETO = { 1: 90, 2: 365, 3: 730 };   // o prazo nunca passa do teto do patamar
 export const produtoGUT = g => (g && g.length === 3 && g.every(x => x >= 1) ? g[0] * g[1] * g[2] : 0);
-// Prazo pela prioridade (norma) e pelo GUT (ferramenta da empresa): 64 = três notas 4; 27 = três notas 3
+// Prazo para começar o serviço. A nota de urgência define o prazo e a prioridade define o limite.
+// Na prioridade 1, GUT de 64 ou mais (três notas 4) também pede ação imediata.
 export function prazoSugerido(p, gut) {
-  const x = produtoGUT(gut); if (!p || !x) return '';
-  if (p === 1) return x >= 64 ? 0 : x >= 27 ? 30 : 90;
-  if (p === 2) return x >= 64 ? 90 : x >= 27 ? 180 : 365;
-  return x >= 27 ? 365 : 730;
+  const x = produtoGUT(gut), u = gut?.[1]; if (!p || !x) return '';
+  if (p === 1) return u === 5 || x >= 64 ? 0 : u === 4 ? 30 : 90;
+  if (p === 2) return u >= 4 ? 30 : u === 3 ? 180 : 365;
+  return u >= 3 ? 365 : 730;
 }
 
 // ---------- documentos ----------
@@ -238,6 +239,7 @@ export const DOCS_INSP = [
   { k: 'alvara', t: 'Licença de funcionamento (uso não residencial)', g: 'adm', val: true, pt: 'conforme o município', mf: 'ges-doc', q: 'exigida para atividades comerciais e de serviço' },
   { k: 'notif', t: 'Notificações, autos ou termos de ajuste', g: 'adm', mf: 'ges-doc', q: 'indicam exigências de órgãos públicos ainda em aberto' },
   { k: 'reformas', t: 'Documentos das reformas (plano, ART ou RRT)', g: 'adm', mf: 'ges-reforma', grave: true, q: 'sem eles, não se sabe se as reformas atingiram a estrutura ou as instalações' },
+  { k: 'recarga', t: 'Comunicação e ART dos pontos de recarga de veículo elétrico', g: 'adm', mf: 'ele-ve', q: 'em São Paulo, a Lei Estadual 18.403/2026 pede aviso ao condomínio e profissional habilitado antes da instalação' },
   { k: 'laudos', t: 'Laudos e inspeções anteriores', g: 'adm', mf: 'ges-doc', q: 'permitem comparar a evolução das anomalias' },
   { k: 'manual', t: 'Manual de uso, operação e manutenção', g: 'tec', mf: 'ges-plano', q: 'traz os prazos e os cuidados de cada sistema (ABNT NBR 14037)' },
   { k: 'arq', t: 'Projeto arquitetônico aprovado', g: 'tec', mf: 'ges-doc', q: 'permite conferir ampliações e mudanças de uso' },
@@ -249,13 +251,13 @@ export const DOCS_INSP = [
   { k: 'registros', t: 'Registros dos serviços de manutenção', g: 'man', mf: 'ges-plano', q: 'sem registro, o serviço feito não pode ser comprovado' },
   { k: 'elev', t: 'Contrato de manutenção dos elevadores', g: 'man', val: true, pt: 'validade do contrato', mf: 'elv-doc', grave: true, q: 'a manutenção mensal é o que mantém os dispositivos de segurança' },
   { k: 'ria', t: 'Relatório de inspeção anual dos elevadores (RIA)', g: 'man', per: 12, val: true, mf: 'elv-doc', grave: true, q: 'comprova a condição de segurança do equipamento' },
-  { k: 'spda', t: 'Laudo de inspeção do para-raios (SPDA)', g: 'man', per: 12, val: true, pt: 'inspeção anual; medição em intervalos maiores, conforme a norma', mf: 'spd-doc', grave: true, q: 'sem inspeção, não se sabe se a proteção funciona' },
+  { k: 'spda', t: 'Laudo de inspeção do para-raios (SPDA)', g: 'man', per: 12, val: true, pt: 'anual no litoral e em serviços essenciais; até 3 anos nos demais (ABNT NBR 5419-3)', mf: 'spd-doc', grave: true, q: 'sem inspeção, não se sabe se a proteção funciona' },
   { k: 'eletr', t: 'Laudo das instalações elétricas', g: 'man', val: true, pt: 'conforme a legislação local', mf: 'ges-doc', grave: true, q: 'aponta sobrecarga e falta de proteção' },
   { k: 'gas', t: 'Teste de estanqueidade da rede de gás', g: 'man', val: true, pt: 'validade indicada no laudo', mf: 'gas-doc', grave: true, q: 'sem o teste, um vazamento pequeno passa despercebido' },
   { k: 'extint', t: 'Recarga dos extintores e ensaio das mangueiras', g: 'man', per: 12, val: true, mf: 'inc-extintor', grave: true, q: 'equipamento vencido pode falhar no primeiro combate' },
   { k: 'incman', t: 'Manutenção de alarme, bomba de incêndio e iluminação de emergência', g: 'man', per: 12, val: true, mf: 'inc-alarme', grave: true, q: 'os sistemas só funcionam na emergência se forem testados' },
   { k: 'brigada', t: 'Atestado de brigada de incêndio', g: 'man', per: 12, val: true, mf: 'ges-doc', q: 'mostra que há pessoas treinadas' },
-  { k: 'limpres', t: 'Certificado de limpeza dos reservatórios', g: 'man', per: 6, val: true, mf: 'hid-limpeza', grave: true, q: 'a falta da limpeza traz risco à saúde' },
+  { k: 'limpres', t: 'Certificado de limpeza dos reservatórios', g: 'man', per: 6, val: true, pt: 'orientação da Vigilância Sanitária de SP (Comunicado CVS 006/2011)', mf: 'hid-limpeza', grave: true, q: 'a falta da limpeza traz risco à saúde' },
   { k: 'potab', t: 'Análise da qualidade da água', g: 'man', per: 6, val: true, mf: 'hid-limpeza', grave: true, q: 'confirma se a água está própria para consumo' },
   { k: 'bombas', t: 'Contrato ou registro de manutenção das bombas', g: 'man', per: 12, val: true, mf: 'ges-plano', q: 'evita falta de água e alagamento' },
   { k: 'gerador', t: 'Contrato de manutenção do gerador', g: 'man', per: 12, val: true, mf: 'ger-falha', q: 'gerador sem teste costuma falhar na hora do uso' },
@@ -323,18 +325,46 @@ export const ANAMNESE_INSP = [
 // ---------- idade, leis municipais e próxima inspeção ----------
 export const anoDe = s => { const m = String(s || '').match(/(19|20)\d{2}/); return m ? +m[0] : null; };
 export function idadeEd(v) { const a = anoDe(v.inspecao?.ocup) || anoDe(v.inspecao?.habite), r = anoDe(v.vistoria?.data) || new Date().getFullYear(); return a ? Math.max(0, r - a) : null; }
+// Leis da Baixada Santista conferidas em 23/12/2026. calc devolve o intervalo em meses, 0 quando a lei não alcança a edificação e null quando falta dado.
+// d: { id: idade em anos, pav: pavimentos, tipo: andares-tipo, uso, area: m² }
+const porIdade = (id, ...faixas) => faixas.find(([ate]) => id <= ate)[1];
 const LEIS = [
-  { re: /^santos/i, nome: 'Lei Complementar 441/2001 de Santos', calc: (id, pav) => { if (id === null || !pav) return null; if (pav <= 3) return id <= 30 ? 120 : 60; if (pav <= 9) return id <= 30 ? 60 : id <= 60 ? 36 : 12; return id <= 30 ? 60 : 12; }, obs: 'O prazo depende da idade e do número de pavimentos-tipo. O laudo precisa de profissional cadastrado na Prefeitura.' },
-  { re: /^s[ãa]o vicente/i, nome: 'Lei 4.666/2025 de São Vicente', calc: id => (id !== null && id > 60 ? 12 : null), cert: true, obs: 'Vale para edificações com mais de 10 anos. Acima de 60 anos, a inspeção é anual. O laudo deve concluir por condição normal, sujeita a reparos ou sem condições de uso.' },
-  { re: /^guaruj[áa]/i, nome: 'Lei 4.604 de Guarujá', calc: () => null, obs: 'A periodicidade depende do ano de construção. Confirme o prazo na Prefeitura.' },
+  { re: /^santos/i, nome: 'Lei Complementar 441/2001 de Santos', usa: ['id', 'tipo'],
+    calc: d => (d.tipo <= 3 ? porIdade(d.id, [30, 120], [1e3, 60]) : d.tipo <= 9 ? porIdade(d.id, [30, 60], [60, 36], [1e3, 12]) : porIdade(d.id, [30, 60], [1e3, 12])),
+    obs: 'O prazo depende da idade e do número de andares-tipo. O laudo cobre toda a edificação, incluídas as marquises, e o profissional precisa de cadastro na Prefeitura.' },
+  { re: /^s[ãa]o vicente/i, nome: 'Lei 4.666/2025 de São Vicente', cert: true, usa: ['id', 'pav', 'area'],
+    calc: d => {
+      if (d.id <= 10) return 0;
+      const alta = () => porIdade(d.id, [30, 60], [60, 36], [1e3, 12]), baixa = () => porIdade(d.id, [30, 60], [1e3, 36]);
+      if (['Residencial', 'Misto'].includes(d.uso)) return d.pav > 4 ? alta() : baixa();
+      return d.pav >= 2 ? (d.area >= 500 ? alta() : 0) : d.area > 250 ? baixa() : 0;
+    },
+    obs: 'Vale a partir de 10 anos do Habite-se. O laudo conclui por condição normal, sujeita a reparos ou sem condições de uso. O profissional precisa de inscrição na Prefeitura, e os reparos têm prazo de 90 dias, que pode ser prorrogado.' },
+  { re: /^guaruj[áa]/i, nome: 'Lei 4.604/2019 de Guarujá', usa: ['id', 'area'],
+    calc: d => (d.area > 750 ? porIdade(d.id, [30, 120], [1e3, 60]) : 0),
+    obs: 'Vale para edificações com mais de 750 m²: a cada 10 anos até 30 anos de idade e a cada 5 anos depois disso. Confirme na Prefeitura se houve mudança.' },
+  { re: /^praia grande/i, nome: 'Lei 1.674/2013 de Praia Grande', usa: [], calc: () => null,
+    obs: 'Pede manutenção comprovada, AVCB em dia e cadastro eletrônico da manutenção. Não há prazo fixo entre inspeções; vale o do responsável técnico.' },
 ];
+const NOME_DADO = { id: 'o ano da ocupação ou do Habite-se', pav: 'o número de pavimentos', tipo: 'o número de andares-tipo', area: 'a área construída' };
+// prazo da lei para esta edificação: { lei, meses, falta: dados que faltam para calcular, fora: a lei não alcança }
+export function prazoDaLei(v) {
+  const lei = leiLocal(v.imovel?.cidade), E = v.inspecao || {}, n = x => { const y = parseFloat(String(x ?? '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(y) ? y : null; };
+  if (!lei) return null;
+  const pav = n(E.nPav) ?? n(E.nTipo), d = { id: idadeEd(v), pav, tipo: n(E.nTipo) ?? pav, uso: E.uso || 'Residencial', area: n(v.imovel?.areaMemorial) };
+  const resid = ['Residencial', 'Misto'].includes(d.uso), falta = lei.usa.filter(k => d[k] === null && !(k === 'area' && lei.cert && resid));   // em São Vicente, a área só conta para uso não residencial
+  const m = falta.length ? null : lei.calc(d);
+  return { lei, meses: m || null, falta: falta.map(k => NOME_DADO[k]), fora: m === 0 };
+}
 export const leiLocal = cidade => LEIS.find(l => l.re.test(String(cidade || '').trim())) || null;
 export const CERTIFICACAO = ['Normal', 'Sujeita a reparos', 'Sem condições de uso'];
 // Sugestão técnica quando a lei não define: critério da empresa, a confirmar pelo responsável técnico
 export function proximaSugerida(v) {
-  const id = idadeEd(v), pav = parseInt(v.inspecao?.nTipo || v.inspecao?.nPav, 10) || null, lei = leiLocal(v.imovel?.cidade), l = lei?.calc(id, pav) || null;
-  const p1 = v.ncs.some(n => patamar(n) === 1), p2 = v.ncs.some(n => patamar(n) === 2), mar = v.inspecao?.expo === 'mar', t = p1 || (id ?? 0) > 50 ? 12 : p2 || mar || (id ?? 0) > 30 ? 24 : 36;
-  return { lei, mesesLei: l, mesesTec: t, meses: l ? Math.min(l, t) : t, base: l && l <= t ? 'lei' : 'tec' };
+  const id = idadeEd(v), pl = prazoDaLei(v), lei = pl?.lei || null, l = pl?.meses || null;
+  const p1 = v.ncs.some(n => patamar(n) === 1), p2 = v.ncs.some(n => patamar(n) === 2), mar = v.inspecao?.expo === 'mar', a = id ?? 25;
+  // com lei, só o que foi constatado justifica prazo menor que o dela (norma do IBAPE, 2025); sem lei, contam também a idade e o litoral
+  const achado = p1 ? 12 : p2 ? 24 : 0, t = l ? achado || l : p1 || a > 50 ? 12 : p2 || mar || a > 30 ? 24 : a > 20 ? 36 : 60;
+  return { lei, pl, mesesLei: l, mesesTec: t, meses: l ? Math.min(l, t) : t, base: l && l <= t ? 'lei' : 'tec' };
 }
 export const textoMeses = m => { m = Number(m); return !m ? '' : m % 12 ? `${m} meses` : m === 12 ? '1 ano' : `${m / 12} anos`; };
 

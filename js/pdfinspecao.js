@@ -1,7 +1,7 @@
 // Laudo de Inspeção Predial: textos, sumário e seções. Base: ABNT NBR 16747 e Norma de Inspeção Predial do IBAPE (2025). Textos próprios.
 // Quem recebe o laudo precisa achar rápido o que fazer, em que ordem e por quê: por isso o plano de ação sai pronto, com prazos e orientações.
 // As peças de layout vêm do pdf.js no objeto X; as que servem também à investigação estão em pdftec.js.
-import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, leiLocal, textoMeses } from './roteiro-inspecao.js';
+import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import * as A from './analise.js';
 import * as K from './pdftec.js';
 
@@ -81,7 +81,7 @@ export function analise(X, n) {
 // ---------- seções ----------
 export function corpo(X) {
   const { v, P, vi, c, im, C, MM, p, ul, h2, h3, T, th, tabela, kv, tag, centro, nota, dataBR, lista, pl, semPonto } = X;
-  const I = v.inspecao, D = partes(X), out = [], B = t => T(t, { bold: true }), ct = { alignment: 'center' }, idade = idadeEd(v), lei = leiLocal(im.cidade);
+  const I = v.inspecao, D = partes(X), out = [], B = t => T(t, { bold: true }), ct = { alignment: 'center' }, idade = idadeEd(v), pLei = prazoDaLei(v), lei = pLei && !pLei.fora ? pLei.lei : null;
 
   // ===== 1. IDENTIFICAÇÃO =====
   const R = I.resp || {};
@@ -133,7 +133,7 @@ export function corpo(X) {
     h3('5.3 Prioridade', 's5-3'), p('A prioridade segue os três patamares das normas de inspeção predial:'),
     K.tabelaV(X, [30, '*', 26], [['Patamar', 1], ['Quando se aplica'], ['Prazo máximo', 1]], [1, 2, 3].map(k => [centro([tag(`p${k}`)]), PATAMARES[k], K.cel(X, textoPrazo(TETO[k]).replace(/^Até /, ''))])),
     p('Os patamares vêm da norma. O prazo máximo é uma referência da empresa responsável por este laudo: o serviço pode e deve ser antecipado quando a situação piorar.'),
-    h3('5.4 Ordem dos serviços (GUT)', 's5-4'), p('Para ordenar os serviços dentro de cada patamar, a empresa usa a matriz GUT, ferramenta de gestão que não faz parte da norma. Cada registro recebe uma nota de 1 a 5 para gravidade, urgência e tendência. As três notas são multiplicadas: quanto maior o resultado, antes o serviço deve ser feito.'),
+    h3('5.4 Ordem dos serviços (GUT)', 's5-4'), p('Para ordenar os serviços dentro de cada patamar, a empresa usa a matriz GUT, ferramenta de gestão que não faz parte da norma. Cada registro recebe uma nota de 1 a 5 para gravidade, urgência e tendência. A nota de urgência orienta o prazo, e o produto das três notas ordena os serviços com o mesmo prazo: quanto maior o resultado, antes o serviço deve ser feito.'),
     tabela([16 * MM, '*', '*', '*'], [[th('Nota', ct), ...GUT.map(g => th(g[1]))], ...[5, 4, 3, 2, 1].map(k => [T(String(k), { ...ct, bold: true }), ...GUT.map(g => g[2][k - 1])])]),
     h3('5.5 Equipamentos', 's5-5'), p(K.textoEquip(X)), ...X.eqBlocos(),
     h3('5.6 Normas e referências', 's5-6'), ul(K.listaNormas(['ABNT NBR 16747', 'IBAPE Nacional – Norma de Inspeção Predial (2025)', 'ABNT NBR 5674', 'ABNT NBR 14037', 'ABNT NBR 15575', ...(lei ? [lei.nome] : [])], [...v.ncs.map(n => n.requisito), ...D.trs.map(x => x.t.n), ...D.ens.map(([id]) => K.ensaio(id)?.n)]).map((t, i, l) => `${t}${i === l.length - 1 ? '.' : ';'}`)));
@@ -177,7 +177,7 @@ export function corpo(X) {
   if (D.pl.length) {
     const linhas = [1, 2, 3, 0].flatMap(k => { const g = D.pl.filter(x => x.p === k); return g.length ? [K.linhaGrupo(X, 6, k ? { columns: [{ width: 'auto', stack: [tag(`p${k}`)] }, { width: '*', text: PATAMARES[k], fontSize: 8.6, color: C.texto2, margin: [0, 0.8, 0, 0] }], columnGap: 6 } : K.tituloGrupo(X, 'Prioridade a definir')),
       ...g.map(x => [T(x.num, { ...ct, bold: true, color: C.terra }), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', T(x.gut ? String(x.gut) : '—', ct), T(x.prazo === '' ? 'A definir' : textoPrazo(x.prazo), { ...ct, bold: x.p === 1 }), T(A.codTratamentos(v, x.n.tec?.trs).map(y => y.cod).join(' · ') || '—')])] : []; });
-    out.push(h3(D.tit('s9-2'), 's9-2'), p('Os serviços estão na ordem em que devem ser feitos: primeiro o patamar de prioridade e, dentro dele, o maior resultado GUT. O prazo conta a partir da emissão deste laudo.'),
+    out.push(h3(D.tit('s9-2'), 's9-2'), p('Os serviços estão na ordem em que devem ser feitos: primeiro o patamar de prioridade; dentro dele, o menor prazo e, em seguida, o maior resultado GUT. O prazo conta a partir da emissão deste laudo e indica até quando o serviço deve começar. O que depende de projeto ou de aprovação em assembleia deve ser contratado nesse prazo.'),
       tabela([13 * MM, '*', 31 * MM, 9 * MM, 19 * MM, 21 * MM], [[th('Ficha', ct), th('Anomalia ou falha'), th('Local'), th('GUT', ct), th('Prazo', ct), th('Serviço')], ...linhas], { extra: { fontSize: 10 } }));
   }
   if (D.trs.length) out.push(h3(D.tit('s9-3'), 's9-3'), p('Orientação para contratar e acompanhar cada serviço. A empresa que executar deve confirmar as condições no local e apresentar a ART ou o RRT quando houver exigência. O que envolve estrutura, gás, eletricidade ou trabalho em altura só pode ser feito por profissional habilitado.'), ...(D.passos ? D.trs.map(x => K.cartaoTrat(X, x)) : [K.tabelaTrat(X, D.trs)]));
@@ -200,7 +200,7 @@ export function corpo(X) {
   out.push(h2('11. Conclusão', 's11'), { columns: [X.card(D.pl.length, D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), X.card(por(1), 'prioridade 1', true), ...(resp.length ? [X.card(`${RM.A.length}/${RM.A.length + RM.N.length}`, 'itens da manutenção em ordem')] : []), ...(dp ? [X.card(dp, 'próxima inspeção, até')] : [])], columnGap: 3 * MM, margin: [0, 2, 0, 8] },
     ...A.conclusaoDe(v).map(t => p(t)));
   if (px.meses || lei) out.push(K.quadros(X, [...(px.meses ? [['Próxima inspeção', `Em até ${textoMeses(px.meses)}, ${A.contado(px.meses)} da vistoria (até ${dp}).`, 50 * MM], ['Motivo do prazo', cheio(px.just) ? frase(px.just) : 'Critério do responsável técnico, conforme a idade e o estado da edificação.']] : []),
-    ...(lei ? [['Lei municipal', `${lei.nome}.${lei.cert && I.cert ? ` Condição da edificação: ${I.cert.toLowerCase()}.` : ''}`, 58 * MM]] : [])]));
+    ...(lei ? [['Lei municipal', `${lei.nome}.${pLei.meses ? ` Prazo entre inspeções para esta edificação: ${textoMeses(pLei.meses)}.` : ''}${lei.cert && I.cert ? ` Condição da edificação: ${I.cert.toLowerCase()}.` : ''}`, 58 * MM]] : [])]));
   out.push(K.notaBox(X, 'Use este laudo para atualizar o programa de manutenção e guarde os comprovantes dos serviços (ABNT NBR 5674). As reformas seguem a ABNT NBR 16280 e precisam de responsável técnico. Se surgir trinca nova, estalo, queda de material, cheiro de gás ou vazamento, chame um profissional sem esperar o prazo do plano de ação.'));
 
   // ===== 12. ENCERRAMENTO ===== (a frase final é exigida pela ABNT NBR 16747)

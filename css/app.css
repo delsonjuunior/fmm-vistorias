@@ -400,3 +400,7 @@ i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
 @media (max-width:480px){.gut{grid-template-columns:78px 1fr}.hist-l{grid-template-columns:92px 1fr 40px}}
 #fissmsg:empty{display:none}
 .mais-nr{margin:8px 0}.mais-nr summary{cursor:pointer;color:var(--terra);font:600 14px Mont,sans-serif;padding:8px 0}
+.norma{text-align:left;font:inherit;color:inherit;padding:11px 14px}
+button.norma{cursor:pointer}
+.cartao.norma span:first-child{font-size:14px;color:var(--graf)}
+[hidden]{display:none!important}

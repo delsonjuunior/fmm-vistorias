@@ -15,6 +15,7 @@ import { inspecaoVazia } from './roteiro-inspecao.js';
 import { investVazia } from './roteiro-investigacao.js';
 import { plural } from './analise.js';
 import * as Tec from './tecnico.js';
+import { telaNormas } from './telanormas.js';
 import { pendencias, situacao, SECOES } from './pendencias.js';
 import { numerarNCs, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsPlanta, prefixo } from './laudo.js';
 
@@ -208,7 +209,7 @@ async function rota() {
   if (dePend) document.body.insertAdjacentHTML('beforeend', `<a id="volta-pend" class="btn prim" href="#/v/${esc(p[1])}/pend">‹ Pendências</a>`);
   if (alvo) setTimeout(() => irPara(p[2], alvo), 80);
   if (p[0] === 'nova') return telaTipoLaudo();
-  if (p[0] === 'empresa') { V = null; return telaEmpresa(); }
+  if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : telaEmpresa(); }
   if (p[0] === 'v' && p[1]) {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
     if (!V) { location.hash = ''; return; }
@@ -1691,6 +1692,8 @@ async function telaEmpresa() {
         <div class="eqrod"><label class="chk"><input type="checkbox" data-eqm="${i}" ${e.marcado ? 'checked' : ''}> Já vem marcado</label><button class="btn link" data-eqx="${i}">Remover</button></div>
       </div></div>`).join('')}</div>
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button>
+    <h2>Normas</h2>
+    <a class="cartao fino" href="#/empresa/normas"><b>Normas citadas nos laudos</b><span>Veja a edição de cada norma e troque o ano quando sair uma nova</span></a>
     <a class="btn prim grande" href="#/">Concluir ›</a>
   </main>`;
   ligarMascaras();
@@ -1739,6 +1742,7 @@ async function telaEmpresa() {
   $('#eqadd').onclick = () => { E.equipamentos.push({ id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, fotoId: null, calibracao: '' }); guardar(); telaEmpresa(); scrollTo(0, document.body.scrollHeight); };
 }
 
-Tec.ligar({ v: () => V, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena });
+const CTX = { v: () => V, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
+Tec.ligar(CTX);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 rota();

@@ -11,6 +11,12 @@ export function pontoOrvalho(t, ur) {
   const g = Math.log(U / 100) + (17.62 * T) / (243.12 + T); return (243.12 * g) / (17.62 - g);
 }
 
+// umidade do ar encostado na superfície (%): a mesma quantidade de vapor, na temperatura da superfície
+export function umidadeSuperficie(t, ur, ts) {
+  const T = N(t), U = N(ur), S = N(ts); if (T === null || U === null || S === null) return null;
+  const f = x => Math.exp((17.62 * x) / (243.12 + x)); return Math.min(100, (U * f(T)) / f(S));
+}
+
 export const ENSAIOS = {
   umid: { t: 'Medição de umidade', ins: 'umid', on: 'v', p: 'Mostra onde a parede ou o teto estão mais úmidos e o desenho da mancha.',
     c: ['Medir primeiro um ponto seco do mesmo material, para comparar.', 'Medir em malha, do centro da mancha para fora.', 'Na base da parede, medir a 10, 30, 60 e 100 cm do piso.', 'Anotar cada ponto e marcar no croqui.'],
@@ -24,11 +30,12 @@ export const ENSAIOS = {
     } },
   higro: { t: 'Temperatura, umidade do ar e ponto de orvalho', ins: 'higro', on: 'v', p: 'Confirma ou descarta a condensação: compara a temperatura da superfície com a temperatura em que o vapor do ar vira água.',
     c: ['Medir a temperatura e a umidade do ar no meio do ambiente.', 'Medir a temperatura da superfície no ponto com mofo ou gotas.', 'Repetir de manhã cedo, quando a parede está mais fria.'],
-    r: 'Superfície na temperatura do ponto de orvalho, ou abaixo dela, forma água. Até 3 °C acima, a condensação acontece com facilidade.',
-    l: 'Vale para o momento da medição. Em outra hora ou estação, o resultado pode mudar.', n: '',
+    r: 'Superfície na temperatura do ponto de orvalho, ou abaixo dela, forma água. Acima dela, conta a umidade do ar junto à superfície: a partir de 80%, o mofo já encontra condição para crescer.',
+    l: 'Vale para o momento da medição. Em outra hora ou estação, o resultado pode mudar.', n: 'ISO 13788',
     cols: [['p', 'Ponto'], ['ta', 'Ar (°C)', 'n'], ['ur', 'Umidade do ar (%)', 'n'], ['ts', 'Superfície (°C)', 'n']],
     calc: r => { const d = pontoOrvalho(r.ta, r.ur), s = N(r.ts); if (d === null) return null; const b = `ponto de orvalho (${F(d)} °C)`; if (s === null) return { t: `Ponto de orvalho de ${F(d)} °C`, s: '' };
-      return s <= d ? { t: `A superfície chegou ao ${b} e forma água`, s: 'al' } : s - d < 3 ? { t: `A superfície está só ${F(s - d)} °C acima do ${b} e condensa com facilidade`, s: 'al' } : { t: `A superfície está ${F(s - d)} °C acima do ${b}, sem condensação`, s: 'ok' }; } },
+      const us = umidadeSuperficie(r.ta, r.ur, s), a = `A superfície está ${F(s - d)} °C acima do ${b}, com umidade de ${F(us, 0)}% junto a ela`;
+      return s <= d ? { t: `A superfície chegou ao ${b} e forma água`, s: 'al' } : us >= 80 ? { t: `${a}: condição que favorece o mofo`, s: 'al' } : { t: `${a}: sem condensação no momento da medição`, s: 'ok' }; } },
   termo: { t: 'Termografia da superfície', ins: 'termo', on: 'v', p: 'Mostra diferenças de temperatura que ajudam a localizar umidade, vazamento de água quente ou revestimento solto.',
     c: ['Fazer com diferença de temperatura entre dentro e fora, ou depois de o sol aquecer a fachada.', 'Fotografar a área suspeita e uma área igual em bom estado.', 'Anotar hora, temperatura do ar e se há sol.', 'Confirmar no ponto com medidor de umidade ou percussão.'],
     r: 'Área mais fria costuma indicar umidade em evaporação; área que esquenta mais rápido pode indicar revestimento solto.',
@@ -141,7 +148,7 @@ export const ENSAIOS = {
     c: ['Apertar o botão de teste do DR.', 'Usar o testador em cada tomada.', 'Com instrumento próprio, medir a corrente e o tempo de desarme.'], r: 'O DR de proteção de pessoas deve desarmar com até 30 mA.', l: 'O botão testa o dispositivo, e não o fio terra da instalação.', n: 'ABNT NBR 5410',
     cols: [['p', 'Circuito ou tomada'], ['v', 'Desarmou com (mA)', 'n'], ['o', 'Resultado']],
     calc: r => { const v = N(r.v); return v === null ? null : { t: v <= 30 ? 'Atua dentro do limite de 30 mA' : 'Acima de 30 mA', s: v <= 30 ? 'ok' : 'al' }; } },
-  ohm: { t: 'Medição de aterramento e continuidade', ins: '', on: 'e', p: 'Confirma se o para-raios e o fio terra estão ligados à terra.', c: ['Contratar profissional habilitado, com instrumento calibrado.', 'Medir a continuidade entre os pontos.', 'Medir o aterramento e registrar as condições do solo.'], r: 'O laudo compara as medidas com a norma e com a inspeção anterior.', l: 'O valor muda com a umidade do solo.', n: 'ABNT NBR 5419; ABNT NBR 15749', cols: G },
+  ohm: { t: 'Medição de aterramento e continuidade', ins: '', on: 'e', p: 'Confirma se o para-raios e o fio terra estão ligados à terra.', c: ['Contratar profissional habilitado, com instrumento calibrado.', 'Medir a continuidade entre os pontos, incluindo trechos embutidos.', 'Se houver medição da resistência, registrar as condições do solo.'], r: 'A continuidade é o que mostra se o sistema está inteiro. O laudo compara as medidas com a norma e com a inspeção anterior.', l: 'A resistência muda com a umidade do solo e, sozinha, não aprova nem reprova o para-raios.', n: 'ABNT NBR 5419; ABNT NBR 15749', cols: G },
   drone: { t: 'Inspeção com drone', ins: '', on: 've', p: 'Mostra telhado e fachada sem andaime.', c: ['Conferir a autorização de voo e isolar a área.', 'Voar em faixas, sempre à mesma distância.', 'Fotografar em alta resolução e com câmera térmica, se houver.', 'Numerar as fotos por face e andar.'], r: 'Localiza peças faltando, fissuras e áreas suspeitas.', l: 'Não detecta som cavo nem mede abertura de fissura com precisão.', n: 'Regras da ANAC e do DECEA', cols: [['p', 'Face ou trecho'], ['o', 'O que foi visto']] },
   sond: { t: 'Sondagem do solo', ins: '', on: 'e', p: 'Mostra as camadas do solo e o nível da água.', c: ['Definir os furos com engenheiro de fundações.', 'Executar e registrar a resistência a cada metro.', 'Guardar o relatório com ART.'], r: 'Camada mole, aterro ou vazio ajudam a explicar o recalque.', l: 'Cada furo mostra só aquele ponto.', n: 'ABNT NBR 6484', cols: G },
   lab: { t: 'Análise em laboratório', ins: '', on: 'e', p: 'Identifica a composição do material.', c: ['Coletar amostra pequena, com proteção.', 'Identificar o local e a data.', 'Enviar a laboratório que faça o ensaio.'], r: 'O laudo informa o que há no material.', l: 'Vale para a amostra enviada.', n: '', cols: G },

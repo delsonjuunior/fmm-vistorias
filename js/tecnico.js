@@ -7,7 +7,7 @@ import { TERAPIAS, terapia, material, TIPO_TER, QUEM_TER } from './terapias.js';
 import { ENSAIOS, ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { HIPOTESES, PERGUNTAS, hipotese, triagem } from './hipoteses.js';
 import { LOCAIS_INSP, AMBIENTES_INSP, gruposInspecao, ROTULOS_INSP, MOTIVOS_INSP, ORIGENS, CRITERIOS, patamar, PATAMARES, GUT, PRAZOS, textoPrazo, TETO, produtoGUT, prazoSugerido,
-  GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, leiLocal, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
+  GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
 import { ehInsp, ehInv, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
   evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt } from './analise.js';
@@ -49,11 +49,11 @@ export const INFO_TEC = {
   manutInsp: ['Avaliação da manutenção', 'A norma pede para dizer se a manutenção atende ou não atende em cada aspecto.\n- Baseie-se nos documentos recebidos e no que foi visto.\n- Em "Não atende", escreva o motivo em uma frase.\n- Sem programa de manutenção, os quatro primeiros itens não atendem.'],
   usoInsp: ['Avaliação do uso', 'O uso é regular quando está de acordo com o projeto e com as orientações do manual.\nÉ irregular quando há, por exemplo, sobrecarga, reforma sem responsável técnico ou rota de fuga ocupada. Marque os pontos encontrados.'],
   // prioridade
-  planoInsp: ['Plano de ação', 'É a lista das anomalias na ordem em que devem ser resolvidas.\n- Primeiro vem a prioridade da norma: 1, 2 ou 3.\n- Dentro da mesma prioridade, vem antes a maior nota GUT.\n- O prazo é a sugestão do app, que você pode mudar na ficha.\nCompare os itens entre si: dois problemas parecidos devem ter notas parecidas.'],
+  planoInsp: ['Plano de ação', 'É a lista das anomalias na ordem em que devem ser resolvidas.\n- Primeiro vem a prioridade da norma: 1, 2 ou 3.\n- Dentro da mesma prioridade, vem antes o menor prazo.\n- Com o mesmo prazo, vem antes a maior nota GUT.\nO prazo é a sugestão do app, que você pode mudar na ficha. Compare os itens entre si: dois problemas parecidos devem ter notas parecidas.'],
   origem: ['Origem', 'A norma pede para dizer de onde vem o problema:\n- Anomalia construtiva: nasceu no projeto, no material ou na obra.\n- Anomalia exógena: foi causada por algo de fora.\n- Anomalia funcional: fim da vida útil.\n- Falha de manutenção, de uso ou de operação.\n- Não classificável: a vistoria visual não basta.\nO app sugere pela causa que você marcou, mas só entra no laudo o que você aceitar. Na dúvida, use "Não classificável" e recomende o ensaio.'],
   prioridade: ['Prioridade', 'A prioridade vem da norma e depende do efeito do problema, e não do tamanho dele.\n- Prioridade 1: afeta a saúde, a segurança, o funcionamento, a vida útil, o custo ou o meio ambiente.\n- Prioridade 2: prejudica parte do funcionamento, sem risco.\n- Prioridade 3: pode ser planejada.\nEscolha a frase que explica o motivo: ela sai no laudo.'],
   gut: ['Notas GUT', 'É uma ferramenta de gestão usada pela empresa para ordenar os itens da mesma prioridade. Não faz parte da norma, e o laudo informa isso.\n- Gravidade: o tamanho do dano, se nada for feito.\n- Urgência: quanto tempo dá para esperar.\n- Tendência: a velocidade com que piora.\nCada nota vai de 1 a 5, e o resultado é a multiplicação das três.'],
-  prazo: ['Prazo', 'O app sugere o prazo pela prioridade e pela nota GUT.\n- Prioridade 1: até 90 dias.\n- Prioridade 2: até 1 ano.\n- Prioridade 3: até 2 anos.\nVocê pode escolher outro. Se passar do limite da prioridade, o app avisa.\nO prazo conta da entrega do laudo e serve para planejar: risco imediato se comunica na hora, por escrito.'],
+  prazo: ['Prazo', 'É até quando o serviço deve começar, contando da entrega do laudo. A norma dá a ordem de prioridade; os dias são referência da empresa.\nA nota de urgência define o prazo:\n- Urgência 5: imediato.\n- Urgência 4: até 30 dias.\n- Urgência 3: 90 dias na prioridade 1 e 6 meses na 2.\n- Urgência 1 ou 2: o limite da prioridade.\nLimites: 90 dias na prioridade 1, 1 ano na 2 e 2 anos na 3. Você pode escolher outro prazo, e o app avisa se passar do limite.\nRisco imediato se comunica na hora, por escrito, sem esperar o laudo.'],
   causasFicha: ['Causas prováveis', 'Marque só a causa que combina com o que você viu. Pode marcar mais de uma.\nA inspeção predial é visual: ela indica causas prováveis e não prova a causa. No laudo, elas saem como "causas prováveis, a confirmar".\nCada causa mostra o sinal que a reforça e o ensaio que confirma ou descarta.'],
   efeito: ['Consequência e medida imediata', 'A consequência explica o que acontece se nada for feito. Ela ajuda o síndico a aprovar o serviço.\nA medida imediata é o que se faz hoje, antes do reparo: isolar, desligar, escorar. Deixe em branco quando não houver.'],
   tratFicha: ['Tratamento e ensaios', 'São sugestões do catálogo da empresa para esta manifestação.\n- Toque no nome para ver o passo a passo, os materiais e os cuidados.\n- Retire o que não serve e acrescente outros.\n- No laudo, cada tratamento sai explicado uma vez só, e as fichas citam o número dele.\nQuando a causa ainda não é conhecida, comece pelo ensaio.'],
@@ -65,7 +65,7 @@ export const INFO_TEC = {
   medidasTec: ['Medidas', 'Medida transforma opinião em fato e permite comparar depois.\n- Abertura: com o fissurômetro, na parte mais aberta, em milímetros.\n- Extensão: com a trena, em metros.\n- Área: digite os dois lados e o app calcula, ou digite a área.\nFotografe o instrumento encostado no local.'],
   // conclusão da inspeção
   sisNao: ['Sistemas não inspecionados', 'O laudo precisa dizer o que não foi inspecionado e por quê. Quem lê deve saber que a situação daquele sistema continua desconhecida.\nO app reúne o que foi marcado como "Não inspecionado" ou ficou sem resposta. Complete o motivo, se precisar.'],
-  proxInsp: ['Próxima inspeção', 'A conclusão deve indicar quando fazer a próxima inspeção.\n- Se o município tem lei, vale o prazo dela ou um menor.\n- Sem lei, o app sugere pelo estado da edificação: prioridade encontrada, idade e ambiente.\nO prazo é decisão de quem assina. Explique o motivo em uma frase.'],
+  proxInsp: ['Próxima inspeção', 'A conclusão deve indicar quando fazer a próxima inspeção.\n- Se o município tem lei, vale o prazo dela. Um prazo menor é possível, mas precisa se apoiar no que a vistoria constatou.\n- Sem lei, o app sugere:\n  1 ano, com prioridade 1 ou mais de 50 anos;\n  2 anos, com prioridade 2, no litoral ou com mais de 30 anos;\n  3 anos, de 21 a 30 anos de idade;\n  5 anos, até 20 anos de idade.\nO prazo é decisão de quem assina. Explique o motivo em uma frase.'],
   certInsp: ['Condição da edificação', 'A lei deste município pede que o laudo termine com uma destas condições:\n- Normal: pode ser usada sem restrição.\n- Sujeita a reparos: pode ser usada, com serviços a fazer no prazo.\n- Sem condições de uso: há risco e a edificação, ou parte dela, deve ser interditada.\nConfira o texto da lei antes de emitir.'],
   concTec: ['Conclusão', 'O app escreve a conclusão com os dados do laudo e atualiza o texto quando algo muda.\nSe você editar, o seu texto passa a valer e o app não mexe mais nele. Para voltar ao automático, use "Refazer o texto automático".\nA conclusão resume: não traga assunto novo aqui.'],
   // investigação
@@ -287,7 +287,7 @@ export function abrirSecao(alvo) { const d = C.app.querySelector(`.tec-sec[data-
 
 // ================= INSPEÇÃO PREDIAL =================
 function telaEdif() {
-  const v = V(), E = v.inspecao, de = manter(telaEdif), id = idadeEd(v), lei = leiLocal(v.imovel.cidade), nu = 'inputmode="numeric"';
+  const v = V(), E = v.inspecao, de = manter(telaEdif), nu = 'inputmode="numeric"';
   pagina('Edificação e histórico', `
     <h2>Responsável legal ${I('respLegal')}</h2>
     ${linhaT('Nome', 'inspecao.resp.nome')}
@@ -311,8 +311,9 @@ function telaEdif() {
     <h2>Histórico informado ${I('anamneseInsp')}</h2>
     ${ANAMNESE_INSP.map(([k, t, ex]) => texto(t, `inspecao.anam.${k}`, ex ? `ex.: ${ex}` : '')).join('')}`);
   ligarCampos(de);
-  const idade = () => { const x = idadeEd(v), l = leiLocal(v.imovel.cidade); C.$('#idade').innerHTML = `${x === null ? 'Informe o mês e o ano para calcular a idade.' : `Idade aproximada: <b>${plural(x, 'ano', 'anos')}</b>.`}${l ? ` Há lei municipal: ${esc(l.nome)}. ${esc(l.obs)}` : cheio(v.imovel.cidade) ? ' Confira na prefeitura se há lei de inspeção predial no município.' : ''}`; };
-  idade(); ['inspecao.ocup', 'inspecao.habite'].forEach(k => C.app.querySelector(`[data-c="${k}"]`).addEventListener('input', idade));
+  const idade = () => { const x = idadeEd(v), pl = prazoDaLei(v); C.$('#idade').innerHTML = `${x === null ? 'Informe o mês e o ano para calcular a idade.' : `Idade aproximada: <b>${plural(x, 'ano', 'anos')}</b>.`}${pl ? ` Há lei municipal: ${esc(pl.lei.nome)}. ${esc(pl.lei.obs)} <b>${esc(fraseLei(pl))}</b>` : cheio(v.imovel.cidade) ? ' Confira na prefeitura se há lei de inspeção predial no município.' : ''}`; };
+  idade(); ['inspecao.ocup', 'inspecao.habite', 'inspecao.nPav', 'inspecao.nTipo', 'imovel.areaMemorial'].forEach(k => C.app.querySelector(`[data-c="${k}"]`).addEventListener('input', idade));
+  C.app.querySelectorAll('[data-op="inspecao.uso"]').forEach(b => b.addEventListener('click', () => setTimeout(idade)));   // o uso muda o prazo da lei em alguns municípios
   const rc = C.$('#rescli'); if (rc) rc.onclick = () => { E.resp.nome = v.cliente.nome; E.resp.doc = E.resp.doc || v.cliente.cpf || ''; if (!E.resp.cargo && v.cliente.condicao === 'sindico') E.resp.cargo = 'Síndico(a)'; C.salvar(); de(); };
 }
 
@@ -382,19 +383,21 @@ function telaPlano() {
 
 // por que o app sugere aquele prazo
 function motivosProx(v, S) {
-  const id = idadeEd(v), p = planoDeAcao(v), m = [];
+  const id = idadeEd(v), p = planoDeAcao(v), m = [], tem = k => p.some(x => x.p === k), lei = !!S.mesesLei;
   if (S.base === 'lei') return `prazo da ${S.lei.nome}`;
-  if (p.some(x => x.p === 1)) m.push('há anomalia de prioridade 1'); if ((id ?? 0) > 50) m.push('a edificação tem mais de 50 anos');
-  if (!m.length) { if (p.some(x => x.p === 2)) m.push('há anomalia de prioridade 2'); if (v.inspecao.expo === 'mar') m.push('a edificação fica no litoral'); if ((id ?? 0) > 30) m.push('a edificação tem mais de 30 anos'); }
-  return m.length ? listaTxt(m) : 'não há anomalia de prioridade 1 ou 2 e a edificação tem até 30 anos';
+  if (tem(1)) m.push('há anomalia de prioridade 1'); if (!lei && (id ?? 0) > 50) m.push('a edificação tem mais de 50 anos');
+  if (!m.length) { if (tem(2)) m.push('há anomalia de prioridade 2'); if (!lei && v.inspecao.expo === 'mar') m.push('a edificação fica no litoral'); if (!lei && (id ?? 0) > 30) m.push('a edificação tem mais de 30 anos'); }
+  return m.length ? listaTxt(m) : id === null ? 'não há anomalia de prioridade 1 ou 2, mas a idade da edificação não foi informada' : `não há anomalia de prioridade 1 ou 2 e a edificação tem ${id > 20 ? 'de 21 a 30 anos' : 'até 20 anos'}`;
 }
+// o que o app sabe sobre o prazo da lei do município, em uma frase
+const fraseLei = pl => (!pl ? '' : pl.meses ? `Prazo da lei para esta edificação: ${textoMeses(pl.meses)}.` : pl.falta.length ? `Para calcular o prazo da lei, informe ${listaTxt(pl.falta)}.` : pl.fora ? 'Pelos dados informados, a lei não alcança esta edificação. Confirme na Prefeitura.' : '');
 function telaConcInsp() {
   const v = V(), E = v.inspecao, de = manter(telaConcInsp), S = proximaSugerida(v), nao = sistemas(v).filter(s => s.st === 'nao'), mot = motivosProx(v, S), lei = S.lei;
   pagina('Conclusão e próxima inspeção', `
     <h2>Sistemas não inspecionados <small>${nao.length}</small> ${I('sisNao')}</h2>
     ${nao.map(s => linhaT(`${esc(s.nome)}${s.motivos.length ? ` <small>(${esc(s.motivos.join(', ').toLowerCase())})</small>` : s.vazio ? ' <small>(itens sem resposta)</small>' : ''}`, `inspecao.sisObs.${s.sis}`, 'complemento do motivo')).join('') || '<p class="mini">Todos os sistemas existentes foram inspecionados.</p>'}
     <h2 data-alvo="prox">Próxima inspeção ${I('proxInsp')}</h2>
-    <div class="aviso">Sugestão: <b>${textoMeses(S.meses)}</b>, porque ${S.base === 'lei' ? 'é o ' : ''}${esc(mot)}.${lei && S.base !== 'lei' ? ` ${S.mesesLei ? `O prazo da lei é de ${textoMeses(S.mesesLei)}.` : esc(lei.obs)}` : ''}${E.prox.meses && +E.prox.meses === S.meses ? '' : ' <button class="btn mini-btn" id="usaprox">Usar a sugestão</button>'}</div>
+    <div class="aviso">Sugestão: <b>${textoMeses(S.meses)}</b>, porque ${S.base === 'lei' ? 'é o ' : ''}${esc(mot)}.${lei && S.base !== 'lei' ? ` ${esc(fraseLei(S.pl) || lei.obs)}` : ''}${E.prox.meses && +E.prox.meses === S.meses ? '' : ' <button class="btn mini-btn" id="usaprox">Usar a sugestão</button>'}</div>
     ${uma('Nova inspeção em até', 'inspecao.prox.meses', [6, 12, 24, 36, 60, 120].map(m => [String(m), textoMeses(m)]))}
     ${S.mesesLei && +E.prox.meses > S.mesesLei ? `<div class="aviso">O prazo escolhido passa do limite da ${esc(lei.nome)}, que é de ${textoMeses(S.mesesLei)}.</div>` : ''}
     ${linhaT('Justificativa', 'inspecao.prox.just', 'ex.: há anomalia de prioridade 1 e a edificação fica no litoral')}

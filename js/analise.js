@@ -71,7 +71,8 @@ export function medidas(n) {
 export function pedeMedidas(n) { const m = manif(n.tec?.man), it = acharItem(n.itemId) || {}; return new Set([...(m?.md || ''), ...(it.medida || cheio(n.medida) ? ['m'] : []), ...(cheio(n.abertura) ? ['a'] : []), ...(cheio(n.medida2) ? ['e'] : []), ...(cheio(n.area) ? ['r'] : [])]); }
 export const areaDe = (l, c) => { const a = num(l), b = num(c); return a && b ? (a * b).toFixed(2).replace('.', ',') : ''; };
 // Fissura larga ou com desnível pede avaliação específica: referência usada pela empresa, a confirmar pelo responsável técnico
-export const avisoFissura = n => { const a = num(n.abertura); return a !== null && a > 1 ? 'Abertura acima de 1 mm: recomende avaliação específica e registre se há desnível entre as bordas.' : ''; };
+// referência prática: até 1 mm costuma ser resolvido com a pintura; acima de 5 mm o dano vai além do acabamento (faixas usadas pelo BRE, do Reino Unido)
+export const avisoFissura = n => { const a = num(n.abertura); return a === null ? '' : a > 5 ? 'Abertura acima de 5 mm: o dano vai além do acabamento. Recomende avaliação estrutural e verifique portas, janelas e tubulações próximas.' : a > 1 ? 'Abertura acima de 1 mm: recomende avaliação específica e registre se há desnível entre as bordas.' : ''; };
 
 export function descricaoTec(n, a) {
   const onde = [a && a.tipo !== 'G' ? a.nome : '', String(n.local || '').trim()].filter(Boolean).join(', '), med = medidas(n).map(m => m[2]);
@@ -84,7 +85,7 @@ export const acimaDoTeto = n => { const p = patamar(n), z = prazoDe(n); return !
 export function planoDeAcao(v) {
   const nums = numerarNCs(v), or = x => parseInt(x.num.slice(3), 10);
   return v.ncs.map(n => ({ n, num: nums[n.id], p: patamar(n), gut: produtoGUT(n.tec?.gut), prazo: prazoDe(n), sis: nomeSis(n), amb: v.ambientes.find(a => a.id === n.ambId) }))
-    .sort((a, b) => (a.p || 9) - (b.p || 9) || b.gut - a.gut || (a.prazo === '' ? 1e9 : a.prazo) - (b.prazo === '' ? 1e9 : b.prazo) || or(a) - or(b));
+    .sort((a, b) => (a.p || 9) - (b.p || 9) || (a.prazo === '' ? 1e9 : a.prazo) - (b.prazo === '' ? 1e9 : b.prazo) || b.gut - a.gut || or(a) - or(b));
 }
 // Tratamentos citados no laudo, numerados uma vez (T-01…): na inspeção pela ordem do plano de ação; na investigação pela sequência de reparo
 export function tratamentos(v) {

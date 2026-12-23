@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 3.0 (dados fictícios)</title><base href="../"></head><body><p id="st">Clientes, gestão e cópia de segurança: regras(), semear(), copia() e limpar() no console.</p>
+<script type="module">
+// Cadastro de clientes, gestão e cópia de segurança com dados fictícios (ids começados por t30-).
+import * as db from './js/db.js';
+import * as cfg from './js/config.js';
+import * as R from './js/clientes.js';
+import * as Copia from './js/copia.js';
+import { criarZip, lerZip } from './js/zip.js';
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const conta = () => { const er = []; let n = 0; return { ok: (t, a, b = true) => { n++; if (!igual(a, b)) er.push(`${t}: deu ${JSON.stringify(a)}, esperado ${JSON.stringify(b)}`); }, fim: () => `${n} verificações, ${er.length} falhas${er.length ? `: ${er.join(' | ')}` : ''}` }; };
+const laudo = (id, x = {}) => ({ id: `t30-${id}`, criadoEm: '2026-11-01T10:00:00.000Z', atualizadoEm: '2026-11-02T10:00:00.000Z', versao: '3.0', tipoLaudo: 'recebimento', revisao: 'R00', numero: '900/2026', ambientes: [], ncs: [], pavs: [], pacotes: [], cliente: { tratamento: 'Sra.', nome: 'Ana Fictícia', cpf: '529.982.247-25', condicao: 'proprietario', telefone: '(13) 90000-0001', email: 'ana@exemplo.test' }, imovel: { tipo: 'apartamento', empreendimento: 'Residencial Modelo', unidade: 'Apto 52', construtora: 'Construtora Exemplo', endereco: 'Rua das Flores, 100', cidade: 'Santos/SP', areaMemorial: '70' }, vistoria: { data: '2026-11-01' }, responsavel: {}, equipamentos: [], ...x });
+
+window.regras = () => {
+  const T = conta(), L = [];
+  // laudo de pessoa vira ficha de pessoa com o imóvel
+  const a = laudo('a'), r1 = R.cadastrar(a, L);
+  T.ok('perfil pessoa', r1.c.perfil, 'pessoa'); T.ok('criou', r1.novo); T.ok('imóvel', R.nomeEd(r1.ed), 'Residencial Modelo · Apto 52'); T.ok('liga o laudo', [a.clienteId, a.edId], [r1.c.id, r1.ed.id]);
+  // outro laudo da mesma pessoa, sem documento: mesma ficha e mesmo imóvel
+  const b = laudo('b', { cliente: { tratamento: 'Sra.', nome: 'ANA FICTICIA', cpf: '' } }), r2 = R.cadastrar(b, L);
+  T.ok('não duplica', [L.length, r2.novo, r2.ed.id === r1.ed.id], [1, false, true]);
+  // mesma pessoa, outro imóvel
+  const c = laudo('c', { imovel: { tipo: 'casa', endereco: 'Rua do Mar, 7', cidade: 'Guarujá/SP' } }); R.cadastrar(c, L); T.ok('segundo imóvel', [L.length, L[0].edifs.length], [1, 2]);
+  // homônimo com outro CPF: ficha nova
+  R.cadastrar(laudo('d', { cliente: { tratamento: 'Sra.', nome: 'Ana Fictícia', cpf: '111.444.777-35' } }), L); T.ok('homônimo', L.length, 2);
+  // síndico em nome próprio, laudo do prédio: o cliente é o condomínio
+  const e = laudo('e', { tipoLaudo: 'areas', cliente: { tratamento: 'Sr.', nome: 'Bruno Exemplo', cpf: '', condicao: 'sindico', telefone: '(13) 3222-0000' }, imovel: { tipo: 'edificio', empreendimento: 'Condomínio Modelo', endereco: 'Av. Central, 10', cidade: 'Santos/SP' } }), r5 = R.cadastrar(e, L);
+  T.ok('condomínio', [r5.c.perfil, r5.c.nome, r5.c.contatos[0].nome, r5.c.contatos[0].papel], ['cond', 'Condomínio Modelo', 'Bruno Exemplo', 'Síndico(a)']); T.ok('responsável', R.responsavel(r5.c).nome, 'Bruno Exemplo');
+  // cautelar: a obra entra como imóvel do tipo obra; o vizinho não
+  const k = laudo('k', { tipoLaudo: 'cautelar', cliente: { tratamento: 'Empresa', nome: 'Construtora Exemplo' }, imovel: { endereco: 'Rua Vizinha, 5' }, cautelar: { obra: { desc: 'Edifício de 12 pavimentos', executora: 'Construtora Exemplo', endereco: 'Rua Nova, 1', inicio: '2027-01-10' } } }), r6 = R.cadastrar(k, L);
+  T.ok('obra', [r6.c.perfil, r6.ed.tipo, r6.ed.endereco], ['empresa', 'obra', 'Rua Nova, 1']);
+  // volta: do cadastro para um laudo novo
+  const v = laudo('n', { cliente: { tratamento: 'Sr.', nome: '', cpf: '', condicao: 'proprietario', telefone: '', email: '' }, imovel: { tipo: 'apartamento' } }), q = R.paraLaudo(v, r1.c, r1.ed); T.ok('preenche', [q > 6, v.cliente.nome, v.cliente.tratamento, v.imovel.endereco, v.imovel.unidade], [true, 'Ana Fictícia', 'Sra.', 'Rua das Flores, 100', 'Apto 52']); T.ok('sem diferenças', R.diferencas(v, r1.c, r1.ed), []);
+  v.cliente.telefone = '(13) 98888-7777'; T.ok('vê diferença', R.diferencas(v, r1.c, r1.ed).map(d => d.r), ['Telefone']); v.cliente.telefone = '13900000001'; T.ok('ignora máscara', R.diferencas(v, r1.c, r1.ed), []);
+  // condomínio: representante e responsável legal
+  const i = laudo('i', { tipoLaudo: 'inspecao', cliente: { tratamento: 'Sr.', nome: '', condicao: 'sindico' }, imovel: { tipo: 'edificio' }, inspecao: { resp: { nome: '', cargo: '', doc: '' }, uso: 'Residencial', nEd: '1', tip: {}, anam: {}, docs: {} } }); r5.ed.docs.avcb = { s: 'r', val: '2027-02-01' }; r5.ed.tip = { x: ['y'] }; R.paraLaudo(i, r5.c, r5.ed);
+  T.ok('representante', i.cliente.repr, 'Bruno Exemplo, síndico'); T.ok('responsável legal', [i.inspecao.resp.nome, i.inspecao.resp.cargo], ['Bruno Exemplo', 'Síndico(a)']); T.ok('leva documento', i.inspecao.docs.avcb?.val, '2027-02-01'); T.ok('leva tipologia', i.inspecao.tip.x, ['y']);
+  // vencimentos
+  T.ok('vence em breve', R.vencimentos(r5.c, [], '2027-01-10').map(x => [x.tipo, x.dias]), [['doc', 22]]); T.ok('longe', R.vencimentos(r5.c, [], '2026-10-01'), []); T.ok('vencido', R.resumoDocsEd(r5.ed, '2027-03-01').venc.length, 1);
+  T.ok('zap', R.linkZap('(13) 98102-4454'), 'https://wa.me/5513981024454'); T.ok('cep', R.mascaraCep('11060001'), '11060-001');
+  return T.fim();
+};
+// zip: escreve, lê de volta e confere o conteúdo
+window.zip = async () => { const T = conta(), f = new Blob([new Uint8Array([1, 2, 3, 250])], { type: 'image/jpeg' }), z = await criarZip([{ nome: 'arquivos/a b ç', dados: async () => f }, { nome: 'dados.json', dados: () => '{"á":1}' }]), m = await lerZip(z); T.ok('nomes', [...m.keys()], ['arquivos/a b ç', 'dados.json']); T.ok('texto', await m.get('dados.json').texto(), '{"á":1}'); T.ok('bytes', [...new Uint8Array(await (await m.get('arquivos/a b ç').blob()).arrayBuffer())], [1, 2, 3, 250]); return T.fim(); };
+// cópia completa: grava, apaga, junta e compara
+window.copia = async () => {
+  const T = conta(), c = { id: 't30-cli', nome: 'Cliente da cópia', perfil: 'pessoa', edifs: [], contatos: [] }, v = laudo('cp', { clienteId: 't30-cli' });
+  await db.gravar('clientes', c); await db.salvarFoto('t30-foto', new Blob(['imagem'], { type: 'image/png' })); await db.salvarVistoria(v, true);
+  const { blob, n } = await Copia.fazer(); await db.excluir('clientes', c.id); await db.excluirFoto('t30-foto'); await db.salvarVistoria({ ...v, numero: 'mudou aqui', atualizadoEm: '2026-12-01T00:00:00.000Z' }, true);
+  let r = await Copia.abrir(new File([blob], 'copia.zip')); T.ok('cliente novo', r.plano.clientes.novos.map(x => x.id), ['t30-cli']); T.ok('laudo mais recente aqui', r.plano.vistorias.velhos, 1); T.ok('empresa igual', r.igualEmpresa); await Copia.aplicar(r, false);
+  T.ok('voltou', (await db.ler('clientes', c.id)).nome, 'Cliente da cópia'); T.ok('foto', [await (await db.lerFoto('t30-foto')).text(), (await db.lerFoto('t30-foto')).type], ['imagem', 'image/png']); T.ok('não troca o mais novo', (await db.lerVistoria(v.id)).numero, 'mudou aqui');
+  await db.salvarVistoria({ ...v, numero: 'velho', atualizadoEm: '2026-01-01T00:00:00.000Z' }, true); r = await Copia.abrir(new File([blob], 'copia.zip')); await Copia.aplicar(r, false); T.ok('traz o mais novo', (await db.lerVistoria(v.id)).numero, '900/2026');
+  r = await Copia.abrir(new File([(await Copia.fazer(true)).blob], 'e.zip')); T.ok('só empresa', [r.d.soEmpresa, Object.values(r.plano).every(p => !p.novos.length)], [true, true]);
+  await db.excluirVistoria(v.id); await db.excluir('clientes', c.id); await db.excluirFoto('t30-foto'); return `${T.fim()} · ${n} fotos na cópia, ${Math.round(blob.size / 1048576)} MB`;
+};
+window.limpar = async () => { let n = 0; for (const v of await db.listarVistorias()) if (/^t30-/.test(v.id)) { await db.excluirVistoria(v.id); n++; } for (const g of db.CADASTROS) for (const o of await db.listar(g)) if (/^t30-/.test(o.id)) { await db.excluir(g, o.id); n++; } for (const k of await db.chavesFotos()) if (/^t30-/.test(k)) await db.excluirFoto(k); return n; };
+window.recarregar = async fs => { await Promise.all(fs.map(f => fetch('/' + f, { cache: 'reload' }))); setTimeout(() => location.replace('/dev/teste_v30.html?' + Date.now()), 50); return 'recarregando'; };
+Object.assign(window, { db, cfg, R, Copia, laudo, pronto: true });
+</script></body></html>

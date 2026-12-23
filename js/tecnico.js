@@ -602,4 +602,4 @@ function telaConcInv() {
 // endereço da tela (#/v/<id>/<tela>/<alvo>) → função; só abre a tela que existe no tipo de laudo
 const TELAS = { inspecao: { edif: telaEdif, docs: telaDocs, manut: telaManut, plano: telaPlano, conc: telaConcInsp }, patologia: { relato: telaRelato, ensaios: telaEnsaios, causas: telaCausas, terapia: telaTerapia, conc: telaConcInv } };
 export const temTela = (v, k) => !!TELAS[v.tipoLaudo]?.[k];
-export function abrirTela(k, alvo) { TELAS[V().tipoLaudo][k](alvo); if (!alvo) scrollTo(0, 0); }
+export function abrirTela(k, alvo) { TELAS[V().tipoLaudo][k](alvo); }

@@ -39,7 +39,12 @@ export function ler() {
   sincronizar(cache);
   return cache;
 }
-export function salvar(c) { sincronizar(c); cache = c; localStorage.setItem(CHAVE, JSON.stringify(c)); }
+export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = c; localStorage.setItem(CHAVE, JSON.stringify(c)); }
+// cópia de segurança: o texto guardado e a troca dos dados da empresa pelos da cópia
+export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
+export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify(c)); return ler(); }
+// imagens da empresa: logo, assinaturas, fotos dos equipamentos
+export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId)].filter(Boolean);
 
 // Equipamento pelo id: primeiro o cadastro da empresa, depois a lista original
 export function equipamento(id) {

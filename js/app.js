@@ -20,6 +20,10 @@ import * as Lay from './telalayout.js';
 import { padraoDaEmpresa } from './layout.js';
 import * as Rev from './telarevisao.js';
 import * as Caut from './telacautelar.js';
+import * as Cli from './telaclientes.js';
+import * as Copia from './copia.js';
+import { mascaraCep } from './clientes.js';
+import { montarMenu, marcarMenu, botaoMenu, menuVisto } from './menu.js';
 import { cautelarNova, nivelDe } from './cautelar.js';
 import { comVisita, verificando, nomeRes } from './revisao.js';
 import { pendencias, situacao, SECOES } from './pendencias.js';
@@ -55,7 +59,7 @@ function docValido(s) {
 }
 function ligarMascaras(raiz = app) {
   raiz.querySelectorAll('[data-mask]').forEach(el => {
-    const f = el.dataset.mask === 'tel' ? mascaraTel : mascaraDoc;
+    const f = { tel: mascaraTel, cep: mascaraCep }[el.dataset.mask] || mascaraDoc;
     const dica = el.parentElement.querySelector('.dica-doc');
     const ver = () => { if (!dica) return; const n = digitos(el.value).length; dica.textContent = !n ? '' : (n === 11 || n === 14) ? (docValido(el.value) ? `${n === 11 ? 'CPF' : 'CNPJ'} válido ✓` : `Confira o ${n === 11 ? 'CPF' : 'CNPJ'}: os dígitos não conferem`) : ''; dica.classList.toggle('t', (n === 11 || n === 14) && !docValido(el.value)); };
     el.addEventListener('input', () => { const v = f(el.value); if (v !== el.value) { el.value = v; el.dispatchEvent(new Event('input')); } ver(); });
@@ -74,10 +78,12 @@ let timer = null;
 const urls = new Map();
 
 let pendente = null;   // o que falta gravar: guardado à parte, porque a pessoa pode mudar de tela antes dos 0,3 s
-async function gravarJa() { clearTimeout(timer); const v = pendente; pendente = null; if (!v) return; await db.salvarVistoria(v); const s = $('#salvo'); if (s) s.textContent = 'salvo ✓'; }
+const sinal = t => { const s = $('#salvo'); if (s) s.textContent = t; };
+async function gravarJa() { clearTimeout(timer); const v = pendente; pendente = null; await db.gravarAdiados(); if (!v) return; await db.salvarVistoria(v); sinal('salvo ✓'); }
+db.aoGravar(ok => sinal(ok ? 'salvo ✓' : 'salvando…'));   // cadastro de clientes e gestão
 function salvar() {
   clearTimeout(timer); if (pendente && pendente !== V) db.salvarVistoria(pendente); pendente = V;
-  const s = $('#salvo'); if (s) s.textContent = 'salvando…';
+  sinal('salvando…');
   timer = setTimeout(gravarJa, 300);
 }
 addEventListener('pagehide', gravarJa); document.addEventListener('visibilitychange', () => { if (document.hidden) gravarJa(); });
@@ -95,6 +101,7 @@ const INFO = {
   tipoImovel: ['Tipo de imóvel', 'Escolha o que está sendo vistoriado. O app usa essa resposta para:\n- sugerir os ambientes;\n- ligar os grupos de itens mais comuns daquele imóvel;\n- escrever a descrição no laudo.\nSe você trocar o tipo depois, os pacotes voltam ao padrão do novo tipo. Confira a lista de pacotes.'],
   pacotes: ['Pacotes de itens', 'Um pacote é um grupo de verificações do imóvel como um todo (telhado, bombas, incêndio…). Ele é verificado uma vez só e não se repete em cada ambiente.\n- O app já liga os mais comuns para o tipo de imóvel.\n- Ligue ou desligue conforme o que existe no local.\n- Na dúvida, deixe ligado: dentro dele dá para marcar um item como "Inexistente".'],
   complementos: ['Complementos', 'São verificações extras, usadas só em alguns imóveis:\n- Alto padrão: banheira de hidromassagem, piso aquecido, automação, pedras naturais.\n- Unidade acessível: medidas da NBR 9050 (norma de acessibilidade), como largura das portas e altura do lavatório.\nLigue só se o imóvel tiver esses itens ou se o contrato pedir.'],
+  docsCli: ['Documentos do imóvel', 'Aqui ficam os documentos do prédio ou da unidade, com validade e arquivo.\n- Recebido: você tem o documento. Dá para anexar o PDF ou a foto.\n- Pedido: você pediu e está esperando.\n- Não existe: o cliente confirmou que não tem.\n- Não se aplica: o imóvel não precisa dele.\nO que estiver marcado aqui entra sozinho nos próximos laudos. O app avisa quando a validade estiver perto.'],
   pavs: ['Pavimentos e blocos', 'Use em prédios. Cada pavimento, faixa de andares iguais (ex.: 3º ao 10º) ou bloco vira uma pasta, com ambientes, planta e croqui próprios.\nO que atende o prédio inteiro (elevador, incêndio, para-raios) não entra aqui: fica nos pacotes e é verificado uma vez.'],
   amostra: ['Unidades por amostragem', 'Quando há muitas unidades, vistoria-se uma parte delas.\nCritério da empresa:\n- no mínimo 10% das unidades, arredondado para cima, e nunca menos de 3;\n- ao menos uma de cada planta;\n- andares baixo, intermediário e último.\nO app faz o sorteio e guarda o registro. O laudo informa que a amostragem não é estatística, ou seja, o resultado vale para as unidades vistas.'],
   lay: ['Arranjo das fotos', 'Escolha como estas fotos aparecem no laudo. O desenho de cada botão mostra o resultado.\n- Automático: o app decide pela quantidade e pela posição das fotos, em pé ou deitadas. Use este se tiver dúvida.\n- Destaque: uma grande e duas pequenas.\n- Termográfica: foto comum e foto térmica lado a lado, com a mesma altura.\n- Folha inteira: uma foto por folha, para detalhes que precisam de zoom.\nCom mais fotos do que o desenho, o arranjo se repete. Para montar um arranjo seu, vá em Empresa › Layout do laudo › Grades de fotos.'],
@@ -138,12 +145,12 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-aj
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
 
 export const VERSAO = '2.7';   // gravada em cada trabalho novo: diz com que listas ele começou
-function novaVistoria(tipoLaudo, objeto = 'edificacao') {
+function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
   const caut = tipoLaudo === 'cautelar', insp = tipoLaudo === 'inspecao', inv = tipoLaudo === 'patologia';
   const nomeG = caut ? (objeto === 'viario' ? 'Geral do logradouro' : 'Geral da edificação') : tipoLaudo === 'areas' || insp ? 'Geral da edificação' : 'Geral do imóvel';
-  const tipoIm = tipoLaudo === 'areas' || insp ? 'edificio' : tipoLaudo === 'obra' || caut ? 'casa' : 'apartamento';
+  const tipoIm = imovel || (tipoLaudo === 'areas' || insp ? 'edificio' : tipoLaudo === 'obra' || caut ? 'casa' : 'apartamento');
   const v = normalizar({
     id: db.uid(), criadoEm: new Date().toISOString(), versao: VERSAO, tipoLaudo, revisao: 'R00', numero: `000/${new Date().getFullYear()}`,
     ambientes: inv ? [] : [{ id: db.uid(), nome: nomeG, sigla: 'GERAL', tipo: 'G', itens: {}, extras: [] }], ncs: [],
@@ -162,7 +169,7 @@ function novaVistoria(tipoLaudo, objeto = 'edificacao') {
 // Completa campos de versões anteriores
 function normalizar(v) {
   v.tipoLaudo ??= 'recebimento';
-  v.cliente = { tratamento: 'Sr.', nome: '', cpf: '', exibirCpf: false, condicao: 'proprietario', telefone: '', email: '', ...v.cliente };
+  v.cliente = { tratamento: 'Sr.', nome: '', cpf: '', exibirCpf: false, condicao: 'proprietario', telefone: '', email: '', repr: '', ...v.cliente };
   if (!CONDICOES.some(c => c.id === v.cliente.condicao)) v.cliente.condicao = /promitente/.test(v.cliente.condicao) ? 'promitente' : /s[ií]ndic/.test(v.cliente.condicao) ? 'sindico' : 'proprietario';
   v.imovel = { tipo: 'apartamento', unidade: '', empreendimento: '', construtora: '', endereco: '', cidade: '', areaMemorial: '', ...v.imovel };
   v.vistoria = { data: hojeLocal(), acompanhantes: '', representante: '', energia: true, agua: true, gas: false, naoAcessados: '', ...v.vistoria };
@@ -211,7 +218,24 @@ const tirarNCs = l => { l.forEach(excluirFotosNC); const ids = new Set(l.map(n =
 
 // ---------- rotas ----------
 const TELAS_TEC = /^(edif|docs|manut|conc|relato|causas|terapia)$/;   // telas em que o último trecho do endereço é um campo
+// Rolagem: tela nova abre no começo; ao voltar, a tela abre onde a pessoa estava.
+const POS = new Map(); let trilha = [], naTela = null, mexeu = false;   // posição por tela, telas visitadas e tela aberta
+try { history.scrollRestoration = 'manual'; const g = JSON.parse(sessionStorage.getItem('fmm-trilha') || 'null'); if (g) { trilha = g.t; g.p.forEach(([k, y]) => POS.set(k, y)); } } catch { /* sem histórico guardado */ }
+const aqui = () => location.hash || '#/';
+addEventListener('scroll', () => { if (naTela === aqui()) POS.set(naTela, scrollY); }, { passive: true });
+['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { mexeu = true; }, { passive: true }));
+addEventListener('pagehide', () => { try { sessionStorage.setItem('fmm-trilha', JSON.stringify({ t: trilha.slice(-40), p: [...POS].slice(-40) })); } catch { /* sem espaço */ } });
 async function rota() {
+  const h = aqui(), i = trilha.lastIndexOf(h), mesma = naTela === h, y = mesma ? scrollY : i >= 0 ? POS.get(h) || 0 : 0;
+  if (i < 0) trilha.push(h); else trilha.length = i + 1;
+  naTela = null; mexeu = false; marcarMenu(h);
+  const por = () => { if (!mexeu && aqui() === h && Math.abs(scrollY - y) > 1) scrollTo(0, y); };
+  const ob = new MutationObserver(() => { ob.disconnect(); if (!mesma) scrollTo(0, y); naTela = h; }); ob.observe(app, { childList: true });   // assim que a tela aparece
+  const alvo = await abrirRota(); ob.disconnect(); if (aqui() !== h) return; naTela = h; if (!alvo) por();
+}
+// de onde o trabalho foi aberto: a seta do painel volta para a ficha do cliente ou para a gestão, se foi de lá
+const origem = () => { const a = trilha[trilha.findIndex(h => h.startsWith(`#/v/${V.id}`)) - 1]; return a && /^#\/(c|s|gestao|clientes)(\/|$)/.test(a) ? a : '#/'; };
+async function abrirRota() {
   document.querySelectorAll('.modal.jan').forEach(m => m.remove());   // "voltar" do aparelho com uma pergunta aberta: ela sai junto com a tela
   trena.receberEm(null); await gravarJa();
   const p = location.hash.replace(/^#\/?/, '').split('/');
@@ -220,7 +244,14 @@ async function rota() {
   $('#volta-pend')?.remove();
   if (dePend) document.body.insertAdjacentHTML('beforeend', `<a id="volta-pend" class="btn prim" href="#/v/${esc(p[1])}/pend">‹ Pendências</a>`);
   if (alvo) setTimeout(() => irPara(p[2], alvo), 80);
+  await telaDaRota(p); return alvo;
+}
+async function telaDaRota(p) {
   if (p[0] === 'nova') return telaTipoLaudo();
+  if (['clientes', 'c', 'copia'].includes(p[0])) V = null;
+  if (p[0] === 'clientes') return Cli.telaClientes(CTX);
+  if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3]);
+  if (p[0] === 'copia') return Copia.telaCopia(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : telaEmpresa(); }
   if (p[0] === 'v' && p[1]) {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
@@ -253,44 +284,44 @@ function irPara(tela, alvo) {
 }
 
 function topo(titulo, voltar) {
-  return `<header class="topo">${voltar ? `<a class="voltar" href="${voltar}" aria-label="Voltar">‹</a>` : '<img src="assets/fmm-logo-simbolo-terracota.svg" class="logo" alt="FMM">'}
+  return `<header class="topo">${voltar ? `<a class="voltar" href="${voltar}" aria-label="Voltar">‹</a>` : botaoMenu()}
     <h1>${esc(titulo)}</h1><span id="salvo" class="salvo"></span></header>`;
 }
 
 // ---------- início ----------
+// cartão de um trabalho: na lista do início e na ficha do cliente
+const etapasTrab = s => (s.etapas ? `<span class="etapas" aria-label="Etapas">${['Dados', 'Vistoria', 'Emissão'].map((t, i) => `<span class="et e${s.etapas[i]}"><i></i>${t}${i === 1 && s.etapas[1] === 1 ? ` ${s.pct}%` : ''}</span>`).join('')}</span>` : '');
+const resumoTrab = (v, s) => (!s.etapas ? '' : s.grupo === 'emitido' ? `<span class="mini">PDF gerado em ${dataBR(v.emitidoEm)}${s.abertos ? ` · <b class="t">${s.abertos} itens sem resposta</b>` : ''}</span>` : `<span class="mini">Próximo passo: <b class="t">${esc(s.prox)}</b>${s.dias > 4 ? ` · sem mudanças há ${s.dias} dias` : ''}</span>`);
+const cartaoTrab = (v, s = situacao(v), i = '') => `<a class="cartao" data-i="${i}" href="#/v/${v.id}">
+        <span class="mini t">${esc(TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome)}</span>
+        <b>${esc(nomeTrab(v))}</b>
+        <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
+        <span class="mini">${v.tipoLaudo === 'croqui' ? plural(v.croqui.folhas.filter(f => f.planta).length, 'desenho', 'desenhos') : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ${Tec.ehTec(v) ? 'locais' : 'ambientes'} · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span>${etapasTrab(s)}${resumoTrab(v, s)}</a>`;
 async function telaInicio() {
   const lista = (await db.listarVistorias()).map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
   const sit = new Map(lista.map(v => [v, situacao(v)]));
   const GR = [['todos', 'Todos'], ['andamento', 'Em andamento'], ['emitido', 'Emitidos'], ['croqui', 'Croquis']].map(([k, t]) => [k, t, lista.filter(v => k === 'todos' || sit.get(v).grupo === k).length]).filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro') || 'todos', busca = ''; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
-  const etapas = s => (s.etapas ? `<span class="etapas" aria-label="Etapas">${['Dados', 'Vistoria', 'Emissão'].map((t, i) => `<span class="et e${s.etapas[i]}"><i></i>${t}${i === 1 && s.etapas[1] === 1 ? ` ${s.pct}%` : ''}</span>`).join('')}</span>` : '');
-  const resumo = (v, s) => (!s.etapas ? '' : s.grupo === 'emitido' ? `<span class="mini">PDF gerado em ${dataBR(v.emitidoEm)}${s.abertos ? ` · <b class="t">${s.abertos} itens sem resposta</b>` : ""}</span>` : `<span class="mini">Próximo passo: <b class="t">${esc(s.prox)}</b>${s.dias > 4 ? ` · sem mudanças há ${s.dias} dias` : ''}</span>`);
+
   const semAc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const textoDe = v => semAc([v.numero, v.cliente.nome, v.imovel.empreendimento, v.imovel.unidade, v.imovel.endereco, v.imovel.cidade, v.imovel.construtora, v.croqui?.titulo, dataBR(v.vistoria.data)].join(' '));
-  app.innerHTML = `${topo('FMM Vistorias')}
+  app.innerHTML = `${topo('Laudos e vistorias')}
   <main class="pad">
+    ${menuVisto() ? '' : '<p class="menu-dica">Clientes, dados da empresa e cópia de segurança ficam no menu: toque no logo, aqui em cima.</p>'}
     <a class="btn prim grande" href="#/nova">+ Nova vistoria ou croqui</a>
-    <a class="cartao fino" href="#/empresa"><b>Empresa</b><span>Dados da empresa, logo e cores do laudo, responsável técnico, assinatura e equipamentos</span></a>
+    ${Copia.lembrete(lista)}
     <h2>Trabalhos neste aparelho <small>${lista.length}</small></h2>
     ${lista.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Procurar por nome, endereço, unidade ou nº do laudo" aria-label="Procurar trabalho">' : ''}
     ${GR.length > 2 ? `<div class="chips filtros">${GR.map(([k, t, n]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}
-    <div class="lista" id="trabs">${lista.map((v, i) => `<a class="cartao" data-i="${i}" href="#/v/${v.id}">
-        <span class="mini t">${esc(TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome)}</span>
-        <b>${esc(nomeTrab(v))}</b>
-        <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
-        <span class="mini">${v.tipoLaudo === 'croqui' ? plural(v.croqui.folhas.filter(f => f.planta).length, 'desenho', 'desenhos') : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ${Tec.ehTec(v) ? 'locais' : 'ambientes'} · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span>${etapas(sit.get(v))}${resumo(v, sit.get(v))}</a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
+    <div class="lista grade" id="trabs">${lista.map((v, i) => cartaoTrab(v, sit.get(v), i)).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <p class="vazio" id="nadaf" hidden>Nenhum trabalho encontrado.</p>
-    <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 2.7 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <a class="btn link" href="#/copia">Guardar ou abrir uma cópia de segurança</a>
+    <p class="nota">Os dados ficam neste aparelho e funcionam sem internet.</p>
   </main>`;
   const filtrar = () => { let n = 0; app.querySelectorAll('#trabs [data-i]').forEach(el => { const v = lista[+el.dataset.i], ok = (filtro === 'todos' || sit.get(v).grupo === filtro) && semAc(busca).split(/\s+/).every(p => textoDe(v).includes(p)); el.hidden = !ok; n += ok; }); $('#nadaf').hidden = !!n || !lista.length; };
   app.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); });
   if ($('#busca')) $('#busca').oninput = e => { busca = e.target.value; filtrar(); };
   filtrar();
-  $('#imp').onchange = async e => {
-    try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
-    catch (err) { modal(`<p>${esc(err.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); }
-  };
 }
 
 function telaTipoLaudo() {
@@ -369,10 +400,12 @@ function telaDados() {
     <label class="fld">Número do laudo<input data-raiz="numero" value="${esc(V.numero)}"></label>
     <button class="btn sec" id="copiard" hidden>Aproveitar os dados de outro trabalho</button>
     <h2>Contratante</h2>
+    ${Cli.blocoCliente()}
     <div class="fld">Tratamento<div class="chips">${['Sr.', 'Sra.', 'Empresa', 'Condomínio'].map(o => `<button class="chip ${V.cliente.tratamento === o ? 'on' : ''}" data-trat="${o}">${o}</button>`).join('')}</div></div>
     ${campo(V.cliente.tratamento === 'Empresa' ? 'Razão social' : V.cliente.tratamento === 'Condomínio' ? 'Nome do condomínio' : 'Nome completo', 'cliente.nome')}
     <label class="fld"><span class="rot">CPF ou CNPJ (para a nota fiscal) ${btnI('doc')}</span><input data-c="cliente.cpf" data-mask="doc" value="${esc(V.cliente.cpf)}" inputmode="numeric" placeholder="000.000.000-00"><small class="dica-doc mini"></small></label>
-    ${caut ? '' : `<div class="fld"><span class="rot">Condição do contratante ${btnI('condicao')}</span><div class="chips">${CONDICOES.map(o => `<button class="chip ${V.cliente.condicao === o.id ? 'on' : ''}" data-cond="${o.id}">${esc(feminino() ? o.f : o.m)}</button>`).join('')}</div></div>`}
+    ${['Empresa', 'Condomínio'].includes(V.cliente.tratamento) ? campo('Representado por (nome e função)', 'cliente.repr', 'text', 'placeholder="ex.: Maria Souza, síndica"') : ''}
+    ${caut || (V.cliente.tratamento === 'Condomínio' && (insp || V.tipoLaudo === 'areas')) ? '' : `<div class="fld"><span class="rot">Condição do contratante ${btnI('condicao')}</span><div class="chips">${CONDICOES.filter(o => o.id !== 'sindico' || V.cliente.tratamento !== 'Condomínio').map(o => `<button class="chip ${V.cliente.condicao === o.id ? 'on' : ''}" data-cond="${o.id}">${esc(feminino() ? o.f : o.m)}</button>`).join('')}</div></div>`}
     <div class="linha2"><label class="fld">Telefone<input type="tel" data-c="cliente.telefone" data-mask="tel" value="${esc(V.cliente.telefone)}" inputmode="tel" placeholder="(13) 98102-4454"></label>${campo('E-mail', 'cliente.email', 'email')}</div>
     ${caut ? Caut.blocoObra(CTX) : ''}
     <h2>${rotDados}</h2>
@@ -465,7 +498,8 @@ function telaDados() {
       await db.salvarVistoria(V); redesenhar();
     };
   }
-  $('#seguir').onclick = () => { location.hash = `#/v/${V.id}${insp ? '/edif' : inv ? '/relato' : V.opcionais.croqui && !V.planta ? '/planta' : ''}`; };
+  Cli.ligarBloco(CTX, redesenhar);
+  $('#seguir').onclick = async () => { await Cli.ligarAoCadastro(CTX); location.hash = `#/v/${V.id}${insp ? '/edif' : inv ? '/relato' : V.opcionais.croqui && !V.planta ? '/planta' : ''}`; };
 }
 
 // ---------- painel ----------
@@ -489,7 +523,7 @@ function telaVistoria() {
     if (g === 'sem') return V.pavs.length ? `<h3 class="sub-amb">${V.tipoLaudo === 'inspecao' ? 'Áreas comuns e sistemas' : 'Sem pavimento'}</h3>` : '';
     return `<h3 class="sub-amb">${esc(pavNome(pavDe(V, a)))}</h3>`;
   };
-  app.innerHTML = `${topo(titulo, '#/')}
+  app.innerHTML = `${topo(titulo, origem())}
   <main class="pad">
     ${Rev.cartaoRevisao(CTX)}
     <a class="cartao fino" href="#/v/${V.id}/dados"><b>Dados da vistoria</b><span>${via ? 'Via pública' : esc(nomeTipo(ti))} · ${esc(V.cliente.nome || 'preencher contratante')} · ${dataBR(V.vistoria.data)}${sem.length ? ` · <em>sem ${sem.join(', ')}</em>` : ''}${V.pacotes.length ? ` · pacotes ${V.pacotes.join(', ')}` : ''}</span></a>
@@ -647,7 +681,6 @@ function telaPendencias() {
     </div>
     ${outrosArquivos()}
   </main>`;
-  scrollTo(0, 0);
   const irPDF = () => { location.hash = `#/v/${V.id}/laudo`; }, comAss = () => assinarLaudo(irPDF);
   // com pontos vermelhos, pergunta uma vez antes de emitir
   const emitir = f => (nr ? modal(`<h2>Emitir com pendências?</h2><p>${nr > 1 ? `Há ${nr} pontos que fazem` : 'Há 1 ponto que faz'} falta no laudo. Você pode emitir assim ou resolver antes.</p>`, [{ t: 'Resolver antes', prim: true, f: () => {} }, { t: 'Emitir assim', f }]) : f());
@@ -1539,6 +1572,7 @@ async function telaLaudo(previa = false) {
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
       ${pedeRT ? `<button class="btn sec" id="assrt">${rt0.assinaturaId ? 'Refazer a assinatura de ' : 'Colher a assinatura de '}${esc(rt0.nome)} (responsável técnico)</button>` : ''}
       ${outrosArquivos()}
+      <div id="quemr"></div>
       <p class="mini">Ao compartilhar, o aparelho mostra os aplicativos disponíveis: escolha um leitor de PDF, um app de notas, de mensagens, de e-mail ou o armazenamento na nuvem. As opções mudam conforme o aparelho.</p>
     </div>
   </main>`;
@@ -1556,7 +1590,7 @@ async function telaLaudo(previa = false) {
     };
     $('#baixar').onclick = () => { baixar(blob, nome); toast('PDF salvo em Downloads.'); };
     $('#ver').onclick = () => { location.href = URL.createObjectURL(blob); };
-    ligarArquivos();
+    ligarArquivos(); Cli.quemRecebe(CTX, $('#quemr'));
     $('#reass').onclick = () => assinarLaudo(() => telaLaudo());
     if ($('#assrt')) $('#assrt').onclick = () => assinarRT(() => telaLaudo());
   } catch (e) {
@@ -1585,7 +1619,7 @@ async function telaPrevia() {
 async function telaEmpresa() {
   const E = cfg.ler();
   const f = (rot, k, extra = '') => `<label class="fld">${rot}<input data-e="${k}" value="${esc(k.split('.').reduce((o, x) => o?.[x], E))}" ${extra}></label>`;
-  app.innerHTML = `${topo('Empresa', '#/')}
+  app.innerHTML = `${topo('Empresa')}
   <main class="pad form">
     <p class="mini">Estes dados entram em todos os laudos novos: capa, apresentação, cabeçalho, rodapé, equipamentos e assinatura. Ficam guardados neste aparelho.</p>
     <h2>Dados da empresa</h2>
@@ -1688,7 +1722,8 @@ async function telaEmpresa() {
   $('#eqadd').onclick = () => { E.equipamentos.push({ id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, fotoId: null, calibracao: '' }); guardar(); telaEmpresa(); scrollTo(0, document.body.scrollHeight); };
 }
 
-const CTX = { v: () => V, novaVistoria, nomeTrab, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
+const CTX = { v: () => V, novaVistoria, normalizar, nomeTrab, cartaoTrab, abrirTrab: (v, resto = '') => { V = v; location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+montarMenu(`Protótipo ${VERSAO}`);
 rota();

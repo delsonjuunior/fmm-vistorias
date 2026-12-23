@@ -74,7 +74,7 @@ export function corpo(X) {
   // ===== 1. IDENTIFICAÇÃO =====
   const insc = c.exibirCpf && X.docC ? `${X.cFem ? 'inscrita' : 'inscrito'} no ${X.tipoDoc} sob o nº ${X.docC}, ` : '';
   out.push(h2('1. Identificação', 's1'),
-    p(`${X.quem}, ${insc}solicitou a elaboração do presente ${P.nome} ${alvoDe(X)}, vizinho à ${obraTxt(X)}, para ${rev ? `comparar o estado de conservação aparente ${P.objDe}, ${fase(v)}, com o registrado na vistoria de ${dA}` : `registrar o estado de conservação aparente ${P.objDe} ${quandoObra(v)}`}.`),
+    p(`${X.quem}, ${insc}${X.repr}solicitou a elaboração do presente ${P.nome} ${alvoDe(X)}, vizinho à ${obraTxt(X)}, para ${rev ? `comparar o estado de conservação aparente ${P.objDe}, ${fase(v)}, com o registrado na vistoria de ${dA}` : `registrar o estado de conservação aparente ${P.objDe} ${quandoObra(v)}`}.`),
     kv([['Contratante', X.nomeC || '—'],
       [via ? 'Via vistoriada' : 'Imóvel vistoriado', [im.endereco, !via && im.unidade, im.cidade].filter(Boolean).join(', ') || '—'],
       ...(K.ocupante ? [[via ? 'Acompanhante' : 'Proprietário / ocupante', `${K.ocupante}${!via && K.ocupanteCond ? ` (${K.ocupanteCond.toLowerCase()})` : ''}`]] : []),

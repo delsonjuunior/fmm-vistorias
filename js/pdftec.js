@@ -64,7 +64,7 @@ export const textoEquip = X => (X.eqs.length ? 'Equipamentos usados na vistoria:
 // o contratante, com documento (se autorizado) e condição
 export function contratante(X, alvo) {
   const c = X.v.cliente, cond = ['Condomínio', 'Empresa'].includes(X.trat) || !X.condTxt ? '' : c.condicao === 'responsavel' ? `responsável ${alvo.replace(/^da /, 'pela ').replace(/^do /, 'pelo ')}` : `${X.condTxt} ${alvo}`;
-  const meio = [c.exibirCpf && X.docC && `${X.cFem ? 'inscrita' : 'inscrito'} no ${X.tipoDoc} sob o nº ${X.docC}`, cond].filter(Boolean).join(', ');
+  const meio = [c.exibirCpf && X.docC && `${X.cFem ? 'inscrita' : 'inscrito'} no ${X.tipoDoc} sob o nº ${X.docC}`, cond, X.repr.replace(/, $/, '')].filter(Boolean).join(', ');
   return meio ? `${X.quem}, ${meio},` : X.quem;
 }
 // versão curta dos tratamentos, quando o laudo sai sem o passo a passo

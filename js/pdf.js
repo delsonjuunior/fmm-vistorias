@@ -471,6 +471,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const nomeC = (c.nome || '').trim();
   const quem = trat === 'Empresa' ? `A empresa ${nomeC || '__________'}` : trat === 'Condomínio' ? `O ${nomeC || 'condomínio __________'}` : `${cFem ? 'A' : 'O'} ${trat} ${nomeC || '__________'}`;
   const docC = formatarDoc(c.cpf), tipoDoc = docC.replace(/\D/g, '').length === 14 ? 'CNPJ' : 'CPF';
+  const repr = ['Empresa', 'Condomínio'].includes(trat) && c.repr?.trim() ? `${cFem ? 'representada' : 'representado'} por ${semPonto(c.repr.trim())}, ` : '';   // "representado por Maria Souza, síndica, "
   const cond = CONDICOES.find(x => x.id === c.condicao) || CONDICOES[0];
   const condTxt = cFem ? cond.f : cond.m;
   const local = [im.endereco, im.unidade, im.cidade].filter(Boolean).map(s => s.trim()).join(', ');
@@ -695,7 +696,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     };
     const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
-    Object.assign(X, { encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
+    Object.assign(X, { encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
       p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, comTitulo, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
     // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
     const T71 = `7.1 Croqui de localização das ${TEC ? P.termos : caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
@@ -721,9 +722,10 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
 
     // ===== 1. IDENTIFICAÇÃO =====
     const insc = c.exibirCpf && docC ? `${cFem ? 'inscrita' : 'inscrito'} no ${tipoDoc} sob o nº ${docC}, ` : '';
-    const condFrase = v.tipoLaudo === 'areas' && trat !== 'Condomínio' ? `${condTxt} do ${im.empreendimento ? semPonto(im.empreendimento) : 'condomínio'}, situado na ${[im.endereco, im.cidade].filter(Boolean).join(', ')}` : `${condTxt} do imóvel situado na ${local}`;
+    const ondeC = [im.endereco, im.cidade].filter(Boolean).join(', '), ehCond = trat === 'Condomínio';
+    const condFrase = v.tipoLaudo === 'areas' ? (ehCond ? `situado na ${ondeC}` : `${c.condicao === 'responsavel' ? 'responsável pelo' : `${condTxt} do`} ${im.empreendimento ? semPonto(im.empreendimento) : 'condomínio'}, situado na ${ondeC}`) : `${ehCond && c.condicao === 'sindico' ? 'responsável pelo' : c.condicao === 'responsavel' ? condTxt.replace(/ imóvel$/, '') : `${condTxt} do`} imóvel situado na ${local}`;
     ct.push(h2('1. Identificação', 's1'),
-      p(`${quem}, ${insc}${condFrase}, solicitou a elaboração do presente ${P.nome}, ${P.fimIdent}.`),
+      p(`${quem}, ${insc}${condFrase}, ${repr}solicitou a elaboração do presente ${P.nome}, ${P.fimIdent}.`),
       kv([['Contratante', nomeC || '—'], ...(v.tipoLaudo === 'areas' ? [] : [['Imóvel', im.unidade || '—']]),
         [v.tipoLaudo === 'obra' ? 'Local' : 'Empreendimento', [im.empreendimento, [im.endereco, im.cidade].filter(Boolean).join(' – ')].filter(Boolean).join(' · ') || '—'],
         [P.execRot, execNome || '—'], ...(im.areaMemorial ? [[v.tipoLaudo === 'recebimento' ? 'Área privativa' : 'Área', `${im.areaMemorial} m² (${v.tipoLaudo === 'obra' ? 'projeto' : 'memorial descritivo'})`]] : []),

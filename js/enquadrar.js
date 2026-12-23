@@ -6,8 +6,19 @@ import { guardarVoltar, saidaSegura } from './seguro.js';
 const ASP = [['livre', 'Livre', 0], ['4:3', '4:3', 4 / 3], ['3:4', '3:4', 3 / 4], ['1:1', '1:1', 1], ['16:9', '16:9', 16 / 9], ['3:2', '3:2', 3 / 2]];
 const PADRAO = { r: 0, ang: 0, bri: 0, con: 0, asp: 'livre', crop: null };
 
+// O Safari (iPhone, iPad e Mac) não tem filtro de brilho e contraste no desenho: lá, os pontos da foto são ajustados um a um, com a mesma conta
+const TEM_FILTRO = 'filter' in document.createElement('canvas').getContext('2d');
+export function ajustarTom(img, w, h, bri, con) {
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w)); cv.height = Math.max(1, Math.round(h));
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, cv.width, cv.height);
+  const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data, t = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) t[i] = (Math.min(255, i * (1 + bri / 100)) - 127.5) * (1 + con / 100) + 127.5;
+  for (let i = 0; i < a.length; i += 4) { a[i] = t[a[i]]; a[i + 1] = t[a[i + 1]]; a[i + 2] = t[a[i + 2]]; }
+  g.putImageData(d, 0, 0); return cv;
+}
+
 // Imagem girada (90° × r + ang) e com brilho/contraste, no tamanho da caixa que a contém
-function transformar(img, p, maxLado) {
+export function transformar(img, p, maxLado, filtro = TEM_FILTRO) {
   const w = img.naturalWidth, h = img.naturalHeight;
   const [W0, H0] = p.r % 2 ? [h, w] : [w, h];
   const t = Math.abs(p.ang) * Math.PI / 180;
@@ -17,8 +28,9 @@ function transformar(img, p, maxLado) {
   const g = cv.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
   g.translate(cv.width / 2, cv.height / 2); g.rotate(p.r * Math.PI / 2 + p.ang * Math.PI / 180); g.scale(k, k);
-  g.filter = `brightness(${1 + p.bri / 100}) contrast(${1 + p.con / 100})`;
-  g.drawImage(img, -w / 2, -h / 2);
+  const muda = p.bri || p.con, tom = muda && !filtro ? ajustarTom(img, w * k, h * k, p.bri, p.con) : null;
+  if (muda && filtro) g.filter = `brightness(${1 + p.bri / 100}) contrast(${1 + p.con / 100})`;
+  g.drawImage(tom || img, -w / 2, -h / 2, w, h); if (tom) tom.width = tom.height = 0;
   return { cv, BW, BH, W0, H0, t };
 }
 // Maior retângulo (normalizado na caixa) dentro da foto girada, com a proporção pedida (0 = a da foto)

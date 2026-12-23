@@ -1,4 +1,4 @@
-// FMM Vistorias — protótipo 3.2 (laudos, clientes, gestão e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
+// FMM Vistorias — protótipo 3.3 (laudos, clientes, gestão e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -30,7 +30,9 @@ import { telaEmpresa } from './telaempresa.js';
 import { indice, partesDosTitulos, ir } from './indice.js';
 import { telaAnexos, cartaoAnexos } from './telaanexos.js';
 import * as Lixo from './lixeira.js';
-import { ligarGuarda, naTela as soAqui, noTrabalho, guardarFoto, receberFotos, naoGravou, telaErro } from './guarda.js';
+import { ligarGuarda, naTela as soAqui, noTrabalho, guardarFoto, receberFotos, naoGravou, telaErro, resgatar, soltarResgate, voltarResgate } from './guarda.js';
+import * as Ap from './aparelho.js';
+import { telaAparelho } from './telaaparelho.js';
 import { mascaraCep } from './clientes.js';
 import { montarMenu, marcarMenu, botaoMenu, menuVisto } from './menu.js';
 import { cautelarNova, nivelDe } from './cautelar.js';
@@ -92,20 +94,29 @@ let pendente = null;   // o que falta gravar: guardado à parte, porque a pessoa
 const sinal = t => { const s = $('#salvo'); if (s) s.textContent = t; };
 async function gravarJa() {
   clearTimeout(timer); const v = pendente; pendente = null;
-  try { await db.gravarAdiados(); if (!v) return; await db.salvarVistoria(v); sinal('salvo ✓'); }
-  catch (e) { if (v && !pendente) pendente = v; sinal('não gravou'); naoGravou(e, 'O que você mudou', gravarJa); }   // fica na fila para tentar de novo
+  try { await db.gravarAdiados(); if (v) { await db.salvarVistoria(v); sinal('salvo ✓'); } soltarResgate(); }
+  catch (e) { if (v && !pendente) pendente = v; falhou(e); }   // fica na fila para tentar de novo
 }
-db.aoGravar(ok => sinal(ok ? 'salvo ✓' : 'salvando…'));   // cadastro de clientes e gestão
+const porGravar = () => [...db.naFila(), ...(pendente ? [['vistorias', pendente]] : [])];
+const falhou = e => { resgatar(porGravar()); sinal('não gravou'); naoGravou(e, 'O que você mudou', gravarJa); };
+db.aoGravar(ok => sinal(ok ? 'salvo ✓' : 'salvando…'), falhou);   // cadastro de clientes e gestão
 function salvar() {
   clearTimeout(timer); if (pendente && pendente !== V) db.salvarVistoria(pendente).catch(e => naoGravou(e)); pendente = V;
   sinal('salvando…');
   timer = setTimeout(gravarJa, 300);
 }
-addEventListener('pagehide', gravarJa); document.addEventListener('visibilitychange', () => { if (document.hidden) gravarJa(); });
+const aoSair = () => { resgatar(porGravar()); gravarJa(); };
+addEventListener('pagehide', aoSair); document.addEventListener('visibilitychange', () => { if (document.hidden) aoSair(); });
 async function urlFoto(id) {
   if (!urls.has(id)) { const b = await db.lerFoto(id); urls.set(id, b ? URL.createObjectURL(b) : ''); }
   return urls.get(id);
 }
+// o iPhone pode descartar as imagens abertas quando o app fica em segundo plano: lê a foto de novo, uma vez
+document.addEventListener('error', async e => {
+  const i = e.target; if (i.tagName !== 'IMG' || i.dataset.reler || !i.src.startsWith('blob:')) return;
+  const id = [...urls].find(x => x[1] === i.src)?.[0]; if (!id) return;
+  i.dataset.reler = 1; urls.delete(id); const u = await urlFoto(id); if (u) i.src = u;
+}, true);
 // acao: { t: texto do botão, f: o que fazer }, para "Desfazer"
 function toast(msg, ms = 2800, acao = null) {
   const t = $('#toast'), some = () => t.classList.remove('on', 'com'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('com', !!acao);
@@ -161,7 +172,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '3.2';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '3.3';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -271,6 +282,7 @@ async function telaDaRota(p) {
   if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3]);
   if (p[0] === 'copia') return Copia.telaCopia(CTX);
   if (p[0] === 'excluidos') { V = null; return Lixo.telaLixo(CTX); }
+  if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
   if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'novo' ? Ges.telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
@@ -337,6 +349,7 @@ async function telaInicio() {
   app.innerHTML = `${topo('Laudos e vistorias')}
   <main class="pad">
     ${menuVisto() ? '' : '<p class="menu-dica">Clientes, dados da empresa e cópia de segurança ficam no menu: toque no logo, aqui em cima.</p>'}
+    ${Ap.avisoVersao()}${Ap.avisoInstalar()}
     <a class="btn prim grande" href="#/nova">+ Nova vistoria ou croqui</a>
     ${Copia.lembrete(lista)}
     <h2>Trabalhos neste aparelho <small>${lista.length}</small></h2>
@@ -344,7 +357,7 @@ async function telaInicio() {
     ${GR.length > 2 ? `<div class="chips filtros">${GR.map(([k, t, n]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}
     <div class="lista grade" id="trabs">${lista.map((v, i) => cartaoTrab(v, sit.get(v), i)).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <p class="vazio" id="nadaf" hidden>Nenhum trabalho encontrado.</p>
-    <a class="btn link" href="#/copia">Guardar ou abrir uma cópia de segurança</a>
+    <a class="btn link" href="#/copia">Guardar ou abrir uma cópia de segurança</a>${Ap.linkInstalar()}
     ${nLixo ? `<a class="btn link" href="#/excluidos">Excluídos: ${plural(nLixo, 'trabalho', 'trabalhos')} para recuperar</a>` : ''}
     <p class="nota">Os dados ficam neste aparelho e funcionam sem internet.</p>
   </main>`;
@@ -647,7 +660,7 @@ function telaVistoria() {
   $('#revnova').onclick = () => Rev.criarRevisao(CTX);
   $('#exp').onclick = async () => {
     const blob = await db.exportarVistoria(V, todasFotos(V));
-    baixar(blob, `vistoria_${slug(V.imovel.empreendimento || V.imovel.endereco)}_${slug(V.imovel.unidade)}_${V.revisao}_${V.vistoria.data}.json`);
+    entregar(blob, `vistoria_${slug(V.imovel.empreendimento || V.imovel.endereco)}_${slug(V.imovel.unidade)}_${V.revisao}_${V.vistoria.data}.json`);
   };
   $('#del').onclick = excluirTrab;
 }
@@ -698,7 +711,6 @@ function ligarFotos(lista, depois, pre = '') {
   });
 }
 const excluirFotoAnot = f => { db.excluirFoto(f.id); if (f.vis) db.excluirFoto(f.vis); if (f.enqId) db.excluirFoto(f.enqId); };
-function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
 
 // ---------- para emitir: o que falta, com o caminho para resolver ----------
 let repetido = { id: '', nome: '' };   // outro laudo deste aparelho com o mesmo número
@@ -746,12 +758,7 @@ function telaPendencias() {
 const outrosArquivos = () => (V.ncs.length || V.fotosImovel.length || V.ambientes.some(a => a.fotoGeral) ? `<h2>Outros arquivos ${btnI('arquivos')}</h2>
     <div class="acoes topo0">${V.ncs.length ? `<button class="btn sec" data-arq="plan">Planilha das ${termoNC(true)} (Excel)</button>` : ''}<button class="btn sec" data-arq="zip">Fotos numeradas (.zip)</button></div>` : '');
 const nomeBase = () => { const resto = (Tec.ehTec(V) ? `${Tec.ehInsp(V) ? 'Inspeção predial' : 'Investigação'} ${[V.imovel.empreendimento, V.imovel.unidade].filter(Boolean).join(' ') || V.imovel.endereco}` : ehCaut() ? `Cautelar ${V.imovel.endereco}` : `${V.imovel.empreendimento} ${V.imovel.unidade}`).trim(); return `Laudo ${V.numero.replace(/\//g, '_')} ${V.revisao}${resto ? ` - ${resto}` : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim(); };
-// iPhone e iPad: o caminho natural para guardar um arquivo é a janela de compartilhar; nos demais, vai para Downloads
-async function entregar(blob, nome) {
-  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), arq = new File([blob], nome, { type: blob.type });
-  if (ios && navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ files: [arq] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  baixar(blob, nome); toast(`Salvo em Downloads: ${nome}`, 4000);
-}
+const entregar = (blob, nome, enviar = false) => Ap.entregar(new File([blob], nome, { type: blob.type }), enviar);
 function ligarArquivos() {
   app.querySelectorAll('[data-arq]').forEach(b => b.onclick = async () => {
     const txt = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
@@ -1084,27 +1091,26 @@ async function telaCroqui() {
 
   const base = [K.titulo || 'Croqui', V.imovel.endereco].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) + ` - ${nRev({ rev: K.rev ?? K.folhas[0]?.planta?.rev })}`;
   // oferece compartilhar (quando o aparelho aceita o tipo de arquivo) ou salvar em Downloads
-  const entregar = (arqs, ver = false) => {
-    const pode = navigator.canShare && navigator.canShare({ files: arqs });
+  const pronto = (arqs, ver = false) => {
+    const pode = navigator.canShare?.({ files: arqs });
     modal(`<h2>Arquivo pronto</h2><p>${arqs.map(a => `${esc(a.name)} <span class="mini">(${Math.max(1, Math.round(a.size / 1024))} KB)</span>`).join('<br>')}</p>`, [
       { t: 'Fechar', f: () => {} }, ...(ver ? [{ t: 'Ver', f: () => verArquivo(arqs[0], arqs[0].name) }] : []),
-      { t: 'Salvar em Downloads', prim: !pode, f: () => { arqs.forEach((a, i) => setTimeout(() => baixar(a, a.name), i * 400)); toast('Salvo em Downloads.'); } },
-      ...(pode ? [{ t: 'Compartilhar', prim: true, f: async () => { try { await navigator.share({ files: arqs, title: base }); } catch (e) { if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use "Salvar em Downloads".'); } } }] : [])]);
+      { t: Ap.nomeGuardar().replace('na pasta', 'em'), prim: !pode, f: () => Ap.entregar(arqs) }, ...(pode ? [{ t: 'Compartilhar', prim: true, f: () => Ap.entregar(arqs, true) }] : [])]);
   };
   const gerar = (id, fn) => { $(id).onclick = async () => { const b = $(id), t = b.textContent; b.disabled = true; b.textContent = 'Gerando…'; try { await fn(); } catch (e) { console.error(e); toast(`Não foi possível gerar: ${e.message}`, 5000); } b.disabled = false; b.textContent = t; }; };
   gerar('#xpdf', async () => {
     const { gerarFolhaCroqui } = await import('./pdf.js'), r = V.responsavel;
     const folhas = await Promise.all(prontas.map(async f => ({ nome: f.nome, blob: await db.lerFoto(f.planta.id), recorte: f.planta.recorte, upm: f.planta.upm, escala: !!f.planta.desenho.escala })));
     const blob = await gerarFolhaCroqui(folhas, { titulo: K.titulo, revisao: nRev({ rev: K.rev ?? K.folhas[0]?.planta?.rev }), cliente: V.cliente.nome, endereco: V.imovel.endereco, assunto: K.assunto, data: V.vistoria.data, obs: K.obs, papel: K.papel, orient: K.orient, modo: K.modo, autor: K.mostrarAutor && r.nome ? [r.nome, r.titulo, r.crea].filter(Boolean).join(' · ') : '' }, { lerFoto: id => db.lerFoto(id) });
-    entregar([new File([blob], `${base}.pdf`, { type: 'application/pdf' })], true);
+    pronto([new File([blob], `${base}.pdf`, { type: 'application/pdf' })], true);
   });
   gerar('#xdxf', async () => {
     const { gerarDXF } = await import('./cad.js');
     const blob = gerarDXF(prontas.map(f => ({ nome: f.nome, vet: f.planta.vet, upm: f.planta.upm, escala: !!f.planta.desenho.escala })), K.titulo || 'Croqui');
-    entregar([new File([blob], `${base}.dxf`, { type: 'application/dxf' })]);
+    pronto([new File([blob], `${base}.dxf`, { type: 'application/dxf' })]);
   });
-  gerar('#xpng', async () => entregar(await Promise.all(prontas.map(async (f, i) => new File([await db.lerFoto(f.planta.id)], `${base}${prontas.length > 1 ? ` - ${(f.nome || i + 1).toString().replace(/[\\/:*?"<>|]+/g, ' ')}` : ''}.png`, { type: 'image/png' })))));
-  $('#exp').onclick = async () => baixar(await db.exportarVistoria(V, todasFotos(V)), `${base}.json`);
+  gerar('#xpng', async () => pronto(await Promise.all(prontas.map(async (f, i) => new File([await db.lerFoto(f.planta.id)], `${base}${prontas.length > 1 ? ` - ${(f.nome || i + 1).toString().replace(/[\\/:*?"<>|]+/g, ' ')}` : ''}.png`, { type: 'image/png' })))));
+  $('#exp').onclick = async () => entregar(await db.exportarVistoria(V, todasFotos(V)), `${base}.json`);
   $('#del').onclick = excluirTrab;
 }
 const excluirTrab = () => confirmar(`Excluir ${V.tipoLaudo === 'croqui' ? 'este croqui' : 'este laudo'}? Ele fica ${Lixo.DIAS} dias em "Excluídos", no fim da lista de trabalhos, e dá para recuperar.`, 'Excluir', async () => { clearTimeout(timer); pendente = null; const v = V; V = null; await Lixo.jogarFora(CTX, v); });
@@ -1633,7 +1639,7 @@ async function telaLaudo(previa = false) {
     <div id="pronto" hidden>
       <div class="cartao"><b>${esc(nome)}</b><span id="info"></span></div>
       <button class="btn prim grande" id="compartilhar">Abrir em aplicativo padrão / Compartilhar</button>
-      <button class="btn sec grande" id="baixar">Salvar na pasta Downloads</button>
+      <button class="btn sec grande" id="baixar">${Ap.nomeGuardar()}</button>
       <button class="btn sec" id="ver">Ver o PDF</button>
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
       ${pedeRT ? `<button class="btn sec" id="assrt">${rt0.assinaturaId ? 'Refazer a assinatura de ' : 'Colher a assinatura de '}${esc(rt0.nome)} (responsável técnico)</button>` : ''}
@@ -1647,15 +1653,9 @@ async function telaLaudo(previa = false) {
     const { gerarPDF } = await import('./pdf.js');
     const blob = await gerarPDF(v, { lerFoto: id => db.lerFoto(id), etapa: t => { if (!aqui()) throw new Error('a tela mudou'); $('#etapa').textContent = t; } }); if (!aqui()) return;   // saiu antes de terminar: não conta como emitido
     if (!V.emitidoEm || V.emitidoEm !== hojeLocal()) { V.emitidoEm = hojeLocal(); salvar(); }
-    const arq = new File([blob], nome, { type: 'application/pdf' });
     $('#ger').hidden = true; $('#pronto').hidden = false;
     $('#info').textContent = `${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB`;
-    $('#compartilhar').onclick = async () => {
-      if (navigator.canShare && navigator.canShare({ files: [arq] })) {
-        try { await navigator.share({ files: [arq], title: nome }); } catch (e) { if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use "Salvar na pasta Downloads".'); }
-      } else { baixar(blob, nome); toast('Este navegador não compartilha arquivos; o PDF foi salvo em Downloads.'); }
-    };
-    $('#baixar').onclick = () => { baixar(blob, nome); toast('PDF salvo em Downloads.'); };
+    $('#compartilhar').onclick = () => entregar(blob, nome, true); $('#baixar').onclick = () => entregar(blob, nome);
     $('#ver').onclick = () => verArquivo(blob, nome);
     ligarArquivos(); Cli.quemRecebe(CTX, $('#quemr')); Srv.blocoEntrega(CTX, $('#entr'), V);
     $('#reass').onclick = () => assinarLaudo(() => telaLaudo());
@@ -1680,8 +1680,8 @@ async function telaPrevia() {
 }
 
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
-const CTX = { irInicio: () => telaInicio(), v: () => V, novaVistoria, normalizar, nomeTrab, cartaoTrab, abrirTrab: (v, resto = '') => { V = v; location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
+const CTX = { versao: VERSAO, irInicio: () => telaInicio(), v: () => V, novaVistoria, normalizar, nomeTrab, cartaoTrab, abrirTrab: (v, resto = '') => { V = v; location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX); ligarGuarda(CTX);
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+Ap.ligarAparelho(CTX, () => { if (/^#?\/?$/.test(location.hash)) telaInicio(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
 montarMenu(`Protótipo ${VERSAO}`);
-rota();
+voltarResgate().catch(() => 0).then(n => { rota(); if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });

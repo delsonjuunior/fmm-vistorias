@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.2
+# FMM Vistorias — protótipo 3.3
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -183,6 +183,14 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **números** lidos do mesmo jeito em todas as telas ("1.250,50" e "750,5"). Antes, a área digitada com ponto de milhar era comparada errado com o memorial;
    - **gravação segura**: a foto que demora vai para o laudo certo, mesmo com a tela trocada, e o app avisa quando falta espaço. Ele também pede ao navegador para não apagar os dados;
    - letras, botões e contraste maiores, para ler ao sol e para o leitor de tela.
+28. Celular, tablet, iPhone e uso sem internet (3.3):
+   - **o app abre da cópia guardada no aparelho**, na hora, mesmo com sinal fraco. A versão nova é baixada por trás, e o aviso **Atualizar** aparece no início quando ela está pronta;
+   - **Este aparelho** (no menu): o app testa sozinho gravação, uso sem internet, fotos, PDF, compartilhamento e trena. Depois, você confere caneta, câmera e envio do arquivo. O resultado vira um texto para enviar, sem dado de cliente;
+   - **iPhone e iPad**: aviso para instalar antes de usar, com o passo a passo. Aberto só no Safari, o sistema pode apagar os trabalhos depois de 7 dias sem uso;
+   - **arquivos no iPhone**: PDF, planilha, fotos e cópia de segurança saem pela janela de compartilhar, que tem "Salvar em Arquivos";
+   - **gravação que se recupera**: se o aparelho derruba a ligação com o banco de dados, o app liga de novo. A última mudança que não gravou volta na próxima abertura;
+   - **celular deitado**: no croqui e nas anotações, o painel vai para o lado e o desenho usa a altura toda. As telas respeitam o recorte da câmera e a barra de baixo;
+   - correções: brilho e contraste das fotos não funcionavam no iPhone; a cópia de segurança contava como feita mesmo com o envio cancelado; respostas do checklist passavam da borda em telas estreitas e com o celular deitado.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -191,7 +199,19 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
 ## Endereço publicado
 **https://delsonjuunior.github.io/fmm-vistorias/** (GitHub Pages, repositório público delsonjuunior/fmm-vistorias). Só o código fica lá; as vistorias ficam no aparelho.
 
-No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar à tela inicial** (ou **Instalar app**). Depois de aberto uma vez, funciona sem internet. Quando sair uma versão nova, ela é baixada sozinha na próxima abertura com internet.
+**No Galaxy (celular e tablet)**: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar à tela inicial** (ou **Instalar app**).
+
+**No iPhone e no iPad** (iOS 16.4 ou mais novo): abra o endereço no Safari, toque em **Compartilhar** e em **Adicionar à Tela de Início**. Deixe "Abrir como App da Web" ligado e toque em **Adicionar**. Instale antes de começar a usar: o que for feito no Safari não passa para o app instalado, a não ser por uma cópia de segurança.
+
+Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma versão nova, o início mostra o aviso **Atualizar**.
+
+### Teste em cada aparelho (5 minutos)
+1. Abra o app pelo ícone, com internet, e toque no logo › **Este aparelho**. Espere os testes terminarem.
+2. Em "Caneta e dedo", risque com a caneta, com o botão da caneta apertado e com o dedo.
+3. Em "Câmera", tire uma foto com o aparelho em pé e responda se ela apareceu certa.
+4. Em "Arquivo do laudo", toque em **Ver**, **Enviar** e **Salvar**, e responda se o arquivo chegou.
+5. Ligue o modo avião, feche o app, abra de novo pelo ícone e volte a esta tela.
+6. Toque em **Enviar o resultado**.
 
 ## Arquivos
 - `index.html`, `css/`, `js/`: o app.
@@ -203,6 +223,7 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/telaanexos.js`: outros anexos do laudo;
   - `js/indice.js`: barra de partes das telas longas;
   - `js/guarda.js` e `js/lixeira.js`: gravação segura, avisos de erro e trabalhos excluídos;
+  - `js/aparelho.js` e `js/telaaparelho.js`: instalação, atualização, entrega de arquivos e a tela de teste do aparelho;
   - `js/numero.js`: leitura dos números digitados;
   - `js/menu.js`: menu lateral;
   - `js/clientes.js` e `js/telaclientes.js`: regras e telas do cadastro de clientes;
@@ -232,14 +253,15 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
 - `vendor/pdf.min.js` e `pdf.worker.min.js`: leitor de PDF (PDF.js 3.11, licença Apache 2.0), usado na ART e na planta.
 - `assets/Carlito-*.ttf` e Montserrat: fontes (licença OFL).
+- `assets/icone-*.png`: ícones do app instalado (Android, iPhone e iPad).
 - `sw.js`: guarda o app para abrir sem internet. Aumente a versão ao mudar arquivos.
-- `servidor.ps1`: servidor local de teste.
+- `servidor.ps1`: servidor local de teste. No endereço local, o modo sem internet só liga com `?sw` no endereço.
 - `dev/teste_pdf.html`: gera um PDF com dados fictícios (`?tipo=obra` ou `?tipo=areas` para os outros modelos).
 - `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
 - `dev/teste_v26.html`: cria revisões a partir de laudos fictícios e confere os PDFs (`revisar()`, `ver()`, `limpar()`).
 - `dev/teste_v27.html`: gera laudos fictícios com os modelos de layout.
 - `dev/teste_v31.html`: confere as regras do apoio de IA com respostas simuladas e a leitura de números (`regras()`, `tipos()`, `numeros()`, `limpar()`).
-- `dev/teste_guarda.html`: simula falta de espaço, foto demorada e tela trocada no meio da gravação (`guarda()`).
+- `dev/teste_guarda.html`: simula falta de espaço, foto demorada e tela trocada no meio da gravação (`guarda()`) e as falhas conhecidas do iPhone (`iphone()`).
 - `dev/auditoria.js`: varre as telas atrás de texto cortado, botão pequeno, contraste baixo e campo sem nome.
 - `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

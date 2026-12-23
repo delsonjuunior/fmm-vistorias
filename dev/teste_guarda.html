@@ -1,8 +1,8 @@
 <!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Teste da gravação segura</title>
-<p>Abra no app e chame <code>window.guarda()</code> pelo console. Usa um trabalho fictício (t31g-) e apaga tudo no fim.</p>
+<p>Abra no app e chame <code>window.guarda()</code> ou <code>window.iphone()</code> pelo console. Usa um trabalho fictício (t31g-) e apaga tudo no fim.</p>
 <div id="app"></div><div id="toast"></div>
 <script type="module">
-// Confere fotos que chegam com a tela já trocada, foto que não abre, falta de espaço e erro de tela.
+// guarda(): fotos que chegam com a tela já trocada, foto que não abre, falta de espaço e erro de tela. iphone(): falhas conhecidas do iPhone.
 import * as db from '/js/db.js';
 import * as G from '/js/guarda.js';
 const foto = (cor, w = 1600, h = 1200) => new Promise(r => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = cor; x.fillRect(0, 0, w, h); c.toBlob(b => r(new File([b], `${cor}.png`, { type: 'image/png' })), 'image/png'); });
@@ -37,6 +37,47 @@ window.guarda = async () => {
   let dn = 0; G.limparErros(); location.hash = '#/v/abc123def456/dados'; G.telaErro(new Error('teste de erro'), () => dn++); ok('tela de erro aparece', /continua guardado/.test(C.app.textContent)); C.$('#dn').click(); ok('tentar de novo', dn === 1); const l = G.errosGuardados(); ok('erro anotado sem o código do trabalho', l[0]?.m === 'teste de erro' && l[0].tela === '#/v/…/dados', JSON.stringify(l[0])); G.limparErros();
   // limpa
   for (const x of ['t31g-a', 't31g-b']) { const v = await db.lerVistoria(x); for (const n of v?.ncs || []) for (const f of n.fotos) await db.excluirFoto(f.id); await db.excluirVistoria(x); }
+  return R.join('\n');
+};
+
+// Falhas conhecidas do iPhone, simuladas: ligação com o banco que cai, resgate ao sair, foto copiada, foto deitada e janela de compartilhar
+window.iphone = async () => {
+  const R = [], ok = (t, c, x = '') => R.push(`${c ? 'ok ' : 'FALHA '} ${t}${c ? '' : ` ${x}`}`), pega = p => p.then(v => ['ok', v], e => ['erro', e]);
+  let janelas = [], bts = null; const C = { v: () => null, salvar: () => {}, esc: s => String(s), toast: t => janelas.push(`toast: ${t}`), modal: (h, b) => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); janelas.push(d.textContent); bts = b; return d; }, app: document.querySelector('#app'), topo: t => `<header>${t}</header>`, $: s => document.querySelector(s) };
+  G.ligarGuarda(C); document.querySelectorAll('body > div:not(#app):not(#toast)').forEach(x => x.remove());   // janelas do outro teste
+  // 1. a ligação fechada pelo aparelho: o app abre outra sozinho
+  await db.salvarVistoria({ id: 't31g-c', ncs: [], ambientes: [], n: 1 });
+  const TR = IDBDatabase.prototype.transaction; let aberta = null; IDBDatabase.prototype.transaction = function (...a) { aberta = this; return TR.apply(this, a); }; await db.lerVistoria('t31g-c'); IDBDatabase.prototype.transaction = TR; aberta.close();
+  let r = await pega(db.lerVistoria('t31g-c')); ok('ligação fechada: lê de novo', r[0] === 'ok' && r[1]?.n === 1, r[1]?.message); r = await pega(db.salvarVistoria({ id: 't31g-c', ncs: [], ambientes: [], n: 2 })); ok('ligação fechada: grava', r[0] === 'ok' && (await db.lerVistoria('t31g-c')).n === 2);
+  // 2. erro passageiro e erro que não passa
+  const quebra = n => { IDBDatabase.prototype.transaction = function (...a) { if (n-- > 0) throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'UnknownError'); return TR.apply(this, a); }; };
+  quebra(2); r = await pega(db.lerVistoria('t31g-c')); ok('duas falhas seguidas: consegue na terceira', r[0] === 'ok' && r[1]?.n === 2, r[1]?.message);
+  quebra(99); r = await pega(db.salvarVistoria({ id: 't31g-c', n: 3 })); ok('falha que não passa: devolve o erro', r[0] === 'erro' && db.ligacaoCaiu(r[1]));
+  janelas = []; G.naoGravou(r[1], 'O que você mudou', () => {}); ok('oferece reabrir o app', /ligação do app/.test(janelas.join()) && bts.some(b => b.t === 'Reabrir o app') && /volta sozinho/.test(janelas.join()), janelas.join()); document.querySelectorAll('body > div:not(#app):not(#toast)').forEach(x => x.remove());
+  // 3. cadastro que não gravou volta para a fila
+  db.adiar('clientes', { id: 't31g-cli', nome: 'Teste' }); r = await pega(db.gravarAdiados()); ok('cadastro: a falha aparece', r[0] === 'erro'); ok('cadastro: continua na fila', db.naFila().some(x => x[1].id === 't31g-cli')); IDBDatabase.prototype.transaction = TR;
+  await db.gravarAdiados(); ok('cadastro: grava depois', (await db.ler('clientes', 't31g-cli'))?.nome === 'Teste' && !db.naFila().length); await db.excluir('clientes', 't31g-cli');
+  // 4. resgate
+  G.resgatar([]); ok('resgate: nada a guardar', !localStorage.getItem('fmm-resgate')); G.resgatar([['vistorias', { id: 't31g-c', ncs: [], ambientes: [], n: 7 }]]); ok('resgate: volta o que faltou', await G.voltarResgate() === 1 && (await db.lerVistoria('t31g-c')).n === 7); ok('resgate: some depois', !localStorage.getItem('fmm-resgate'));
+  G.resgatar([['vistorias', { id: 't31g-c', ncs: [], ambientes: [], n: 8 }]]); await espera(5); await db.salvarVistoria({ id: 't31g-c', ncs: [], ambientes: [], n: 9 }); ok('resgate: não desfaz o que é mais novo', await G.voltarResgate() === 0 && (await db.lerVistoria('t31g-c')).n === 9); await db.excluirVistoria('t31g-c');
+  // 5. banco no iPhone: guarda os bytes, e o app lê dos dois jeitos
+  const ua = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent'), IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
+  Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => IPH }); const ios = await import('/js/db.js?iphone'), Ap = await import('/js/aparelho.js?iphone'); Ap.ligarAparelho({ ...C }, () => {});
+  const f = await foto('red', 300, 200); await ios.salvarFoto('t31g-f', f); const cru = await new Promise(s => { const q = indexedDB.open('fmm-vistorias'); q.onsuccess = () => { const g = q.result.transaction('fotos').objectStore('fotos').get('t31g-f'); g.onsuccess = () => { q.result.close(); s(g.result); }; }; });
+  ok('iPhone: guarda os bytes', cru.bytes instanceof ArrayBuffer && cru.tipo === 'image/png' && !cru.blob); const n = await ios.copiarFoto('t31g-f'), b1 = await ios.lerFoto(n), b2 = await db.lerFoto('t31g-f'); ok('iPhone: a cópia abre', b1.size === f.size && (await createImageBitmap(b1)).width === 300); ok('os outros aparelhos leem a mesma foto', b2.size === f.size && b2.type === 'image/png');
+  await db.excluirFoto('t31g-f'); await db.excluirFoto(n); await ios.salvarFoto('t31g-r', { itens: [1, 2] }); ok('rascunho do croqui continua igual', (await ios.lerFoto('t31g-r')).itens.length === 2); await db.excluirFoto('t31g-r');
+  // 6. foto com a marca de girada: a metade vermelha fica em cima
+  const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#d00'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#00d'; g.fillRect(32, 0, 32, 32);
+  const j = new Uint8Array(await (await new Promise(s => c.toBlob(s, 'image/jpeg', .95))).arrayBuffer()), m = [255, 225, 0, 34, 69, 120, 105, 102, 0, 0, 73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 18, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0], gir = new Blob([j.slice(0, 2), new Uint8Array(m), j.slice(2)], { type: 'image/jpeg' });
+  for (const [t, d] of [['pelo caminho do iPhone', ios], ['nos outros', db]]) { const im = await createImageBitmap(await d.prepararFoto(gir)); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0); const p = (x, y) => g.getImageData(x, y, 1, 1).data; ok(`foto em pé ${t}`, im.width === 32 && im.height === 64 && p(16, 8)[0] > 150 && p(16, 56)[2] > 150, `${im.width}×${im.height}`); }
+  // 7. entrega de arquivos
+  const arq = new File(['x'], 'Laudo teste.pdf', { type: 'application/pdf' }), n0 = navigator.canShare, n1 = navigator.share; let chamou = [], erro = null, baixou = 0; const clk = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) baixou++; else clk.call(this); };
+  navigator.canShare = () => true; navigator.share = async d => { chamou.push(d); if (erro) { const e = erro; erro = null; throw e; } };
+  ok('iPhone: guardar abre a janela', await Ap.entregar(arq) === true && chamou.length === 1 && !baixou && !chamou[0].title); erro = new DOMException('x', 'AbortError'); ok('desistiu: não conta como guardado', await Ap.entregar(arq) === false && !baixou);
+  erro = new DOMException('x', 'NotAllowedError'); janelas = []; chamou = []; const p = Ap.entregar(arq); await espera(20); ok('arquivo demorado: pede outro toque', /Arquivo pronto/.test(janelas.join())); bts[1].f(); ok('no segundo toque, abre', await p === true && chamou.length === 2);
+  delete navigator.canShare; delete navigator.share; if (n0) navigator.canShare = n0; if (n1) navigator.share = n1; Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }); janelas = []; ok('sem janela de compartilhar: baixa', await Ap.entregar(arq) === true && (await espera(30), baixou === 1) && /Salvo em Downloads/.test(janelas.join())); delete navigator.canShare; HTMLAnchorElement.prototype.click = clk;
+  ok('iPhone fora do app instalado: avisa', /Instale o app/.test(Ap.avisoInstalar())); Object.defineProperty(navigator, 'standalone', { configurable: true, value: true }); ok('app instalado: não avisa', Ap.avisoInstalar() === ''); delete navigator.standalone; ok('nome do botão', Ap.nomeGuardar() === 'Salvar em Arquivos');
+  delete navigator.userAgent; ok('volta ao normal', navigator.userAgent !== IPH && Ap.avisoInstalar() === '' && Ap.nomeGuardar() === 'Salvar na pasta Downloads'); document.querySelectorAll('body > div:not(#app):not(#toast)').forEach(x => x.remove());
   return R.join('\n');
 };
 </script></html>

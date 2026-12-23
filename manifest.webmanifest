@@ -2,9 +2,15 @@
   "name": "FMM Vistorias",
   "short_name": "FMM Vistorias",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#F8F4EE",
   "theme_color": "#B15C34",
   "lang": "pt-BR",
-  "icons": [{ "src": "assets/fmm-logo-simbolo-terracota.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [
+    { "src": "assets/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icone-512-m.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/fmm-logo-simbolo-terracota.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

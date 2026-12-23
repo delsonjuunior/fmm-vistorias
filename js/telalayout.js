@@ -59,7 +59,7 @@ const CENAS = {
 const desenhar = (nome, w, h) => new Promise(ok => { const c = document.createElement('canvas'); c.width = w; c.height = h; CENAS[nome](c.getContext('2d'), w, h); c.toBlob(ok, 'image/jpeg', .86); });
 
 let EX = null;   // montado uma vez só
-async function exemplo(C) {
+export async function exemplo(C) {
   if (EX) return EX;
   const E = cfg.ler(), v = C.novaVistoria('recebimento'), fotos = new Map();
   const foto = async (cena, leg = '', pe = false) => { const id = `ex-${fotos.size}`; fotos.set(id, await desenhar(cena, pe ? 900 : 1200, pe ? 1200 : 900)); return { id, leg }; };

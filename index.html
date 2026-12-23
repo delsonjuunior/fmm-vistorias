@@ -8,6 +8,10 @@
 <title>FMM Vistorias</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/fmm-logo-simbolo-terracota.svg">
+<link rel="apple-touch-icon" href="assets/icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FMM Vistorias">
+<meta name="format-detection" content="telephone=no">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -17,7 +21,7 @@
 // se o app não abrir em 12 segundos (navegador antigo ou arquivo que não carregou), avisa em vez de deixar a tela em branco
 setTimeout(function () {
   var a = document.getElementById('app'); if (!a || a.firstChild) return;
-  a.innerHTML = '<div style="padding:24px;font:16px/1.5 sans-serif;color:#3A2E29"><h1 style="font-size:20px">O app não abriu</h1><p>Confira a internet e toque em "Tentar de novo". Se continuar, atualize o navegador (Chrome, Edge ou Safari). Os trabalhos guardados neste aparelho não se perdem.</p><p><button style="font:inherit;padding:12px 18px" onclick="location.reload()">Tentar de novo</button></p></div>';
+  a.innerHTML = '<div style="padding:24px;font:16px/1.5 sans-serif;color:#3A2E29"><h1 style="font-size:20px">O app não abriu</h1><p>Confira a internet e toque em "Tentar de novo". Se continuar, atualize o Chrome ou o Edge; no iPhone e no iPad, atualize o iOS (16.4 ou mais novo). Os trabalhos guardados neste aparelho não se perdem.</p><p><button style="font:inherit;padding:12px 18px" onclick="location.reload()">Tentar de novo</button></p></div>';
 }, 12000);
 </script>
 <script type="module" src="js/app.js"></script>

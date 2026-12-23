@@ -8,8 +8,9 @@ const AREAS = [
   { k: 'gestao', t: 'Gestão', h: '#/gestao', ic: ic('<path d="M4 20V10M10 20V4M16 20v-7M21.500 20H2.500"/>'), sub: [['#/gestao', 'Painel'], ['#/gestao/servicos', 'Serviços'], ['#/gestao/agenda', 'Agenda'], ['#/gestao/financeiro', 'Financeiro'], ['#/gestao/precos', 'Preços e propostas']] },
   { k: 'empresa', t: 'Empresa', h: '#/empresa', ic: ic('<path d="M4 21V6l8-3v18M12 9l8 2.5V21M2.5 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.5h2"/>'), sub: [['#/empresa/dados', 'Dados, logo e apresentação'], ['#/empresa/equipe', 'Equipe e assinaturas'], ['#/empresa/equipamentos', 'Equipamentos'], ['#/empresa/layout', 'Layout do laudo'], ['#/empresa/normas', 'Normas citadas'], ['#/empresa/ia', 'Inteligência artificial']] },
   { k: 'copia', t: 'Cópia de segurança', h: '#/copia', ic: ic('<path d="M12 3v11M8 10.5l4 4 4-4M4 15v5h16v-5"/>') },
+  { k: 'aparelho', t: 'Este aparelho', h: '#/aparelho', ic: ic('<rect x="6.5" y="2.500" width="11" height="19" rx="2.2"/><path d="M10 18.300h4M9.500 10.500l1.800 1.800 3.400-3.600"/>') },
 ];
-const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' ? 'gestao' : p === 'empresa' || p === 'copia' ? p : 'laudos'; };
+const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' ? 'gestao' : p === 'empresa' || p === 'copia' || p === 'aparelho' ? p : 'laudos'; };
 
 let nav = null, soltar = null, quem = null;
 const aberta = () => document.body.classList.contains('menu-on');

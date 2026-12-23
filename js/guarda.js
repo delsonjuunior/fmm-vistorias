@@ -24,9 +24,22 @@ export function andamento(t) {
 
 const semEspaco = e => /quota|space|disk full/i.test(`${e?.name || ''} ${e?.message || ''}`);
 export function naoGravou(e, oque = 'O que você fez', denovo = null) {
-  console.error(e); if (janela?.isConnected) return; const cheio = semEspaco(e);
-  janela = C.modal(`<h2>Não deu para gravar</h2><p>${oque} ainda não foi guardado neste aparelho.</p><p>${cheio ? 'Falta espaço. Apague vídeos e arquivos antigos do aparelho e tente de novo.' : 'O navegador recusou a gravação. Feche outras janelas do app e tente de novo.'}</p>${cheio ? '' : `<p class="mini">Detalhe: ${C.esc(e?.message || e?.name || 'sem descrição')}</p>`}`,
-    [{ t: 'Fechar', f: () => {} }, ...(denovo ? [{ t: 'Tentar de novo', prim: true, f: denovo }] : [])]);
+  console.error(e); if (janela?.isConnected) return; const cheio = semEspaco(e), caiu = !cheio && db.ligacaoCaiu(e);
+  janela = C.modal(`<h2>Não deu para gravar</h2><p>${oque} ainda não foi guardado neste aparelho.</p><p>${cheio ? 'Falta espaço. Apague vídeos e arquivos antigos do aparelho e tente de novo.' : caiu ? `A ligação do app com a memória do aparelho caiu. Reabra o app: ${denovo ? 'o que falta gravar volta sozinho' : 'depois, faça de novo'}.` : 'O navegador recusou a gravação. Feche outras janelas do app e tente de novo.'}</p>${cheio ? '' : `<p class="mini">Detalhe: ${C.esc(e?.message || e?.name || 'sem descrição')}</p>`}`,
+    [{ t: 'Fechar', f: () => {} }, ...(caiu ? [{ t: 'Reabrir o app', prim: true, f: () => location.reload() }] : denovo ? [{ t: 'Tentar de novo', prim: true, f: denovo }] : [])]);
+}
+
+// ---------- resgate: ao sair, o que falta gravar vai antes para uma memória pequena, que grava na hora. Se o aparelho fechar o app no meio, volta na próxima abertura ----------
+const RESG = 'fmm-resgate'; let haResgate = false;
+export function resgatar(l) {
+  if (!l.length) return; const em = new Date().toISOString();
+  try { localStorage.setItem(RESG, JSON.stringify(l.map(([g, o]) => [g, { ...o, atualizadoEm: em }]))); haResgate = true; } catch { /* não coube: fica só a gravação normal */ }
+}
+export function soltarResgate() { if (haResgate) { localStorage.removeItem(RESG); haResgate = false; } }
+export async function voltarResgate() {
+  let l = null, n = 0; try { l = JSON.parse(localStorage.getItem(RESG)); } catch { /* cópia incompleta */ }
+  for (const [g, o] of l || []) { const a = await db.ler(g, o.id); if (!a || (a.atualizadoEm || '') < o.atualizadoEm) { await db.gravar(g, o, true); n++; } }
+  localStorage.removeItem(RESG); return n;
 }
 
 // prepara e guarda uma foto ou imagem. Devolve o código dela, ou null se não deu (a pessoa já foi avisada)
@@ -64,5 +77,5 @@ addEventListener('unhandledrejection', e => anotarErro(e.reason, 'promessa'));
 export function telaErro(e, denovo) {
   console.error(e); anotarErro(e, 'tela'); C.app.innerHTML = `${C.topo('Esta tela não abriu', '#/')}<main class="pad"><div class="cartao"><b>O que você já fez continua guardado</b><span>O app encontrou um problema ao montar esta tela.</span><span class="mini">Detalhe: ${C.esc(e?.message || 'sem descrição')}</span></div>
     <div class="acoes"><button class="btn prim grande" id="dn">Tentar de novo</button><a class="btn sec" href="#/">Ir para o início</a><a class="btn sec" href="#/copia">Fazer uma cópia de segurança</a></div></main>`;
-  C.$('#dn').onclick = denovo;
+  C.$('#dn').onclick = db.ligacaoCaiu(e) ? () => location.reload() : denovo;
 }

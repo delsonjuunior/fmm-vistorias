@@ -3,6 +3,8 @@ const DB_NAME = 'fmm-vistorias', DB_V = 2;
 // gavetas do banco. As do cadastro e da gestão entraram na versão 2: quem já usava o app só ganha as que faltam, sem mexer no resto
 export const CADASTROS = ['clientes', 'servicos', 'lancamentos', 'atividades'];
 const GAVETAS = ['vistorias', 'fotos', ...CADASTROS];
+// Safari do computador e todos os navegadores do iPhone e do iPad (o Chrome de lá também usa o WebKit)
+const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 let dbp;
 
 function abrir() {
@@ -11,13 +13,21 @@ function abrir() {
     const r = indexedDB.open(DB_NAME, DB_V);
     r.onupgradeneeded = () => { const db = r.result; GAVETAS.forEach(g => { if (!db.objectStoreNames.contains(g)) db.createObjectStore(g, { keyPath: 'id' }); }); };
     r.onblocked = () => alert('O app está aberto em outra janela com a versão antiga. Feche a outra janela para continuar.');
-    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };   // outra janela com versão mais nova: libera o banco para ela
+    r.onsuccess = () => { const db = r.result; db.onclose = () => { dbp = null; }; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };   // outra janela com versão mais nova: libera o banco para ela
     r.onerror = () => { dbp = null; rej(r.error); };
   });
   return dbp;
 }
 
+// No iPhone, a ligação com o banco pode cair enquanto o app está em segundo plano: abre outra e tenta de novo
+export const ligacaoCaiu = e => /InvalidStateError|UnknownError/.test(e?.name || '') || /server lost|connection/i.test(e?.message || '');
 async function tx(store, mode, fn) {
+  for (let i = 1; ; i++) {
+    try { return await umaVez(store, mode, fn); }
+    catch (e) { if (i > 2 || !ligacaoCaiu(e)) throw e; dbp = null; await new Promise(r => setTimeout(r, 200 * i)); }
+  }
+}
+async function umaVez(store, mode, fn) {
   const db = await abrir();
   return new Promise((res, rej) => {
     const t = db.transaction(store, mode);
@@ -51,8 +61,12 @@ export const excluirVistoria = async id => { await tx('fotos', 'readwrite', s =>
 // rascunho de um croqui ainda não salvo (recuperado se o app fechar no meio do desenho)
 export const rascunhoCroqui = (vistId, parte) => { const id = `rasc-${vistId}-${parte}`; return { ler: () => lerFoto(id), gravar: d => salvarFoto(id, d), apagar: () => excluirFoto(id) }; };
 
-export const salvarFoto = (id, blob) => tx('fotos', 'readwrite', s => s.put({ id, blob }));
-export const lerFoto = id => tx('fotos', 'readonly', s => s.get(id)).then(r => r && r.blob);
+// No iPhone, um arquivo lido do banco e gravado de novo pode ficar ilegível (acontece ao criar uma revisão): lá, o app guarda os bytes e remonta o arquivo na leitura
+export async function salvarFoto(id, blob) {
+  const r = WEBKIT && blob instanceof Blob ? { id, bytes: await blob.arrayBuffer(), tipo: blob.type } : { id, blob };
+  return tx('fotos', 'readwrite', s => s.put(r));
+}
+export const lerFoto = id => tx('fotos', 'readonly', s => s.get(id)).then(r => r && (r.bytes ? new Blob([r.bytes], { type: r.tipo }) : r.blob));
 export const excluirFoto = id => tx('fotos', 'readwrite', s => s.delete(id));
 
 // Reduz a foto para no máx. 2000 px (≈200 dpi numa largura de 25 cm), JPEG 85%. O app guarda só esta cópia no protótipo.
@@ -65,7 +79,7 @@ export async function prepararFoto(file, max = 2000) {
   const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); c.width = c.height = 0; if (!b) throw new Error('a imagem não pôde ser convertida'); return b;
 }
 async function abrirImagem(file) {
-  try { return await createImageBitmap(file); } catch { /* alguns aparelhos só abrem pela página */ }
+  if (!WEBKIT) try { return await createImageBitmap(file); } catch { /* alguns aparelhos só abrem pela página */ }   // versões antigas do iPhone ignoram, por este caminho, a posição da foto
   const u = URL.createObjectURL(file), i = new Image(); i.src = u; try { await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); }
 }
 
@@ -89,8 +103,13 @@ export async function importarVistoria(texto) {
 }
 
 // Gravação dos cadastros com uma pequena espera, para não gravar a cada letra. gravarAdiados() grava na hora (ao trocar de tela ou fechar o app).
-const fila = new Map(); let relogio = null, aviso = () => {};
-export const aoGravar = f => { aviso = f; };
-export function adiar(g, o) { fila.set(o.id, [g, o]); aviso(false); clearTimeout(relogio); relogio = setTimeout(gravarAdiados, 300); }
-export async function gravarAdiados() { clearTimeout(relogio); const l = [...fila.values()]; fila.clear(); if (!l.length) return; for (const [g, o] of l) await gravar(g, o); aviso(true); }
+const fila = new Map(); let relogio = null, aviso = () => {}, falhou = () => {};
+export const aoGravar = (f, erro) => { aviso = f; falhou = erro; };
+export function adiar(g, o) { fila.set(o.id, [g, o]); aviso(false); clearTimeout(relogio); relogio = setTimeout(() => gravarAdiados().catch(e => falhou(e)), 300); }
+export async function gravarAdiados() {
+  clearTimeout(relogio); const l = [...fila.values()]; fila.clear(); if (!l.length) return;
+  try { while (l.length) { await gravar(...l[0]); l.shift(); } aviso(true); }
+  catch (e) { l.forEach(x => { if (!fila.has(x[1].id)) fila.set(x[1].id, x); }); throw e; }   // o que não gravou volta para a fila
+}
+export const naFila = () => [...fila.values()];
 export const esquecer = id => fila.delete(id);

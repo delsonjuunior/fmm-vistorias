@@ -73,7 +73,7 @@ export async function telaCopia(C) {
     try { anda('Preparando a cópia…'); const h = new Date(), { blob } = await fazer(so, (i, n) => anda(`Lendo as fotos: ${i} de ${n}`)); anda('');
       const nome = `FMM Vistorias - ${so ? 'dados da empresa' : 'cópia completa'} ${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}.zip`;
       // o arquivo é entregue em um toque: no iPhone, a janela de compartilhar só abre logo depois do toque
-      modal(`<h2>Cópia pronta</h2><p>${esc(nome)}<br><span class="mini">${mb(blob.size)}</span></p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Guardar o arquivo', prim: true, f: async () => { await C.entregar(blob, nome); if (!so) { localStorage.setItem(ULTIMA, JSON.stringify({ em: h.toISOString(), tam: blob.size })); telaCopia(C); } } }]);
+      modal(`<h2>Cópia pronta</h2><p>${esc(nome)}<br><span class="mini">${mb(blob.size)}</span></p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Guardar o arquivo', prim: true, f: async () => { if (await C.entregar(blob, nome) && !so) { localStorage.setItem(ULTIMA, JSON.stringify({ em: h.toISOString(), tam: blob.size })); telaCopia(C); } } }]);
     } catch (e) { console.error(e); anda(''); toast(`Não foi possível fazer a cópia: ${e.message}.`, 6000); }
   };
   $('#tudo').onclick = () => guardar(false); $('#emp').onclick = () => guardar(true);

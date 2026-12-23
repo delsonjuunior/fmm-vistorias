@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 2.5
+# FMM Vistorias — protótipo 2.6
 
 App de vistoria e laudo da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -136,8 +136,14 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - busca do catálogo por palavras do dia a dia (mofo, goteira, ferrugem);
    - correção: o laudo com áreas comuns citava a NBR 5674 de 2012; agora cita a de 2024.
 
+23. Normas e revistoria (2.6):
+   - **Normas citadas** (tela Empresa): as 132 referências que o app usa, com a edição e a situação conferidas em 23/12/2026;
+   - **prazos do plano de ação** seguem a nota de urgência, e a próxima inspeção segue a lei da cidade (Santos, São Vicente, Guarujá e Praia Grande), a idade e as anomalias;
+   - **revisão em todos os laudos** (R01, R02…). O laudo anterior fica guardado. Há três motivos: conferir os serviços, fazer nova medição para comparar (investigação e cautelar) ou só corrigir o texto;
+   - **resultado de cada ficha**, com foto e medida de agora ao lado da anterior. O app calcula a diferença e avisa quando a medida aumentou;
+   - **o laudo mostra** o que foi resolvido, o que falta, o que é novo, os prazos vencidos e o histórico das revisões. Na planilha sai a coluna "agora".
+
 ## Ainda não tem (próximos protótipos)
-- Revistoria (R01) na inspeção predial, na investigação e na cautelar.
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 
 ## Endereço publicado
@@ -163,6 +169,8 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/roteiro-inspecao.js` e `js/roteiro-investigacao.js`: itens por local, documentos, prioridades, prazos e leis;
   - `js/normas.js`: título e ano das normas citadas;
   - `js/pdftec.js`, `js/pdfinspecao.js` e `js/pdfinvestigacao.js`: os dois laudos em PDF;
+  - `js/revisao.js`, `js/telarevisao.js` e `js/pdfrevisao.js`: regras, telas e páginas da revistoria;
+  - `js/telanormas.js`: tela Normas citadas;
   - `js/artpdf.js`: leitura de PDF.
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
 - `vendor/pdf.min.js` e `pdf.worker.min.js`: leitor de PDF (PDF.js 3.11, licença Apache 2.0), usado na ART e na planta.
@@ -171,4 +179,5 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 - `servidor.ps1`: servidor local de teste.
 - `dev/teste_pdf.html`: gera um PDF com dados fictícios (`?tipo=obra` ou `?tipo=areas` para os outros modelos).
 - `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
+- `dev/teste_v26.html`: cria revisões a partir de laudos fictícios e confere os PDFs (`revisar()`, `ver()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

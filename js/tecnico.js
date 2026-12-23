@@ -9,9 +9,10 @@ import { HIPOTESES, PERGUNTAS, hipotese, triagem } from './hipoteses.js';
 import { LOCAIS_INSP, AMBIENTES_INSP, gruposInspecao, ROTULOS_INSP, MOTIVOS_INSP, ORIGENS, CRITERIOS, patamar, PATAMARES, GUT, PRAZOS, textoPrazo, TETO, produtoGUT, prazoSugerido,
   GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
-import { ehInsp, ehInv, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
+import { ehInsp, ehInv, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
   evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt } from './analise.js';
 import { nomeAmb } from './laudo.js';
+import { resolvida } from './revisao.js';
 export { ehInsp, ehInv, ehTec, tecVazio, aplicarManif, medidas };
 export { descricaoTec } from './analise.js';
 
@@ -164,7 +165,7 @@ export function cartoesDepois() {
   const v = V();
   if (ehInsp(v)) {
     const l = planoDeAcao(v), c = p => l.filter(x => x.p === p).length;
-    return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção'))}`;
+    return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', !l.length && v.ncs.length ? 'tudo resolvido' : l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção'))}`;
   }
   const J = v.invest, q = s => J.hip.filter(h => h.st === s).length;
   return `<h2>Análise</h2>${cartao('ensaios', 'Ensaios e medições', J.ens.length ? plural(J.ens.length, 'registro', 'registros') : 'umidade, percussão, estanqueidade e outros')}${cartao('causas', 'Causas', J.hip.length ? `${plural(q('conf'), 'confirmada', 'confirmadas')} · ${plural(q('prov'), 'provável', 'prováveis')} · ${q('aberta')} em aberto · ${plural(q('desc'), 'descartada', 'descartadas')}` : falta('analisar as causas'))}${cartao('terapia', 'Recuperação', J.trs.length ? plural(J.trs.length, 'tratamento', 'tratamentos') : 'medida imediata, tratamento e o que evitar')}${cartao('conc', 'Quesitos e conclusão', `${J.ques.length ? `${plural(J.ques.length, 'quesito', 'quesitos')} · ` : ''}${cheio(J.conc) ? 'texto editado' : 'texto automático'}`)}`;
@@ -172,8 +173,8 @@ export function cartoesDepois() {
 
 // complemento de cada linha na lista de registros do painel
 export function resumoNC(n) {
-  if (!ehInsp(V())) return ''; const p = patamar(n), z = prazoDe(n);
-  return p ? ` · <b class="t">Prioridade ${p}</b>${z === '' ? '' : ` · ${textoPrazo(z).toLowerCase()}`}` : ' · <b class="t">sem prioridade</b>';
+  if (!ehInsp(V()) || resolvida(V(), n)) return ''; const p = patamar(n), z = prazoDe(n);
+  return p ? ` · <b class="t">Prioridade ${p}</b>${z === '' ? '' : ` · ${textoPrazoDe(V(), n).toLowerCase()}`}` : ' · <b class="t">sem prioridade</b>';
 }
 
 // ---------- ajuda do item (o que procurar) ----------
@@ -376,9 +377,10 @@ function telaManut() {
 }
 
 function telaPlano() {
-  const v = V(), l = planoDeAcao(v), linha = x => `<a class="cartao fino" href="#/v/${v.id}/nc/${x.n.id}/prioridade"><b>${x.num} · ${esc(x.n.titulo || 'sem título')}</b><span>${esc(x.amb ? nomeAmb(v, x.amb) : '')} · ${esc(x.sis)}</span><span class="mini">${x.p ? `${x.gut ? `GUT ${x.gut}` : falta('sem notas GUT')} · ${x.prazo === '' ? falta('sem prazo') : `<b>${textoPrazo(x.prazo)}</b>`}${x.n.tec?.origem ? ` · ${esc(nomeOrigem(x.n.tec.origem))}` : ` · ${falta('sem origem')}`}` : falta('escolher a prioridade')}</span></a>`;
-  pagina('Plano de ação', `<div class="como-marcar"><span>${plural(l.length, 'item', 'itens')}, na ordem de execução</span>${I('planoInsp')}</div>
-    ${[1, 2, 3, 0].map(p => { const g = l.filter(x => x.p === p); return g.length ? `<h2>${prio(p)} <small>${g.length}</small></h2>${p ? `<p class="mini">${PATAMARES[p]}</p>` : ''}<div class="lista">${g.map(linha).join('')}</div>` : ''; }).join('') || '<p class="vazio">Nenhuma anomalia registrada.</p>'}`);
+  const v = V(), l = planoDeAcao(v), linha = x => `<a class="cartao fino" href="#/v/${v.id}/nc/${x.n.id}/prioridade"><b>${x.num} · ${esc(x.n.titulo || 'sem título')}</b><span>${esc(x.amb ? nomeAmb(v, x.amb) : '')} · ${esc(x.sis)}</span><span class="mini">${x.p ? `${x.gut ? `GUT ${x.gut}` : falta('sem notas GUT')} · ${x.prazo === '' ? falta('sem prazo') : `<b${limiteDe(v, x.n)?.venc ? ' class="t"' : ''}>${textoPrazoDe(v, x.n)}</b>`}${x.n.tec?.origem ? ` · ${esc(nomeOrigem(x.n.tec.origem))}` : ` · ${falta('sem origem')}`}` : falta('escolher a prioridade')}</span></a>`;
+  const fim = v.ncs.length - l.length;
+  pagina('Plano de ação', `<div class="como-marcar"><span>${plural(l.length, 'item', 'itens')}, na ordem de execução${fim ? `. ${plural(fim, 'já resolvido', 'já resolvidos')}` : ''}</span>${I('planoInsp')}</div>
+    ${[1, 2, 3, 0].map(p => { const g = l.filter(x => x.p === p); return g.length ? `<h2>${prio(p)} <small>${g.length}</small></h2>${p ? `<p class="mini">${PATAMARES[p]}</p>` : ''}<div class="lista">${g.map(linha).join('')}</div>` : ''; }).join('') || `<p class="vazio">${fim ? 'Não falta nada: tudo foi resolvido.' : 'Nenhuma anomalia registrada.'}</p>`}`);
 }
 
 // por que o app sugere aquele prazo

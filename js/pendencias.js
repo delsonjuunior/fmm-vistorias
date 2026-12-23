@@ -5,13 +5,14 @@ import { ehInsp, ehInv, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencia
 import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
+import { verificando, soTexto, resolvida, resultados, contradiz } from './revisao.js';
 
 export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 
 // x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva }
 export function pendencias(v, x = {}) {
   const out = [], raiz = `#/v/${v.id}`, por = (sec, g, t, link, det = '') => out.push({ sec, g, t, link: `${raiz}/${link}`, det });
-  const insp = ehInsp(v), inv = ehInv(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = v.revisao !== 'R00';
+  const insp = ehInsp(v), inv = ehInv(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = verificando(v);
   const vazio = s => !String(s || '').trim();
   // dados
   if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', 'Número do laudo', 'dados/numero', 'ainda está com o número provisório');
@@ -22,7 +23,9 @@ export function pendencias(v, x = {}) {
   if (x.docRuim) por('dados', 'a', 'CPF ou CNPJ', 'dados/cliente.cpf', 'os dígitos não conferem');
   if (!caut && v.tipoLaudo === 'recebimento' && vazio(im.unidade)) por('dados', 'a', 'Unidade', 'dados/imovel.unidade');
   if (caut && vazio(v.cautelar?.obra?.desc)) por('dados', 'a', 'Obra vizinha: o que será executado', 'dados/cautelar.obra.desc');
-  if (rev && vazio(v.revistoria?.data)) por('dados', 'r', 'Data da revistoria', 'rev');
+  if (rev && vazio(v.revistoria?.data)) por('dados', 'r', caut ? 'Data da nova vistoria' : 'Data da revistoria', 'rev');
+  if (rev && caut && !v.revistoria?.fase) por('dados', 'a', 'Fase da obra vizinha', 'rev', 'durante ou depois da obra');
+  if (soTexto(v) && vazio(v.revistoria.comp.desc)) por('dados', 'r', `O que mudou na revisão ${v.revisao}`, 'rev', 'sai no histórico do laudo');
   if (insp) {
     const I = v.inspecao, D = resumoDocs(v), M = resumoManut(v), tp = Object.values(I.tip).filter(l => l?.length).length, an = Object.values(I.anam).filter(s => !vazio(s)).length;
     if (vazio(I.resp.nome)) por('dados', 'r', 'Responsável legal pela edificação', 'edif/inspecao.resp.nome');
@@ -81,9 +84,10 @@ export function pendencias(v, x = {}) {
   for (const n of [...v.ncs].sort((a, b) => parseInt(nums[a.id].slice(3), 10) - parseInt(nums[b.id].slice(3), 10))) {
     const a = v.ambientes.find(y => y.id === n.ambId), t = `${nums[n.id]} · ${n.titulo || nomeAmb(v, a)}`;
     const l = [], pf = (g, alvo, det) => l.push({ g, alvo, det });   // uma linha por ficha, com tudo o que falta nela
+    const fim = resolvida(v, n);   // já resolvida: a análise e as providências não saem mais no laudo
     if (vazio(n.titulo)) pf('r', 'titulo', 'sem título'); else if ((insp || inv) && !n.titManual && !n.doc && tituloGeral(n.tec?.man, n.tec?.vs)) pf('a', 'vistos', 'título geral, marque o que foi visto');
     if (!n.fotos.length && !n.doc) pf('r', 'fotos', 'sem foto');   // ficha aberta por documento pendente não precisa de foto
-    if (insp) {
+    if (insp && !fim) {
       const k = n.tec || {}, p = patamar(n);
       if (!k.origem) pf('r', 'origem', 'sem a origem');
       if (!p) pf('r', 'prioridade', 'sem a prioridade'); else if (prazoDe(n) === '') pf('r', 'prioridade', 'sem o prazo'); else if (acimaDoTeto(n)) pf('a', 'prioridade', 'prazo acima do limite da prioridade');
@@ -91,8 +95,14 @@ export function pendencias(v, x = {}) {
       if (!k.causas?.length && vazio(k.causaTxt)) pf('a', 'causas', 'sem causa provável');
       if (!k.ok) pf('a', 'conferi', 'análise ainda não conferida');
     }
-    if (inv && vazio(n.tec?.conseq)) pf('a', 'efeito', 'sem a consequência');
-    if (rev && !n.novaRev && !n.rev?.s) pf('r', 'revistoria', 'sem o resultado da revistoria');
+    if (inv && !fim && vazio(n.tec?.conseq)) pf('a', 'efeito', 'sem a consequência');
+    if (rev && !n.novaRev && !n.rev?.s) pf('r', 'revistoria', caut ? 'sem a comparação' : 'sem o resultado da revistoria');
+    if (rev && !n.novaRev && n.rev?.s && !n.rev.em) {
+      if (n.rev.s === 'x' && vazio(n.rev.obs)) pf('a', 'revistoria', 'sem o motivo de não ter sido verificada');
+      else if (n.rev.s !== 'x' && !n.rev.fotos?.length) pf('a', 'revistoria', 'sem foto da revistoria');
+      if (contradiz(v, n)) pf('a', 'revistoria', `a medida aumentou, mas o resultado é "${resultados(v)[n.rev.s][0].toLowerCase()}"`);
+      if (insp && n.rev.s === 'a' && n.tec?.ini && prazoDe(n) === n.tec.ini.d) pf('a', 'prioridade', `${resultados(v).a[1]}, com a mesma prioridade e o mesmo prazo de antes`);
+    }
     if (vazio(n.local) && !n.doc) pf('a', 'local', 'sem o local exato');
     if (l.length) { l.sort((x, y) => (y.g === 'r') - (x.g === 'r')); por('fichas', l[0].g, t, `nc/${n.id}/${l[0].alvo}`, l.map(x => x.det).join('; ')); }
     if (op.croqui && a && plantaDoAmb(v, a) && !n.croqui && !n.doc) por('croqui', 'a', t, `nc/${n.id}/croqui`, 'sem marcação na planta');
@@ -112,7 +122,7 @@ export function pendencias(v, x = {}) {
 export function situacao(v, agora = Date.now()) {
   if (v.tipoLaudo === 'croqui') return { grupo: 'croqui', etapas: null };
   const tot = v.ambientes.reduce((s, a) => { const p = progressoAmbiente(a, v); return [s[0] + p.feitos, s[1] + p.total]; }, [0, 0]);
-  const temAmb = v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P'), rev = v.revisao !== 'R00';
+  const temAmb = v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P'), rev = verificando(v);
   const dados = !!(String(v.cliente.nome || '').trim() && String(v.imovel.endereco || v.imovel.empreendimento || '').trim());
   const aVer = rev ? v.ncs.filter(n => !n.novaRev && !n.rev?.s).length : 0;
   const itens = temAmb && tot[0] === tot[1] && !aVer, emit = !!v.emitidoEm;

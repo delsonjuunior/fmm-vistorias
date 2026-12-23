@@ -5,6 +5,8 @@ import { ensaio } from './ensaios.js';
 import { minuscula, constatou } from './catalogo.js';
 import { listaNormas } from './normas.js';
 import { medidas, datasVistoria } from './analise.js';
+import { comVisita, resolvida, dataRef } from './revisao.js';
+import { visita } from './pdfrevisao.js';
 export { listaNormas };
 
 export const cheio = s => String(s ?? '').trim() !== '';
@@ -94,7 +96,7 @@ export function tabelaLocais(X, rot) {
   const { tabela, th, T, MM, v } = X, c = t => T(String(t), { alignment: 'center' });
   return tabela(['*', 15 * MM, 20 * MM, 28 * MM, 35 * MM], [[th('Local'), th('Itens vistos', { alignment: 'center' }), th(rot[0], { alignment: 'center' }), th(rot[1], { alignment: 'center' }), th('Fichas')],
     ...X.ordem.map(a => {
-      const st = X.gruposDoAmbiente(a, v).flatMap(g => g.itens).map(i => a.itens[i.id]?.s || ''), q = k => st.filter(s => k.includes(s)).length, ncs = X.ncsOrd.filter(n => n.ambId === a.id), nc = q(['NC']), na = q(['NA', '']);
+      const st = X.gruposDoAmbiente(a, v).flatMap(g => g.itens).map(i => a.itens[i.id]?.s || ''), q = k => st.filter(s => k.includes(s)).length, ncs = X.ncsOrd.filter(n => n.ambId === a.id), nc = comVisita(v) ? new Set(ncs.filter(n => !resolvida(v, n)).map(n => n.itemId)).size : q(['NC']), na = q(['NA', '']);
       if (!existeLocal(X, a)) return [X.nomeA(a), { ...T(v.tipoLaudo === 'patologia' ? 'Não se aplica' : 'Não existe no local', { color: X.C.cinza }), colSpan: 4 }, '', '', ''];
       return [X.nomeA(a), c(q(['C', 'NC'])), T(String(nc), { alignment: 'center', bold: !!nc, color: nc ? X.C.terra : undefined }), c(na || '—'), ncs.map(n => X.nums[n.id]).join(' · ') || '—'];
     })]);
@@ -115,6 +117,7 @@ export function condicoes(X) {
   const { vi, semPonto, inicialMin } = X, out = [];
   if (vi.naoAcessados) out.push(`Não houve acesso a: ${inicialMin(semPonto(vi.naoAcessados))}. Este laudo não trata desses locais.`);
   if (vi.acompanhantes) out.push(`A vistoria foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
+  if (comVisita(X.v)) out.push(`A ${visita(X.v)} de ${X.dataBR(dataRef(X.v))}${cheio(X.v.revistoria?.acompanhantes) ? ` foi acompanhada ${X.porQuem(X.v.revistoria.acompanhantes)} e` : ''} se limitou aos locais e aos itens indicados neste laudo.`);
   if (!out.length) out.push('Na data da vistoria, todos os locais relacionados neste laudo foram acessados.');
   return out.join(' ');
 }

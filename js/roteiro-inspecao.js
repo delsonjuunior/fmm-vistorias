@@ -80,7 +80,7 @@ export const GRUPOS_INSPECAO = [
     it('hid3', 'r', 'Limpeza e qualidade da água', 'Comprovantes dentro do prazo', ['hid-limpeza']),
     it('hid4', 'r', 'Bombas e painel', 'Bomba principal e reserva funcionam no automático, sem vazamento', ['hid-bomba']),
     it('hid5', 'tisrug', 'Tubulações, conexões e registros de água', 'Sem vazamento, corrosão ou registro travado', ['hid-vazamento', 'hid-corrosao', 'hid-registro']),
-    it('hid6', 'u', 'Pressão nos pontos de uso', 'Vazão adequada; pressão parada até 400 kPa', ['hid-pressao'], { medida: 'kPa', mlabel: 'Pressão medida' }),
+    it('hid6', 'u', 'Pressão nos pontos de uso', 'Vazão adequada; até 400 kPa parada e pelo menos 10 kPa em uso', ['hid-pressao'], { medida: 'kPa', mlabel: 'Pressão medida' }),
     it('hid7', 'tu', 'Água quente e aquecedores', 'Com válvula de segurança, isolamento e sem vazamento', ['hid-quente', 'gas-chamine']),
   ]),
   grupo('esg', [
@@ -361,7 +361,8 @@ export const CERTIFICACAO = ['Normal', 'Sujeita a reparos', 'Sem condições de 
 // Sugestão técnica quando a lei não define: critério da empresa, a confirmar pelo responsável técnico
 export function proximaSugerida(v) {
   const id = idadeEd(v), pl = prazoDaLei(v), lei = pl?.lei || null, l = pl?.meses || null;
-  const p1 = v.ncs.some(n => patamar(n) === 1), p2 = v.ncs.some(n => patamar(n) === 2), mar = v.inspecao?.expo === 'mar', a = id ?? 25;
+  const ab = v.ncs.filter(n => n.novaRev || n.rev?.s !== 'c');   // o que já foi resolvido na revistoria não encurta o prazo
+  const p1 = ab.some(n => patamar(n) === 1), p2 = ab.some(n => patamar(n) === 2), mar = v.inspecao?.expo === 'mar', a = id ?? 25;
   // com lei, só o que foi constatado justifica prazo menor que o dela (norma do IBAPE, 2025); sem lei, contam também a idade e o litoral
   const achado = p1 ? 12 : p2 ? 24 : 0, t = l ? achado || l : p1 || a > 50 ? 12 : p2 || mar || a > 30 ? 24 : a > 20 ? 36 : 60;
   return { lei, pl, mesesLei: l, mesesTec: t, meses: l ? Math.min(l, t) : t, base: l && l <= t ? 'lei' : 'tec' };

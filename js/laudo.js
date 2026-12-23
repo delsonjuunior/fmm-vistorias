@@ -32,15 +32,18 @@ export function plantas(v) {
 }
 
 // NC-01, NC-02… na ordem do percurso (ordem dos ambientes, depois a ordem do roteiro). AN: anomalia (cautelar e inspeção); MP: manifestação patológica
+// Na revisão do laudo, a ficha antiga mantém o número que já tinha (n.num) e a nova continua a contagem.
 export const prefixo = v => ({ cautelar: 'AN', inspecao: 'AN', patologia: 'MP' }[v.tipoLaudo] || 'NC');
 export function numerarNCs(v) {
   const ordemItem = {}; let k = 0;
   for (const g of TODOS_GRUPOS) for (const i of g.itens) ordemItem[i.id] = k++;
   const ordemAmb = Object.fromEntries(ambientesOrdenados(v).map((a, i) => [a.id, i]));
   const ord = [...v.ncs].sort((a, b) => (ordemAmb[a.ambId] - ordemAmb[b.ambId]) || ((ordemItem[a.itemId] ?? 9e9) - (ordemItem[b.itemId] ?? 9e9)) || a.criadoEm.localeCompare(b.criadoEm));
-  const pre = prefixo(v);
-  return Object.fromEntries(ord.map((n, i) => [n.id, `${pre}-${String(i + 1).padStart(2, '0')}`]));
+  const pre = prefixo(v); let ult = Math.max(0, ...v.ncs.map(n => n.num || 0));
+  return Object.fromEntries(ord.map(n => [n.id, `${pre}-${String(n.num || ++ult).padStart(2, '0')}`]));
 }
+// ordem pelo número da ficha (com 100 fichas ou mais, a ordem alfabética erraria)
+export const porNum = nums => (a, b) => parseInt(nums[a.id].slice(3), 10) - parseInt(nums[b.id].slice(3), 10);
 
 // Foto usada no laudo: a cópia anotada, senão a enquadrada, senão a original
 export const fotoLaudo = f => f.vis || f.enqId || f.id;

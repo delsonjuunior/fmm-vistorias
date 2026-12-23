@@ -404,3 +404,13 @@ i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
 button.norma{cursor:pointer}
 .cartao.norma span:first-child{font-size:14px;color:var(--graf)}
 [hidden]{display:none!important}
+
+/* ---- 2.6: revisões do laudo ---- */
+.st-AG.on{background:#A32A1E}
+.form .sts.rvs,.sts.rvs{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.rev-item{gap:10px}.rev-item>a{color:inherit;text-decoration:none;display:flex;flex-direction:column;gap:3px}
+.tira{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tira img{height:92px;border-radius:8px;border:1px solid var(--linha);flex:none}
+small.ant{display:block;font-weight:400;color:#6b5e57}
+[readonly]{background:var(--off)!important;color:#6b5e57}
+@media (max-width:480px){.form .sts.rvs.q4{grid-template-columns:1fr 1fr}.form .sts.rvs.q5{grid-template-columns:repeat(3,1fr)}.sts.rvs .st{font-size:12px;padding:8px 3px}}

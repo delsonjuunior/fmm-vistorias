@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 2.6 (dados fictícios)</title><base href="../"></head><body><p id="st">Use revisar(id, tipo, data, res), ver(id) e limpar() no console. Antes: semear() em teste_v25.html e gravar(id) em teste_v14.html.</p>
+<script type="module">
+// Revisões do laudo (R01, R02…) com dados fictícios: cria a cópia como o app cria, marca os resultados e confere o PDF.
+import * as db from './js/db.js';
+import { copiarRevisao } from './js/telarevisao.js';
+import { gruposDoAmbiente } from './js/roteiro.js';
+import { numerarNCs, porNum, todasFotos } from './js/laudo.js';
+import * as R from './js/revisao.js';
+import * as A from './js/analise.js';
+import { gerarPDF } from './js/pdf.js';
+import { planilhaNCs } from './js/planilha.js';
+import { pendencias, situacao } from './js/pendencias.js';
+import { linhas, vistoria, trecho } from './dev/ler_pdf.js';
+import { paginasDoPdf } from './js/artpdf.js';
+let nf = 0;
+const foto = t => new Promise(ok => { const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const g = c.getContext('2d'); g.fillStyle = ['#4f7f62', '#5d7f9a', '#8d7a4a'][nf++ % 3]; g.fillRect(0, 0, 1200, 900); g.fillStyle = '#fff'; g.font = '70px sans-serif'; g.fillText(t, 40, 450); c.toBlob(ok, 'image/jpeg', .8); });
+// res: um resultado por ficha antiga, na ordem dos números ('cpnax', '-' = sem resposta). x: { med: {i: {ab, ext, ar, med}}, obs: {i: ''}, fotos: {i: n}, novas: [[parte do nome do local, ajuste]], fn }
+window.revisar = async (id, tipo, data, res, x = {}) => {
+  const v = await db.lerVistoria(id); v.emitidoEm ||= x.emissao || '2026-12-18'; await db.salvarVistoria(v);
+  const n = await copiarRevisao(v, tipo, data), uid = n.id; n.id = `${id.replace(/-R\d\d$/, '')}-${n.revisao}`;
+  if (tipo === 'comp') n.revistoria.comp.desc = x.desc || 'corrigido o número da unidade';
+  else {
+    Object.assign(n.revistoria, { acompanhantes: 'o zelador', ...x.rv });
+    const l = n.ncs.filter(c => !c.rev?.em).sort(porNum(numerarNCs(n)));
+    for (const [i, c] of l.entries()) { const s = res[i % res.length]; c.rev = { s: s === '-' ? '' : s, obs: x.obs?.[i] || '', fotos: [], ...x.med?.[i] }; for (let k = 0; k < (x.fotos?.[i] ?? (s === 'x' || s === '-' ? 0 : 1)); k++) { const f = db.uid(); await db.salvarFoto(f, await foto(`Agora ${i + 1}.${k + 1}`)); c.rev.fotos.push({ id: f, leg: k ? '' : 'mesmo ponto' }); } }
+    for (const [i, [loc, aj]] of (x.novas || []).entries()) {
+      const a = n.ambientes.find(b => b.nome.includes(loc)), it = gruposDoAmbiente(a, n).flatMap(g => g.itens).find(k => (aj.item ? k.id === aj.item : (aj.st || ['C']).includes(a.itens[k.id]?.s))), f = db.uid(); await db.salvarFoto(f, await foto(`Nova ${i + 1}`));
+      const c = { id: `${n.id}-n${i}`, ambId: a.id, itemId: it.id, titulo: it.nc || it.o, destaque: '', descricao: '', requisito: '', medida: '', medida2: '', unidade: '', abertura: '', area: '', local: 'ponto novo', fotos: [{ id: f, leg: '' }], croqui: null, criadoEm: new Date().toISOString(), novaRev: true, rev: { s: '', obs: '', fotos: [] }, ...aj.nc };
+      if (aj.man) { A.aplicarManif(c, aj.man, n); const t = A.tecDe(c); t.ok = true; t.origem = A.origensSugeridas(c)[0] || 'inv'; }
+      c.descricao = A.ehTec(n) ? A.descricaoTec(c, a) : `Constatou-se ${c.titulo.toLowerCase()} no ambiente ${a.nome}.`; a.itens[it.id] = { s: 'NC' }; n.ncs.push(c);
+    }
+    x.fn?.(n);
+  }
+  await db.excluirVistoria(uid); await db.salvarVistoria(n); return `${n.id}: ${n.ncs.length} fichas, resultado ${JSON.stringify(Object.fromEntries(Object.entries(R.resultado(n)).map(([k, y]) => [k, y.length])))}`;
+};
+window.pdf = async (id, so = null) => gerarPDF(await db.lerVistoria(id), { lerFoto: db.lerFoto, so });
+window.ver = async id => { const b = window.pdfBlob = await pdf(id); window.pgs = null; return { id, ...await vistoria(b) }; };
+window.texto = async (de, ate) => (await trecho(window.pdfBlob, de, ate)).map(l => l.t);
+window.achar = async re => (await linhas(window.pdfBlob)).filter(l => re.test(l.t)).map(l => `p${l.p}: ${l.t}`);
+window.verPaginas = async (de, ate, w = 480) => { window.pgs ??= await paginasDoPdf(window.pdfBlob); document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;display:flex;flex-wrap:wrap;gap:4px;background:#888'; for (const p of window.pgs.slice(de - 1, ate)) { const i = new Image(); i.src = URL.createObjectURL(p); i.style.width = w + 'px'; document.body.append(i); } return window.pgs.length; };
+window.planilha = async id => planilhaNCs(await db.lerVistoria(id));
+window.pend = async id => pendencias(await db.lerVistoria(id)).map(p => `${p.g} ${p.sec}: ${p.t} (${p.det || ''}) ${p.link || p.acao || ''}`);
+window.sit = async id => situacao(await db.lerVistoria(id));
+window.conc = async id => A.conclusaoAuto(await db.lerVistoria(id));
+// nenhuma foto deve ficar solta: cada foto do banco pertence a algum trabalho
+window.fotosSoltas = async () => { const l = await db.listarVistorias(), usadas = new Set(l.flatMap(todasFotos)); const d = await new Promise((ok, no) => { const r = indexedDB.open('fmm-vistorias'); r.onsuccess = () => ok(r.result); r.onerror = no; }); const ks = await new Promise(ok => { const q = d.transaction('fotos').objectStore('fotos').getAllKeys(); q.onsuccess = () => ok(q.result); }); d.close(); return ks.filter(k => !usadas.has(k) && !String(k).startsWith('rasc-')); };
+window.limpar = async () => { for (const v of await db.listarVistorias()) if (/^t2[56]-/.test(v.id) && !/^t25-(insp|inv)$/.test(v.id)) { for (const f of todasFotos(v)) await db.excluirFoto(f); await db.excluirVistoria(v.id); } return (await db.listarVistorias()).map(v => v.id); };
+Object.assign(window, { db, R, A, pronto: true });
+</script></body></html>

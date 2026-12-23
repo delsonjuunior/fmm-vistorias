@@ -26,7 +26,7 @@ export const MANIF2 = [
   { id: 'hid-registro', t: 'Registro emperrado, com vazamento ou sem identificação', s: 'hid', k: 'barrilete válvula prumada', md: '', v: 'Peça para a manutenção operar o registro. Veja se há etiqueta com o trecho que ele fecha.',
     c: [['Falta de operação e de manutenção', 'O registro que nunca é movido trava.', 'Volante preso, oxidação', '', 'fman']],
     q: 'Num vazamento, não se consegue fechar a água do trecho certo.', p: 'p2-par', g: [3, 2, 2], i: '', tr: ['registro'], en: [], n: 'ABNT NBR 5626; ABNT NBR 5674' },
-  { id: 'hid-pressao', t: 'Pressão de água fora da faixa de uso', s: 'hid', k: 'água fraca forte chuveiro', md: 'm', v: 'Meça com manômetro no ponto mais alto e no mais baixo. A NBR 5626 limita a pressão com as torneiras fechadas a 400 kPa (cerca de 40 metros de coluna d\'água).',
+  { id: 'hid-pressao', t: 'Pressão de água fora da faixa de uso', s: 'hid', k: 'água fraca forte chuveiro', md: 'm', v: 'Meça com manômetro no ponto mais alto e no mais baixo. A NBR 5626 limita a pressão com as torneiras fechadas a 400 kPa (cerca de 40 metros de coluna d\'água) e pede pelo menos 10 kPa em uso.',
     c: [['Válvula redutora desregulada ou ausente', 'Os andares baixos recebem pressão alta demais.', 'Pressão acima do limite, torneiras pingando', 'mano', 'fman'],
       ['Tubo com incrustação ou registro meio fechado', 'A passagem estreita derruba a pressão quando a água corre.', 'Pressão normal parada e baixa com uso', 'mano', 'fman'],
       ['Pouca altura do reservatório', 'O último andar tem pouca coluna de água acima.', 'Só o último andar é afetado', 'mano', 'end']],

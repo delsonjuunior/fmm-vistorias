@@ -2,8 +2,10 @@
 // Quem recebe o laudo precisa achar rápido o que fazer, em que ordem e por quê: por isso o plano de ação sai pronto, com prazos e orientações.
 // As peças de layout vêm do pdf.js no objeto X; as que servem também à investigação estão em pdftec.js.
 import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
+import { comVisita, fraseResultado, emissaoPrazo } from './revisao.js';
 import * as A from './analise.js';
 import * as K from './pdftec.js';
+import * as REV from './pdfrevisao.js';
 
 const { cheio, ponto, frase, minuscula } = K;
 
@@ -23,33 +25,32 @@ const proxima = v => { const m = Number(v.inspecao.prox?.meses), d = v.vistoria.
 // folha da apresentação: quem administra a edificação vê de uma vez o que é mais urgente
 export function resumo(X) {
   const { v, MM } = X, D = partes(X), por = k => D.pl.filter(x => x.p === k), l = por(1).length ? por(1) : D.pl, top = l.slice(0, 7), I = v.inspecao, RD = A.resumoDocs(v), RM = A.resumoManut(v), av = RM.A.length + RM.N.length, ped = RD.resp.filter(x => x.r.s !== 'a').length, nao = A.naoInspecionados(v), px = proxima(v);
-  return [X.h3('Resumo do laudo', undefined, false), { columns: [X.card(D.pl.length, D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), ...[1, 2, 3].map(k => X.card(por(k).length, `prioridade ${k}`, k === 1))], columnGap: 3 * MM, margin: [0, 2, 0, 9] },
-    ...(top.length ? [K.tabelaV(X, [14, '*', 46, 22], [['Ficha', 1], [por(1).length ? 'O que resolver primeiro' : 'O que resolver'], ['Local'], ['Prazo', 1]], top.map(x => [K.codigo(X, x.num), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', K.cel(X, x.prazo === '' ? 'A definir' : textoPrazo(x.prazo))]))] : [X.p('Não foram constatadas anomalias nem falhas nos itens inspecionados.')]),
+  return [X.h3('Resumo do laudo', undefined, false), { columns: [X.card(D.pl.length, D.rv ? 'a corrigir' : D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), ...[1, 2, 3].map(k => X.card(por(k).length, `prioridade ${k}`, k === 1))], columnGap: 3 * MM, margin: [0, 2, 0, 9] },
+    ...(top.length ? [K.tabelaV(X, [14, '*', 46, 22], [['Ficha', 1], [por(1).length ? 'O que resolver primeiro' : 'O que resolver'], ['Local'], ['Prazo', 1]], top.map(x => [K.codigo(X, x.num), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', K.cel(X, A.textoPrazoDe(v, x.n, X.hoje()))]))] : [X.p(D.rv && v.ncs.length ? 'Não resta anomalia nem falha a corrigir entre as registradas.' : 'Não foram constatadas anomalias nem falhas nos itens inspecionados.')]),
     ...(l.length > top.length ? [X.p(`A lista continua no item ${D.item('s9-2')}, com ${X.pl(l.length - top.length, 'outro registro', 'outros registros')}${por(1).length ? ' de prioridade 1' : ''}.`)] : []),
-    ...K.quadroResumo(X, [ped && ['Documentos', RD.pend.length ? `${RD.pend.length} de ${ped} vencidos ou não apresentados (item 6).` : 'Todos apresentados e na validade (item 6).'], av && ['Manutenção', `Atende a ${RM.A.length} de ${av} aspectos avaliados (item 10).`], I.usoEd?.s && ['Uso', `${I.usoEd.s === 'R' ? 'Regular' : 'Irregular'} (item 10).`],
+    ...K.quadroResumo(X, [D.rv && v.ncs.length && ['Revistoria', `${frase(fraseResultado(v)).replace(/\.$/, '')} (item ${D.item('s7-r')}).`], ped && ['Documentos', RD.pend.length ? `${RD.pend.length} de ${ped} vencidos ou não apresentados (item 6).` : 'Todos apresentados e na validade (item 6).'], av && ['Manutenção', `Atende a ${RM.A.length} de ${av} aspectos avaliados (item 10).`], I.usoEd?.s && ['Uso', `${I.usoEd.s === 'R' ? 'Regular' : 'Irregular'} (item 10).`],
       nao.length && ['Não inspecionado', `${frase(X.lista(nao.map(s => minuscula(s.nome)))).replace(/\.$/, '')} (item ${D.item('s7-3')}).`], px && ['Próxima inspeção', `Até ${px} (item 11).`]])];
 }
 
 export const legenda = X => [
-  ['AN-01, AN-02…', `Anomalia ou falha nº 01, nº 02…, na ordem do percurso da vistoria. O mesmo número aparece na ficha, no plano de ação${X.temCq ? ' e no croqui (item 7.1)' : ''}.`],
-  ['T-01, T-02…', 'Tratamento recomendado. Cada um é explicado uma vez, no item 9, e citado nas fichas.'],
-  ['GUT', 'Gravidade, urgência e tendência: três notas de 1 a 5 que ordenam os serviços (item 5.4).']];
+  ['AN-01, AN-02…', X.temCq ? 'Anomalia ou falha. O número é o mesmo na ficha, no plano e no croqui.' : 'Anomalia ou falha. O número é o mesmo na ficha e no plano de ação.'],
+  ['T-01, T-02…', 'Tratamento recomendado, explicado no item 9 e citado nas fichas.'],
+  ['GUT', 'Notas de gravidade, urgência e tendência, de 1 a 5 (item 5.4).']];
 export const status = () => [
   [['c'], 'Item verificado, sem anomalia aparente na data da vistoria.'],
   [['nc'], 'Item com anomalia ou falha, descrita em ficha.'],
   [['na'], 'Item que existe, mas não pôde ser inspecionado. O motivo está no item 7.'],
-  [['in'], 'Item que não existe no local.'],
-  [['p1c', 'p2c', 'p3c'], 'Prioridade 1, 2 ou 3 para corrigir, explicada no item 5.3.']];
+  [['in'], 'Item que não existe no local.']];   // a prioridade está explicada no item 5.3
 
 // o que existe neste laudo e a numeração dos itens 7 e 9
 function partes(X) {
   const { v } = X, pl = A.planoDeAcao(v), trs = A.tratamentos(v), ens = new Map(), passos = v.opcionais?.passos !== false;
   for (const x of pl) for (const id of x.n.tec?.ens || []) ens.set(id, [...(ens.get(id) || []), x.num]);
-  const imed = pl.filter(x => cheio(x.n.tec?.imed)), anam = ANAMNESE_INSP.filter(([k]) => cheio(v.inspecao.anam?.[k])), mat = passos ? K.materiaisDe(trs) : [];
+  const rv = comVisita(v), imed = pl.filter(x => cheio(x.n.tec?.imed)), anam = ANAMNESE_INSP.filter(([k]) => cheio(v.inspecao.anam?.[k])), mat = passos ? K.materiaisDe(trs) : [];
   const num = (n, l) => l.filter(x => x[2]).map((x, i) => ({ id: x[0], t: `${n}.${i + 1} ${x[1]}` }));
-  const s7 = num(7, [['s7-1', 'Croqui de localização das anomalias', X.temCq], ['s7-2', 'Situação por local', true], ['s7-3', 'Sistemas inspecionados e não inspecionados', true]]);
+  const s7 = num(7, [['s7-1', 'Croqui de localização das anomalias', X.temCq], ['s7-r', 'Resultado da revistoria', rv], ['s7-2', 'Situação por local', true], ['s7-3', 'Sistemas inspecionados e não inspecionados', true]]);
   const s9 = num(9, [['s9-1', 'Medidas imediatas', imed.length], ['s9-2', 'Ordem de execução', pl.length], ['s9-3', 'Orientações técnicas', trs.length], ['s9-4', 'Materiais: o que especificar', mat.length], ['s9-5', 'Ensaios e avaliações recomendados', ens.size]]);
-  return { pl, trs, passos, ens: [...ens], imed, anam, s7, s9, tit: id => [...s7, ...s9].find(x => x.id === id)?.t || '', item: id => ([...s7, ...s9].find(x => x.id === id)?.t || '').split(' ')[0] };
+  return { rv, pl, trs, passos, ens: [...ens], imed, anam, s7, s9, tit: id => [...s7, ...s9].find(x => x.id === id)?.t || '', item: id => ([...s7, ...s9].find(x => x.id === id)?.t || '').split(' ')[0] };
 }
 
 export function sumario(X) {
@@ -65,14 +66,14 @@ export function sumario(X) {
 export const tags = n => { const p = patamar(n); return [p ? `p${p}` : 'nc']; };
 export const dados = (X, n) => ({ a: A.nomeSis(n) ? [X.dt('Sistema'), X.T(`${A.nomeSis(n)}.`)] : [], b: [X.dt('Descrição'), X.T(K.descricaoFicha(n)), ...K.quadroMedidas(X, n)] });
 export function analise(X, n) {
-  const { T, MM, C, dt } = X, t = A.tecDe(n), p = patamar(n), z = A.prazoDe(n), g = produtoGUT(t.gut), cs = A.causasDe(n), trs = A.codTratamentos(X.v, t.trs), esq = [], dir = [], ens = t.ens.map(K.ensaio).filter(Boolean);
+  const { T, MM, C, dt } = X, t = A.tecDe(n), p = patamar(n), g = produtoGUT(t.gut), cs = A.causasDe(n), trs = A.codTratamentos(X.v, t.trs), esq = [], dir = [], ens = t.ens.map(K.ensaio).filter(Boolean);
   const causas = [...cs.map(c => [T(`${c.t}. `, { bold: true }), ponto(c.m)]), ...(cheio(t.causaTxt) ? [ponto(t.causaTxt)] : [])];
   if (causas.length) esq.push(dt('Causas prováveis, a confirmar'), K.pontos(X, causas));
   if (cheio(t.conseq)) esq.push(dt('Se nada for feito'), T(ponto(t.conseq)));
   if (trs.length || cheio(t.rec)) dir.push(dt('O que fazer'), ...trs.map(x => ({ columns: [{ width: 24, text: x.cod, bold: true, color: C.terra }, { width: '*', text: x.t.t }], columnGap: 3, margin: [0, 0, 0, 1.4] })), ...(cheio(t.rec) ? [T(ponto(t.rec))] : []));
   if (ens.length) dir.push(dt('Avaliação ou ensaio recomendado'), T(frase(ens.map(e => minuscula(e.t)).join('; '))));
   if (cheio(n.requisito)) dir.push(dt('Normas'), T(ponto(n.requisito)));
-  const q = K.quadros(X, [['Origem', A.nomeOrigem(t.origem) || 'A classificar', 46 * MM], ['Motivo da prioridade', p ? `${criterio(t.pc).t}.` : 'A definir'], ['GUT', g ? `${t.gut.join(' × ')} = ${g}` : '—', 27 * MM], ['Prazo', z === '' ? 'A definir' : textoPrazo(z), 23 * MM]]);
+  const q = K.quadros(X, [['Origem', A.nomeOrigem(t.origem) || 'A classificar', 46 * MM], ['Motivo da prioridade', p ? `${criterio(t.pc).t}.` : 'A definir'], ['GUT', g ? `${t.gut.join(' × ')} = ${g}` : '—', 27 * MM], ['Prazo', A.textoPrazoDe(X.v, n, X.hoje()), comVisita(X.v) ? 30 * MM : 23 * MM]]);
   const colD = 66 * MM, colE = X.LARG - 16 - 5 * MM - colD, soma = (l, w) => l.reduce((s, x) => s + K.altTxt(x, w), 0);
   const alt = 40 + Math.max(soma([...cs.map(c => c.t + c.m), t.causaTxt, t.conseq], colE), soma([...trs.map(x => x.t.t), t.rec, n.requisito, ens.map(e => e.t).join('; ')], colD)) + K.altTxt(t.imed, X.LARG - 20) + 60;
   return { alt, stack: [q, ...(cheio(t.imed) ? [K.faixa(X, 'Fazer agora', t.imed)] : []), ...(esq.length || dir.length ? [{ columns: [...(esq.length ? [{ width: '*', stack: esq }] : []), ...(dir.length ? [{ width: esq.length ? colD : '*', stack: dir }] : [])], columnGap: 5 * MM }] : [])] };
@@ -146,7 +147,7 @@ export function corpo(X) {
   out.push(h2('6. Documentos e análise', 's6'));
   if (RD.resp.length > semAp.length) {
     const ped = RD.resp.length - semAp.length;
-    out.push(p('Os documentos abaixo foram pedidos a quem responde pela edificação. A situação é a da data da vistoria.'),
+    out.push(p(`Os documentos abaixo foram pedidos a quem responde pela edificação. A situação é a da data da ${D.rv ? 'revistoria' : 'vistoria'}.`),
       ...(pendD.length ? [K.tabelaV(X, [50, 31, 19, '*'], [['Documento pendente'], ['Situação', 1], ['Validade', 1], ['Por que é importante']], pendD.map(x => [x.d.t, centro([tag({ Vencido: 'dv', 'Não existe': 'dx' }[x.s.t] || 'dn')]), K.cel(X, x.r.val ? dataBR(x.r.val) : '—'), [frase(x.d.q), cheio(x.r.obs) && frase(x.r.obs)].filter(Boolean).join(' ')]))] : []),
       ...(linRec.length ? [tabela([40 * MM, '*'], [[th('Grupo'), th('Documentos recebidos')], ...linRec.map(([t, l]) => [B(t), frase(l.map(recTxt).join('; '))])])] : []),
       p([B('Análise: '), `de ${pl(ped, 'documento pedido', 'documentos pedidos')}, ${pl(RD.ok.length + RD.venc.length, 'foi apresentado', 'foram apresentados')}${RD.venc.length ? `, ${pl(RD.venc.length, 'dele vencido', 'deles vencidos')}` : ''}${RD.falta.length ? `, e ${pl(RD.falta.length, 'não foi apresentado ou não existe', 'não foram apresentados ou não existem')}` : ''}. ${RD.pend.some(x => x.d.grave) ? `Merecem atenção, por envolverem segurança ou saúde: ${lista(RD.pend.filter(x => x.d.grave).map(x => minuscula(x.d.t)))}.` : RD.pend.length ? 'Os documentos pendentes devem ser providenciados e guardados com os registros da manutenção.' : 'Não há pendência de documentos.'}`]));
@@ -156,8 +157,8 @@ export function corpo(X) {
   // ===== 7. QUADRO-RESUMO =====
   const por = k => D.pl.filter(x => x.p === k).length;
   out.push(h2('7. Quadro-resumo', 's7'), p('Resumo do que foi verificado. Os detalhes de cada anomalia ou falha estão nas fichas do item 8.'),
-    { columns: [X.card(nLoc, nLoc === 1 ? 'local vistoriado' : 'locais vistoriados'), X.card(X.nItens - X.nIN - X.nNA, 'itens verificados'), X.card(por(1), 'prioridade 1', true), X.card(por(2), 'prioridade 2', true), X.card(por(3), 'prioridade 3', true)], columnGap: 3 * MM, margin: [0, 2, 0, 10] },
-    ...X.croquiNoQuadro(), h3(D.tit('s7-2'), 's7-2'), K.tabelaLocais(X, ['Com anomalia', 'Não inspecionados']), ...K.fotosLocais(X));
+    { columns: [X.card(nLoc, nLoc === 1 ? 'local vistoriado' : 'locais vistoriados'), X.card(X.nItens - X.nIN - X.nNA, 'itens verificados'), ...[1, 2, 3].map(k => X.card(por(k), D.rv ? `a corrigir, prioridade ${k}` : `prioridade ${k}`, true))], columnGap: 3 * MM, margin: [0, 2, 0, 10] },
+    ...X.croquiNoQuadro(), ...(D.rv ? [h3(D.tit('s7-r'), 's7-r'), ...REV.capitulo(X), ...REV.regularizadosTxt(X)] : []), h3(D.tit('s7-2'), 's7-2'), K.tabelaLocais(X, ['Com anomalia', 'Não inspecionados']), ...K.fotosLocais(X));
   const sis = A.sistemas(v), porSis = k => X.ncsOrd.filter(n => A.sisDe(n) === k).map(n => X.nums[n.id]);
   const obsSis = s => { const m = [...s.motivos.map(x => x.toLowerCase()), cheio(I.sisObs?.[s.sis]) ? semPonto(I.sisObs[s.sis]) : ''].filter(Boolean).join('; '); return s.st === 'nao' ? frase(m || 'não verificado na vistoria') : s.st === 'inex' ? '—' : s.NA ? `${pl(s.NA, 'item não inspecionado', 'itens não inspecionados')}${m ? ` (${m})` : ''}.` : cheio(I.sisObs?.[s.sis]) ? frase(I.sisObs[s.sis]) : '—'; };
   out.push(h3(D.tit('s7-3'), 's7-3'), K.tabelaV(X, [56, 32, 26, '*'], [['Sistema'], ['Situação', 1], ['Fichas', 1], ['Observação']],
@@ -167,18 +168,19 @@ export function corpo(X) {
   // ===== 8. FICHAS =====
   out.push({ ...h2('8. Fichas das anomalias e falhas', 's8'), headlineLevel: 3 });
   if (!X.ncsOrd.length) out.push(p('Não foram constatadas anomalias nem falhas nos itens inspecionados.'));
-  else out.push(p(`Cada ficha mostra o local, o que foi constatado, as causas prováveis, a prioridade, o prazo e o que fazer. ${D.trs.length ? `Os códigos T-01, T-02… são explicados no item ${D.item('s9-3')}.` : ''}`));
+  else out.push(p(`Cada ficha mostra o local, o que foi constatado, as causas prováveis, a prioridade, o prazo e o que fazer. ${D.rv ? 'O resultado da revistoria vem logo abaixo da ficha. A que foi resolvida não traz mais prazo nem serviço. ' : ''}${D.trs.length ? `Os códigos T-01, T-02… são explicados no item ${D.item('s9-3')}.` : ''}`));
   const fichas = []; X.fichas('8', a => X.nomeA(a), fichas); out.push(...fichas);
 
   // ===== 9. PLANO DE AÇÃO =====
   out.push({ ...h2('9. Plano de ação', 's9'), headlineLevel: 3 });
-  if (!D.pl.length) out.push(p('Não há serviços corretivos a indicar. Mantenha o programa de manutenção em dia.'));
+  if (!D.pl.length) out.push(p(`${D.rv && v.ncs.length ? 'Os serviços indicados no laudo anterior foram concluídos.' : 'Não há serviços corretivos a indicar.'} Mantenha o programa de manutenção em dia.`));
+  const base = emissaoPrazo(v, ''), contaDe = D.rv ? `A data mostra até quando o serviço deve começar. Para o que já constava do laudo anterior, o prazo continua contando da emissão dele; para o que é novo ou mudou de prazo, conta da emissão ${base.rev ? `da revisão ${base.rev}` : 'desta revisão'}.` : `O prazo conta a partir da emissão ${base.rev ? `da revisão ${base.rev}, em ${dataBR(base.data)},` : 'deste laudo'} e indica até quando o serviço deve começar.`;
   if (D.imed.length) out.push(h3(D.tit('s9-1'), 's9-1'), p('Providências a tomar agora, antes do reparo definitivo, para proteger as pessoas e evitar que o dano aumente:'), tabela([14 * MM, 46 * MM, '*'], [[th('Ficha', ct), th('Local'), th('O que fazer agora')], ...D.imed.map(x => [T(x.num, { ...ct, bold: true, color: C.terra }), x.amb ? X.nomeA(x.amb) : '—', ponto(x.n.tec.imed)])]));
   if (D.pl.length) {
     const linhas = [1, 2, 3, 0].flatMap(k => { const g = D.pl.filter(x => x.p === k); return g.length ? [K.linhaGrupo(X, 6, k ? { columns: [{ width: 'auto', stack: [tag(`p${k}`)] }, { width: '*', text: PATAMARES[k], fontSize: 8.6, color: C.texto2, margin: [0, 0.8, 0, 0] }], columnGap: 6 } : K.tituloGrupo(X, 'Prioridade a definir')),
-      ...g.map(x => [T(x.num, { ...ct, bold: true, color: C.terra }), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', T(x.gut ? String(x.gut) : '—', ct), T(x.prazo === '' ? 'A definir' : textoPrazo(x.prazo), { ...ct, bold: x.p === 1 }), T(A.codTratamentos(v, x.n.tec?.trs).map(y => y.cod).join(' · ') || '—')])] : []; });
-    out.push(h3(D.tit('s9-2'), 's9-2'), p('Os serviços estão na ordem em que devem ser feitos: primeiro o patamar de prioridade; dentro dele, o menor prazo e, em seguida, o maior resultado GUT. O prazo conta a partir da emissão deste laudo e indica até quando o serviço deve começar. O que depende de projeto ou de aprovação em assembleia deve ser contratado nesse prazo.'),
-      tabela([13 * MM, '*', 31 * MM, 9 * MM, 19 * MM, 21 * MM], [[th('Ficha', ct), th('Anomalia ou falha'), th('Local'), th('GUT', ct), th('Prazo', ct), th('Serviço')], ...linhas], { extra: { fontSize: 10 } }));
+      ...g.map(x => [T(x.num, { ...ct, bold: true, color: C.terra }), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', T(x.gut ? String(x.gut) : '—', ct), T(A.textoPrazoDe(v, x.n, X.hoje()), { ...ct, bold: x.p === 1 || !!A.limiteDe(v, x.n, X.hoje())?.venc }), T(A.codTratamentos(v, x.n.tec?.trs).map(y => y.cod).join(' · ') || '—')])] : []; });
+    out.push(h3(D.tit('s9-2'), 's9-2'), p(`${D.rv ? 'O plano traz só o que ainda falta corrigir. ' : ''}Os serviços estão na ordem em que devem ser feitos: primeiro o patamar de prioridade; dentro dele, o menor prazo e, em seguida, o maior resultado GUT. ${contaDe} O que depende de projeto ou de aprovação em assembleia deve ser contratado nesse prazo.`),
+      tabela([13 * MM, '*', 31 * MM, 9 * MM, (D.rv ? 21 : 19) * MM, 21 * MM], [[th('Ficha', ct), th('Anomalia ou falha'), th('Local'), th('GUT', ct), th('Prazo', ct), th('Serviço')], ...linhas], { extra: { fontSize: 10 } }));
   }
   if (D.trs.length) out.push(h3(D.tit('s9-3'), 's9-3'), p('Orientação para contratar e acompanhar cada serviço. A empresa que executar deve confirmar as condições no local e apresentar a ART ou o RRT quando houver exigência. O que envolve estrutura, gás, eletricidade ou trabalho em altura só pode ser feito por profissional habilitado.'), ...(D.passos ? D.trs.map(x => K.cartaoTrat(X, x)) : [K.tabelaTrat(X, D.trs)]));
   if (D.tit('s9-4')) out.push(h3(D.tit('s9-4'), 's9-4'), p('Os materiais são indicados pelo tipo técnico, sem marca. Exija do fornecedor a ficha técnica e siga o preparo, o consumo e o tempo de cura que ela indica.'), ...K.tabelaMateriais(X, D.trs));
@@ -197,9 +199,9 @@ export function corpo(X) {
 
   // ===== 11. CONCLUSÃO =====
   const px = I.prox || {}, dp = proxima(v);
-  out.push(h2('11. Conclusão', 's11'), { columns: [X.card(D.pl.length, D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), X.card(por(1), 'prioridade 1', true), ...(resp.length ? [X.card(`${RM.A.length}/${RM.A.length + RM.N.length}`, 'itens da manutenção em ordem')] : []), ...(dp ? [X.card(dp, 'próxima inspeção, até')] : [])], columnGap: 3 * MM, margin: [0, 2, 0, 8] },
+  out.push(h2('11. Conclusão', 's11'), { columns: [X.card(D.pl.length, D.rv ? 'a corrigir' : D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), X.card(por(1), 'prioridade 1', true), ...(resp.length ? [X.card(`${RM.A.length}/${RM.A.length + RM.N.length}`, 'itens da manutenção em ordem')] : []), ...(dp ? [X.card(dp, 'próxima inspeção, até')] : [])], columnGap: 3 * MM, margin: [0, 2, 0, 8] },
     ...A.conclusaoDe(v).map(t => p(t)));
-  if (px.meses || lei) out.push(K.quadros(X, [...(px.meses ? [['Próxima inspeção', `Em até ${textoMeses(px.meses)}, ${A.contado(px.meses)} da vistoria (até ${dp}).`, 50 * MM], ['Motivo do prazo', cheio(px.just) ? frase(px.just) : 'Critério do responsável técnico, conforme a idade e o estado da edificação.']] : []),
+  if (px.meses || lei) out.push(K.quadros(X, [...(px.meses ? [['Próxima inspeção', `Em até ${textoMeses(px.meses)}, ${A.contado(px.meses)} da vistoria${D.rv ? ` de ${dataBR(vi.data)}` : ''} (até ${dp}).`, 50 * MM], ['Motivo do prazo', cheio(px.just) ? frase(px.just) : 'Critério do responsável técnico, conforme a idade e o estado da edificação.']] : []),
     ...(lei ? [['Lei municipal', `${lei.nome}.${pLei.meses ? ` Prazo entre inspeções para esta edificação: ${textoMeses(pLei.meses)}.` : ''}${lei.cert && I.cert ? ` Condição da edificação: ${I.cert.toLowerCase()}.` : ''}`, 58 * MM]] : [])]));
   out.push(K.notaBox(X, 'Use este laudo para atualizar o programa de manutenção e guarde os comprovantes dos serviços (ABNT NBR 5674). As reformas seguem a ABNT NBR 16280 e precisam de responsável técnico. Se surgir trinca nova, estalo, queda de material, cheiro de gás ou vazamento, chame um profissional sem esperar o prazo do plano de ação.'));
 

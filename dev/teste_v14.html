@@ -127,5 +127,7 @@ try {
   await fetch('http://localhost:8766/', { method: 'POST', body: btoa(s) }).catch(() => {});
   document.getElementById('st').textContent = `ok ${CEN} ${b.length} bytes ${Math.round(performance.now() - t0)} ms`;
 } catch (e) { document.getElementById('st').textContent = 'ERRO ' + e.message + ' ' + e.stack; }
+// grava este cenário no aparelho, para fazer as revisões dele em teste_v26.html
+window.gravar = async id => { const db = await import('./js/db.js'); let t = JSON.stringify({ ...v, id, criadoEm: '2026-12-10T10:00:00Z' }); for (const [k, b] of Object.entries(fotos)) { await db.salvarFoto(`${id}-${k}`, b); t = t.split(`"${k}"`).join(`"${id}-${k}"`); } await db.salvarVistoria(JSON.parse(t)); return id; };
 window.verPaginas = async (de, ate, w = 480) => { const { paginasDoPdf } = await import('./js/artpdf.js'); window.pgs ??= await paginasDoPdf(window.pdfBlob); document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;display:flex;flex-wrap:wrap;gap:4px;background:#888'; for (const p of window.pgs.slice(de - 1, ate)) { const i = new Image(); i.src = URL.createObjectURL(p); i.style.width = w + 'px'; document.body.append(i); await i.decode(); } return window.pgs.length; };
 </script></body></html>

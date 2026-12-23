@@ -12,13 +12,14 @@ import { abertosDaFicha, temAberto, semConferir } from './ia.js';
 
 export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 
-// x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva }
+// x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva; numRep: outro laudo com o mesmo número }
 export function pendencias(v, x = {}) {
   const out = [], raiz = `#/v/${v.id}`, por = (sec, g, t, link, det = '') => out.push({ sec, g, t, link: `${raiz}/${link}`, det });
   const insp = ehInsp(v), inv = ehInv(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = verificando(v);
   const vazio = s => !String(s || '').trim();
   // dados
   if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', 'Número do laudo', 'dados/numero', 'ainda está com o número provisório');
+  else if (x.numRep) por('dados', 'a', 'Número do laudo', 'dados/numero', `o mesmo número está em outro laudo: ${x.numRep}`);
   if (vazio(v.cliente.nome)) por('dados', 'r', 'Nome do contratante', 'dados/cliente.nome');
   if (vazio(im.endereco)) por('dados', 'r', via ? 'Logradouro e trecho' : 'Endereço do imóvel', 'dados/imovel.endereco');
   if (vazio(vi.data)) por('dados', 'r', 'Data da vistoria', 'dados/vistoria.data');
@@ -143,6 +144,7 @@ export function pendencias(v, x = {}) {
   if (op.art && vazio(v.responsavel.art)) por('anexos', 'r', 'Número da ART', 'art');
   if (op.art && !v.artFotos.length) por('anexos', 'r', 'PDF da ART', 'art', 'não foi enviado');
   if (op.fotosImovel && !v.fotosImovel.length) por('anexos', 'a', `Fotos gerais d${via ? 'a via' : v.tipoLaudo === 'inspecao' ? 'a edificação' : 'o imóvel'}`, 'fotos', 'a opção está ligada, mas não há foto');
+  (v.anexos || []).forEach((a, i) => { const nome = vazio(a.t) ? `${i + 1}º anexo` : `Anexo "${a.t}"`; if (!a.pags.length) por('anexos', 'a', nome, 'anexos', 'sem páginas: não sai no laudo'); else if (vazio(a.t)) por('anexos', 'r', nome, 'anexos', 'sem título'); });
   // assinatura: não tem tela própria, é resolvida na tela de emissão
   if (!v.assinatura) out.push({ sec: 'ass', g: 'r', t: 'Assinatura do laudo', det: 'você assina ao gerar o PDF', acao: 'assinar' });
   if (x.rt) out.push({ sec: 'ass', g: 'a', t: `Assinatura de ${x.rt}`, det: 'responsável técnico, sem assinatura salva', acao: 'rt' });

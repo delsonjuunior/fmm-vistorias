@@ -6,6 +6,7 @@ import { TIPOS_LAUDO, CONDICOES } from './roteiro.js';
 import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { plural } from './analise.js';
 import { campo, area, chips, ligarCampos, telaArquivo } from './campos.js';
+import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let C = null, c = null, vs = [], servs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos e os serviços dele
@@ -131,7 +132,7 @@ function abaDados() {
   const cx = $('#fcli'); ligar(cx, c, re);
   cx.querySelectorAll('[data-fc="perfil"]').forEach(b => { b.onclick = () => { const p = b.dataset.v; if (p === c.perfil) return; const n = R.clienteNovo(p); c.perfil = p; c.trat = n.trat; c.condicao = n.condicao; if (p === 'cond' && !c.edifs.length) c.edifs.push(R.edNova({ tipo: 'edificio', nome: c.nome, endereco: c.endereco, cidade: c.cidade, cep: c.cep })); guardar(); re(); }; });
   cx.querySelectorAll('[data-fc="trat"],[data-fc="condicao"]').forEach(b => { b.onclick = () => { c[b.dataset.fc] = b.dataset.v; guardar(); re(); }; });   // aqui não fica sem escolha
-  $('#cfoto').onchange = async e => { const fl = e.target.files[0]; if (!fl) return; const id = db.uid(); await db.salvarFoto(id, await db.prepararFoto(fl, 1600)); const dono = !c.fotoId && cond && c.edifs[0] ? c.edifs[0] : c; if (dono.fotoId) await db.excluirFoto(dono.fotoId); dono.fotoId = id; guardar(); re(); };
+  $('#cfoto').onchange = async e => { const fl = e.target.files[0], volta = naTela(re); if (!fl) return; const id = await guardarFoto(fl, 1600); if (!id) return; const dono = !c.fotoId && cond && c.edifs[0] ? c.edifs[0] : c, ant = dono.fotoId; dono.fotoId = id; guardar(); if (ant) await db.excluirFoto(ant); volta(); };
   $('#novol').onclick = () => novoLaudo(c);
   $('#carq').onclick = async () => { c.arquivado = !c.arquivado; await db.gravar('clientes', c); C.toast(c.arquivado ? 'Cliente arquivado.' : 'Cliente de volta à lista.'); location.hash = '#/clientes'; };
   $('#cdel').onclick = () => { if (vs.length || servs.length) return C.modal(`<h2>Este cliente tem ${[vs.length && plural(vs.length, 'laudo', 'laudos'), servs.length && plural(servs.length, 'serviço', 'serviços')].filter(Boolean).join(' e ')}</h2><p>Para não perder essa ligação, arquive o cliente. A exclusão só vale para ficha sem laudo e sem serviço.</p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Arquivar', prim: true, f: () => $('#carq').click() }]);
@@ -185,7 +186,7 @@ function abaImovel(edId) {
   C.app.querySelectorAll('[data-tp]').forEach(b => { b.onclick = () => { const x = e.tip[b.dataset.tp] ||= [], i = x.indexOf(b.dataset.v); if (i < 0) x.push(b.dataset.v); else x.splice(i, 1); guardar(); b.classList.toggle('on', i < 0); }; });
   ['ocup', 'habite', 'nPav', 'nTipo', 'area', 'cidade'].forEach(k => C.app.querySelector(`#fed [data-f="${k}"]`)?.addEventListener('change', re));   // refaz a idade e o prazo da lei
   $('#novol').onclick = () => novoLaudo(c, e);
-  $('#efoto').onchange = async x => { const fl = x.target.files[0]; if (!fl) return; if (e.fotoId) await db.excluirFoto(e.fotoId); e.fotoId = db.uid(); await db.salvarFoto(e.fotoId, await db.prepararFoto(fl, 1600)); guardar(); re(); };
+  $('#efoto').onchange = async x => { const fl = x.target.files[0], volta = naTela(re); if (!fl) return; const id = await guardarFoto(fl, 1600); if (!id) return; const ant = e.fotoId; e.fotoId = id; guardar(); if (ant) await db.excluirFoto(ant); volta(); };
   $('#edel').onclick = () => { const ns = servs.filter(s => s.edId === e.id).length; if (l.length || ns) return C.toast(`Este imóvel tem ${[l.length && plural(l.length, 'laudo', 'laudos'), ns && plural(ns, 'serviço', 'serviços')].filter(Boolean).join(' e ')} e precisa continuar no cadastro.`, 4500);
     C.confirmar(`Excluir "${R.nomeEd(e)}" do cadastro, com os documentos anexados?`, 'Excluir', async () => { for (const x of arquivosDe({ edifs: [e] })) await db.excluirFoto(x); c.edifs = c.edifs.filter(x => x !== e); await db.gravar('clientes', c); location.hash = `#/c/${c.id}/imoveis`; }); };
 }
@@ -219,7 +220,12 @@ function abaDocs(edId) {
   app.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { docAberto = b.dataset.do; re(); }; });
   app.querySelectorAll('[data-ds]').forEach(b => { b.onclick = () => { const r = doc(b.dataset.ds); r.s = r.s === b.dataset.s ? '' : b.dataset.s; docAberto = ['r', 'p'].includes(r.s) ? b.dataset.ds : ''; if (r.s === 'p' && !r.ped) r.ped = hoje; guardar(); re(); }; });
   app.querySelectorAll('[data-dc]').forEach(el => { const muda = () => { doc(el.dataset.dc)[el.dataset.c2] = el.value; guardar(); }; el.oninput = muda; if (el.type === 'date') el.onchange = () => { muda(); const d = D.l.find(x => x.d.k === el.dataset.dc).d, r = doc(d.k); if (el.dataset.c2 === 'em' && d.per && r.em && !r.val) { const x = new Date(`${r.em}T12:00`); x.setMonth(x.getMonth() + d.per); r.val = x.toISOString().slice(0, 10); guardar(); } re(); }; });
-  app.querySelectorAll('[data-aa]').forEach(el => { el.onchange = async x => { const r = doc(el.dataset.aa); r.arq ||= []; for (const f of x.target.files) { const img = f.type.startsWith('image/'), b = img ? await db.prepararFoto(f, 2400) : f, id = db.uid(); await db.salvarFoto(id, new Blob([b], { type: b.type || f.type })); r.arq.push({ id, nome: f.name, tipo: b.type || f.type, tam: b.size }); } if (r.s !== 'r') r.s = 'r'; guardar(); re(); C.toast('Arquivo anexado.'); }; });
+  app.querySelectorAll('[data-aa]').forEach(el => { el.onchange = async x => {
+    const r = doc(el.dataset.aa), fs = [...x.target.files], volta = naTela(re), av = andamento('Guardando o arquivo…'); r.arq ||= []; let n = 0;
+    try { for (const f of fs) { const img = f.type.startsWith('image/'), b = img ? await db.prepararFoto(f, 2400) : f, id = db.uid(); await db.salvarFoto(id, new Blob([b], { type: b.type || f.type })); r.arq.push({ id, nome: f.name, tipo: b.type || f.type, tam: b.size }); n++; } }
+    catch (e) { naoGravou(e, 'O arquivo'); } finally { av.fim(); }
+    if (!n) return; r.s = 'r'; guardar(); volta(); C.toast(n > 1 ? `${n} arquivos anexados.` : 'Arquivo anexado.');
+  }; });
   app.querySelectorAll('[data-av]').forEach(b => { b.onclick = () => verArquivo(e.docs[b.dataset.av].arq[+b.dataset.i]); });
   app.querySelectorAll('[data-ax]').forEach(b => { b.onclick = () => { const l = e.docs[b.dataset.ax].arq, a = l[+b.dataset.i]; C.confirmar(`Excluir o arquivo "${a.nome}"?`, 'Excluir', async () => { l.splice(l.indexOf(a), 1); await db.excluirFoto(a.id); guardar(); re(); }); }; });
   app.querySelectorAll('[data-dx]').forEach(b => { b.onclick = () => { const k = b.dataset.dx, m = e.mais.find(x => x.k === k); C.confirmar(`Excluir "${m.t}" da lista${e.docs[k]?.arq?.length ? ', com os arquivos' : ''}?`, 'Excluir', async () => { for (const a of e.docs[k]?.arq || []) await db.excluirFoto(a.id); e.mais = e.mais.filter(x => x !== m); delete e.docs[k]; guardar(); re(); }); }; });

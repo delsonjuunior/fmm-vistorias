@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Teste da gravação segura</title>
+<p>Abra no app e chame <code>window.guarda()</code> pelo console. Usa um trabalho fictício (t31g-) e apaga tudo no fim.</p>
+<div id="app"></div><div id="toast"></div>
+<script type="module">
+// Confere fotos que chegam com a tela já trocada, foto que não abre, falta de espaço e erro de tela.
+import * as db from '/js/db.js';
+import * as G from '/js/guarda.js';
+const foto = (cor, w = 1600, h = 1200) => new Promise(r => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = cor; x.fillRect(0, 0, w, h); c.toBlob(b => r(new File([b], `${cor}.png`, { type: 'image/png' })), 'image/png'); });
+const espera = ms => new Promise(r => setTimeout(r, ms));
+window.guarda = async () => {
+  const R = [], ok = (t, c, x = '') => R.push(`${c ? 'ok ' : 'FALHA '} ${t}${c ? '' : ` ${x}`}`);
+  let V = null, gravou = 0, janelas = []; const novo = id => ({ id, ncs: [{ id: 'n1', fotos: [] }], ambientes: [] });
+  const C = { v: () => V, salvar: () => { gravou++; db.salvarVistoria(V); }, esc: s => String(s), toast: t => janelas.push(`toast: ${t}`), modal: (h, b) => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); janelas.push(d.textContent); C.bt = b; return d; }, app: document.querySelector('#app'), topo: t => `<header>${t}</header>`, $: s => document.querySelector(s) };
+  G.ligarGuarda(C); const achar = v => v.ncs.find(n => n.id === 'n1')?.fotos, fs = [await foto('red'), await foto('green'), await foto('blue')];
+  for (const id of ['t31g-a', 't31g-b']) await db.salvarVistoria(novo(id));
+  // 1. mesma tela
+  V = await db.lerVistoria('t31g-a'); location.hash = '#/x1'; let des = 0; await G.receberFotos(fs, achar, () => des++); await espera(60);
+  ok('três fotos na mesma tela', achar(V).length === 3 && des === 1, `${achar(V).length} ${des}`); ok('gravadas no banco', (await db.lerVistoria('t31g-a')).ncs[0].fotos.length === 3);
+  ok('as fotos existem', (await Promise.all(achar(V).map(f => db.lerFoto(f.id)))).every(b => b?.size > 0));
+  // 2. saiu da tela no meio: não é puxado de volta, e as fotos ficam
+  des = 0; let p = G.receberFotos(fs, achar, () => des++); location.hash = '#/x2'; await p; ok('saiu da tela: não redesenha', des === 0); ok('saiu da tela: fotos guardadas', achar(V).length === 6);
+  // 3. abriu outro trabalho no meio: as fotos vão para o primeiro
+  p = G.receberFotos(fs, achar, () => des++); V = await db.lerVistoria('t31g-b'); await p; await espera(60);
+  ok('outro trabalho aberto: o segundo não recebe', achar(V).length === 0, achar(V).length); ok('outro trabalho aberto: o primeiro recebe', (await db.lerVistoria('t31g-a')).ncs[0].fotos.length === 9, (await db.lerVistoria('t31g-a')).ncs[0].fotos.length);
+  // 4. a ficha foi excluída no meio
+  V = await db.lerVistoria('t31g-b'); const antes = (await db.chavesFotos()).length; p = G.receberFotos(fs, achar, () => des++); V.ncs = []; await p; ok('ficha excluída: nenhuma foto sobra solta', (await db.chavesFotos()).length === antes, `${(await db.chavesFotos()).length} ${antes}`);
+  // 5. arquivo que não é imagem
+  V = await db.lerVistoria('t31g-a'); janelas = []; await G.receberFotos([fs[0], new File(['x'], 'a.jpg', { type: 'image/jpeg' }), fs[1]], achar, () => {}); ok('uma ruim no meio: as boas entram', achar(V).length === 11, achar(V).length); ok('avisa que uma ficou de fora', /Uma foto não abriu/.test(janelas.join()), janelas.join());
+  // 6. sem espaço: simula o cancelamento do navegador
+  const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (o) { const r = put.call(this, o); if (this.name === 'fotos') { this.transaction.abort(); } return r; };
+  janelas = []; let preso = true; await Promise.race([G.receberFotos(fs, achar, () => {}).then(() => { preso = false; }), espera(4000)]); IDBObjectStore.prototype.put = put;
+  ok('sem espaço: não trava', !preso); ok('sem espaço: avisa', /Não deu para gravar/.test(janelas.join()), janelas.join()); ok('sem espaço: nada entra pela metade', achar(V).length === 11, achar(V).length);
+  // 7. foto grande é reduzida, e o texto do espaço
+  const id = await G.guardarFoto(await foto('gray', 5000, 3000)), b = await createImageBitmap(await db.lerFoto(id)); ok('foto grande reduzida', b.width === 2000 && b.height === 1200, `${b.width}×${b.height}`); await db.excluirFoto(id);
+  document.querySelectorAll('body > div:not(#app):not(#toast)').forEach(x => x.remove()); janelas = []; const er = new DOMException('Quota exceeded', 'QuotaExceededError'); G.naoGravou(er, 'O que você mudou', () => {}); ok('falta de espaço explicada', /Falta espaço/.test(janelas.join()) && C.bt.length === 2, janelas.join());
+  // 8. tela com erro
+  let dn = 0; G.limparErros(); location.hash = '#/v/abc123def456/dados'; G.telaErro(new Error('teste de erro'), () => dn++); ok('tela de erro aparece', /continua guardado/.test(C.app.textContent)); C.$('#dn').click(); ok('tentar de novo', dn === 1); const l = G.errosGuardados(); ok('erro anotado sem o código do trabalho', l[0]?.m === 'teste de erro' && l[0].tela === '#/v/…/dados', JSON.stringify(l[0])); G.limparErros();
+  // limpa
+  for (const x of ['t31g-a', 't31g-b']) { const v = await db.lerVistoria(x); for (const n of v?.ncs || []) for (const f of n.fotos) await db.excluirFoto(f.id); await db.excluirVistoria(x); }
+  return R.join('\n');
+};
+</script></html>

@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.1
+# FMM Vistorias — protótipo 3.2
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -14,7 +14,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - vistoria cautelar de vizinhança;
    - investigação de manifestações patológicas;
    - só o croqui, sem laudo.
-2. Tela **Empresa** (na tela inicial), com:
+2. Tela **Empresa** (no menu), com:
    - os dados da empresa e o texto da apresentação;
    - o responsável técnico padrão;
    - o logo e as cores;
@@ -33,7 +33,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - desfazer, refazer, apagar e limpar.
 
    A aba **Ambientes** recebe largura, comprimento e pé-direito de cada ambiente, com a área calculada e comparada com o memorial. Cada NC é marcada na planta pela própria ficha.
-5. Ambientes com nome e sigla da planta, ordem do percurso e foto geral. A lixeira 🗑 remove um ambiente lançado por engano.
+5. Ambientes com nome e sigla da planta, ordem do percurso e foto geral. **Organizar** mostra as setas que mudam a ordem e a lixeira 🗑, que remove um ambiente lançado por engano.
 6. Checklist com quatro status. O botão "i" traz o instrumento, o passo a passo do teste, quando é não conforme e o critério.
 7. Ficha da NC com medida pelo instrumento certo e trena Bosch por Bluetooth. Em cada foto, **✎ Anotar** abre a marcação com seta, círculo, retângulo, linha, texto e caneta (S Pen), com cor, espessura, borda contínua ou tracejada e preenchimento sem, sólido ou transparente. Toque longo numa forma reabre a edição. A foto original fica guardada; o laudo usa a cópia anotada. O mesmo vale para as fotos gerais do imóvel.
 8. Assinatura no próprio app, com a S Pen ou o dedo:
@@ -44,7 +44,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
 9. PDF gerado no aparelho:
    - capa, apresentação, sumário com pontilhado e folha de controle;
    - itens 1 a 11, com fotos e legendas centralizadas e, se ligado, o quadro de medição de áreas (item 4.2);
-   - anexos A, B e C. Na ART, cada página do PDF ocupa uma folha inteira.
+   - anexos com letras em sequência: ART, croqui de medidas, termo de acesso (cautelar) e os que você juntar. Na ART, cada página do PDF ocupa uma folha inteira.
 
    O PDF pode ser aberto ou compartilhado em qualquer aplicativo instalado (leitor de PDF, notas, mensagens, e-mail, nuvem) ou salvo no aparelho.
 10. Cópia de segurança (.json, com as fotos) e importação.
@@ -172,6 +172,17 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **conferência**: o app avisa quando a resposta traz norma, item, lei ou valor que não estava nos dados, ou deixa trecho para completar;
    - **registro**: cada laudo guarda o que veio da IA, com o texto anterior e o botão de voltar. Uma frase no item 3 informa o uso (dá para desligar em **Empresa › Inteligência artificial**);
    - o app não fala com nenhuma ferramenta de IA. A ligação direta exige uma chave que não pode ficar no aparelho; ela vem com o servidor.
+27. Uso em campo e segurança dos dados (3.2):
+   - **barra de partes** no checklist, nos dados e no relato: mostra o que falta em cada parte e leva até ela. **Faltam** vai para o próximo item sem resposta, e no fim de cada ambiente há o botão do próximo;
+   - **duas colunas** no tablet e no computador, no painel do laudo e no checklist;
+   - **Desfazer** ao marcar vários itens de uma vez e ao excluir um trabalho. O trabalho excluído fica 30 dias em **Excluídos**, no fim da lista, e pode voltar;
+   - **Outros anexos**: certificados, projetos e documentos, em PDF ou foto, com título, ordem e giro das páginas. Os documentos da ficha do cliente também servem;
+   - **número do laudo**: o app sugere o próximo e avisa quando o número já está em outro laudo;
+   - **Empresa** dividida em páginas: dados, equipe, equipamentos, layout, normas e IA;
+   - **cautelar**: terreno e nível do imóvel em relação ao da obra;
+   - **números** lidos do mesmo jeito em todas as telas ("1.250,50" e "750,5"). Antes, a área digitada com ponto de milhar era comparada errado com o memorial;
+   - **gravação segura**: a foto que demora vai para o laudo certo, mesmo com a tela trocada, e o app avisa quando falta espaço. Ele também pede ao navegador para não apagar os dados;
+   - letras, botões e contraste maiores, para ler ao sol e para o leitor de tela.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -188,7 +199,11 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/comotestar.js` e `js/comotestar2.js`: passo a passo do "i";
   - `js/pdf.js`: laudo em PDF;
   - `js/layout.js`, `js/pdfcapa.js` e `js/telalayout.js`: modelos de layout, capas e a tela de ajuste;
-  - `js/config.js`: dados da empresa;
+  - `js/config.js` e `js/telaempresa.js`: dados da empresa, equipe e equipamentos;
+  - `js/telaanexos.js`: outros anexos do laudo;
+  - `js/indice.js`: barra de partes das telas longas;
+  - `js/guarda.js` e `js/lixeira.js`: gravação segura, avisos de erro e trabalhos excluídos;
+  - `js/numero.js`: leitura dos números digitados;
   - `js/menu.js`: menu lateral;
   - `js/clientes.js` e `js/telaclientes.js`: regras e telas do cadastro de clientes;
   - `js/copia.js` e `js/zip.js`: cópia de segurança;
@@ -223,6 +238,8 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 - `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
 - `dev/teste_v26.html`: cria revisões a partir de laudos fictícios e confere os PDFs (`revisar()`, `ver()`, `limpar()`).
 - `dev/teste_v27.html`: gera laudos fictícios com os modelos de layout.
-- `dev/teste_v31.html`: confere as regras do apoio de IA com respostas simuladas (`regras()`, `tipos()`, `limpar()`).
+- `dev/teste_v31.html`: confere as regras do apoio de IA com respostas simuladas e a leitura de números (`regras()`, `tipos()`, `numeros()`, `limpar()`).
+- `dev/teste_guarda.html`: simula falta de espaço, foto demorada e tela trocada no meio da gravação (`guarda()`).
+- `dev/auditoria.js`: varre as telas atrás de texto cortado, botão pequeno, contraste baixo e campo sem nome.
 - `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

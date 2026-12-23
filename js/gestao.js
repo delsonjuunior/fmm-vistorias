@@ -131,7 +131,7 @@ export function avisos(D, h = hojeISO()) {
     if (a.tipo === 'insp' && D.servicos.some(s => s.edId === a.ed.id && aberto(s) && ['insp', 'auto'].includes(s.tipo))) continue;   // a renovação já está em andamento
     por(a.tipo === 'insp' ? 'renovar' : 'doc', a.tipo === 'insp' ? 'Oferecer nova inspeção predial' : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, a.tipo === 'insp' ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data);
   }
-  for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= 45) por('equip', `Calibração ${n(e.calVal) < 0 ? 'vencida' : 'perto de vencer'}`, [e.nome, e.modelo].filter(cheio).join(' · '), '#/empresa', e.calVal);
+  for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= 45) por('equip', `Calibração ${n(e.calVal) < 0 ? 'vencida' : 'perto de vencer'}`, [e.nome, e.modelo].filter(cheio).join(' · '), '#/empresa/equipamentos', e.calVal);
   // primeiro o que tem prazo com o cliente e com dinheiro; documentos de cliente por último
   const peso = { doc: 2, renovar: 1, equip: 1 }; return out.sort((a, b) => (peso[a.k] || 0) - (peso[b.k] || 0) || a.d.localeCompare(b.d));
 }

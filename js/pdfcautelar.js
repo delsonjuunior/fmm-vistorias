@@ -107,7 +107,7 @@ export function corpo(X) {
   const cond = [];
   if (textoAcesso(v)) cond.push(textoAcesso(v));
   if (vi.naoAcessados) cond.push(`Não houve acesso aos seguintes locais na data da vistoria: ${inicialMin(semPonto(vi.naoAcessados))}. Esses locais não estão abrangidos pelas constatações deste laudo.`);
-  const oc = !via && K.ocupante ? `${X.porQuem(K.ocupante)}${K.ocupanteCond ? `, ${K.ocupanteCond.toLowerCase()}` : ''}${K.assOcupante ? `, que assinou o termo ${via ? 'de acompanhamento' : 'de autorização de acesso'} (Anexo D)` : ''}` : '';
+  const oc = !via && K.ocupante ? `${X.porQuem(K.ocupante)}${K.ocupanteCond ? `, ${K.ocupanteCond.toLowerCase()}` : ''}${K.assOcupante ? `, que assinou o termo ${via ? 'de acompanhamento' : 'de autorização de acesso'} (Anexo ${X.letraAnexo('termo')})` : ''}` : '';
   if (rev) {
     const ac = RV.acompanhantes ? X.porQuem(RV.acompanhantes) : '';
     if (vi.acompanhantes) cond.push(`A vistoria de ${dA} foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
@@ -150,7 +150,7 @@ export function corpo(X) {
     out.push(h2('4. Descrição do imóvel', 's4'),
       p(`O imóvel objeto da presente vistoria é ${ti?.tipologia || 'uma edificação'} situad${/^uma /.test(ti?.tipologia || 'uma') ? 'a' : 'o'} na ${X.local || '__________'}${carac.length ? `, ${carac.join(', ')}` : ''}.`),
       p(`A vistoria compreendeu ${ambTxt}.`),
-      kv2(X, [['Uso', K.uso], ['Ocupação', K.ocupacao], ['Pavimentos', nr(K.pavimentos) && String(K.pavimentos)], ['Idade aparente', nr(K.idade) && `${K.idade} anos`], ['Estrutura', K.estrutura], ['Paredes', K.vedacoes], ['Cobertura', K.cobertura], ['Contenção do terreno', K.contencao],
+      kv2(X, [['Uso', K.uso], ['Ocupação', K.ocupacao], ['Pavimentos', nr(K.pavimentos) && String(K.pavimentos)], ['Idade aparente', nr(K.idade) && `${K.idade} anos`], ['Estrutura', K.estrutura], ['Paredes', K.vedacoes], ['Cobertura', K.cobertura], ['Terreno', K.terreno], ['Nível em relação à obra', K.nivelObra && inicialMai(K.nivelObra.toLowerCase())], ['Contenção do terreno', K.contencao],
         ['Área construída', nr(im.areaMemorial) && `${im.areaMemorial} m² (aproximada, informada)`], ['Padrão construtivo', K.padrao], ['Conservação geral', cc ? `${cc[1]} (classe ${cc[0]})` : K.conservacao]].filter(x => x[1])));
     if (acab.length || K.aderidos) out.push({ stack: [h3('Acabamentos predominantes', undefined, false), kv([...acab, ...(K.aderidos ? [['Itens fixos relevantes', inicialMai(semPonto(K.aderidos))]] : [])])], unbreakable: true });
     if (cc) out.push(p('Para o estado geral de conservação, foi usada a escala de nove classes adotada pelo IBAPE/SP, da classe a (nova) à classe i (sem valor). O padrão construtivo se refere à qualidade dos materiais e do acabamento, e não ao estado em que se encontram.'));
@@ -269,12 +269,12 @@ export function corpo(X) {
   return out;
 }
 
-// Anexo D: termo de acompanhamento, assinado por quem acompanhou a vistoria
+// Anexo: termo de acompanhamento, assinado por quem acompanhou a vistoria
 export function termo(X) {
   const { v, P, MM, LARG, C, h2, p, dataBR, semPonto, via } = X;
   const K = v.cautelar, LA = 80 * MM, ac = acessoDe(v), quem = !via && K.ocupanteCond ? `, na condição de ${K.ocupanteCond.toLowerCase()}` : '', dia = `a ${X.rev ? 'nova vistoria' : 'vistoria'} cautelar de vizinhança realizada em ${dataBR(dataRef(v))}`;
   const exc = v.vistoria.naoAcessados ? `, exceto ${X.inicialMin(semPonto(v.vistoria.naoAcessados))}` : '';
-  return [h2(via ? 'Anexo D — Termo de acompanhamento da vistoria' : 'Anexo D — Termo de autorização de acesso e de acompanhamento', 'aD'),
+  return [h2(X.titAnexo('termo'), 'anx-termo'),
     p(via ? `Declaro que acompanhei ${dia} n${alvo(X)}, nos ${P.ambs} relacionados neste laudo${exc}.`
       : ac === 'nao' ? `Declaro que fui procurado(a) para ${dia} e que não autorizei a entrada n${alvo(X)}${quem}.`
         : ac === 'fora' ? `Declaro que autorizei e acompanhei, somente na parte externa, ${dia} n${alvo(X)}${quem}, com a tomada de fotografias.`

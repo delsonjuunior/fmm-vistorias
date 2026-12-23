@@ -2,6 +2,7 @@
 // A cautelar só constata o estado de conservação antes da obra vizinha (ABNT NBR 13752:2024): não indica causa nem reparo.
 // Status: C = sem anomalia aparente · NC = com anomalia (abre a ficha AN-xx) · IN = inexistente · NA = não verificado.
 // Tipos de ambiente: I interno · X externo (fachada, muro, calçada) · T cobertura · R trecho de rua · G geral
+import { lerPos } from './numero.js';
 
 // Anomalias da edificação. 1 a 5: a classe sai sozinha pela abertura medida com o fissurômetro.
 export const ANOM_EDIF = [
@@ -53,8 +54,7 @@ export const anomalias = objeto => (objeto === 'viario' ? ANOM_VIA : ANOM_EDIF);
 export const acharAnom = (objeto, k) => anomalias(objeto).find(x => String(x.k) === String(k));
 // Classe da fissura pela abertura (mm)
 export function classeFissura(mm) {
-  const x = parseFloat(String(mm ?? '').replace(',', '.'));
-  if (!Number.isFinite(x) || x <= 0) return null;
+  const x = lerPos(mm); if (x === null) return null;
   return ANOM_EDIF.find(a => a.fis && x > a.fis[0] - 1e-9 && x <= a.fis[1]) || ANOM_EDIF[0];
 }
 

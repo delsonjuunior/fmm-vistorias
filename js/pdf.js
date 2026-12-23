@@ -2,7 +2,7 @@
 // Tipos: recebimento de imóvel, de obra e de áreas comuns. Fontes embutidas: Carlito (texto) e Montserrat (títulos).
 // Gera em duas passadas: a primeira descobre o total de folhas e as páginas da ART; a segunda sai com os números certos.
 import { TIPOS_IMOVEL, CONDICOES, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq } from './roteiro.js';
-import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo } from './laudo.js';
+import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo, letrasAnexos } from './laudo.js';
 import { comVisita, proxRev, resolvida, resultado, fraseResultado, revisaoBase, dataRef } from './revisao.js';
 import * as REV from './pdfrevisao.js';
 import * as CAUT from './pdfcautelar.js';
@@ -10,11 +10,12 @@ import * as INSP from './pdfinspecao.js';
 import * as INVE from './pdfinvestigacao.js';
 import { datasVist, cabe } from './pdftec.js';
 import { listaNormas } from './normas.js';
-import { quandoObra, textoNivel } from './cautelar.js';
+import { textoNivel } from './cautelar.js';
 import * as cfg from './config.js';
 import * as LAY from './layout.js';
 import * as CAPA from './pdfcapa.js';
 import { notaIA } from './ia.js';
+import { lerPos } from './numero.js';
 
 const MM = 72 / 25.4;
 const W = 595.28, H = 841.89;
@@ -403,7 +404,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const img = {};
   const ncsFotos = so ? ncsOrd.filter(n => n.id === so) : ncsOrd;
   const eqs = so ? [] : ordenarEq((v.equipamentos || []).map(id => cfg.equipamento(id)).filter(Boolean));
-  const idsArt = op.art && !so ? (v.artFotos || []).map(f => f.id) : [];
+  const idsArt = so ? [] : [...(op.art ? v.artFotos || [] : []), ...(v.anexos || []).flatMap(a => a.pags)].map(f => f.id);   // páginas da ART e dos outros anexos
   const ids = [...ncsFotos.flatMap(n => [...n.fotos.map(fid), ...(rev ? (n.rev?.fotos || []).map(fid) : [])]),
     ...(so ? [] : [...ambs.map(a => a.fotoGeral).filter(Boolean), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : []), ...(caut ? [...(v.fotosObra || []), v.cautelar.situacao?.img].filter(Boolean).map(fid) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => (e.fotos || []).map(fid)) : [])])];
   const total = ids.length + idsArt.length + eqs.filter(e => e.fotoId).length;
@@ -436,14 +437,17 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const fotosImovel = op.fotosImovel ? (v.fotosImovel || []).filter(f => img[fid(f)]) : [];
   const fotosObra = caut ? (v.fotosObra || []).filter(f => img[fid(f)]) : [], imgSit = caut && v.cautelar.situacao?.img ? img[fid(v.cautelar.situacao.img)] || null : null;
   const fotosAmb = ambsU.filter(a => img[a.fotoGeral]);
-  const nr = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
+  const nr = s => lerPos(s);
   const medidos = op.areas && !caut && !TEC ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, ar: nr(a.med?.ar), l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => (x.l && x.c) || x.ar) : [];
   const areaDe = x => x.ar ?? ((x.l || 0) * (x.c || 0) + x.ex.reduce((t, p) => t + p.l * p.c, 0));
   const areaTot = medidos.reduce((s, x) => s + areaDe(x), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
   const temOc = caut && !!((v.cautelar?.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso)) || assOc);
-  const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed), temC = false, temD = temOc;
-  const anexos = [temA && 'A – ART', temB && 'B – Croqui de medidas', temC && 'C – Fotos gerais', temD && `D – Termo de ${via ? 'acompanhamento' : 'autorização de acesso'}`].filter(Boolean);
+  const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed), temD = temOc;
+  const outros = so ? [] : (v.anexos || []).map(a => ({ ...a, t: semPonto(a.t) || 'Documento', pags: a.pags.filter(p => img[p.id]) })).filter(a => a.pags.length);
+  // [chave, nome no encerramento, título no sumário e na folha]
+  const ANX = [temA && ['art', 'ART', 'Anotação de Responsabilidade Técnica (ART)'], temB && ['croqui', 'Croqui de medidas', 'Croqui de medidas e áreas'], temD && ['termo', `Termo de ${via ? 'acompanhamento' : 'autorização de acesso'}`, via ? 'Termo de acompanhamento da vistoria' : 'Termo de autorização de acesso e de acompanhamento'], ...outros.map(a => [a.id, a.t, a.t])].filter(Boolean);
+  const LET = letrasAnexos(ANX.map(a => a[0])), anexos = ANX.map(a => `${LET.get(a[0])} – ${a[1]}`), titAnexo = k => `Anexo ${LET.get(k)} — ${ANX.find(a => a[0] === k)[2]}`;
   const nFotos = ids.filter(id => img[id]).length;
 
   // contagens
@@ -488,7 +492,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     const ct = []; RASC = !info.total && !so;
     const folhas = info.total ? String(info.total) : '00';
     // dados e peças de layout para os módulos da cautelar, da inspeção e da investigação (o resto entra mais abaixo)
-    const X = { v, P, im, vi, ti, via, caut, local, fotosImovel, fotosObra, imgSit, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd, rev, hoje };
+    const X = { letraAnexo: k => LET.get(k), titAnexo, v, P, im, vi, ti, via, caut, local, fotosImovel, fotosObra, imgSit, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd, rev, hoje };
 
     // ===== CAPA ===== (o desenho de cada modelo está em pdfcapa.js)
     const mostra = k => L.capaMostra.includes(k), endC = [im.endereco, im.cidade].filter(Boolean).join(' – ');
@@ -536,14 +540,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     const iEnc = sum.findIndex(x => /^\d+\. Encerramento/.test(x[0]));
     if (secFim.length && iEnc >= 0) { const n0 = parseInt(sum[iEnc][0], 10); sum[iEnc] = [`${n0 + secFim.length}. Encerramento`, ...sum[iEnc].slice(1)]; sum.splice(iEnc, 0, ...secFim.map((s, i) => [`${n0 + i}. ${s.tit.trim()}`, `px${i}`, 1])); }
     if (!L.legenda && sum[0][1] === 'controle') sum[0] = ['Folha de controle', ...sum[0].slice(1)];
-    const idA = artPags.length ? 'art0' : 'aA';
-    if (anexos.length) {
-      sum.push(['Anexos', temA ? idA : temB ? 'aB' : temC ? 'aC' : 'aD', 0]);
-      if (temA) sum.push(['Anexo A — Anotação de Responsabilidade Técnica (ART)', idA, 2]);
-      if (temB) sum.push(['Anexo B — Croqui de medidas e áreas', 'aB', 2]);
-      if (temC) sum.push([`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC', 2]);
-      if (temD) sum.push([via ? 'Anexo D — Termo de acompanhamento da vistoria' : 'Anexo D — Termo de autorização de acesso e de acompanhamento', 'aD', 2]);
-    }
+    const idAnexo = k => (k === 'art' && artPags.length ? 'art0' : `anx-${k}`);
+    if (ANX.length) sum.push(['Anexos', idAnexo(ANX[0][0]), 0], ...ANX.map(([k]) => [titAnexo(k), idAnexo(k), 2]));
     // pontilhado na linha de base, começando logo depois do texto
     const PGW = 10 * MM, ls = L.sumSub ? sum : sum.filter(x => !(x[2] === 2 && /^s\d/.test(x[1])));   // sem subitens: ficam os itens e os anexos
     // na inspeção e na investigação o sumário é maior: quando passaria de uma folha, as linhas ficam mais juntas
@@ -569,7 +567,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       kv([['Laudo', `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'], ...(caut && textoNivel(v) ? [['Nível da vistoria', textoNivel(v).replace(/^Nível (\d): /, 'Nível $1 – ')]] : []),
         [femRT ? 'Responsável técnica' : 'Responsável técnico', `${rt.nome} · ${rt.titulo} · ${rt.crea}`],
         ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
-        ...(temA ? [['ART', `nº ${r.art || '—'} (anexo A)`]] : []), lVist, ...(TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...lRev,
+        ...(temA ? [['ART', `nº ${r.art || '—'} (anexo ${LET.get('art')})`]] : []), lVist, ...(TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...lRev,
         ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())]] : [])]),
       h3('Histórico de revisões'),
       tabela([20 * MM, 28 * MM, '*'], [[th('Revisão', { alignment: 'center' }), th('Data', { alignment: 'center' }), th('Descrição')],
@@ -700,7 +698,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     };
     const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
-    Object.assign(X, { iaNota, encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
+    Object.assign(X, { iaNota, encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
       p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, comTitulo, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
     // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
     const T71 = `7.1 Croqui de localização das ${TEC ? P.termos : caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
@@ -809,7 +807,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
           d.length ? T(d.map(x => `${x > 0 ? '+' : ''}${x.toFixed(1).replace('.', ',')}%`).join(' / '), { alignment: 'center', bold: fora, color: fora ? C.terra : undefined }) : T('—', { alignment: 'center' })] : []),
           { text: f2(areaDe(m)), alignment: 'center' }, { text: pd ? f2(pd) : '—', alignment: 'center' }];
       });
-      const mem = nr(im.areaMemorial);
+      const mem = lerPos(im.areaMemorial, true);
       const faltam = ambsU.filter(a => 'SMCV'.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => a.nome.toLowerCase());
       const difTxt = faltam.length ? ` Não ${faltam.length > 1 ? 'foram medidos os ambientes' : 'foi medido o ambiente'} ${lista(faltam)}; por isso, a soma das áreas não é comparada com a área ${v.tipoLaudo === 'recebimento' ? 'do memorial descritivo' : 'informada'}.` : mem ? (() => {
         const d = (areaTot - mem) / mem * 100;
@@ -989,26 +987,31 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     // ===== ANEXOS =====
     if (temA) {
       if (artPags.length) artPags.forEach((f, i) => ct.push({ text: '', pageBreak: 'before' }, { text: '.', color: '#ffffff', id: `art${i}`, headlineLevel: `art${i}`, fontSize: 1, lineHeight: 1 }));
-      else ct.push({ text: '', pageBreak: 'before' }, h2('Anexo A — Anotação de Responsabilidade Técnica (ART)', 'aA'),
+      else ct.push({ text: '', pageBreak: 'before' }, h2(titAnexo('art'), 'anx-art'),
         { table: { widths: ['*'], heights: [150 * MM], body: [[{ text: [{ text: `ART nº ${r.art || '—'}\n`, font: 'Mont', bold: true, color: C.terra, fontSize: 12 }, 'Página da ART a anexar.'], alignment: 'center', color: C.cinza2, margin: [0, 65 * MM, 0, 0] }]] },
           layout: { hLineWidth: () => 1, vLineWidth: () => 1, hLineColor: () => C.bege2, vLineColor: () => C.bege2, hLineStyle: () => ({ dash: { length: 3, space: 2 } }), vLineStyle: () => ({ dash: { length: 3, space: 2 } }) } });
     }
-    if (temB) {   // Anexo B: só os croquis de medidas (o de localização fica no item 7)
-      croquis.filter(q => q.imgMed).forEach((cq, i) => ct.push({ text: '', pageBreak: 'before' }, ...(i === 0 ? [h2('Anexo B — Croqui de medidas e áreas', 'aB')] : []), ...(cq.nome ? [h3(cq.nome, undefined, false)] : []),
+    if (temB) {   // só os croquis de medidas (o de localização fica no item 7)
+      croquis.filter(q => q.imgMed).forEach((cq, i) => ct.push({ text: '', pageBreak: 'before' }, ...(i === 0 ? [h2(titAnexo('croqui'), 'anx-croqui')] : []), ...(cq.nome ? [h3(cq.nome, undefined, false)] : []),
         ...(i === 0 ? [p('Croqui esquemático com as cotas das paredes e as áreas dos ambientes, calculadas sobre o desenho (face a face das paredes), inclusive nos cômodos fora de esquadro. As medidas servem à constatação e não constituem levantamento cadastral.')] : []),
         { image: cq.imgMed.url, fit: [LARG, (cq.nome ? 185 : 192) * MM], alignment: 'center', margin: [0, 2, 0, 8] }));
     }
-    if (temC) {
-      ct.push({ text: '', pageBreak: 'before' }, h2(`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC'),
-        p(caut ? `Registro fotográfico geral de cada ${via ? 'trecho' : 'ambiente'}, na data da vistoria, para documentar o estado de conservação ${P.objDe} ${quandoObra(v)}.` : `Registro fotográfico geral de cada ambiente, na data da vistoria, para documentar as condições de entrega ${P.objDe}.`),
-        ...grade(fotosAmb.map(a => figura(img[a.fotoGeral], [84 * MM, 60 * MM], `${a.sigla} · ${nomeA(a)}`)), 2));
-    }
     if (temD) ct.push({ text: '', pageBreak: 'before' }, ...CAUT.termo(X));
+    // outros anexos: cada página do documento numa folha, com o cabeçalho do laudo ou ocupando a folha inteira
+    for (const a of outros) a.pags.forEach((g, i) => {
+      const im = img[g.id], n = a.pags.length, um = i === 0, tit = titAnexo(a.id);
+      if (a.cheia) return ct.push({ text: '', pageBreak: 'before' }, { text: '.', color: '#ffffff', ...(um ? { id: idAnexo(a.id) } : {}), headlineLevel: `fl-${g.id}`, fontSize: 1, lineHeight: 1 });
+      const alt = H - MT - MB - (um ? 46 + (tit.length > 62 ? 18 : 0) : 6) * ESC - (n > 1 ? 14 : 0), s = Math.min(LARG / im.w, alt / im.h), w = im.w * s;
+      ct.push({ text: '', pageBreak: 'before' }, ...(um ? [h2(tit, idAnexo(a.id))] : []),
+        { margin: [(LARG - w) / 2, 2, 0, 0], unbreakable: true, table: { widths: [w], body: [[{ image: urlFig(im), width: w, height: im.h * s }]] }, layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => C.bege2, vLineColor: () => C.bege2, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 } },
+        ...(n > 1 ? [{ text: `${a.t} · página ${i + 1} de ${n}`, font: 'Mont', fontSize: 7.2, color: C.cinza, alignment: 'center', margin: [0, 3, 0, 0] }] : []));
+    });
 
     // páginas da ART (vindas da primeira passada): sem cabeçalho, rodapé ou marca d'água; a imagem ocupa a folha
     const artNaPag = {};
     artPags.forEach((f, i) => { if (info.pag[`art${i}`]) artNaPag[info.pag[`art${i}`]] = img[f.id]; });
-    const ehArt = pg => !!artNaPag[pg];
+    const folhaDoc = {}; outros.filter(a => a.cheia).forEach(a => a.pags.forEach(g => { if (info.pag[`fl-${g.id}`]) folhaDoc[info.pag[`fl-${g.id}`]] = img[g.id]; }));
+    const ehArt = pg => !!(artNaPag[pg] || folhaDoc[pg]);
     if (ESC !== 1) escalar(ct.slice(iMiolo));
     // parágrafo curto não se parte entre duas folhas (logo depois de um título só os bem curtos, para o título não ficar sozinho no pé da folha)
     const letras = t => (typeof t === 'string' ? t.length : Array.isArray(t) ? t.reduce((s, x) => s + letras(x), 0) : t?.text ? letras(t.text) : 0);
@@ -1035,7 +1038,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       footer: (pg, n) => { info.contou = n; return pg === 1 || ehArt(pg) ? null : { margin: [ML, MB - 5.5 * MM - 15, ML, 0], columns: L.numPos === 'esq' ? [numPag(pg, n), rodTxt('right')] : L.numPos === 'centro' ? [rodTxt('left', [E.nome, E.site].filter(Boolean).join(' · ')), numPag(pg, n), rodTxt('right', [E.telefone, !E.site && E.email].filter(Boolean).join(' · '))] : [rodTxt(), numPag(pg, n)] }; },
       background: pg => {
         if (pg === 1) return CAPA.fundoCapa(KC);
-        const a = artNaPag[pg];
+        const d = folhaDoc[pg], a = artNaPag[pg];
+        if (d) { const s = Math.min(W / d.w, H / d.h), w = d.w * s, h = d.h * s; return [{ image: d.url, width: w, height: h, absolutePosition: { x: (W - w) / 2, y: (H - h) / 2 } }]; }
         if (a) {
           const s = Math.min(W / a.w, H / a.h), w = a.w * s, h = a.h * s, out = [{ image: a.url, width: w, height: h, absolutePosition: { x: (W - w) / 2, y: (H - h) / 2 } }];
           if (v.artAss?.on && pg === Math.max(...Object.keys(artNaPag).map(Number))) {

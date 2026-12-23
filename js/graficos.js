@@ -1,6 +1,6 @@
 // Gráficos da gestão em SVG, sem biblioteca. Todo valor do gráfico também aparece em tabela.
 // Azul e terracota: par conferido para quem tem daltonismo (verde com terracota se confunde).
-import { brl, curto, MESES } from './gestao.js';
+import { brl, val, curto, MESES } from './gestao.js';
 
 const NS = 'http://www.w3.org/2000/svg', el = (n, a = {}, pai) => { const e = document.createElementNS(NS, n); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); pai?.appendChild(e); return e; };
 export const CORES = { rec: '#2F6FB0', desp: '#B15C34' };
@@ -10,7 +10,7 @@ const mesCurto = m => MESES[+m.slice(5, 7) - 1].slice(0, 3);
 // colunas por mês, duas séries. dados: [{ m: 'aaaa-mm', rec, desp }]
 export function colunasMes(cx, dados, nomes = ['Recebido', 'Pago']) {
   const S = [['rec', nomes[0]], ['desp', nomes[1]]], max = Math.max(...dados.flatMap(d => [d.rec, d.desp]));
-  cx.classList.add('graf'); cx.innerHTML = `<div class="graf-l">${S.map(([k, t]) => `<span><i style="background:${CORES[k]}"></i>${t}</span>`).join('')}</div><div class="graf-c"></div><details class="graf-t"><summary>Ver em tabela</summary><table><thead><tr><th>Mês</th>${S.map(s => `<th>${s[1]}</th>`).join('')}<th>Resultado</th></tr></thead><tbody>${dados.map(d => `<tr><th>${mesCurto(d.m)}/${d.m.slice(2, 4)}</th><td>${brl(d.rec)}</td><td>${brl(d.desp)}</td><td>${brl(d.rec - d.desp)}</td></tr>`).join('')}</tbody></table></details>`;
+  cx.classList.add('graf'); cx.innerHTML = `<div class="graf-l">${S.map(([k, t]) => `<span><i style="background:${CORES[k]}"></i>${t}</span>`).join('')}</div><div class="graf-c"></div><details class="graf-t"><summary>Ver em tabela</summary><table><caption>valores em reais</caption><thead><tr><th>Mês</th>${S.map(s => `<th>${s[1]}</th>`).join('')}<th>Resultado</th></tr></thead><tbody>${dados.map(d => `<tr><th>${mesCurto(d.m)}/${d.m.slice(2, 4)}</th><td>${val(d.rec)}</td><td>${val(d.desp)}</td><td>${val(d.rec - d.desp).replace('-', '−')}</td></tr>`).join('')}</tbody></table></details>`;
   const box = cx.querySelector('.graf-c');
   const desenhar = () => {
     const W = box.clientWidth; if (!W) return; const H = 190, B = 24, T = 10, st = passo(max), topo = Math.max(st, Math.ceil(max / st) * st), E = 14 + 7 * Math.max(...Array.from({ length: Math.round(topo / st) + 1 }, (_, i) => curto(i * st, topo).length)), pw = W - E, ph = H - B - T, y = v => T + ph - (v / topo) * ph;

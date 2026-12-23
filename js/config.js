@@ -44,11 +44,11 @@ export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOStr
 export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
 export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify(c)); return ler(); }
 // imagens da empresa: logo, assinaturas, fotos dos equipamentos
-export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId)].filter(Boolean);
+export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId)].filter(Boolean);
 
 // Equipamento pelo id: primeiro o cadastro da empresa, depois a lista original
 export function equipamento(id) {
-  return ler().equipamentos.find(e => e.id === id) || EQUIPAMENTOS.find(e => e.id === id) || null;
+  const c = ler(); return c.equipamentos.find(e => e.id === id) || c.eqFora?.find(e => e.id === id) || EQUIPAMENTOS.find(e => e.id === id) || null;   // o removido da lista continua nos laudos que já o usam
 }
 
 // "A {empresa} atua…" com os campos preenchidos

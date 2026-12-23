@@ -23,14 +23,17 @@ async function tx(store, mode, fn) {
     const t = db.transaction(store, mode);
     const s = t.objectStore(store);
     const out = fn(s);
-    t.oncomplete = () => res(out && out.result !== undefined ? out.result : out);
-    t.onerror = () => rej(t.error);
+    t.oncomplete = () => res(out instanceof IDBRequest ? out.result : out);   // o que não existe volta como undefined
+    t.onerror = t.onabort = () => rej(t.error || new Error('a gravação foi interrompida'));   // sem espaço, o navegador cancela (abort) em vez de dar erro
   });
 }
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-export const listarVistorias = () => tx('vistorias', 'readonly', s => s.getAll());
+// as excluídas ficam na lixeira (campo "lixo", com a data) e não aparecem em nenhuma lista
+const todasVistorias = () => tx('vistorias', 'readonly', s => s.getAll());
+export const listarVistorias = async () => (await todasVistorias()).filter(v => !v.lixo);
+export const listarLixo = async () => (await todasVistorias()).filter(v => v.lixo);
 export const lerVistoria = id => tx('vistorias', 'readonly', s => s.get(id));
 // mesmaData: grava sem contar como mudança no trabalho (ex.: ligar um laudo antigo ao cadastro do cliente)
 export function salvarVistoria(v, mesmaData = false) {
@@ -54,12 +57,16 @@ export const excluirFoto = id => tx('fotos', 'readwrite', s => s.delete(id));
 
 // Reduz a foto para no máx. 2000 px (≈200 dpi numa largura de 25 cm), JPEG 85%. O app guarda só esta cópia no protótipo.
 export async function prepararFoto(file, max = 2000) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const bmp = await abrirImagem(file), W = bmp.naturalWidth || bmp.width, H = bmp.naturalHeight || bmp.height;
+  const k = Math.min(1, max / Math.max(W, H));
   const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+  c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();   // solta a foto original da memória
+  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); c.width = c.height = 0; if (!b) throw new Error('a imagem não pôde ser convertida'); return b;
+}
+async function abrirImagem(file) {
+  try { return await createImageBitmap(file); } catch { /* alguns aparelhos só abrem pela página */ }
+  const u = URL.createObjectURL(file), i = new Image(); i.src = u; try { await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); }
 }
 
 // Cópia de segurança: arquivo .json com a vistoria e as fotos (ids: todas as fotos da vistoria, de laudo.js)

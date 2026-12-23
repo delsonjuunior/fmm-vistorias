@@ -1,0 +1,114 @@
+// Empresa: página de entrada com o resumo de cada parte e as telas de dados, equipe e equipamentos. Cada campo grava na hora.
+import * as db from './db.js';
+import * as cfg from './config.js';
+import * as G from './gestao.js';
+import { assinar } from './desenho.js';
+import { padraoDaEmpresa } from './layout.js';
+import { cfgIA, nomeIA } from './ia.js';
+import { CONFERIDO } from './normas.js';
+import { esc, campo, area, chave, ligarCampos } from './campos.js';
+import { naTela, guardarFoto, naoGravou } from './guarda.js';
+
+const cheio = s => String(s ?? '').trim() !== '', pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil'];
+const FALTA = [['cnpj', 'CNPJ'], ['endereco', 'endereço'], ['telefone', 'telefone'], ['email', 'e-mail'], ['cidade', 'cidade']];
+let C = null;
+const gravar = E => { cfg.salvar(E); const s = document.querySelector('#salvo'); if (s) s.textContent = 'salvo ✓'; };
+const calib = e => { if (!cheio(e.calVal)) return null; const d = G.entre(G.hojeISO(), e.calVal); return { d, t: d < 0 ? `calibração vencida em ${G.dataBR(e.calVal)}` : `calibração até ${G.dataBR(e.calVal)}`, al: d <= 45 }; };
+const rtDe = E => E.engenheiros.find(g => g.id === E.rtId) || E.engenheiros[0] || {};
+
+export function telaEmpresa(ctx, sub) { C = ctx; const E = cfg.ler(); return ({ dados: telaDados, equipe: telaEquipe, equipamentos: telaEquip }[sub] || telaResumo)(E); }
+
+// ---------- página de entrada ----------
+function telaResumo(E) {
+  const falta = FALTA.filter(([k]) => !cheio(E[k])).map(x => x[1]), rt = rtDe(E), eq = E.equipamentos, venc = eq.map(calib).filter(c => c?.al).length, c = cfgIA(E);
+  const semAss = E.engenheiros.filter(g => !g.assinaturaId).length;
+  const linha = (h, t, s, al = '') => `<a class="cartao emp-l" href="#/empresa/${h}"><span><b>${t}</b><span>${esc(s)}</span>${al ? `<em>${esc(al)}</em>` : ''}</span><i aria-hidden="true">›</i></a>`;
+  C.app.innerHTML = `${C.topo('Empresa')}<main class="pad form">
+    <div class="emp-cab"><img id="logoimg" alt="Logo da empresa"><div><b>${esc(E.nome || 'Nome da empresa')}</b><span>${esc([E.cidade, E.telefone].filter(cheio).join(' · '))}</span></div></div>
+    <p class="mini">O que está aqui entra em todos os laudos e propostas. Fica guardado neste aparelho.</p>
+    <h2>Cadastro</h2>
+    ${linha('dados', 'Dados, logo e apresentação', [E.site, E.email].filter(cheio).join(' · ') || 'nome, contato, logo, cores e o texto de apresentação', falta.length ? `Falta: ${falta.join(', ')}` : '')}
+    ${linha('equipe', 'Responsável técnico e equipe', E.engenheiros.length > 1 ? `${rt.nome || 'Sem nome'} e mais ${E.engenheiros.length - 1}` : rt.nome || 'Cadastre quem assina', semAss ? (E.engenheiros.length > 1 ? `${semAss} sem assinatura salva` : 'Sem assinatura salva') : '')}
+    ${linha('equipamentos', 'Equipamentos', `${pl(eq.length, 'cadastrado', 'cadastrados')}, ${eq.filter(e => e.marcado).length} já ${eq.filter(e => e.marcado).length === 1 ? 'vem marcado' : 'vêm marcados'}`, venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
+    <h2>Laudo</h2>
+    ${linha('layout', 'Layout do laudo', padraoDaEmpresa(E).nome)}
+    ${linha('normas', 'Normas citadas', `Edições conferidas em ${G.dataBR(CONFERIDO)}`)}
+    ${linha('ia', 'Inteligência artificial', c.uso === false ? 'Desligada' : nomeIA(E) || 'Rascunho e conferência de textos, sem dados do cliente')}</main>`;
+  logo(E);
+}
+async function logo(E) { const i = document.querySelector('#logoimg'); if (i) i.src = E.logoId ? await C.urlFoto(E.logoId) : 'assets/fmm-logo-completo-terracota.svg'; }
+
+// ---------- dados, logo e apresentação ----------
+function telaDados(E) {
+  const refaz = () => { const y = scrollY; telaDados(E); scrollTo(0, y); };
+  C.app.innerHTML = `${C.topo('Dados da empresa', '#/empresa')}<main class="pad form" id="ed">
+    ${campo(E, 'nome', 'Nome (como aparece no laudo)')}${campo(E, 'razao', 'Razão social (opcional)')}
+    <label class="fld"><span>CNPJ</span><input data-f="cnpj" data-mask="doc" value="${esc(E.cnpj)}" inputmode="numeric" placeholder="00.000.000/0000-00"><small class="dica-doc mini"></small></label>
+    <div class="linha2"><label class="fld"><span>Telefone</span><input type="tel" data-f="telefone" data-mask="tel" value="${esc(E.telefone)}"></label>${campo(E, 'cidade', 'Cidade/UF')}</div>
+    ${campo(E, 'email', 'E-mail', 'autocapitalize="off"', 'email')}${campo(E, 'site', 'Site', 'autocapitalize="off" inputmode="url"')}${campo(E, 'endereco', 'Endereço (opcional)')}
+    <h2>Logo e cores</h2>
+    <div class="idv"><div class="logo-prev"><img id="logoimg" alt="Logo"></div><div class="form">
+      <label class="btn sec">Trocar o logo<input type="file" accept="image/*" id="logoin" hidden></label>
+      ${E.logoId ? '<button class="btn link" id="logorem">Voltar ao logo FMM</button>' : '<p class="mini">PNG ou JPG. Prefira PNG com fundo transparente.</p>'}</div></div>
+    <div class="linha2">${campo(E, 'cor', 'Cor principal (títulos, tabelas)', '', 'color')}${campo(E, 'cor2', 'Cor secundária (onda, destaques)', '', 'color')}</div>
+    <button class="btn link" id="coresPad">Voltar às cores FMM</button>
+    <h2>Apresentação</h2>
+    ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
+    <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
+    <div class="cx"><h2>Como sai no laudo</h2><p id="prev">${esc(cfg.textoApresentacao(E))}</p></div></main>`;
+  const cx = C.$('#ed'); C.mascarar(cx); ligarCampos(cx, E, () => { gravar(E); C.$('#prev').textContent = cfg.textoApresentacao(E); }); logo(E);
+  C.$('#logoin').onchange = async e => {
+    const f = e.target.files[0], volta = naTela(refaz); if (!f) return; let id = null;
+    if (f.type === 'image/png') { id = db.uid(); try { await db.salvarFoto(id, f); } catch (x) { return naoGravou(x, 'O logo'); } } else id = await guardarFoto(f, 1200);   // PNG fica como está, para não perder o fundo transparente
+    if (!id) return; const ant = E.logoId; E.logoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta();
+  };
+  if (C.$('#logorem')) C.$('#logorem').onclick = async () => { await db.excluirFoto(E.logoId); E.logoId = null; gravar(E); refaz(); };
+  C.$('#coresPad').onclick = () => { const p = cfg.padrao(); E.cor = p.cor; E.cor2 = p.cor2; gravar(E); refaz(); };
+}
+
+// ---------- responsável técnico e equipe ----------
+function telaEquipe(E, aberto = '') {
+  const refaz = (a = '') => { const y = scrollY; telaEquipe(E, a); scrollTo(0, y); }, rt = rtDe(E), um = E.engenheiros.length === 1;
+  C.app.innerHTML = `${C.topo('Responsável técnico e equipe', '#/empresa')}<main class="pad form">
+    <p class="mini">O responsável técnico aparece em todos os laudos: apresentação, folha de controle e assinatura. Quem fez a vistoria, se for outra pessoa, aparece e assina ao lado.</p>
+    <datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    ${E.engenheiros.map((g, i) => { const eRt = rt === g; return `<details class="cartao ctt" data-g="${g.id}" ${um || aberto === g.id ? 'open' : ''}><summary><span class="av p">${esc((g.nome || '?').trim().split(/\s+/).filter((x, j, l) => !j || j === l.length - 1).map(x => x[0]).join('').toUpperCase())}</span><span class="cli-t"><b>${esc(g.nome || 'Sem nome')}</b><span>${esc([g.titulo, eRt ? (/engenheira|arquiteta|tecnóloga|técnica/i.test(g.titulo) ? 'responsável técnica' : 'responsável técnico') : '', !i && !um ? 'padrão dos laudos novos' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span></span></summary>
+      <div class="form">${campo(g, 'nome', 'Nome completo')}${campo(g, 'titulo', 'Cargo', 'list="cargos" placeholder="ex.: Engenheira Civil"')}${campo(g, 'crea', 'Registro profissional', 'placeholder="ex.: CREA-SP nº …, CAU nº …"')}
+        <div class="fld"><span class="rot">Assinatura ${C.btnI('assinatura')}</span><div class="ass-prev">${g.assinaturaId ? `<img data-ass="${g.assinaturaId}" alt="Assinatura de ${esc(g.nome)}">` : '<span class="mini">Sem assinatura salva</span>'}</div></div>
+        <button class="btn sec" data-assina>${g.assinaturaId ? 'Assinar de novo' : 'Criar a assinatura'}</button>
+        ${um ? '' : `<div class="chaves">${chave({ rt: eRt }, 'rt', 'Responsável técnico da empresa', eRt ? 'para trocar, ligue em outra pessoa' : '')}${eRt ? '' : chave(g, 'assinaSozinho', 'Pode assinar o laudo sem o responsável técnico', 'use só com a autorização de quem responde pela empresa')}</div>
+        <div class="linha2 bts">${i ? '<button class="btn sec" data-padrao>Usar nos laudos novos</button>' : ''}${eRt ? '' : '<button class="btn sec perigo" data-rem>Remover</button>'}</div>`}</div></details>`; }).join('')}
+    <button class="btn sec" id="enadd">+ Adicionar profissional</button></main>`;
+  C.app.querySelectorAll('[data-g]').forEach(d => {
+    const g = E.engenheiros.find(x => x.id === d.dataset.g), q = s => d.querySelector(s), i = E.engenheiros.indexOf(g); let nome = g.nome;
+    ligarCampos(d, g, k => { if (k === 'rt') { delete g.rt; E.rtId = g.id; delete g.assinaSozinho; } gravar(E); }, k => { if (k === 'rt' || k === 'nome' && nome !== g.nome) { nome = g.nome; refaz(g.id); } });
+    q('[data-assina]').onclick = async () => { const r = await assinar({ nome: `${esc(g.nome)} · ${esc(g.crea)}`, semPadrao: true }); if (!r?.blob) return; if (g.assinaturaId) await db.excluirFoto(g.assinaturaId); g.assinaturaId = db.uid(); await db.salvarFoto(g.assinaturaId, r.blob); g.assinaturaMeta = r.meta || null; gravar(E); refaz(g.id); };
+    if (q('[data-padrao]')) q('[data-padrao]').onclick = () => { E.engenheiros.splice(i, 1); E.engenheiros.unshift(g); gravar(E); refaz(g.id); C.toast('Entra nos próximos laudos.'); };
+    if (q('[data-rem]')) q('[data-rem]').onclick = () => C.confirmar(`Remover ${g.nome || 'esta pessoa'} da lista? Os laudos já feitos não mudam.`, 'Remover', () => { E.engenheiros.splice(i, 1); if (g.assinaturaId) db.excluirFoto(g.assinaturaId); gravar(E); refaz(); });
+  });
+  C.app.querySelectorAll('[data-ass]').forEach(m => C.urlFoto(m.dataset.ass).then(u => { m.src = u; }));
+  C.$('#enadd').onclick = () => { const g = { id: db.uid(), nome: '', titulo: '', crea: '', assinaturaId: null }; E.engenheiros.push(g); gravar(E); refaz(g.id); foco(`[data-g="${g.id}"]`); };
+}
+const foco = s => { const d = document.querySelector(s); d?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); d?.querySelector('input:not([type=file])')?.focus({ preventScroll: true }); };
+
+// ---------- equipamentos ----------
+function telaEquip(E, aberto = '') {
+  const refaz = (a = '') => { const y = scrollY; telaEquip(E, a); scrollTo(0, y); }, L = E.equipamentos;
+  C.app.innerHTML = `${C.topo('Equipamentos', '#/empresa')}<main class="pad form">
+    <p class="mini">Ligue "Já vem marcado" nos que você leva a toda vistoria. A foto e a calibração saem no laudo.</p>
+    ${L.map(e => { const c = calib(e); return `<details class="cartao ctt eqp" data-q="${e.id}" ${aberto === e.id ? 'open' : ''}><summary><span class="av eq">${e.fotoId ? `<img data-im="${e.fotoId}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.400"/></svg>'}</span><span class="cli-t"><b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${esc([e.modelo, e.marcado ? 'já vem marcado' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}</span></summary>
+      <div class="form">${campo(e, 'nome', 'Nome')}${campo(e, 'modelo', 'Marca e modelo')}${campo(e, 'uso', 'Para que serve na vistoria')}
+        <div class="linha2">${campo(e, 'calibracao', 'Certificado ou nº de série', 'placeholder="opcional"')}${campo(e, 'calVal', 'Calibração válida até', '', 'date')}</div>
+        <div class="linha2 bts"><label class="btn sec">${e.fotoId ? 'Trocar a foto' : '+ Foto'}<input type="file" accept="image/*" data-ft hidden></label><button class="btn sec perigo" data-rem>Remover</button></div>
+        <div class="chaves">${chave(e, 'marcado', 'Já vem marcado nos laudos novos')}</div></div></details>`; }).join('')}
+    <button class="btn sec" id="eqadd">+ Adicionar equipamento</button></main>`;
+  C.app.querySelectorAll('[data-q]').forEach(d => {
+    const e = L.find(x => x.id === d.dataset.q), q = s => d.querySelector(s); let era = JSON.stringify([e.nome, e.modelo, e.calVal, e.marcado]);
+    ligarCampos(d, e, () => gravar(E), () => { const a = JSON.stringify([e.nome, e.modelo, e.calVal, e.marcado]); if (a === era) return; era = a; const c = calib(e), t = d.querySelector('.cli-t'); t.innerHTML = `<b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${esc([e.modelo, e.marcado ? 'já vem marcado' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}`; });
+    q('[data-ft]').onchange = async x => { const f = x.target.files[0], volta = naTela(refaz); if (!f) return; const id = await guardarFoto(f, 900); if (!id) return; const ant = e.fotoId; e.fotoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta(e.id); };
+    q('[data-rem]').onclick = () => C.confirmar(`Remover "${e.nome || 'equipamento'}" da lista? Os laudos já feitos continuam com ele.`, 'Remover', () => { L.splice(L.indexOf(e), 1); (E.eqFora ||= []).push(e); gravar(E); refaz(); });
+  });
+  C.app.querySelectorAll('[data-im]').forEach(m => C.urlFoto(m.dataset.im).then(u => { m.src = u; }));
+  C.$('#eqadd').onclick = () => { const e = { id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, fotoId: null, calibracao: '' }; L.push(e); gravar(E); refaz(e.id); foco(`[data-q="${e.id}"]`); };
+}

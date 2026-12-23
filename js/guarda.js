@@ -1,0 +1,68 @@
+// Gravação segura: fotos que chegam aos poucos, tela trocada no meio do caminho, aparelho sem espaço e erros inesperados.
+import * as db from './db.js';
+
+let C = null, janela = null;
+export const ligarGuarda = ctx => { C = ctx; };
+
+// devolve a função que só roda se a pessoa ainda estiver na mesma tela: quem já saiu não é puxado de volta
+export const naTela = f => { const h = location.hash; return (...a) => (location.hash === h ? f(...a) : undefined); };
+
+// aplica a mudança no trabalho certo, mesmo que outro já esteja aberto. fn devolve false quando não há mais onde pôr
+export async function noTrabalho(id, fn) {
+  const guardado = C.v()?.id === id ? null : await db.lerVistoria(id), v = C.v()?.id === id ? C.v() : guardado;
+  if (!v || fn(v) === false) return false;
+  if (v === C.v()) C.salvar(); else await db.salvarVistoria(v);
+  return true;
+}
+
+// faixa com o andamento, até terminar
+export function andamento(t) {
+  const d = document.createElement('div'); d.className = 'andando'; d.setAttribute('role', 'status'); d.innerHTML = '<i class="spin"></i><span></span>';
+  const s = d.querySelector('span'); s.textContent = t; const espera = setTimeout(() => document.body.appendChild(d), 250);   // o que é rápido não pisca na tela
+  return { texto: x => { s.textContent = x; }, fim: () => { clearTimeout(espera); d.remove(); } };
+}
+
+const semEspaco = e => /quota|space|disk full/i.test(`${e?.name || ''} ${e?.message || ''}`);
+export function naoGravou(e, oque = 'O que você fez', denovo = null) {
+  console.error(e); if (janela?.isConnected) return; const cheio = semEspaco(e);
+  janela = C.modal(`<h2>Não deu para gravar</h2><p>${oque} ainda não foi guardado neste aparelho.</p><p>${cheio ? 'Falta espaço. Apague vídeos e arquivos antigos do aparelho e tente de novo.' : 'O navegador recusou a gravação. Feche outras janelas do app e tente de novo.'}</p>${cheio ? '' : `<p class="mini">Detalhe: ${C.esc(e?.message || e?.name || 'sem descrição')}</p>`}`,
+    [{ t: 'Fechar', f: () => {} }, ...(denovo ? [{ t: 'Tentar de novo', prim: true, f: denovo }] : [])]);
+}
+
+// prepara e guarda uma foto ou imagem. Devolve o código dela, ou null se não deu (a pessoa já foi avisada)
+export async function guardarFoto(f, max = 2000, av = andamento('Guardando a foto…'), calada = false) {
+  try {
+    let b; try { b = await db.prepararFoto(f, max); } catch (e) { console.error(e); if (!calada) C.toast('Esta foto não abriu. Escolha uma imagem JPG ou PNG.', 5000); return null; }
+    const id = db.uid(); try { await db.salvarFoto(id, b); } catch (e) { naoGravou(e, 'A foto'); return calada ? false : null; } return id;
+  } finally { if (!calada) av.fim(); }
+}
+
+// várias fotos para uma lista do trabalho. achar(v) devolve a lista dentro do trabalho; depois() redesenha a tela
+export async function receberFotos(files, achar, depois, max = 2000) {
+  const fs = [...files], id = C.v()?.id, volta = naTela(depois); if (!fs.length || !id) return;
+  const av = andamento(fs.length > 1 ? `Guardando a foto 1 de ${fs.length}…` : 'Guardando a foto…'); let ruins = 0, i = 0;
+  for (const f of fs) {
+    if (i++) av.texto(`Guardando a foto ${i} de ${fs.length}…`);
+    const foto = await guardarFoto(f, max, av, true); if (foto === false) break; if (!foto) { ruins++; continue; }
+    if (!await noTrabalho(id, v => { const l = achar(v); if (!l) return false; l.push({ id: foto, leg: '' }); })) { await db.excluirFoto(foto); break; }   // a ficha foi excluída nesse meio-tempo
+  }
+  av.fim(); volta(); if (ruins) C.toast(ruins === 1 ? 'Uma foto não abriu e ficou de fora. Use JPG ou PNG.' : `${ruins} fotos não abriram e ficaram de fora. Use JPG ou PNG.`, 6000);
+}
+
+// ---------- erros inesperados: a tela nunca fica em branco, e o registro ajuda a descobrir o motivo ----------
+const LOG = 'fmm-erros';
+export const errosGuardados = () => { try { return JSON.parse(localStorage.getItem(LOG)) || []; } catch { return []; } };
+export const limparErros = () => localStorage.removeItem(LOG);
+export function anotarErro(e, onde = '') {
+  const m = String(e?.message || e || '').slice(0, 200); if (!m || /ResizeObserver loop/.test(m)) return;
+  const l = errosGuardados(), tela = location.hash.replace(/\/[a-z0-9]{8,}(?=\/|$)/gi, '/…'), pilha = String(e?.stack || '').split('\n').find(x => /\/js\//.test(x))?.replace(/^.*\/js\//, '').replace(/\)$/, '') || '';   // só o nome do arquivo e a linha, sem dados do trabalho
+  if (l[0]?.m === m && l[0].tela === tela) { l[0].n = (l[0].n || 1) + 1; l[0].em = new Date().toISOString(); } else l.unshift({ em: new Date().toISOString(), m, tela, pilha: [onde, pilha].filter(Boolean).join(' · ') });
+  try { localStorage.setItem(LOG, JSON.stringify(l.slice(0, 20))); } catch { /* sem espaço */ }
+}
+addEventListener('error', e => anotarErro(e.error || e.message));
+addEventListener('unhandledrejection', e => anotarErro(e.reason, 'promessa'));
+export function telaErro(e, denovo) {
+  console.error(e); anotarErro(e, 'tela'); C.app.innerHTML = `${C.topo('Esta tela não abriu', '#/')}<main class="pad"><div class="cartao"><b>O que você já fez continua guardado</b><span>O app encontrou um problema ao montar esta tela.</span><span class="mini">Detalhe: ${C.esc(e?.message || 'sem descrição')}</span></div>
+    <div class="acoes"><button class="btn prim grande" id="dn">Tentar de novo</button><a class="btn sec" href="#/">Ir para o início</a><a class="btn sec" href="#/copia">Fazer uma cópia de segurança</a></div></main>`;
+  C.$('#dn').onclick = denovo;
+}

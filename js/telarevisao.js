@@ -131,6 +131,6 @@ export function ligarBloco(C, n, op, redesenhar, addFotos) {
   app.querySelectorAll('[data-rleg]').forEach(el => el.oninput = () => { n.rev.fotos[el.dataset.rleg].leg = el.value; salvar(); });
   app.querySelectorAll('[data-rxf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto da revistoria?', 'Excluir', () => { const [f] = n.rev.fotos.splice(+b.dataset.rxf, 1); C.excluirFotoAnot(f); salvar(); redesenhar(); }));
   C.ligarFotos(n.rev.fotos, redesenhar, 'r');
-  $('#rcam').onchange = e => addFotos(e.target.files, n.rev.fotos);
-  $('#rgal').onchange = e => addFotos(e.target.files, n.rev.fotos);
+  $('#rcam').onchange = e => addFotos(e.target.files, x => x.rev?.fotos);
+  $('#rgal').onchange = e => addFotos(e.target.files, x => x.rev?.fotos);
 }

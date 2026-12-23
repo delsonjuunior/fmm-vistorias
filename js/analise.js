@@ -8,6 +8,7 @@ import { comVisita, resolvida, resultado, resultados, fraseResultado, dataRef, r
 import { gruposDoAmbiente, grupoDoItem, acharItem } from './roteiro.js';
 import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INSP, situacaoDoc, MANUT, sistemasDoLaudo, leiLocal, textoMeses } from './roteiro-inspecao.js';
 import { ORIGENS_INV, NATUREZAS, SITUACAO_HIP } from './roteiro-investigacao.js';
+import { lerNum } from './numero.js';
 
 export const ehInsp = v => v?.tipoLaudo === 'inspecao';
 export const ehInv = v => v?.tipoLaudo === 'patologia';
@@ -58,7 +59,7 @@ export const nomeOrigem = k => (ORIGENS_INV[k] || ORIGENS[k] || [''])[0];
 export const nomeNatureza = k => (NATUREZAS[k] || [''])[0];
 
 // ---------- medidas ----------
-const num = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
+const num = s => lerNum(s);
 const br = s => String(s ?? '').trim().replace('.', ',');
 export function medidas(n) {
   const it = acharItem(n.itemId) || {}, out = [];

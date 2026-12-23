@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import * as cfg from './config.js';
 import { criarZip, lerZip } from './zip.js';
+import { todasFotos } from './laudo.js';
 import { plural } from './analise.js';
 
 
@@ -21,7 +22,8 @@ export function lembrete(lista) {
 }
 
 export async function fazer(soEmpresa = false, aviso = () => {}) {
-  const E = cfg.bruto() || cfg.ler(), T = soEmpresa ? {} : await lerTudo(), ids = soEmpresa ? cfg.imagens(E) : (await db.chavesFotos()).filter(k => !String(k).startsWith('rasc-')), tipos = {};
+  const fora = new Set((await db.listarLixo()).flatMap(todasFotos));   // fotos de trabalhos excluídos não entram na cópia
+  const E = cfg.bruto() || cfg.ler(), T = soEmpresa ? {} : await lerTudo(), ids = soEmpresa ? cfg.imagens(E) : (await db.chavesFotos()).filter(k => !String(k).startsWith('rasc-') && !fora.has(k)), tipos = {};
   const n = ids.length, arquivos = ids.map(id => ({ nome: `arquivos/${id}`, dados: async () => { const b = await db.lerFoto(id); tipos[id] = b?.type || ''; return b || ''; } }));
   arquivos.push({ nome: 'dados.json', dados: () => JSON.stringify({ formato: FORMATO, em: new Date().toISOString(), empresa: E, soEmpresa, ...T, tipos }) });   // por último: os tipos já foram lidos
   let i = 0; const blob = await criarZip(arquivos, 'application/zip', new Date(), () => { if (++i % 10 === 0 || i === n) aviso(i, n); });
@@ -62,7 +64,7 @@ export async function telaCopia(C) {
     <label class="btn sec">Escolher o arquivo (.zip ou .json)<input type="file" accept=".zip,.json,application/zip,application/json" id="abrir" hidden></label>
     <p class="mini">Nada é apagado. O app junta os dados: traz o que falta aqui e, quando o mesmo trabalho existe nos dois, fica com a versão mais recente.</p>
     <h2>Armazenamento</h2>
-    <div class="cartao"><b>${est ? `${mb(est.usage || 0)} em uso${est.quota ? ` · ${mb(Math.max(0, est.quota - est.usage))} livres para o app` : ''}` : 'Este navegador não informa o espaço usado'}</b><span>${fixo ? 'O navegador está avisado para não apagar os dados do app.' : 'Quando falta espaço, o navegador pode apagar os dados de sites pouco usados.'}</span></div>
+    <div class="cartao"><b>${est ? `${mb(est.usage || 0)} em uso` : 'Este navegador não informa o espaço usado'}</b><span>${est?.quota ? `O navegador deixa o app usar até ${mb(est.quota)}, se o aparelho tiver esse espaço livre. ` : ''}${fixo ? 'O navegador está avisado para não apagar os dados do app.' : 'Quando falta espaço, o navegador pode apagar os dados de sites pouco usados.'}</span></div>
     ${fixo || !navigator.storage?.persist ? '' : '<button class="btn sec" id="fixar">Pedir ao navegador para não apagar</button>'}
     <div id="cp-anda" class="gerando" hidden><div class="spin"></div><p></p></div>
   </main>`;

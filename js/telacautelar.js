@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as K from './cautelar.js';
+import { naTela, noTrabalho, guardarFoto } from './guarda.js';
 
 export const INFO_CAUT = {
   nivelCaut: ['Nível da vistoria', 'É o quanto a vistoria detalha o imóvel (norma do IBAPE/SP):\n- Nível 1: só por fora. Use quando não há acesso ao interior.\n- Nível 2: por fora e por dentro, ambiente por ambiente.\n- Nível 3: o nível 2, mais telhado, água da chuva, pisos externos, vegetação e cursos d\'água. O checklist ganha esses itens.\nCombine o nível com o contratante antes de ir ao local. Ele sai escrito no laudo.'],
@@ -48,6 +49,8 @@ export function blocoDescricao(C) {
     ${uma(C, 'Estrutura', 'cautelar.estrutura', iguais(['Concreto armado', 'Alvenaria estrutural', 'Alvenaria autoportante', 'Metálica', 'Madeira']))}
     ${uma(C, 'Paredes', 'cautelar.vedacoes', iguais(K.VEDACOES))}
     ${uma(C, 'Cobertura', 'cautelar.cobertura', iguais(['Telha cerâmica', 'Telha de fibrocimento', 'Telha metálica', 'Laje impermeabilizada', 'Telha de concreto']))}
+    ${uma(C, 'Terreno, da rua para os fundos', 'cautelar.terreno', iguais(K.TERRENOS))}
+    ${uma(C, 'Nível do imóvel em relação ao terreno da obra', 'cautelar.nivelObra', iguais(K.NIVEIS_OBRA))}
     ${uma(C, 'Contenção do terreno', 'cautelar.contencao', iguais(K.CONTENCOES))}
     <details class="cfg" id="acab" ${nAc || acabAberto ? 'open' : ''}><summary>Acabamentos${nAc ? ` · ${nAc} ${nAc === 1 ? 'marcado' : 'marcados'}` : ' (toque para abrir)'}</summary>
       <p class="mini">Marque o que predomina ${btnI('acabCaut')}</p>
@@ -66,8 +69,8 @@ export function ligar(C, redesenhar) {
   app.querySelectorAll('[data-mul]').forEach(b => b.onclick = () => { const s = new Set(C.pegar(b.dataset.mul) || []), k = b.dataset.v; if (s.has(k)) s.delete(k); else s.add(k); C.definir(b.dataset.mul, [...s]); C.salvar(); b.classList.toggle('on', s.has(k)); });
   const dist = app.querySelector('[data-c="cautelar.obra.distancia"]'); if (dist && !S.img) dist.addEventListener('input', () => { $('#sitprev').innerHTML = previa(C, v); });
   const up = $('#sitimg'); if (up) up.onchange = async e => {
-    const f = e.target.files[0]; if (!f) return; const id = db.uid(); await db.salvarFoto(id, await db.prepararFoto(f, 2200));
-    if (S.img) C.excluirFotoAnot(S.img); S.img = { id, leg: S.img?.leg || '' }; C.salvar(); redesenhar();
+    const f = e.target.files[0], id0 = v.id, volta = naTela(redesenhar); if (!f) return; const id = await guardarFoto(f, 2200); if (!id) return;
+    let ant = null; if (!await noTrabalho(id0, x => { const s = x.cautelar.situacao; ant = s.img; s.img = { id, leg: ant?.leg || '' }; })) await db.excluirFoto(id); if (ant) C.excluirFotoAnot(ant); volta();
   };
   if (S.img) {
     app.querySelectorAll('#sitprev [data-foto]').forEach(i => C.urlFoto(i.dataset.foto).then(u => { i.src = u; }));

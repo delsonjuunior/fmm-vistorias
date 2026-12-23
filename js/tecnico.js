@@ -13,6 +13,8 @@ import { ehInsp, ehInv, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, orige
   evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt } from './analise.js';
 import { nomeAmb } from './laudo.js';
 import { resolvida } from './revisao.js';
+import { indice, partesDosTitulos } from './indice.js';
+import { receberFotos } from './guarda.js';
 export { ehInsp, ehInv, ehTec, tecVazio, aplicarManif, medidas };
 export { descricaoTec } from './analise.js';
 
@@ -435,12 +437,12 @@ function telaRelato() {
     ${J.hist.map((h, i) => `<div class="hist-l"><input data-c="invest.hist.${i}.d" value="${esc(h.d)}" placeholder="quando" aria-label="Quando"><input data-c="invest.hist.${i}.t" value="${esc(h.t)}" placeholder="o que aconteceu" aria-label="O que aconteceu"><button class="rem" data-hx="${i}" aria-label="Excluir">🗑</button></div>`).join('')}
     <button class="btn sec" id="hmais">+ Acrescentar acontecimento</button>
     ${ex ? `<h2>Unidades visitadas ${I('unidInv')}</h2><div class="linha2">${linhaT('Unidades existentes', 'invest.unTot', '', 'inputmode="numeric"')}${linhaT('Unidades visitadas', 'invest.unVis', '', 'inputmode="numeric"')}</div><p class="mini" id="unpct">${txtUn()}</p>` : ''}`);
-  ligarCampos(de); const { app } = C;
+  ligarCampos(de); const { app } = C; indice(partesDosTitulos());
   app.querySelectorAll('[data-c^="invest.un"]').forEach(el => el.addEventListener('input', () => { C.$('#unpct').textContent = txtUn(); }));
   const ligaCand = () => app.querySelectorAll('[data-hin]').forEach(b => b.onclick = () => { incluirHip(b.dataset.hin); C.salvar(); C.toast('Causa incluída. Veja em "Causas".'); de(); });
   ligaCand();
   // as causas mudam a cada resposta, sem redesenhar a tela
-  app.querySelectorAll('[data-mul^="invest.tri."]').forEach(b => b.addEventListener('click', () => { const c = candidatas(J); C.$('#cand').innerHTML = c.length ? `<h2>Causas que combinam com o relato</h2><div class="cats">${c.map(x => cartHip(x)).join('')}</div>` : ''; ligaCand(); }));
+  app.querySelectorAll('[data-mul^="invest.tri."]').forEach(b => b.addEventListener('click', () => { const c = candidatas(J); C.$('#cand').innerHTML = c.length ? `<h2>Causas que combinam com o relato</h2><div class="cats">${c.map(x => cartHip(x)).join('')}</div>` : ''; ligaCand(); indice(partesDosTitulos()); }));
   app.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => {
     const k = b.dataset.tema, tira = J.temas.includes(k), its = new Set(v.ambientes.flatMap(a => Object.keys(a.itens).filter(i => i.startsWith(`iv-${k}`) && a.itens[i]?.s)));
     const faz = () => { J.temas = tira ? J.temas.filter(x => x !== k) : [...J.temas, k]; C.salvar(); de(); };
@@ -509,7 +511,7 @@ function telaEnsaio(e) {
   app.querySelectorAll('[data-eleg]').forEach(el => el.oninput = () => { e.fotos[el.dataset.eleg].leg = el.value; C.salvar(); });
   app.querySelectorAll('[data-exf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto?', 'Excluir', () => { const [f] = e.fotos.splice(+b.dataset.exf, 1); C.excluirFotoAnot(f); C.salvar(); de(); }));
   C.ligarFotos(e.fotos, de, 'e');
-  const poe = async files => { for (const f of files) { const id = db.uid(); await db.salvarFoto(id, await db.prepararFoto(f)); e.fotos.push({ id, leg: '' }); } C.salvar(); de(); };
+  const poe = files => receberFotos(files, x => x.invest?.ens.find(y => y.id === e.id)?.fotos, de);
   $('#ecam').onchange = x => poe(x.target.files); $('#egal').onchange = x => poe(x.target.files);
   $('#edel').onclick = () => C.confirmar('Excluir este ensaio, com as leituras e as fotos?', 'Excluir', () => { e.fotos.forEach(C.excluirFotoAnot); J.ens.splice(i, 1); if (e.eq && !J.ens.some(o => ENSAIOS[o.tp]?.ins === e.eq)) v.equipamentos = v.equipamentos.filter(k => k !== e.eq);   /* o app tinha incluído o equipamento por causa deste ensaio */ J.hip.forEach(h => { h.ens = h.ens.filter(x => x !== e.id); }); C.salvar(); location.hash = `#/v/${v.id}/ensaios`; });
 }

@@ -71,6 +71,17 @@ window.tipos = async () => {
     out[id] = { campos: p.campos.join(), ficha: p.texto.length, laudo: q.map(x => x.texto.length), msg: m.texto.length, marcas: l.map(x => x.t).filter((x, i, a) => a.indexOf(x) === i).join() };
   } return { r: T.fim(), out };
 };
+window.numeros = async () => {
+  const T = conta(), { lerNum, lerPos } = await import('/js/numero.js'), L = await import('/js/laudo.js'), R = await import('/js/roteiro-inspecao.js');
+  const casos = [['1.250,50', false, 1250.5], ['1250,5', false, 1250.5], ['1250.5', false, 1250.5], ['1.250', true, 1250], ['1.250', false, 1.25], ['2.610', false, 2.61], ['3,10 m', false, 3.1], [',5', false, 0.5], ['.5', false, 0.5], ['0,3', false, 0.3], ['0', false, 0], ['-0,5', false, -0.5], ['', false, null], ['abc', false, null], [null, false, null], [undefined, false, null], [7.2, false, 7.2], ['1.250.000,75', false, 1250000.75], ['1.250.000', false, 1250000], ['R$ 1.250,00', true, 1250], ['750.5', true, 750.5], ['7.505', true, 7505], ['0,2 a 0,6', false, 0.2], ['12,', false, 12], ['1,250.50', false, 1250.5]];
+  casos.forEach(([s, m, x]) => T.ok(`número ${JSON.stringify(s)}${m ? ' (milhar)' : ''}`, lerNum(s, m), x)); T.ok('só positivo', [lerPos('0'), lerPos('-1'), lerPos('2,5')], [null, null, 2.5]);
+  const v = (id, numero, origem) => ({ id, numero, origem, tipoLaudo: 'recebimento' }), rep = (a, l) => L.numeroRepetido(a, l)?.id || '';
+  T.ok('mesmo número escrito de outro jeito', rep(v('a', '7/2026'), [v('a', '7/2026'), v('b', '007-2026')]), 'b'); T.ok('revisões do mesmo laudo', rep(v('c', '007/2026', 'b'), [v('a', '007/2026'), v('b', '007/2026', 'a'), v('c', '007/2026', 'b')]), '');
+  T.ok('revisões com o original apagado', rep(v('c', '007/2026', 'a'), [v('b', '007/2026', 'a'), v('c', '007/2026', 'a')]), ''); T.ok('provisório não conta', rep(v('a', '000/2026'), [v('b', '000/2026')]), ''); T.ok('sem número', [L.semNumero(v('a', '000/2026')), L.semNumero(v('a', '')), L.semNumero(v('a', '012/2026')), L.semNumero(v('a', 'LV-12'))], [true, true, false, false]);
+  T.ok('letras dos anexos', [...L.letrasAnexos(['art', 'croqui', 'x']).values()].join(''), 'ABC'); T.ok('letra 27', L.letrasAnexos(Array.from({ length: 27 }, (_, i) => i)).get(26), 'AA');
+  const pl = area => R.prazoDaLei({ imovel: { cidade: 'Santos/SP', areaMemorial: area }, vistoria: { data: '2026-12-10' }, inspecao: { ocup: '1990', nPav: '12', nTipo: '10', uso: 'Residencial' }, ncs: [] }); T.ok('prazo da lei com a área em qualquer formato', JSON.stringify(pl('1.250,50').meses) === JSON.stringify(pl('1250.5').meses));
+  return T.fim();
+};
 window.texto = async (id, qual = 'ficha', i = 0) => { const v = await db.lerVistoria(id), E = cfg.ler(); return qual === 'ficha' ? I.pedidoFicha(v, v.ncs[i], { E }).texto : qual === 'laudo' ? I.pedidosLaudo(v, E)[i].texto : I.pedidoMensagem(v, E).texto; };
 window.limpar = async () => { let n = 0; for (const v of await db.listarVistorias()) if (/^t31-/.test(v.id)) { await db.excluirVistoria(v.id); n++; } return n; };
 window.recarregar = async fs => { await Promise.all(fs.map(f => fetch('/' + f, { cache: 'reload' }))); setTimeout(() => location.replace('/dev/teste_v31.html?' + Date.now()), 50); return 'recarregando'; };

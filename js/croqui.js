@@ -7,6 +7,7 @@ import { montarRede, acharAlvo, esticar, resolver as ajustarRede } from './ajust
 import { camadaCaneta, filtroMao } from './caneta.js';
 import { gravador, cortarParede } from './cad.js';
 import { perguntar, podeFechar, guardarVoltar, saidaSegura } from './seguro.js';
+import { lerNum } from './numero.js';
 
 const LW0 = 1600, LH0 = 1240;   // papel inicial (proporção do Anexo B); pode ser ampliado
 const GRADE = 20;
@@ -163,7 +164,7 @@ function pedirOpcao(titulo, nota, opcoes) {
     d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { d.remove(); ok(b.dataset.o || null); });
   });
 }
-const num = s => { const v = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = s => lerNum(s);
 const fmt = (v, c = 2) => v.toFixed(c).replace('.', ',');
 const fmtCm = v => fmt(v * 100, 1).replace(',0', '');   // metros → texto em cm
 const escHtml = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -1593,7 +1594,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       sincAreas();
       const area = a => { if (num(a.med?.ar)) return num(a.med.ar); const l = num(a.med?.l), c = num(a.med?.c); let s = l && c ? l * c : 0; (a.med?.extra || []).forEach(p => { const pl = num(p.l), pc = num(p.c); if (pl && pc) s += pl * pc; }); return s; };
       const tot = () => ambs.reduce((s, a) => s + area(a), 0);
-      const mem = num(areaMemorial);
+      const mem = lerNum(areaMemorial, true);
       box.innerHTML = `<p class="mini">Medidas internas de cada ambiente (face a face das paredes). ${trena?.conectada?.() ? '<b>Trena conectada:</b> toque num campo e meça.' : 'Com a trena conectada, toque num campo e meça.'} Ambiente em L ou de outro formato: pinte-o com a ferramenta <b>▦ Área</b> no croqui (a área marcada com ▦ vem do desenho) ou use <b>+ parte</b> e some retângulos.</p>
         <table class="amb-t"><tr><th>Ambiente</th><th>L (m)</th><th>C (m)</th><th>Área</th><th>P.D.</th></tr>
         ${ambs.map((a, i) => `<tr><td class="nm" title="${escHtml(a.nome)}">${escHtml(a.sigla || a.nome)}</td>

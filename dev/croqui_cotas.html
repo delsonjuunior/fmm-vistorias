@@ -122,6 +122,7 @@ window.testar22 = async () => {
   document.querySelectorAll('.modal').forEach(m => m.remove());
   // trena falsa
   let f = null; const trena = { conectada: () => true, receberEm: x => { f = x; }, barra: () => '<div class="tr-barra">trena</div>' };
+  const ate = async f => { for (let i = 0; i < 80 && !f(); i++) await dorme(100); };   // com a página escondida, gerar a imagem leva até 2 s
   const abre = (itens, mais = {}) => { let fim = { aberto: true }; const p = editarCroqui({ itens, escala: { upm: 100 }, opcoes: { esp: 0.15 }, trena, ...mais }).then(x => { fim.r = x; fim.aberto = false; }); return dorme(80).then(() => ({ fim, p })); };
   let s = await abre([R(200, 200, 600, 400), { t: 'porta', k: 'giro', a: [400, 600, 480, 600] }, { t: 'el', k: 'pia', x: 300, y: 240, r: 0, enc: true }]);
   ferr('sel'); await toca(440, 575); f(0.72); await dorme(40); const porta = q('#dl')?.value, bar = q('#dbar').innerText;
@@ -130,12 +131,12 @@ window.testar22 = async () => {
   C('h trena na porta, no móvel e na espessura', porta === '0,72' && pia.join() === '155,60' && esp === '12', [porta, bar, pia, esp]);
   q('#dbar [data-dm]')?.click(); await dorme(80); f(1.4); await dorme(20); const inp = q('.modal .txt-in')?.value; q('.modal [data-r="0"]').click(); await dorme(20); const perg = q('.pergunta')?.innerText; q('.pergunta [data-pg="sai"]')?.click(); await dorme(30);
   C('i janela da medida em cm e pergunta ao cancelar', inp === '140' && !!perg && !q('.modal'), [inp, perg]);
-  q('#dx').click(); await dorme(20); const p1 = !!q('.pergunta'); q('.pergunta [data-pg="fica"]')?.click(); await dorme(20); const vivo = s.fim.aberto && !!q('#dcv'); history.back(); await dorme(200); const p2 = !!q('.pergunta'); q('.pergunta [data-pg="salva"]')?.click(); await dorme(900); q('.pergunta [data-pg="salva"]')?.click(); await dorme(700);
+  q('#dx').click(); await dorme(20); const p1 = !!q('.pergunta'); q('.pergunta [data-pg="fica"]')?.click(); await dorme(20); const vivo = s.fim.aberto && !!q('#dcv'); history.back(); await dorme(200); const p2 = !!q('.pergunta'); q('.pergunta [data-pg="salva"]')?.click(); await ate(() => !s.fim.aberto || q('.pergunta')); q('.pergunta [data-pg="salva"]')?.click(); await ate(() => !s.fim.aberto);
   C('j cancelar e voltar perguntam; salvar e sair salva', p1 && vivo && p2 && !s.fim.aberto && !!s.fim.r?.itens, [p1, vivo, p2, s.fim.aberto]);
-  s = await abre([R(200, 200, 600, 400)]); q('#dx').click(); await dorme(600); C('k sem mudanças sai direto', !s.fim.aberto && s.fim.r === null, s.fim);
+  s = await abre([R(200, 200, 600, 400)]); q('#dx').click(); await ate(() => !s.fim.aberto); C('k sem mudanças sai direto', !s.fim.aberto && s.fim.r === null, s.fim);
   let g = null; const rasc = { ler: async () => g, gravar: async d => { g = d; }, apagar: async () => { g = null; } };
   s = await abre([], { rascunho: rasc }); ferr('linha'); await arrasta(200, 200, 600, 200); await dorme(600); const salvou = !!g; q('.tela-cheia').remove();   // app fechado no meio
-  s = await abre([], { rascunho: rasc }); for (let i = 0; i < 40 && !q('.pergunta'); i++) await dorme(100); const ofe = q('.pergunta')?.innerText; q('.pergunta [data-pg="sim"]')?.click(); await dorme(60); q('#dok').click(); await dorme(900);
+  s = await abre([], { rascunho: rasc }); for (let i = 0; i < 40 && !q('.pergunta'); i++) await dorme(100); const ofe = q('.pergunta')?.innerText; q('.pergunta [data-pg="sim"]')?.click(); await dorme(60); q('#dok').click(); await ate(() => !s.fim.aberto);
   C('l rascunho recuperado', salvou && !!ofe && s.fim.r?.itens?.length === 1, [salvou, ofe, s.fim.r?.itens]);
   return out;
 };

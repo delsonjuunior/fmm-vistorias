@@ -2,9 +2,10 @@
 // v.revistoria guarda a última volta ao local. A revisão que só corrige o texto (revistoria.comp) continua mostrando o resultado dela.
 // Usado nas telas, nas pendências, na planilha e no PDF. Não depende da tela.
 import { numerarNCs, porNum } from './laudo.js';
+import { lerNum } from './numero.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
-const num = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
+const num = s => lerNum(s);
 export const br = s => String(s ?? '').trim().replace('.', ',');
 const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 const lista = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);

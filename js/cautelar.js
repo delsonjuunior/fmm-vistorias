@@ -1,5 +1,6 @@
 // Regras da vistoria cautelar de vizinhança: nível, situação da obra, posição do imóvel, acabamentos, conservação e acesso.
 // Base: ABNT NBR 13752:2024 (item 7.3.3.2) e Norma de Vistoria Cautelar de Vizinhança do IBAPE/SP (2025). Textos próprios.
+import { lerPos } from './numero.js';
 export const NORMA_CAUTELAR = 'IBAPE/SP – Norma de Vistoria Cautelar de Vizinhança (2025)';
 
 // ---------- nível da vistoria ----------
@@ -50,7 +51,7 @@ export const POSICOES = {
 export const posicoes = v => POSICOES[ehViario(v) ? 'viario' : 'edificacao'];
 export const posicao = v => posicoes(v).find(p => p[0] === v.cautelar?.situacao?.pos) || null;
 
-const num = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
+const num = s => lerPos(s);
 const xml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const COR = { terra: '#a64a35', graf: '#1d1a19', cinza: '#6b625c', bege: '#eee5da', linha: '#b9aa9a', rua: '#dcd5cc', branco: '#ffffff' };
 // Desenho esquemático, visto de cima, sem escala: a obra hachurada, o imóvel (ou a via) em destaque e as ruas.
@@ -99,6 +100,7 @@ export const fraseSituacao = v => {
 
 // ---------- características do imóvel ----------
 export const VEDACOES = ['Bloco cerâmico', 'Bloco de concreto', 'Tijolo maciço', 'Madeira', 'Gesso acartonado', 'Não identificada'];
+export const TERRENOS = ['Plano', 'Em aclive', 'Em declive', 'Irregular'], NIVEIS_OBRA = ['No mesmo nível', 'Mais alto', 'Mais baixo'];   // desnível entre os lotes importa quando a obra escava
 export const CONTENCOES = ['Não há', 'Muro de arrimo', 'Cortina de concreto', 'Gabião', 'Talude', 'Não identificada'];
 export const OCUPACOES = ['Ocupado', 'Desocupado', 'Em reforma'];
 export const ACABAMENTOS = [

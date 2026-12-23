@@ -1,7 +1,8 @@
 // Ensaios e medições: para que servem, como fazer, como ler e o que não mostram. Textos próprios.
 // Chaves: t título; ins equipamento da lista do app; on quem faz ('v' na vistoria, 'e' especialista); p para que serve; c passos; r como ler; l limite; n norma;
 // cols colunas da tabela [chave, rótulo, tipo, casas]; calc(linha) devolve { t: texto, s: 'ok' | 'al' | '' }; soma(linhas) devolve a leitura do conjunto.
-const N = x => { const n = parseFloat(String(x ?? '').replace(',', '.')); return isFinite(n) ? n : null; };
+import { lerNum } from './numero.js';
+const N = x => lerNum(x);
 const F = (x, d = 1) => Number(x).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d });
 const G = [['p', 'Ponto'], ['v', 'Resultado'], ['o', 'Observação']];
 

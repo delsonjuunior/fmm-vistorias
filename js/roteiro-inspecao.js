@@ -1,6 +1,7 @@
 // Inspeção predial: roteiro por local e por sistema, documentos, avaliação da manutenção e do uso, prioridades e prazos.
 // Base: ABNT NBR 16747, ABNT NBR 5674, ABNT NBR 14037 e Norma de Inspeção Predial do IBAPE Nacional (2025). Textos próprios.
 import { SISTEMAS } from './catalogo.js';
+import { lerNum } from './numero.js';
 
 // Tipos de local (letras minúsculas, para não se confundirem com as dos outros laudos)
 export const LOCAIS_INSP = {
@@ -266,7 +267,7 @@ export const DOCS_INSP = [
   { k: 'caixas', t: 'Limpeza de caixas de gordura, esgoto e poços', g: 'man', per: 12, val: true, mf: 'ges-plano', q: 'evita entupimento e retorno de esgoto' },
   { k: 'fachada', t: 'Último serviço ou inspeção da fachada', g: 'man', mf: 'ges-plano', q: 'indica a idade da pintura, do rejunte e dos selantes' },
   { k: 'imper', t: 'Última impermeabilização (data e garantia)', g: 'man', mf: 'ges-plano', q: 'indica a vida útil que resta' },
-  { k: 'ancor', t: 'Laudo dos pontos de ancoragem', g: 'man', per: 12, val: true, mf: 'cob-acesso', grave: true, q: 'sem ele, o trabalho em altura não pode usar os pontos' },
+  { k: 'ancor', t: 'Laudo dos pontos de ancoragem', g: 'man', per: 12, val: true, pt: 'NR 35, Anexo II', mf: 'cob-acesso', grave: true, q: 'a NR 35 pede inspeção da ancoragem ao menos a cada 12 meses; sem ela, os pontos não devem ser usados' },
   { k: 'portoes', t: 'Contrato de manutenção dos portões', g: 'man', val: true, pt: 'validade do contrato', mf: 'ges-plano', q: 'portão sem manutenção causa acidentes' },
   { k: 'piscina', t: 'Controle da água da piscina', g: 'man', pt: 'registro frequente', mf: 'ges-plano', q: 'a água fora do padrão afeta a saúde e o revestimento' },
   { k: 'sst', t: 'PGR e PCMSO dos funcionários', g: 'man', val: true, pt: 'conforme a NR 1 e a NR 7', mf: 'ges-doc', q: 'exigidos quando há empregados' },
@@ -349,7 +350,7 @@ const LEIS = [
 const NOME_DADO = { id: 'o ano da ocupação ou do Habite-se', pav: 'o número de pavimentos', tipo: 'o número de andares-tipo', area: 'a área construída' };
 // prazo da lei para esta edificação: { lei, meses, falta: dados que faltam para calcular, fora: a lei não alcança }
 export function prazoDaLei(v) {
-  const lei = leiLocal(v.imovel?.cidade), E = v.inspecao || {}, n = x => { const y = parseFloat(String(x ?? '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(y) ? y : null; };
+  const lei = leiLocal(v.imovel?.cidade), E = v.inspecao || {}, n = x => lerNum(x, true);
   if (!lei) return null;
   const pav = n(E.nPav) ?? n(E.nTipo), d = { id: idadeEd(v), pav, tipo: n(E.nTipo) ?? pav, uso: E.uso || 'Residencial', area: n(v.imovel?.areaMemorial) };
   const resid = ['Residencial', 'Misto'].includes(d.uso), falta = lei.usa.filter(k => d[k] === null && !(k === 'area' && lei.cert && resid));   // em São Vicente, a área só conta para uso não residencial

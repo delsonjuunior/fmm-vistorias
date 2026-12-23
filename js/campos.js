@@ -1,0 +1,36 @@
+// Peças de formulário usadas nos cadastros e na gestão. Cada campo grava na hora, sem botão de salvar.
+import { num, val } from './gestao.js';
+
+export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const campo = (o, k, rot, ex = '', tipo = 'text') => `<label class="fld"><span>${rot}</span><input type="${tipo}" data-f="${k}" value="${esc(o[k] ?? '')}" ${ex}></label>`;
+export const area = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><textarea data-f="${k}" rows="2" ${ex}>${esc(o[k] ?? '')}</textarea></label>`;
+export const chips = (o, k, rot, lista) => `<div class="fld"><span>${rot}</span><div class="chips">${lista.map(([v, t]) => `<button type="button" class="chip ${o[k] === v ? 'on' : ''}" data-fc="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div></div>`;
+// valores: em R$, em % (guardado como fração) ou número comum
+export const dinheiro = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><span class="com-un"><i>R$</i><input data-f="${k}" data-tn="rs" inputmode="decimal" autocomplete="off" value="${o[k] ? val(o[k]) : ''}" placeholder="0,00" ${ex}></span></label>`;
+const br = (n, c = 4) => String(Math.round(n * 10 ** c) / 10 ** c).replace('.', ',');
+export const numero = (o, k, rot, un = '', ex = '') => `<label class="fld"><span>${rot}</span><span class="com-un"><input data-f="${k}" data-tn="n" inputmode="decimal" autocomplete="off" value="${o[k] || o[k] === 0 ? br(o[k]) : ''}" ${ex}>${un ? `<i>${un}</i>` : ''}</span></label>`;
+export const porcento = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><span class="com-un"><input data-f="${k}" data-tn="p" inputmode="decimal" autocomplete="off" value="${o[k] || o[k] === 0 ? br(o[k] * 100, 2) : ''}" ${ex}><i>%</i></span></label>`;
+export const escolha = (o, k, rot, lista, ex = '') => `<label class="fld"><span>${rot}</span><select data-f="${k}" ${ex}>${lista.map(([v, t]) => `<option value="${esc(v)}" ${String(o[k] ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+export const chave = (o, k, t, sub = '') => `<label class="chave"><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" role="switch" data-f="${k}" ${o[k] ? 'checked' : ''}><i></i></label>`;
+// liga os campos ao objeto. grava(k) roda a cada mudança; refaz(k) roda ao sair do campo ou ao tocar numa opção
+export function ligarCampos(cx, o, grava, refaz = () => {}) {
+  if (!cx) return;
+  cx.querySelectorAll('[data-f]').forEach(el => { const k = el.dataset.f, tn = el.dataset.tn, le = () => (el.type === 'checkbox' ? el.checked : tn ? (tn === 'p' ? num(el.value) / 100 : num(el.value)) : el.value);
+    el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => { o[k] = le(); grava(k); });
+    el.addEventListener('change', () => { if (tn === 'rs') el.value = o[k] ? val(o[k]) : ''; refaz(k); }); });
+  cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { const k = b.dataset.fc; o[k] = o[k] === b.dataset.v ? '' : b.dataset.v; grava(k); refaz(k); }; });
+}
+// janela com campos: não fecha ao tocar fora, e só fecha no botão principal se ok() não devolver false
+export function janela(C, titulo, html, ok, { t = 'Salvar', outro = null } = {}) {
+  const m = C.modal(`<h2>${esc(titulo)}</h2><div class="form">${html}</div>`, [{ t: 'Cancelar', f: () => {} }, { t, prim: true, f: () => {} }, ...(outro ? [{ t: outro.t, perigo: true, f: outro.f }] : [])]);
+  m.onclick = null; const b = m.querySelector('.mbot .prim');
+  b.onclick = async () => { b.disabled = true; try { if (await ok(m) !== false) m.remove(); } finally { b.disabled = false; } }; return m;
+}
+// mostra um PDF ou uma imagem dentro do app: funciona igual no celular, no iPhone e no computador
+export async function telaArquivo(C, b, nome, tipo = b.type) {
+  const t = document.createElement('div'); t.className = 'tela-cheia ver-arq'; t.innerHTML = `<div class="tc-topo"><b>${esc(nome)}</b><div class="tc-bt"><button class="btn sec" data-b>Salvar</button><button class="btn prim" data-f>Fechar</button></div></div><div class="tc-corpo"><div class="previa"></div></div>`;
+  document.body.appendChild(t); const cx = t.querySelector('.previa'); let pdf = null; const { guardarVoltar } = await import('./seguro.js');
+  const sair = () => { t.remove(); pdf?.fechar(); soltar(); }, soltar = guardarVoltar(sair); t.querySelector('[data-f]').onclick = sair; t.querySelector('[data-b]').onclick = () => C.entregar(b, nome);
+  if (/pdf/.test(tipo) || /\.pdf$/i.test(nome)) { try { pdf = await (await import('./artpdf.js')).folhasNaTela(b, cx); } catch (e) { cx.innerHTML = `<p class="vazio">Não foi possível abrir o PDF: ${esc(e.message)}. Use "Salvar".</p>`; } }
+  else { const i = document.createElement('img'); i.src = URL.createObjectURL(b); i.alt = nome; cx.appendChild(i); }
+}

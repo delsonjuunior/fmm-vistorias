@@ -1,0 +1,189 @@
+// Gestão da empresa: serviços (do primeiro contato ao recebimento), agenda, financeiro e preços.
+// Aqui ficam as regras e as contas. As telas estão em telagestao.js e telaservico.js. Os valores são sempre os que a empresa informou neste aparelho.
+import * as db from './db.js';
+import { plural } from './analise.js';
+import { nomeCli, nomeEd, vencimentos, cheio, simples } from './clientes.js';
+import { dataDeExcel } from './xlsx.js';
+
+// ---------- dinheiro, datas ----------
+export const r2 = n => Math.round((Number(n) || 0) * 100 + 1e-7) / 100;
+// "1.250,50", "1250.5", "R$ 1.250" → número
+export function num(s) {
+  if (typeof s === 'number') return s; let t = String(s ?? '').replace(/[^\d,.-]/g, ''); if (!/\d/.test(t)) return 0;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return Number(t) || 0;
+}
+const F2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), F0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), F1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+export const val = n => F2.format(r2(n)), brl = n => `${n < 0 ? '−' : ''}R$\u00A0${F2.format(Math.abs(r2(n)))}`, brl0 = n => `${n < 0 ? '−' : ''}R$\u00A0${F0.format(Math.abs(n))}`, n1 = n => F1.format(n);
+export const curto = (n, topo = n) => (n && Math.abs(topo) >= 1e4 ? `${F1.format(n / 1000)} mil` : F0.format(n));   // eixos de gráfico: todos os números na mesma unidade
+export const soma = (l, f = x => x.valor) => r2(l.reduce((s, x) => s + (Number(f(x)) || 0), 0));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const hojeISO = () => iso(new Date());
+export const maisDias = (d, n) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() + n); return iso(x); };
+export const maisMeses = (d, n) => { const x = new Date(`${d}T12:00`), dia = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(dia, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return iso(x); };
+// feriados nacionais (Leis 662/1949, 6.802/1980 e 14.759/2023) e Sexta-feira Santa. Os da cidade e do estado não entram
+const FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
+const pascoa = a => { const g = a % 19, c = Math.floor(a / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30, i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11)), j = (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, l = i - j, m = 3 + Math.floor((l + 40) / 44); return `${a}-${String(m).padStart(2, '0')}-${String(l + 28 - 31 * Math.floor(m / 4)).padStart(2, '0')}`; };
+export const feriado = d => FIXOS.includes(d.slice(5)) || d === maisDias(pascoa(+d.slice(0, 4)), -2);
+export const maisUteis = (d, n) => { let x = d; for (let i = 0; i < n;) { x = maisDias(x, 1); if (new Date(`${x}T12:00`).getDay() % 6 && !feriado(x)) i++; } return x; };
+export const entre = (a, b) => Math.round((new Date(`${b}T12:00`) - new Date(`${a}T12:00`)) / 864e5);
+export const dataBR = d => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export const nomeMes = m => `${MESES[+m.slice(5, 7) - 1]} de ${m.slice(0, 4)}`;
+export const mesMais = (m, n) => maisMeses(`${m}-01`, n).slice(0, 7);
+// valor por extenso: 1250.5 → "mil duzentos e cinquenta reais e cinquenta centavos"
+export function extenso(v) {
+  const U = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'], D = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'], C = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+  const tres = n => (n === 100 ? 'cem' : [C[Math.floor(n / 100)], n % 100 < 20 ? U[n % 100] : [D[Math.floor((n % 100) / 10)], U[n % 10]].filter(Boolean).join(' e ')].filter(Boolean).join(' e '));
+  const int = n => { const mi = Math.floor(n / 1e6), ml = Math.floor((n % 1e6) / 1000), c = n % 1000, p = [mi && `${tres(mi)} ${mi > 1 ? 'milhões' : 'milhão'}`, ml && (ml === 1 ? 'mil' : `${tres(ml)} mil`), c && tres(c)].filter(Boolean); return p.length < 2 ? p[0] || '' : `${p.slice(0, -1).join(' ')}${c && (c < 100 || c % 100 === 0) ? ' e ' : c ? ' ' : ' e '}${p.at(-1)}`; };
+  const t = Math.round(Math.abs(v) * 100), r = Math.floor(t / 100), c = t % 100;
+  return [r && `${int(r)}${r >= 1e6 && r % 1e6 === 0 ? ' de' : ''} ${r === 1 ? 'real' : 'reais'}`, c && `${tres(c)} ${c === 1 ? 'centavo' : 'centavos'}`].filter(Boolean).join(' e ') || 'zero real';
+}
+
+// ---------- tipos de serviço e etapas ----------
+// laudo: tipo de trabalho que o app abre para o serviço
+export const SERVICOS = [
+  { id: 'insp', t: 'Inspeção predial', laudo: 'inspecao', re: /inspe[cç][aã]o predial/i },
+  { id: 'receb', t: 'Vistoria de recebimento de imóvel', laudo: 'recebimento', re: /recebimento/i },
+  { id: 'areas', t: 'Vistoria de recebimento de áreas comuns', laudo: 'areas', base: 'receb', re: /[aá]reas comuns/i },
+  { id: 'obra', t: 'Vistoria de recebimento de obra', laudo: 'obra', base: 'receb', re: /recebimento de obra/i },
+  { id: 'caut', t: 'Vistoria cautelar de vizinhança', laudo: 'cautelar', re: /cautelar/i },
+  { id: 'invest', t: 'Investigação de manifestações patológicas', laudo: 'patologia', re: /patol[oó]gic|investiga/i },
+  { id: 'auto', t: 'Autovistoria predial', laudo: 'inspecao', re: /autovistoria/i },
+  { id: 'compra', t: 'Consultoria para compra de imóvel', laudo: 'recebimento', re: /compra/i },
+  { id: 'pericia', t: 'Perícia de engenharia', re: /per[ií]cia/i },
+  { id: 'assist', t: 'Assistência técnica judicial', re: /assist[eê]ncia/i },
+  { id: 'assess', t: 'Assessoria condominial', mensal: true, re: /assessoria/i },
+  { id: 'outro', t: 'Outro serviço' },
+];
+export const tipoServ = k => SERVICOS.find(s => s.id === k) || SERVICOS.at(-1);
+export const doLaudo = tl => (SERVICOS.find(s => s.laudo === tl) || {}).id || 'outro';
+export const ETAPAS = [['contato', 'Contato', 'pedido recebido, sem proposta'], ['proposta', 'Proposta', 'enviada, esperando resposta'], ['fechado', 'Fechado', 'aceito, falta a vistoria'], ['execucao', 'Em execução', 'vistoria ou laudo em andamento'], ['entregue', 'Entregue', 'falta receber ou encerrar'], ['fim', 'Concluído', 'entregue e pago']];
+export const nomeEtapa = k => (k === 'perdido' ? 'Não fechou' : (ETAPAS.find(e => e[0] === k) || ETAPAS[0])[1]);
+export const aberto = s => !['fim', 'perdido'].includes(s.etapa);
+export const MOTIVOS = ['Preço', 'Prazo', 'Fechou com outro', 'Desistiu do serviço', 'Sem resposta', 'Fora do nosso escopo', 'Outro'];
+export const COND_PAG = [['avista', 'À vista'], ['duas', '50% na contratação e 50% na entrega'], ['parc', 'Em parcelas mensais'], ['entrega', 'Tudo na entrega'], ['depois', 'Combinar depois']];
+export const FORMAS = ['PIX', 'Transferência', 'Cartão', 'Boleto', 'Dinheiro'];
+export const CATS = { rec: ['Serviços', 'Reembolso', 'Outras receitas'], desp: ['ART e taxas', 'Deslocamento', 'Alimentação', 'Ensaios e terceiros', 'Equipamentos', 'Calibração', 'Programas e assinaturas', 'Cursos e normas', 'Marketing', 'Contador', 'Impostos', 'Pró-labore', 'Escritório e impressão', 'Outras despesas'] };
+export const TAREFAS = ['Ligar ou escrever', 'Visita', 'Enviar proposta', 'Pedir documentos', 'Escrever o laudo', 'Entregar', 'Cobrar', 'Outra'];
+
+export const servicoNovo = (x = {}) => ({ id: db.uid(), criadoEm: new Date().toISOString(), clienteId: '', edId: '', tipo: 'insp', titulo: '', etapa: 'contato', numero: '', rev: 0, propEm: '', validade: '', valor: 0, prazo: '', prop: null, calc: null, vistoria: '', hora: '', entrega: '', entregueEm: '', fechadoEm: '', fimEm: '', perdidoEm: '', motivo: '', cond: '', horasEst: 0, horas: [], resp: '', origem: '', obs: '', hist: [{ em: hojeISO(), e: 'contato' }], ...x });
+export const lancNovo = (x = {}) => ({ id: db.uid(), tipo: 'rec', servicoId: '', clienteId: '', desc: '', cat: '', valor: 0, venc: hojeISO(), pago: '', forma: '', obs: '', ...x });
+export const tarefaNova = (x = {}) => ({ id: db.uid(), tipo: 'Outra', titulo: '', data: hojeISO(), hora: '', feitoEm: '', servicoId: '', clienteId: '', quem: '', obs: '', ...x });
+
+export const nomeServ = (s, cs) => { const c = cs?.find(x => x.id === s.clienteId), e = c?.edifs?.find(x => x.id === s.edId); return cheio(s.titulo) ? s.titulo : [tipoServ(s.tipo).t, e ? nomeEd(e) : ''].filter(Boolean).join(' · '); };
+export function mudarEtapa(s, e, em = hojeISO()) {
+  if (s.etapa === e) return s; const k = { fechado: 'fechadoEm', entregue: 'entregueEm', fim: 'fimEm', perdido: 'perdidoEm' }[e];
+  s.etapa = e; if (k) s[k] ||= em; if (e !== 'perdido') { s.perdidoEm = ''; s.motivo = ''; }
+  if (e === 'proposta') s.propEm ||= em; (s.hist ||= []).push({ em, e }); return s;
+}
+// próximo número NNN-AAAA (ou NNN/AAAA), a partir do maior já usado no ano
+export function proximoNumero(usados, ano = new Date().getFullYear(), sep = '-') {
+  const m = Math.max(0, ...usados.map(n => String(n || '').match(/^\s*(\d{1,4})\s*[-/_.]\s*(\d{4})/)).filter(x => x && +x[2] === ano).map(x => +x[1]));
+  return `${String(m + 1).padStart(3, '0')}${sep}${ano}`;
+}
+
+// ---------- recebimentos ----------
+export function parcelas(valor, cond, x = {}) {
+  const h = x.hoje || hojeISO(), fim = x.entrega || maisDias(h, 30), n = Math.max(1, Math.min(36, Number(x.n) || 1));
+  if (!valor || cond === 'depois' || !cond) return [];
+  if (cond === 'avista') return [{ desc: 'Pagamento à vista', valor: r2(valor), venc: h }];
+  if (cond === 'entrega') return [{ desc: 'Pagamento na entrega', valor: r2(valor), venc: fim }];
+  if (cond === 'duas') { const a = r2(valor / 2); return [{ desc: 'Entrada (50%)', valor: a, venc: h }, { desc: 'Na entrega (50%)', valor: r2(valor - a), venc: fim }]; }
+  const p = Math.floor(valor * 100 / n) / 100; return Array.from({ length: n }, (_, i) => ({ desc: `Parcela ${i + 1} de ${n}`, valor: i ? p : r2(valor - p * (n - 1)), venc: maisMeses(h, i) }));   // os centavos que sobram ficam na primeira
+}
+export const estado = (l, h = hojeISO()) => (l.pago || l.semData ? 'pago' : l.venc && l.venc < h ? 'atraso' : 'aberto');
+export const horasDe = s => (s.horas || []).reduce((n, x) => n + (Number(x.h) || 0), 0);
+export function resumoServ(s, lancs, imposto = 0) {
+  const l = lancs.filter(x => x.servicoId === s.id), R = l.filter(x => x.tipo === 'rec'), D = l.filter(x => x.tipo === 'desp'), rec = soma(R.filter(x => x.pago)), total = soma(R), custos = soma(D), h = horasDe(s), base = s.valor || total, liq = r2(base * (1 - imposto) - custos);
+  return { l, R, D, rec, total, falta: r2(total - rec), semLanc: r2(Math.max(0, (s.valor || 0) - total)), custos, liq, h, hora: h ? r2(liq / h) : 0 };
+}
+
+// ---------- financeiro ----------
+export function doMes(lancs, mes, h = hojeISO()) {
+  const no = d => (d || '').slice(0, 7) === mes, l = lancs.filter(x => (x.pago ? no(x.pago) : !x.semData && no(x.venc))), q = (t, p) => soma(l.filter(x => x.tipo === t && !!x.pago === p));
+  const velhos = mes === h.slice(0, 7) ? lancs.filter(x => !x.pago && !x.semData && x.venc && x.venc < `${mes}-01`) : [];
+  const o = { l, velhos, recebido: q('rec', true), aReceber: q('rec', false), pago: q('desp', true), aPagar: q('desp', false) }; o.saldo = r2(o.recebido - o.pago); o.previsto = r2(o.recebido + o.aReceber - o.pago - o.aPagar); return o;
+}
+export function serie(lancs, ate, n = 6) { return Array.from({ length: n }, (_, i) => mesMais(ate, i - n + 1)).map(m => { const l = lancs.filter(x => (x.pago || '').slice(0, 7) === m); return { m, rec: soma(l.filter(x => x.tipo === 'rec')), desp: soma(l.filter(x => x.tipo === 'desp')) }; }); }
+// soma por grupo, do maior para o menor
+export function porGrupo(l, f) { const m = new Map(); l.forEach(x => { const k = f(x) || 'Sem categoria'; m.set(k, r2((m.get(k) || 0) + x.valor)); }); return [...m].sort((a, b) => b[1] - a[1]); }
+export function conversao(servs, h = hojeISO()) { const de = maisMeses(h, -12), l = servs.filter(s => s.numero || s.propEm || s.fechadoEm || s.perdidoEm), sim = l.filter(s => s.fechadoEm && s.fechadoEm >= de).length, nao = l.filter(s => !s.fechadoEm && s.perdidoEm && s.perdidoEm >= de).length; return { sim, nao, pct: sim + nao ? Math.round((100 * sim) / (sim + nao)) : null }; }
+
+// ---------- o que fazer agora ----------
+// D: { clientes, servicos, lancamentos, atividades, vistorias, E }. Cada aviso: { k tipo, t título, s detalhe, h link, d data, n dias (negativo = atrasado) }
+export function avisos(D, h = hojeISO()) {
+  const out = [], n = d => entre(h, d), cli = id => D.clientes.find(c => c.id === id), por = (k, t, s, link, d, x = {}) => out.push({ k, t, s, h: link, d, n: d ? n(d) : 0, ...x });
+  for (const a of D.atividades) if (!a.feitoEm && a.data && n(a.data) <= 7) por('tarefa', a.titulo || a.tipo, [a.hora, a.clienteId && cli(a.clienteId) && nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), a.servicoId ? `#/s/${a.servicoId}` : '#/gestao/agenda', a.data, { id: a.id });
+  for (const l of D.lancamentos) if (!l.pago && !l.semData && l.venc && n(l.venc) <= (l.tipo === 'rec' ? 3 : 7)) { const c = cli(l.clienteId), s = D.servicos.find(x => x.id === l.servicoId); if (s?.etapa === 'perdido') continue; por(l.tipo === 'rec' ? 'receber' : 'pagar', `${l.tipo === 'rec' ? 'Receber' : 'Pagar'} ${brl(l.valor)}`, [c && nomeCli(c), l.desc].filter(cheio).join(' · '), l.servicoId ? `#/s/${l.servicoId}` : `#/gestao/financeiro/${l.venc.slice(0, 7)}`, l.venc); }
+  for (const s of D.servicos) {
+    const c = cli(s.clienteId), quem = [c && nomeCli(c), tipoServ(s.tipo).t].filter(Boolean).join(' · '), lk = `#/s/${s.id}`, tem = D.atividades.some(a => a.servicoId === s.id && !a.feitoEm && a.data && a.data >= h), vs = D.vistorias.filter(v => v.servicoId === s.id), emit = vs.length && vs.every(v => v.emitidoEm);
+    const des = e => [...(s.hist || [])].reverse().find(x => x.e === e)?.em || (s.criadoEm || h).slice(0, 10);
+    if (s.etapa === 'contato' && !tem && entre(des('contato'), h) >= 2) por('contato', 'Responder ao pedido', quem, lk, maisDias(des('contato'), 2));
+    if (s.etapa === 'proposta') { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade); else if (!tem && entre(em, h) >= 5) por('proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5)); }
+    if (s.etapa === 'fechado' && !s.vistoria) por('vistoria', 'Marcar a vistoria', quem, lk, des('fechado'));
+    if (['fechado', 'execucao'].includes(s.etapa) && s.vistoria && n(s.vistoria) >= 0 && n(s.vistoria) <= 7) por('vistoria', `Vistoria${s.hora ? ` às ${s.hora}` : ''}`, quem, lk, s.vistoria);
+    if (s.etapa === 'execucao' && emit) por('entrega', 'Laudo pronto: registrar a entrega', quem, lk, vs.map(v => v.emitidoEm).sort().at(-1));
+    else if (['fechado', 'execucao'].includes(s.etapa) && s.entrega && n(s.entrega) <= 7) por('entrega', 'Prazo de entrega do laudo', quem, lk, s.entrega);
+    if (s.etapa === 'entregue') { const r = resumoServ(s, D.lancamentos); if (!s.valor && !r.R.length) por('receber', 'Informar o valor do serviço entregue', quem, `${lk}/valores`, s.entregueEm || h); else if (!r.falta && !r.semLanc) por('concluir', 'Tudo pago: concluir o serviço', quem, lk, s.entregueEm || h); else if (r.semLanc) por('receber', `Lançar o recebimento de ${brl(r.semLanc)}`, quem, lk, s.entregueEm || h); }
+  }
+  for (const c of D.clientes) if (!c.arquivado) for (const a of vencimentos(c, D.vistorias.filter(v => v.clienteId === c.id), h, 30)) {
+    if (a.tipo === 'insp' && D.servicos.some(s => s.edId === a.ed.id && aberto(s) && ['insp', 'auto'].includes(s.tipo))) continue;   // a renovação já está em andamento
+    por(a.tipo === 'insp' ? 'renovar' : 'doc', a.tipo === 'insp' ? 'Oferecer nova inspeção predial' : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, a.tipo === 'insp' ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data);
+  }
+  for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= 45) por('equip', `Calibração ${n(e.calVal) < 0 ? 'vencida' : 'perto de vencer'}`, [e.nome, e.modelo].filter(cheio).join(' · '), '#/empresa', e.calVal);
+  // primeiro o que tem prazo com o cliente e com dinheiro; documentos de cliente por último
+  const peso = { doc: 2, renovar: 1, equip: 1 }; return out.sort((a, b) => (peso[a.k] || 0) - (peso[b.k] || 0) || a.d.localeCompare(b.d));
+}
+export async function lerTudo(E) { const [clientes, servicos, lancamentos, atividades, vistorias] = await Promise.all([db.listar('clientes'), db.listar('servicos'), db.listar('lancamentos'), db.listar('atividades'), db.listarVistorias()]); return { clientes, servicos, lancamentos, atividades, vistorias, E }; }
+
+// ---------- agenda do celular (.ics) ----------
+export function ics(evs, agora = new Date()) {
+  const e = s => String(s || '').replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n'), dobra = l => { const b = []; let a = '', t = 0; for (const c of l) { const n = new TextEncoder().encode(c).length; if (t + n > 73) { b.push(a); a = ' '; t = 1; } a += c; t += n; } b.push(a); return b.join('\r\n'); }, c = d => d.replace(/-/g, '');
+  const st = `${agora.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, mais = (hh, m) => { const [a, b] = hh.split(':').map(Number), t = Math.min(23 * 60 + 59, a * 60 + b + m); return `${String(Math.floor(t / 60)).padStart(2, '0')}${String(t % 60).padStart(2, '0')}00`; };
+  return new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FMM Vistorias//PT-BR', 'CALSCALE:GREGORIAN', ...evs.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}@fmm-vistorias`, `DTSTAMP:${st}`, ...(x.hora ? [`DTSTART:${c(x.data)}T${x.hora.replace(':', '')}00`, `DTEND:${c(x.data)}T${mais(x.hora, x.min || 60)}`] : [`DTSTART;VALUE=DATE:${c(x.data)}`, `DTEND;VALUE=DATE:${c(maisDias(x.data, 1))}`]), dobra(`SUMMARY:${e(x.t)}`), ...(x.local ? [dobra(`LOCATION:${e(x.local)}`)] : []), ...(x.obs ? [dobra(`DESCRIPTION:${e(x.obs)}`)] : []), 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' });
+}
+
+// ---------- preços ----------
+// A tabela é da empresa e fica só no aparelho. Sem ela, a calculadora pede os valores.
+export const precosVazios = () => ({ serv: {}, art: 0, impr: 0, km: 0, alim: 0, hora: 0, desc: [[1, 0]], pix: 0, parcelas: 1, validade: 30, arred: 10, custoHora: 0, fator: 1, repet: 1, imposto: 0, minHora: 0, fatores: [], em: '' });
+export const precos = E => ({ ...precosVazios(), ...(E.precos || {}) });
+export const precoDe = (P, tipo) => P.serv[tipo] || P.serv[tipoServ(tipo).base] || null;
+export const temPreco = (P, tipo) => { const t = precoDe(P, tipo); return !!t && (t.piso > 0 || t.m2 > 0); };
+// x: { tipo, area, un, horas (avulsas), km, dias, pessoas, outros, fat: [ids] }
+export function calcular(P, x) {
+  const t = precoDe(P, x.tipo) || { piso: 0, m2: 0, hBase: 0, hM2: 0 }, un = Math.max(1, Math.round(num(x.un)) || 1), area = num(x.area), hs = num(x.horas), fator = P.fator || 1;
+  const base = (t.piso + area * t.m2) * fator, compl = P.fatores.filter(f => x.fat?.includes(f.id)).reduce((s, f) => s + f.p, 0), porUn = base * (1 + compl) + hs * P.hora;
+  const custos = (P.art + P.impr) * un + num(x.km) * P.km + num(x.dias) * num(x.pessoas) * P.alim + num(x.outros), desc = [...P.desc].sort((a, b) => a[0] - b[0]).filter(d => un >= d[0]).at(-1)?.[1] || 0;
+  const bruto = (porUn * un * (1 - desc) + custos) / (1 - (P.imposto || 0)), ar = P.arred || 0.01, preco = r2(Math.ceil(bruto / ar - 1e-9) * ar), imp = preco * (P.imposto || 0);
+  const h = ((t.hBase || 0) + area * (t.hM2 || 0)) * (1 + compl) * (1 + (un - 1) * P.repet) + hs * un, custoTotal = h * P.custoHora + custos + imp, porHora = h ? (preco - imp - custos) / h : 0;
+  return { base: r2(base), compl, porUn: r2(porUn), custos: r2(custos), desc, impostos: r2(imp), preco, un: r2(preco / un), pix: r2(preco * (1 - P.pix)), duas: r2(preco / 2), cartao: r2(preco / Math.max(1, P.parcelas)), horas: Math.round(h * 10) / 10, custoTotal: r2(custoTotal), porHora: r2(porHora), margem: custoTotal ? (preco - custoTotal) / custoTotal : null, ok: !P.minHora || !h || porHora >= P.minHora, prazo: t.prazo || '' };
+}
+
+// ---------- trazer de planilhas ----------
+const norm = s => simples(s), achar = (abas, re) => [...abas].find(([n]) => re.test(norm(n)))?.[1];
+const cab = (L, ...ts) => { const i = L.findIndex(l => ts.every(t => l.some(c => typeof c === 'string' && t.test(norm(c))))); return i < 0 ? null : { i, col: re => L[i].findIndex(c => typeof c === 'string' && re.test(norm(c))) }; };
+// planilha de precificação: tabelas de tarifas, horas, descontos, custos e fatores de complexidade
+export function precosDaPlanilha(abas) {
+  const A = achar(abas, /^parametros/), C = achar(abas, /^complexidade/), H = achar(abas, /^horas/); if (!A) return null;
+  const P = precosVazios(), um = re => { const l = A.find(x => typeof x[0] === 'string' && re.test(norm(x[0])) && typeof x[1] === 'number'); return l ? l[1] : null; }, usa = (k, re) => { const v = um(re); if (v !== null) P[k] = v; };
+  const t = cab(A, /^servico/, /^piso/); let n = 0;
+  if (t) { const [cp, cm, cz] = [t.col(/^piso/), t.col(/m2|m$/), t.col(/^prazo/)]; for (const l of A.slice(t.i + 1)) { if (typeof l[0] !== 'string' || typeof l[cp] !== 'number') break; const s = [...SERVICOS].reverse().find(k => k.re?.test(l[0]) && !P.serv[k.id] && !k.base); if (s) { P.serv[s.id] = { piso: l[cp] || 0, m2: l[cm] || 0, prazo: l[cz] || '', hBase: 0, hM2: 0 }; n++; } } }
+  if (H) { const c = cab(H, /^servico/, /^horas base/); if (c) for (const l of H.slice(c.i + 1)) { const s = typeof l[0] === 'string' && [...SERVICOS].reverse().find(k => k.re?.test(l[0]) && P.serv[k.id] && !k.base); if (s) Object.assign(P.serv[s.id], { hBase: Number(l[1]) || 0, hM2: Number(l[2]) || 0 }); } }
+  usa('hora', /^hora tecnica adicional/); usa('art', /\bart\b/); usa('impr', /^impressao/); usa('km', /^deslocamento/); usa('alim', /^alimentacao/); usa('pix', /pix/); usa('parcelas', /^parcelas/); usa('validade', /^validade/); usa('arred', /^arredondar/); usa('custoHora', /^custo hora tecnico/); usa('fator', /^fator global/); usa('repet', /repeticao/); usa('imposto', /imposto/); usa('minHora', /^preco por hora/);
+  const d = cab(A, /^a partir de/, /^desconto/); if (d) { const l = []; for (const x of A.slice(d.i + 1)) { if (typeof x[0] !== 'number') break; l.push([x[0], Number(x[1]) || 0]); } if (l.length) P.desc = l; }
+  if (C) { const c = cab(C, /^fator/, /^acrescimo/); if (c) for (const l of C.slice(c.i + 1)) if (typeof l[0] === 'string' && typeof l[1] === 'number') P.fatores.push({ id: `f${P.fatores.length + 1}`, t: l[0].trim(), p: l[1], g: String(l[2] || '').trim(), x: String(l[3] || '').trim() }); else if (P.fatores.length) break; }
+  P.em = hojeISO(); return n ? { P, n } : null;
+}
+// planilha de controle: abas com receitas (valor recebido) e com compras (valor e data da compra). O id depende do conteúdo: trazer de novo não duplica
+export function lancsDaPlanilha(abas) {
+  const out = [], marca = s => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); }, vistos = new Map();
+  const por = (tipo, x) => { const k = `${tipo}|${x.desc}|${x.valor}|${x.pago}`, n = vistos.get(k) || 0; vistos.set(k, n + 1); out.push(lancNovo({ id: `imp-${marca(k)}${n ? `-${n}` : ''}`, tipo, venc: x.pago || '', ...x, ...(x.pago ? {} : { semData: true }) })); };
+  const EQ = /equipament|ferrament|instrument/, CAT = [[EQ, 'Equipamentos'], [/calibra/, 'Calibração'], [/capacita|curso|livro|norma/, 'Cursos e normas'], [/software|assinatura|programa|licenca/, 'Programas e assinaturas'], [/marketing|divulga|site|marca/, 'Marketing'], [/contab|contador/, 'Contador'], [/taxa|art\b|crea/, 'ART e taxas'], [/impost|tribut/, 'Impostos'], [/escritorio|papel|impress|material/, 'Escritório e impressão']], cat = s => (CAT.find(([re]) => re.test(norm(s))) || [0, 'Outras despesas'])[1];
+  const fora = t => typeof t !== 'string' || !t.trim() || /^(sub)?tota(l|is)\b|^soma\b/.test(norm(t));   // linha de total não é lançamento
+  for (const [, L] of abas) {
+    let c = cab(L, /valor recebido/); if (c) { const [d, v, u, q, o] = [c.col(/trabalho|cliente|descricao/), c.col(/valor recebido/), c.col(/custos/), c.col(/^data/), c.col(/^observa/)]; for (const l of L.slice(c.i + 1)) { if (!(typeof l[v] === 'number' && l[v] > 0) || fora(l[d])) continue; const pago = dataDeExcel(l[q]), obs = String(l[o] || ''); por('rec', { desc: l[d].trim(), valor: r2(l[v]), pago, cat: 'Serviços', obs }); if (l[u] > 0) por('desp', { desc: `Custos: ${l[d].trim()}`, valor: r2(l[u]), pago, cat: 'Outras despesas', obs: '' }); } continue; }
+    c = cab(L, /^item/, /data da compra/); if (c) { const [d, v, k, q, o] = [c.col(/^item/), c.col(/^valor/), c.col(/^categoria/), c.col(/data da compra/), c.col(/^observa/)]; for (const l of L.slice(c.i + 1)) { if (!(typeof l[v] === 'number' && l[v] > 0) || fora(l[d])) continue; por('desp', { desc: l[d].trim(), valor: r2(l[v]), pago: dataDeExcel(l[q]), cat: cat(String(l[k] || '')), obs: [l[k], l[o]].filter(x => typeof x === 'string' && x.trim()).join(' · ') }); } }
+  }
+  return out;
+}

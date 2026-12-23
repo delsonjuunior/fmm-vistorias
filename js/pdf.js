@@ -350,6 +350,8 @@ const arquivo = doc => new Promise((ok, erro) => { const d = doc.getStream(), pa
 let fila = Promise.resolve();
 const naFila = f => (...a) => { const r = fila.then(() => f(...a)); fila = r.catch(() => {}); return r; };
 export const gerarPDF = naFila(montarPDF), gerarFolhaCroqui = naFila(montarFolhaCroqui);
+// peças do laudo usadas também na proposta e no recibo (pdfproposta.js)
+export const KIT = { carregar, aplicarCores, aplicarLayout, sobreBranco, png, arquivo, naFila, onda, FONTES, C, MM, W, H, get LAYOUTS() { return LAYOUTS; }, estilos: () => ESTILOS(), h2: (...a) => h2(...a), ul: (...a) => ul(...a), kv: (...a) => kv(...a), tabela: (...a) => tabela(...a), th: (...a) => th(...a), medidas: () => ({ L, ML, MT, MB, LARG, ESC, ALT }) };
 async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = false, layout = null, saida = null }) {
   v = { pacotes: [], pavs: [], historico: [], ...v }; // vistorias de versões anteriores
   if (previa) { v.assinatura = null; if (v.artAss) v.artAss = { ...v.artAss, on: false }; }   // prévia: sem nenhuma assinatura de quem responde pelo laudo

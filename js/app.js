@@ -1,4 +1,4 @@
-// FMM Vistorias — protótipo 2.7 (recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
+// FMM Vistorias — protótipo 3.0 (laudos, clientes e gestão; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -22,6 +22,9 @@ import * as Rev from './telarevisao.js';
 import * as Caut from './telacautelar.js';
 import * as Cli from './telaclientes.js';
 import * as Copia from './copia.js';
+import * as Ges from './telagestao.js';
+import * as Srv from './telaservico.js';
+import { telaPrecos } from './telaprecos.js';
 import { mascaraCep } from './clientes.js';
 import { montarMenu, marcarMenu, botaoMenu, menuVisto } from './menu.js';
 import { cautelarNova, nivelDe } from './cautelar.js';
@@ -144,7 +147,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-aj
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
 
-export const VERSAO = '2.7';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '3.0';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -248,10 +251,12 @@ async function abrirRota() {
 }
 async function telaDaRota(p) {
   if (p[0] === 'nova') return telaTipoLaudo();
-  if (['clientes', 'c', 'copia'].includes(p[0])) V = null;
+  if (['clientes', 'c', 'copia', 'gestao', 's'].includes(p[0])) V = null;
   if (p[0] === 'clientes') return Cli.telaClientes(CTX);
   if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3]);
   if (p[0] === 'copia') return Copia.telaCopia(CTX);
+  if (p[0] === 's' && p[1]) return Srv.telaServico(CTX, p[1], p[2]);
+  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'novo' ? Ges.telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : telaEmpresa(); }
   if (p[0] === 'v' && p[1]) {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
@@ -406,7 +411,7 @@ function telaDados() {
     <label class="fld"><span class="rot">CPF ou CNPJ (para a nota fiscal) ${btnI('doc')}</span><input data-c="cliente.cpf" data-mask="doc" value="${esc(V.cliente.cpf)}" inputmode="numeric" placeholder="000.000.000-00"><small class="dica-doc mini"></small></label>
     ${['Empresa', 'Condomínio'].includes(V.cliente.tratamento) ? campo('Representado por (nome e função)', 'cliente.repr', 'text', 'placeholder="ex.: Maria Souza, síndica"') : ''}
     ${caut || (V.cliente.tratamento === 'Condomínio' && (insp || V.tipoLaudo === 'areas')) ? '' : `<div class="fld"><span class="rot">Condição do contratante ${btnI('condicao')}</span><div class="chips">${CONDICOES.filter(o => o.id !== 'sindico' || V.cliente.tratamento !== 'Condomínio').map(o => `<button class="chip ${V.cliente.condicao === o.id ? 'on' : ''}" data-cond="${o.id}">${esc(feminino() ? o.f : o.m)}</button>`).join('')}</div></div>`}
-    <div class="linha2"><label class="fld">Telefone<input type="tel" data-c="cliente.telefone" data-mask="tel" value="${esc(V.cliente.telefone)}" inputmode="tel" placeholder="(13) 98102-4454"></label>${campo('E-mail', 'cliente.email', 'email')}</div>
+    <div class="linha2"><label class="fld">Telefone<input type="tel" data-c="cliente.telefone" data-mask="tel" value="${esc(V.cliente.telefone)}" inputmode="tel" placeholder="(13) 90000-0000"></label>${campo('E-mail', 'cliente.email', 'email')}</div>
     ${caut ? Caut.blocoObra(CTX) : ''}
     <h2>${rotDados}</h2>
     ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Nome da obra ou do local (opcional)' : tecn ? 'Nome da edificação ou do condomínio (se houver)' : 'Empreendimento', 'imovel.empreendimento')}
@@ -1036,7 +1041,7 @@ async function telaCroqui() {
   const entregar = (arqs, ver = false) => {
     const pode = navigator.canShare && navigator.canShare({ files: arqs });
     modal(`<h2>Arquivo pronto</h2><p>${arqs.map(a => `${esc(a.name)} <span class="mini">(${Math.max(1, Math.round(a.size / 1024))} KB)</span>`).join('<br>')}</p>`, [
-      { t: 'Fechar', f: () => {} }, ...(ver ? [{ t: 'Ver', f: () => { location.href = URL.createObjectURL(arqs[0]); } }] : []),
+      { t: 'Fechar', f: () => {} }, ...(ver ? [{ t: 'Ver', f: () => verArquivo(arqs[0], arqs[0].name) }] : []),
       { t: 'Salvar em Downloads', prim: !pode, f: () => { arqs.forEach((a, i) => setTimeout(() => baixar(a, a.name), i * 400)); toast('Salvo em Downloads.'); } },
       ...(pode ? [{ t: 'Compartilhar', prim: true, f: async () => { try { await navigator.share({ files: arqs, title: base }); } catch (e) { if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use "Salvar em Downloads".'); } } }] : [])]);
   };
@@ -1556,6 +1561,9 @@ async function previaFicha(n, num) {
   } catch (e) { const box = m.querySelector('#prv'); if (box) box.innerHTML = `<p>Não foi possível montar a prévia: ${esc(e.message)}</p>`; }
 }
 
+// abre o arquivo dentro do app: no iPhone, com o app instalado, sair para o PDF não tem botão de voltar
+const verArquivo = async (b, nome) => (await import('./campos.js')).telaArquivo(CTX, b, nome);
+
 // ---------- laudo em PDF ----------
 async function telaLaudo(previa = false) {
   if (previa) return telaPrevia();
@@ -1572,7 +1580,7 @@ async function telaLaudo(previa = false) {
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
       ${pedeRT ? `<button class="btn sec" id="assrt">${rt0.assinaturaId ? 'Refazer a assinatura de ' : 'Colher a assinatura de '}${esc(rt0.nome)} (responsável técnico)</button>` : ''}
       ${outrosArquivos()}
-      <div id="quemr"></div>
+      <div id="quemr"></div><div id="entr"></div>
       <p class="mini">Ao compartilhar, o aparelho mostra os aplicativos disponíveis: escolha um leitor de PDF, um app de notas, de mensagens, de e-mail ou o armazenamento na nuvem. As opções mudam conforme o aparelho.</p>
     </div>
   </main>`;
@@ -1589,8 +1597,8 @@ async function telaLaudo(previa = false) {
       } else { baixar(blob, nome); toast('Este navegador não compartilha arquivos; o PDF foi salvo em Downloads.'); }
     };
     $('#baixar').onclick = () => { baixar(blob, nome); toast('PDF salvo em Downloads.'); };
-    $('#ver').onclick = () => { location.href = URL.createObjectURL(blob); };
-    ligarArquivos(); Cli.quemRecebe(CTX, $('#quemr'));
+    $('#ver').onclick = () => verArquivo(blob, nome);
+    ligarArquivos(); Cli.quemRecebe(CTX, $('#quemr')); Srv.blocoEntrega(CTX, $('#entr'), V);
     $('#reass').onclick = () => assinarLaudo(() => telaLaudo());
     if ($('#assrt')) $('#assrt').onclick = () => assinarRT(() => telaLaudo());
   } catch (e) {
@@ -1669,6 +1677,7 @@ async function telaEmpresa() {
         <input data-eq="${i}" data-k="modelo" value="${esc(e.modelo)}" placeholder="Marca e modelo">
         <input data-eq="${i}" data-k="uso" value="${esc(e.uso)}" placeholder="Para que serve na vistoria">
         <input data-eq="${i}" data-k="calibracao" value="${esc(e.calibracao || '')}" placeholder="Calibração / nº de série (opcional)">
+        <label class="fld eqval"><span>Calibração válida até (opcional; o app avisa na Gestão)</span><input type="date" data-eq="${i}" data-k="calVal" value="${esc(e.calVal || '')}"></label>
         <div class="eqrod"><label class="chk"><input type="checkbox" data-eqm="${i}" ${e.marcado ? 'checked' : ''}> Já vem marcado</label><button class="btn link" data-eqx="${i}">Remover</button></div>
       </div></div>`).join('')}</div>
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button>

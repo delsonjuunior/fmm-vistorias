@@ -5,10 +5,11 @@ const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const AREAS = [
   { k: 'laudos', t: 'Laudos e vistorias', h: '#/', ic: ic('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>') },
   { k: 'clientes', t: 'Clientes', h: '#/clientes', ic: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.9c2 .7 3.2 2.4 3.5 5.1"/>') },
+  { k: 'gestao', t: 'Gestão', h: '#/gestao', ic: ic('<path d="M4 20V10M10 20V4M16 20v-7M21.500 20H2.500"/>'), sub: [['#/gestao', 'Painel'], ['#/gestao/servicos', 'Serviços'], ['#/gestao/agenda', 'Agenda'], ['#/gestao/financeiro', 'Financeiro'], ['#/gestao/precos', 'Preços e propostas']] },
   { k: 'empresa', t: 'Empresa', h: '#/empresa', ic: ic('<path d="M4 21V6l8-3v18M12 9l8 2.5V21M2.5 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.5h2"/>'), sub: [['#/empresa', 'Dados, equipe e logo'], ['#/empresa/layout', 'Layout do laudo'], ['#/empresa/normas', 'Normas citadas']] },
   { k: 'copia', t: 'Cópia de segurança', h: '#/copia', ic: ic('<path d="M12 3v11M8 10.5l4 4 4-4M4 15v5h16v-5"/>') },
 ];
-const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'empresa' || p === 'copia' ? p : 'laudos'; };
+const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' ? 'gestao' : p === 'empresa' || p === 'copia' ? p : 'laudos'; };
 
 let nav = null, soltar = null, quem = null;
 const aberta = () => document.body.classList.contains('menu-on');
@@ -33,7 +34,7 @@ export function montarMenu(rodape) {
 }
 // marca a área e a página abertas
 export function marcarMenu(h = location.hash || '#/') {
-  if (!nav) return; const k = areaDe(h);
+  if (!nav) return; const k = areaDe(h); if (/^#\/s\/|^#\/gestao\/novo/.test(h)) h = '#/gestao/servicos';
   nav.querySelectorAll('[data-area]').forEach(a => { const on = a.dataset.area === k; a.classList.toggle('on', on); a.parentElement.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const subs = [...nav.querySelectorAll('li li a')], alvo = subs.filter(a => h === a.getAttribute('href') || h.startsWith(`${a.getAttribute('href')}/`)).sort((a, b) => b.getAttribute('href').length - a.getAttribute('href').length)[0];
   subs.forEach(a => a.classList.toggle('on', a === alvo));

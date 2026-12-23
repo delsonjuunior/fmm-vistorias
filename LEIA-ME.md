@@ -1,6 +1,6 @@
-# FMM Vistorias — protótipo 2.7
+# FMM Vistorias — protótipo 3.0
 
-App de vistoria e laudo da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
+App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
 ## Como abrir no computador
 Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegador abre em http://localhost:8765. Para desligar, feche a janela preta.
@@ -153,6 +153,16 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **prévia ao lado dos ajustes**, com um laudo de exemplo ou com um dos seus. As folhas mudam enquanto você ajusta;
    - em "Para emitir", cada laudo pode usar outro modelo e outra foto da capa;
    - a prévia do laudo desenha as folhas conforme você rola, e o logo em imagem não deixa mais o PDF lento.
+25. Menu, clientes, gestão e cópia de segurança (3.0). O menu abre no logo, no canto superior esquerdo; no computador, fica sempre à mostra:
+   - **Clientes**: ficha com dados gerais, imóveis (blocos, pavimentos e vagas), documentos com validade, laudos, serviços, contatos e quem recebe o laudo. O laudo novo nasce com os dados da ficha, e o app cria a ficha dos clientes dos laudos antigos;
+   - **Gestão › Painel**: o que fazer agora, recebido e a receber, propostas abertas e aceitas, gráfico dos últimos 6 meses;
+   - **Gestão › Serviços**: cada pedido passa por contato, proposta, fechado, em execução, entregue e concluído. O serviço guarda proposta, laudos, valores, custos, tarefas e horas;
+   - **Gestão › Preços e propostas**: calculadora com a sua tabela (digitada ou trazida da planilha de precificação), textos padrão e proposta em PDF com aceite;
+   - **Gestão › Financeiro**: recebimentos e despesas por mês, parcelas, lançamentos que se repetem, recibo em PDF, exportação para o Excel e leitura de planilha;
+   - **Gestão › Agenda**: vistorias, entregas e tarefas, com arquivo para o calendário do celular;
+   - **Cópia de segurança**: um arquivo com tudo (laudos, fotos, clientes, gestão e dados da empresa), aviso quando está velha e conferência antes de restaurar;
+   - prazos em dias úteis, sem os feriados nacionais. Os da cidade e do estado não entram na conta;
+   - preços, textos e valores ficam só no aparelho e na cópia de segurança.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -169,6 +179,14 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/pdf.js`: laudo em PDF;
   - `js/layout.js`, `js/pdfcapa.js` e `js/telalayout.js`: modelos de layout, capas e a tela de ajuste;
   - `js/config.js`: dados da empresa;
+  - `js/menu.js`: menu lateral;
+  - `js/clientes.js` e `js/telaclientes.js`: regras e telas do cadastro de clientes;
+  - `js/copia.js` e `js/zip.js`: cópia de segurança;
+  - `js/gestao.js`: regras da gestão (etapas, prazos, parcelas, avisos, cálculo do preço, leitura de planilhas);
+  - `js/telagestao.js`, `js/telaservico.js` e `js/telaprecos.js`: telas da gestão;
+  - `js/propostas.js` e `js/pdfproposta.js`: textos padrão, proposta e recibo em PDF;
+  - `js/xlsx.js`: leitura e escrita de planilhas do Excel;
+  - `js/graficos.js` e `js/campos.js`: gráficos e campos de formulário;
   - `js/croqui.js`: editor do croqui;
   - `js/anotacao.js`: anotação nas fotos;
   - `js/desenho.js`: assinatura;
@@ -193,4 +211,6 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 - `dev/teste_pdf.html`: gera um PDF com dados fictícios (`?tipo=obra` ou `?tipo=areas` para os outros modelos).
 - `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
 - `dev/teste_v26.html`: cria revisões a partir de laudos fictícios e confere os PDFs (`revisar()`, `ver()`, `limpar()`).
+- `dev/teste_v27.html`: gera laudos fictícios com os modelos de layout.
+- `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

@@ -5,9 +5,10 @@ import * as R from './clientes.js';
 import { TIPOS_LAUDO, CONDICOES } from './roteiro.js';
 import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { plural } from './analise.js';
+import { campo, area, chips, ligarCampos, telaArquivo } from './campos.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-let C = null, c = null, vs = [];   // o que o app empresta às telas, o cliente aberto e os trabalhos dele
+let C = null, c = null, vs = [], servs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos e os serviços dele
 const esc = s => C.esc(s), guardar = () => db.adiar('clientes', c);
 const ICO = { tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5C10.600 20 4 13.400 3.500 5.600A1.500 1.500 0 0 1 5 4z', zap: 'M4 20l1.300-4A8 8 0 1 1 8.500 19zM9 9.500c.3 2.700 2.600 5 5.500 5.500', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', mapa: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z' };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
@@ -20,16 +21,13 @@ const textoAviso = a => (a.tipo === 'insp' ? `Próxima inspeção predial: ${a.d
 const sai = '<em class="sai">sai no laudo</em>';
 
 // ---------- formulários: cada campo grava na hora ----------
-const campo = (o, k, rot, ex = '', tipo = 'text') => `<label class="fld"><span>${rot}</span><input type="${tipo}" data-f="${k}" value="${esc(o[k] ?? '')}" ${ex}></label>`;
-const area = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><textarea data-f="${k}" rows="2" ${ex}>${esc(o[k] ?? '')}</textarea></label>`;
-const chips = (o, k, rot, lista) => `<div class="fld"><span>${rot}</span><div class="chips">${lista.map(([v, t]) => `<button type="button" class="chip ${o[k] === v ? 'on' : ''}" data-fc="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div></div>`;
+
 const doc = (o, rot, buscar) => `<div class="com-bt"><label class="fld"><span>${rot}</span><input data-f="doc" data-mask="doc" value="${esc(o.doc || '')}" inputmode="numeric"><small class="dica-doc mini"></small></label>${buscar ? '<button type="button" class="btn sec" data-cnpj>Buscar pelo CNPJ</button>' : ''}</div>${buscar ? '<p class="mini">A busca envia só o número a um serviço público e traz nome, endereço e telefone da Receita Federal.</p>' : ''}`;
 const cep = o => `<div class="com-bt"><label class="fld"><span>CEP</span><input data-f="cep" data-mask="cep" value="${esc(o.cep || '')}" inputmode="numeric" placeholder="00000-000"></label><button type="button" class="btn sec" data-cep>Buscar endereço</button></div>`;
-const tel = o => `<label class="fld"><span>Telefone</span><input type="tel" data-f="telefone" data-mask="tel" value="${esc(o.telefone || '')}" inputmode="tel" placeholder="(13) 98102-4454"></label>`;
+const tel = o => `<label class="fld"><span>Telefone</span><input type="tel" data-f="telefone" data-mask="tel" value="${esc(o.telefone || '')}" inputmode="tel" placeholder="(13) 90000-0000"></label>`;
 function ligar(cx, o, refazer) {
   if (!cx) return;
-  cx.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => { o[el.dataset.f] = el.value; guardar(); }));
-  cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { o[b.dataset.fc] = o[b.dataset.fc] === b.dataset.v ? '' : b.dataset.v; guardar(); refazer(); }; });
+  ligarCampos(cx, o, guardar); cx.querySelectorAll('[data-fc]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); refazer(); }; });
   const consulta = (sel, nome, f) => { const b = cx.querySelector(sel); if (b) b.onclick = async () => { const t = b.textContent; b.disabled = true; b.textContent = 'Buscando…'; try { if (!navigator.onLine) throw new Error('sem internet agora'); await f(); guardar(); refazer(); } catch (e) { C.toast(`${nome}: ${e.name === 'AbortError' ? 'o serviço demorou a responder' : e.message === 'Failed to fetch' ? 'sem resposta do serviço' : e.message}. Preencha à mão.`, 4500); if (b.isConnected) { b.disabled = false; b.textContent = t; } } }; };
   consulta('[data-cep]', 'CEP', async () => { const r = await R.buscarCep(o.cep), num = (String(o.endereco || '').match(/,\s*(\d+\w?)/) || [])[1]; o.endereco = [[r.rua, num].filter(Boolean).join(', '), r.bairro].filter(Boolean).join(' - '); o.cidade = r.cidade; C.toast(num ? 'Endereço preenchido.' : 'Endereço preenchido. Falta o número.'); });
   consulta('[data-cnpj]', 'CNPJ', async () => {
@@ -94,12 +92,13 @@ export async function telaCliente(ctx, id, aba = '', sub = '') {
   C = ctx; c = await db.ler('clientes', id); if (!c) { location.hash = '#/clientes'; return; }
   c = { ...R.clienteNovo(c.perfil), ...c }; c.edifs = c.edifs.map(e => ({ ...R.edNova(), ...e }));
   vs = (await db.listarVistorias()).filter(v => v.clienteId === id).map(C.normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
-  const f = { imoveis: sub ? abaImovel : abaImoveis, docs: abaDocs, laudos: abaLaudos, contatos: abaContatos }[aba] || abaDados;
+  servs = (await db.listar('servicos')).filter(s => s.clienteId === id).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+  const f = { imoveis: sub ? abaImovel : abaImoveis, docs: abaDocs, laudos: abaLaudos, servicos: abaServicos, contatos: abaContatos }[aba] || abaDados;
   f(sub);
 }
 function pagina(aba, corpo, titulo = R.nomeCli(c), voltar = '#/clientes') {
   const h = hojeISO(), dv = c.edifs.reduce((n, e) => n + R.resumoDocsEd(e, h).venc.length, 0);
-  const A = [['', 'Dados'], ['imoveis', 'Imóveis', c.edifs.length], ['docs', 'Documentos', dv, dv > 0], ['laudos', 'Laudos', vs.length], ['contatos', 'Contatos e acesso', c.contatos.length]];
+  const A = [['', 'Dados'], ['imoveis', 'Imóveis', c.edifs.length], ['docs', 'Documentos', dv, dv > 0], ['laudos', 'Laudos', vs.length], ['servicos', 'Serviços', servs.length], ['contatos', 'Contatos e acesso', c.contatos.length]];
   C.app.innerHTML = `${C.topo(titulo, voltar)}<nav class="abas" aria-label="Partes da ficha">${A.map(([k, t, n, al]) => `<a href="#/c/${c.id}${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}${n ? ` <small class="${al ? 'al' : ''}">${n}</small>` : ''}</a>`).join('')}</nav><main class="pad form ficha">${corpo}</main>`;
   const n = C.app.querySelector('.abas'), on = n.querySelector('.on'); if (on) n.scrollLeft = on.offsetLeft - (n.clientWidth - on.clientWidth) / 2;
   fotos();
@@ -135,7 +134,7 @@ function abaDados() {
   $('#cfoto').onchange = async e => { const fl = e.target.files[0]; if (!fl) return; const id = db.uid(); await db.salvarFoto(id, await db.prepararFoto(fl, 1600)); const dono = !c.fotoId && cond && c.edifs[0] ? c.edifs[0] : c; if (dono.fotoId) await db.excluirFoto(dono.fotoId); dono.fotoId = id; guardar(); re(); };
   $('#novol').onclick = () => novoLaudo(c);
   $('#carq').onclick = async () => { c.arquivado = !c.arquivado; await db.gravar('clientes', c); C.toast(c.arquivado ? 'Cliente arquivado.' : 'Cliente de volta à lista.'); location.hash = '#/clientes'; };
-  $('#cdel').onclick = () => { if (vs.length) return C.modal(`<h2>Este cliente tem ${plural(vs.length, 'laudo', 'laudos')}</h2><p>Para não perder a ligação com os laudos, arquive o cliente. A exclusão só vale para ficha sem laudo.</p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Arquivar', prim: true, f: () => $('#carq').click() }]);
+  $('#cdel').onclick = () => { if (vs.length || servs.length) return C.modal(`<h2>Este cliente tem ${[vs.length && plural(vs.length, 'laudo', 'laudos'), servs.length && plural(servs.length, 'serviço', 'serviços')].filter(Boolean).join(' e ')}</h2><p>Para não perder essa ligação, arquive o cliente. A exclusão só vale para ficha sem laudo e sem serviço.</p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Arquivar', prim: true, f: () => $('#carq').click() }]);
     C.confirmar(`Excluir a ficha de "${R.nomeCli(c)}"${c.edifs.length ? `, com ${plural(c.edifs.length, 'imóvel', 'imóveis')} e os documentos anexados` : ''}? Não dá para desfazer.`, 'Excluir', async () => { db.esquecer(c.id); for (const x of arquivosDe(c)) await db.excluirFoto(x); await db.excluir('clientes', c.id); location.hash = '#/clientes'; }); };
 }
 export const arquivosDe = x => [x.fotoId, ...(x.edifs || []).flatMap(e => [e.fotoId, ...Object.values(e.docs || {}).flatMap(d => (d.arq || []).map(a => a.id))])].filter(Boolean);
@@ -187,7 +186,7 @@ function abaImovel(edId) {
   ['ocup', 'habite', 'nPav', 'nTipo', 'area', 'cidade'].forEach(k => C.app.querySelector(`#fed [data-f="${k}"]`)?.addEventListener('change', re));   // refaz a idade e o prazo da lei
   $('#novol').onclick = () => novoLaudo(c, e);
   $('#efoto').onchange = async x => { const fl = x.target.files[0]; if (!fl) return; if (e.fotoId) await db.excluirFoto(e.fotoId); e.fotoId = db.uid(); await db.salvarFoto(e.fotoId, await db.prepararFoto(fl, 1600)); guardar(); re(); };
-  $('#edel').onclick = () => { if (l.length) return C.toast(`Este imóvel tem ${plural(l.length, 'laudo', 'laudos')} e precisa continuar no cadastro.`, 4500);
+  $('#edel').onclick = () => { const ns = servs.filter(s => s.edId === e.id).length; if (l.length || ns) return C.toast(`Este imóvel tem ${[l.length && plural(l.length, 'laudo', 'laudos'), ns && plural(ns, 'serviço', 'serviços')].filter(Boolean).join(' e ')} e precisa continuar no cadastro.`, 4500);
     C.confirmar(`Excluir "${R.nomeEd(e)}" do cadastro, com os documentos anexados?`, 'Excluir', async () => { for (const x of arquivosDe({ edifs: [e] })) await db.excluirFoto(x); c.edifs = c.edifs.filter(x => x !== e); await db.gravar('clientes', c); location.hash = `#/c/${c.id}/imoveis`; }); };
 }
 
@@ -244,15 +243,7 @@ function pedirDocs(e, D, re) {
     else window.open(b.dataset.env === 'zap' ? R.linkZap(tl, t) : `mailto:${encodeURIComponent(em.trim())}?subject=${encodeURIComponent(`Documentos: ${R.nomeEd(e)}`)}&body=${encodeURIComponent(t)}`, b.dataset.env === 'zap' ? '_blank' : '_self');
     l.forEach(x => { e.docs[x.d.k] = { ...(e.docs[x.d.k] || {}), s: 'p', ped: hojeISO() }; }); guardar(); m.remove(); re(); }; });
 }
-// abre o arquivo dentro do app: funciona igual no celular, no iPhone e no computador
-async function verArquivo(a) {
-  const b = await db.lerFoto(a.id); if (!b) return C.toast('O arquivo não está neste aparelho.');
-  const t = document.createElement('div'); t.className = 'tela-cheia ver-arq'; t.innerHTML = `<div class="tc-topo"><b>${esc(a.nome)}</b><div class="tc-bt"><button class="btn sec" data-b>Salvar</button><button class="btn prim" data-f>Fechar</button></div></div><div class="tc-corpo"><div class="previa"></div></div>`;
-  document.body.appendChild(t); const cx = t.querySelector('.previa'); let pdf = null; const { guardarVoltar } = await import('./seguro.js');
-  const sair = () => { t.remove(); pdf?.fechar(); soltar(); }, soltar = guardarVoltar(sair); t.querySelector('[data-f]').onclick = sair; t.querySelector('[data-b]').onclick = () => C.entregar(b, a.nome);
-  if (/pdf/.test(b.type || a.tipo) || /\.pdf$/i.test(a.nome)) { try { pdf = await (await import('./artpdf.js')).folhasNaTela(b, cx); } catch (e) { cx.innerHTML = `<p class="vazio">Não foi possível abrir o PDF: ${esc(e.message)}. Use "Salvar".</p>`; } }
-  else { const i = document.createElement('img'); i.src = URL.createObjectURL(b); i.alt = a.nome; cx.appendChild(i); }
-}
+async function verArquivo(a) { const b = await db.lerFoto(a.id); if (!b) return C.toast('O arquivo não está neste aparelho.'); telaArquivo(C, b, a.nome, b.type || a.tipo); }
 
 // ---------- laudos do cliente ----------
 function abaLaudos() {
@@ -260,6 +251,14 @@ function abaLaudos() {
   const gs = g.filter(x => x[1].length);
   pagina('laudos', `<button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>${gs.map(([t, l]) => `${gs.length > 1 && t ? `<h2>${esc(t)} <small>${l.length}</small></h2>` : ''}<div class="lista grade">${l.map(v => C.cartaoTrab(v)).join('')}</div>`).join('') || '<p class="vazio">Nenhum laudo ainda.</p>'}`);
   C.$('#novol').onclick = () => novoLaudo(c);
+}
+
+// ---------- serviços: propostas, pagamentos e o que já foi feito para o cliente ----------
+async function abaServicos() {
+  const TG = await import('./telagestao.js'), G = await import('./gestao.js'), D = await TG.lerGestao(C), av = G.avisos(D), ab = servs.filter(G.aberto), ou = servs.filter(s => !G.aberto(s)), pago = G.soma(D.lancamentos.filter(l => l.clienteId === c.id && l.tipo === 'rec' && l.pago)), falta = G.soma(D.lancamentos.filter(l => l.clienteId === c.id && l.tipo === 'rec' && !l.pago && !l.semData));
+  pagina('servicos', `<a class="btn prim grande" href="#/gestao/novo/${c.id}">+ Novo serviço para este cliente</a>${servs.length ? `<p class="res"><span>Já pagou <b>${TG.rs(pago)}</b></span>${falta ? `<span>A receber <b>${TG.rs(falta)}</b></span>` : ''}</p>${TG.olho()}` : ''}
+    ${ab.length ? `<h2>Em aberto <small>${ab.length}</small></h2><div class="lista grade">${ab.map(s => TG.cartaoServ(s, av)).join('')}</div>` : ''}${ou.length ? `<h2>Encerrados <small>${ou.length}</small></h2><div class="lista grade">${ou.map(s => TG.cartaoServ(s, av)).join('')}</div>` : ''}${servs.length ? '' : '<p class="vazio">Nenhum serviço ainda. Aqui ficam as propostas, os pagamentos e o andamento de cada trabalho.</p>'}`);
+  TG.ligarOlho(manter(abaServicos));
 }
 
 // ---------- contatos e acesso ----------
@@ -282,7 +281,13 @@ function abaContatos() {
 }
 
 // ---------- novo laudo com os dados do cadastro ----------
+let doServ = null;   // serviço da gestão que pediu o laudo: o laudo nasce ligado a ele
+export async function novoLaudoDoServico(ctx, cli, ed, tipo, serv) {
+  C = ctx; c = cli; vs = (await db.listarVistorias()).filter(v => v.clienteId === cli.id).map(C.normalizar); doServ = serv; if (!ed && cli.edifs.length === 1) ed = cli.edifs[0];
+  if (tipo) return comTipo(cli, ed, tipo); escolherTipo(cli, ed || null);
+}
 function novoLaudo(cli, ed) {
+  doServ = null;
   if (!ed && cli.edifs.length === 1) ed = cli.edifs[0];
   if (!ed && cli.edifs.length > 1) { const m = C.modal(`<h2>Para qual imóvel?</h2><div class="opcoes esq">${cli.edifs.map((e, i) => `<button class="btn sec" data-e="${i}">${esc(R.nomeEd(e))}<small>${esc(R.nomeTipoEd(e.tipo))}</small></button>`).join('')}<button class="btn sec" data-e="-1">Outro imóvel<small>preencher no laudo</small></button></div>`, [{ t: 'Cancelar', f: () => {} }]); m.querySelectorAll('[data-e]').forEach(b => { b.onclick = () => { m.remove(); escolherTipo(cli, cli.edifs[+b.dataset.e] || null); }; }); return; }
   escolherTipo(cli, ed || null);
@@ -290,7 +295,11 @@ function novoLaudo(cli, ed) {
 function escolherTipo(cli, ed) {
   const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia'] : ['recebimento', 'patologia', 'inspecao'], ts = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
   const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc(R.nomeCli(cli))}${ed ? ` · ${esc(R.nomeEd(ed))}` : ''}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
-  m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); const t = b.dataset.t; if (t === 'cautelar') return C.modal('<h2>O que será vistoriado?</h2><p>Cada vizinho da obra tem o seu laudo. O endereço do vizinho você preenche na próxima tela.</p>', [{ t: 'Cancelar', f: () => {} }, { t: 'Via pública (uma rua)', f: () => comBase(cli, ed, t, 'viario') }, { t: 'Edificação (casa ou prédio)', prim: true, f: () => comBase(cli, ed, t, 'edificacao') }]); comBase(cli, ed, t); }; });
+  m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t); }; });
+}
+function comTipo(cli, ed, t) {
+  if (t === 'cautelar') return C.modal('<h2>O que será vistoriado?</h2><p>Cada vizinho da obra tem o seu laudo. O endereço do vizinho você preenche na próxima tela.</p>', [{ t: 'Cancelar', f: () => {} }, { t: 'Via pública (uma rua)', f: () => comBase(cli, ed, t, 'viario') }, { t: 'Edificação (casa ou prédio)', prim: true, f: () => comBase(cli, ed, t, 'edificacao') }]);
+  comBase(cli, ed, t);
 }
 function comBase(cli, ed, tipo, objeto) {
   const base = tipo === 'cautelar' || !ed ? null : vs.filter(v => v.edId === ed.id && v.tipoLaudo === tipo && R.resumoEstrutura(v))[0];
@@ -302,6 +311,7 @@ async function criar(cli, ed, tipo, objeto, base) {
   R.paraLaudo(v, cli, ed, true); if (eng) Object.assign(v.responsavel, { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id });
   if (ed?.fotoId && tipo !== 'cautelar') { const f = await db.copiarFoto(ed.fotoId); if (f) v.fotosImovel.push({ id: f, leg: 'Fachada' }); }
   if (base) await R.levarEstrutura(base, v);
+  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; if (s.vistoria && v.vistoria) v.vistoria.data = s.vistoria; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
   await db.salvarVistoria(v); C.abrirTrab(v, '/dados');
 }
 

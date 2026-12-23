@@ -79,7 +79,7 @@ export function corpo(X) {
   // ===== 3. PRESSUPOSTOS =====
   const cond = [];
   if (vi.naoAcessados) cond.push(`Não houve acesso aos seguintes locais na data da vistoria: ${inicialMin(semPonto(vi.naoAcessados))}. Esses locais não estão abrangidos pelas constatações deste laudo.`);
-  if (!via && K.ocupante) cond.push(`A vistoria foi acompanhada por ${semPonto(K.ocupante)}${K.ocupanteCond ? `, ${K.ocupanteCond.toLowerCase()}` : ''}${K.assOcupante ? ', que assinou o termo de acompanhamento (Anexo D)' : ''}.`);
+  if (!via && K.ocupante) cond.push(`A vistoria foi acompanhada ${X.porQuem(K.ocupante)}${K.ocupanteCond ? `, ${K.ocupanteCond.toLowerCase()}` : ''}${K.assOcupante ? ', que assinou o termo de acompanhamento (Anexo D)' : ''}.`);
   if (vi.acompanhantes) cond.push(`Acompanharam também a vistoria: ${semPonto(vi.acompanhantes)}.`);
   if (!cond.length) cond.push(`Na data da vistoria, todos os ${P.ambs} relacionados neste laudo foram acessados.`);
   out.push(h2('3. Pressupostos, ressalvas e condições limitantes', 's3'),

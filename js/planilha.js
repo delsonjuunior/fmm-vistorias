@@ -3,6 +3,11 @@ import { criarZip } from './zip.js';
 import { numerarNCs, nomeAmb, fotoLaudo, plantas, prefixo, ambientesOrdenados } from './laudo.js';
 import { acharItem, grupoDoItem } from './roteiro.js';
 import { acharAnom } from './roteiro-cautelar.js';
+import { ehInsp, ehInv, planoDeAcao, nomeSis, nomeOrigem, nomeNatureza, codTratamentos, codEnsaio } from './analise.js';
+import { minuscula } from './catalogo.js';
+import { textoPrazo } from './roteiro-inspecao.js';
+import { SITUACAO_HIP } from './roteiro-investigacao.js';
+import { ensaio } from './ensaios.js';
 import * as cfg from './config.js';
 
 const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
@@ -17,29 +22,41 @@ const nomesFotos = (n, num) => [...n.fotos.map((f, i) => ({ f, nome: `${num}_fot
 
 export const SITUACOES = ['Pendente', 'Em reparo', 'Corrigida', 'Parcialmente corrigida', 'Não corrigida'];
 
+// data no formato do Excel (número de dias), contada da emissão do laudo ou de hoje
+const dataMais = (v, dias) => { const d = v.emitidoEm ? new Date(v.emitidoEm) : new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) + 25569 + dias; };
+
 export async function planilhaNCs(v) {
-  const caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', E = cfg.ler(), { nums, ncs } = ordenadas(v);
+  const insp = ehInsp(v), inv = ehInv(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', E = cfg.ler(), { nums, ncs: naOrdem } = ordenadas(v);
+  const plano = insp ? planoDeAcao(v) : [], ncs = insp ? plano.map(x => x.n) : naOrdem, pl = n => plano.find(x => x.n === n);   // a inspeção segue a ordem do plano de ação
   const rs = { c: 'Corrigida', p: 'Parcialmente corrigida', n: 'Não corrigida' };
   const med = n => (n.medida ? `${n.medida} ${n.unidade || ''}`.trim() : '');
   const base = [
     ['Nº', 8, n => nums[n.id], 5], [via ? 'Trecho' : 'Ambiente', 24, n => nomeAmb(v, v.ambientes.find(a => a.id === n.ambId))], [caut ? 'Elemento' : 'Sistema', 22, n => grupoDoItem(n.itemId)?.nome || acharItem(n.itemId)?.grupo || ''],
     [caut ? 'Anomalia' : 'Não conformidade', 32, n => n.titulo], ['Descrição', 48, n => n.descricao]];
-  const cols = caut ? [...base, ['Tipo', 20, n => acharAnom(v.cautelar.objeto, n.anom)?.t || ''], ['Abertura (mm)', 11, n => n.abertura || '', 5], ['Extensão (m)', 11, n => n.medida2 || '', 5], ['Fotos', 24, (n) => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')], ['Observações', 34, () => '']]
+  const fotos = ['Fotos', 24, n => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')];
+  const acomp = (prazo = () => '') => [['Situação', 17, n => rs[n.rev?.s] || 'Pendente', 6], ['Responsável pelo reparo', 24, () => '', 6], ['Prazo', 13, prazo, 7], ['Concluído em', 13, () => '', 7], ['Observações', 34, n => n.rev?.obs || '', 6]];
+  const causasDe = n => v.invest.hip.filter(h => h.st !== 'desc' && h.ncs.includes(n.id)), une = l => l.filter(Boolean).join('\n');
+  const cols = insp ? [['Nº', 8, n => nums[n.id], 5], ['Prioridade', 11, n => pl(n).p || 'a definir', 5], ['GUT', 7, n => pl(n).gut || '', 5], ['Local', 24, n => nomeAmb(v, pl(n).amb)], ['Sistema', 20, nomeSis], ['Anomalia ou falha', 32, n => n.titulo], ['Descrição', 46, n => n.descricao], ['Origem', 20, n => nomeOrigem(n.tec?.origem)],
+      ['Medida imediata', 30, n => n.tec?.imed || ''], ['Tratamento', 36, n => une([...codTratamentos(v, n.tec?.trs).map(x => `${x.cod} ${x.t.t}`), n.tec?.rec])], ['Ensaio ou avaliação', 28, n => une((n.tec?.ens || []).map(k => ensaio(k)?.t))], ['Prazo sugerido', 13, n => (pl(n).prazo === '' ? '' : textoPrazo(pl(n).prazo)), 5], fotos, ...acomp(n => (pl(n).prazo === '' ? '' : dataMais(v, pl(n).prazo)))]
+    : inv ? [['Nº', 8, n => nums[n.id], 5], ['Local', 24, n => nomeAmb(v, v.ambientes.find(a => a.id === n.ambId))], ['Tema', 20, n => grupoDoItem(n.itemId)?.nome || ''], ['Manifestação', 32, n => n.titulo], ['Descrição', 46, n => n.descricao], ['Consequência', 34, n => n.tec?.conseq || ''],
+      ['Causa', 34, n => une(causasDe(n).map(h => h.t))], ['Situação da causa', 15, n => une(causasDe(n).map(h => SITUACAO_HIP[h.st]?.[0])), 5], ['Origem e natureza', 24, n => une(causasDe(n).map(h => [nomeOrigem(h.o), minuscula(nomeNatureza(h.nt))].filter(Boolean).join(', ')))], ['Medida imediata', 30, n => n.tec?.imed || ''], fotos, ...acomp()]
+    : caut ? [...base, ['Tipo', 20, n => acharAnom(v.cautelar.objeto, n.anom)?.t || ''], ['Abertura (mm)', 11, n => n.abertura || '', 5], ['Extensão (m)', 11, n => n.medida2 || '', 5], ['Fotos', 24, (n) => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')], ['Observações', 34, () => '']]
     : [...base, ['Requisito de referência', 34, n => n.requisito], ['Medido', 11, med, 5], ['Destaque', 13, n => (n.destaque === 'seg' ? 'SEGURANÇA' : n.destaque === 'uso' ? 'USO' : ''), 5],
       ['Fotos', 24, n => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')], ['Situação', 17, n => rs[n.rev?.s] || 'Pendente', 6], ['Responsável pelo reparo', 24, () => '', 6], ['Prazo', 13, () => '', 7], ['Concluído em', 13, () => '', 7], ['Observações', 34, n => n.rev?.obs || '', 6]];
   const cs = i => cols.findIndex(c => c[0] === i), ult = col(cols.length - 1), L0 = 7, Lf = L0 + ncs.length;
   const im = v.imovel, local = [im.empreendimento, im.unidade, im.endereco, im.cidade].filter(Boolean).join(' · ');
-  const cel = (ref, txt, st) => (txt === '' || txt == null ? `<c r="${ref}" s="${st}"/>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xml(txt)}</t></is></c>`);
+  const cel = (ref, txt, st) => (typeof txt === 'number' ? `<c r="${ref}" s="${st}"><v>${txt}</v></c>` : txt === '' || txt == null ? `<c r="${ref}" s="${st}"/>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xml(txt)}</t></is></c>`);
   const lin = (r, cs_, alt) => `<row r="${r}"${alt ? ` ht="${alt}" customHeight="1"` : ''}>${cs_.join('')}</row>`;
   const linhas = [
-    lin(1, [cel('A1', caut ? 'Relação de anomalias' : 'Plano de acompanhamento das não conformidades', 1)], 26),
+    lin(1, [cel('A1', insp ? 'Plano de ação da inspeção predial' : inv ? 'Relação de manifestações patológicas' : caut ? 'Relação de anomalias' : 'Plano de acompanhamento das não conformidades', 1)], 26),
     lin(2, [cel('A2', `Laudo nº ${v.numero} · revisão ${v.revisao} · vistoria de ${dataBR(v.revistoria?.data || v.vistoria?.data)}`, 2)]),
     lin(3, [cel('A3', local || 'Imóvel não informado', 2)]),
     lin(4, [cel('A4', `Elaborado por ${E.nome}. Planilha de apoio: não substitui o laudo, que é o documento técnico assinado.`, 3)]),
   ];
   if (!caut) {   // contagem que muda sozinha quando a coluna "Situação" é atualizada
     const S = col(cs('Situação')), cont = s => ncs.filter(n => (rs[n.rev?.s] || 'Pendente') === s).length, c = [];
-    SITUACOES.forEach((s, i) => { c.push(`<c r="${col(i + 1)}5" s="8" t="str"><f>"${s}: "&amp;COUNTIF($${S}$${L0 + 1}:$${S}$${Math.max(Lf, L0 + 1)},"${s}")</f><v>${s}: ${cont(s)}</v></c>`); });
+    const largas = cols.map((x, i) => [x[1], i]).filter(x => x[0] >= 17).map(x => x[1]);   // nas colunas em que o texto cabe
+    SITUACOES.forEach((s, i) => { c.push(`<c r="${col(largas[i])}5" s="8" t="str"><f>"${s}: "&amp;COUNTIF($${S}$${L0 + 1}:$${S}$${Math.max(Lf, L0 + 1)},"${s}")</f><v>${s}: ${cont(s)}</v></c>`); });
     linhas.push(lin(5, c, 30));
   }
   linhas.push(lin(L0, cols.map((c, i) => cel(`${col(i)}${L0}`, c[0], 4)), 30));
@@ -49,7 +66,7 @@ export async function planilhaNCs(v) {
     linhas.push(lin(r, tx.map((t, i) => cel(`${col(i)}${r}`, t, cols[i][3] ?? 9)), Math.min(400, Math.max(30, nl * 14 + 6))));
   });
   const val = !caut && ncs.length ? (() => { const S = col(cs('Situação')), P = col(cs('Prazo')), C = col(cs('Concluído em')); return `<dataValidations count="2"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${S}${L0 + 1}:${S}${Lf}"><formula1>"${SITUACOES.join(',')}"</formula1></dataValidation><dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Data" error="Digite uma data, como 15/03/2027." sqref="${P}${L0 + 1}:${C}${Lf}"><formula1>36526</formula1></dataValidation></dataValidations>`; })() : '';
-  const aba = caut ? 'Anomalias' : 'Acompanhamento';
+  const aba = insp ? 'Plano de ação' : inv ? 'Manifestações' : caut ? 'Anomalias' : 'Acompanhamento', abaR = /[^A-Za-z0-9]/.test(aba) ? `'${aba}'` : aba;
   const cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PK = 'http://schemas.openxmlformats.org/package/2006';
   const folha = `${cab}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${ult}${Math.max(Lf, L0)}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${L0}" topLeftCell="A${L0 + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${L0 + 1}" sqref="A${L0 + 1}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[1]}" customWidth="1"/>`).join('')}</cols><sheetData>${linhas.join('')}</sheetData><autoFilter ref="A${L0}:${ult}${Math.max(Lf, L0)}"/>${val}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;LLaudo ${xml(v.numero).replace(/&amp;/g, '&amp;&amp;')} ${xml(v.revisao)}&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>`;
   const cor = 'FF' + String(E.cor || '#B15C34').replace('#', '').toUpperCase(), borda = '<left style="thin"><color rgb="FFE6DCCF"/></left><right style="thin"><color rgb="FFE6DCCF"/></right><top style="thin"><color rgb="FFE6DCCF"/></top><bottom style="thin"><color rgb="FFE6DCCF"/></bottom><diagonal/>';
@@ -63,7 +80,7 @@ export async function planilhaNCs(v) {
   return criarZip([
     { nome: '[Content_Types].xml', dados: `${cab}<Types xmlns="${PK}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
     { nome: '_rels/.rels', dados: `${cab}<Relationships xmlns="${PK}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { nome: 'xl/workbook.xml', dados: `${cab}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="${aba}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${aba}!$A$${L0}:$${ult}$${Math.max(Lf, L0)}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">${aba}!$${L0}:$${L0}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { nome: 'xl/workbook.xml', dados: `${cab}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="${aba}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${abaR}!$A$${L0}:$${ult}$${Math.max(Lf, L0)}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">${abaR}!$${L0}:$${L0}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
     { nome: 'xl/_rels/workbook.xml.rels', dados: `${cab}<Relationships xmlns="${PK}/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
     { nome: 'xl/worksheets/sheet1.xml', dados: folha }, { nome: 'xl/styles.xml', dados: estilos },
   ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -73,8 +90,9 @@ export async function planilhaNCs(v) {
 export async function zipFotos(v, lerFoto) {
   const { nums, ncs } = ordenadas(v), arq = [], usados = new Set();
   const por = async (nome, id) => { const b = id && await lerFoto(id); if (!b) return; let n = nome, k = 2; while (usados.has(n)) n = nome.replace(/(\.\w+)$/, `_${k++}$1`); usados.add(n); arq.push({ nome: n, dados: b }); };
-  const pasta = prefixo(v) === 'AN' ? 'Anomalias' : 'Nao_conformidades';
+  const pasta = { AN: 'Anomalias', MP: 'Manifestacoes' }[prefixo(v)] || 'Nao_conformidades';
   for (const n of ncs) for (const x of nomesFotos(n, nums[n.id])) await por(`${pasta}/${x.nome}`, fotoLaudo(x.f));
+  for (const [i, e] of (v.invest?.ens || []).entries()) for (const [k, f] of e.fotos.entries()) await por(`Ensaios/${codEnsaio(i)}_foto${k + 1}.jpg`, fotoLaudo(f));
   let k = 0;
   for (const a of ambientesOrdenados(v)) if (a.fotoGeral) await por(`Ambientes/${String(++k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}.jpg`, a.fotoGeral);
   for (const [i, f] of (v.fotosImovel || []).entries()) await por(`Imovel/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));

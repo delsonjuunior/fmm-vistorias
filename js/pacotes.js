@@ -69,7 +69,7 @@ export const PACOTES = [
       ]},
     ]},
   { id: 'D', nome: 'Áreas comuns e sistemas prediais', sigla: 'SIST', info: 'Partes de uso coletivo do edifício (halls, escadas, garagem, acessibilidade) e sistemas que atendem o prédio todo: elevadores, gerador, quadros gerais, SPDA, iluminação de emergência, interfonia. Halls e salões também podem ser lançados como ambientes, com o roteiro da unidade.',
-    normas: ['ABNT NBR 9050:2020 – Acessibilidade a edificações, mobiliário, espaços e equipamentos urbanos;', 'ABNT NBR 5419:2026 – Proteção contra descargas atmosféricas;', 'ABNT NBR 16858 – Elevadores (série);', 'ABNT NBR 14718:2019 – Esquadrias – Guarda-corpos para edificação;', 'ABNT NBR 5674:2012 – Manutenção de edificações;'],
+    normas: ['ABNT NBR 9050:2020 – Acessibilidade a edificações, mobiliário, espaços e equipamentos urbanos;', 'ABNT NBR 5419:2026 – Proteção contra descargas atmosféricas;', 'ABNT NBR 16858 – Elevadores (série);', 'ABNT NBR 14718:2019 – Esquadrias – Guarda-corpos para edificação;', 'ABNT NBR 5674:2024 – Manutenção de edificações;'],
     grupos: [
       { id: 'pD-circ', nome: 'Circulações e escadas', itens: [
         { id: 'pD-escadas', o: 'Escadas: degraus (piso, espelho, uniformidade), corrimão nos dois lados, guarda-corpo, antiderrapante', c: 'Trena + visual', nc: 'Degraus com dimensões irregulares / corrimão ausente', d: 'seg', ref: 'ABNT NBR 9050:2020 e Instrução Técnica nº 11 do CBPMESP (saídas de emergência)' },

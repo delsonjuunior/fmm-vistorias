@@ -4,6 +4,9 @@
 import { TIPOS_IMOVEL, CONDICOES, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq } from './roteiro.js';
 import { numerarNCs, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo } from './laudo.js';
 import * as CAUT from './pdfcautelar.js';
+import * as INSP from './pdfinspecao.js';
+import * as INVE from './pdfinvestigacao.js';
+import { datasVist, cabe } from './pdftec.js';
 import * as cfg from './config.js';
 
 const MM = 72 / 25.4;
@@ -22,6 +25,8 @@ const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 const semPonto = s => String(s ?? '').trim().replace(/\.+$/, '');
 const inicialMin = s => (/^[A-ZÀ-Ú][a-zà-ú]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const inicialMai = s => s.charAt(0).toUpperCase() + s.slice(1);
+// "o zelador" vira "pelo zelador"; nome próprio fica "por Fulano"
+const porQuem = s => { s = semPonto(s); const m = s.match(/^(o|a|os|as)\s+(.+)$/i); return m ? `pel${m[1].toLowerCase()} ${m[2]}` : `por ${s}`; };
 const MOTIVO_TXT = { 'sem energia': 'ausência de energia elétrica', 'sem água': 'ausência de abastecimento de água', 'sem gás': 'fornecimento de gás não ligado', 'sem acesso': 'falta de acesso', 'exige ensaio específico': 'necessidade de ensaio específico', 'outro': 'outros motivos', 'sem resposta': 'não terem sido verificados em campo' };
 
 // CPF 000.000.000-00 · CNPJ 00.000.000/0000-00
@@ -175,9 +180,17 @@ const nota = text => ({ text, style: 'nota' });
 const th = (t, o = {}) => ({ text: t.toUpperCase(), style: 'th', ...o });
 const tabela = (widths, body, o = {}) => ({ table: { headerRows: o.semCab ? 0 : 1, widths, body, dontBreakRows: true }, layout: 'fmm', margin: [0, 1, 0, 7], ...o.extra });
 const kv = linhas => ({ table: { widths: [42 * MM, '*'], body: linhas.map(([k, v]) => [{ text: k.toUpperCase(), style: 'kvk', margin: [0, 1.5, 0, 0] }, { text: v }]), dontBreakRows: true }, layout: 'fmmkv', margin: [0, 1, 0, 7] });
+// cartão com um número em destaque
+const card = (val, rot, destaque) => ({ width: '*', table: { widths: ['*'], body: [[{ stack: [{ text: String(val), font: 'Mont', bold: true, fontSize: 18, color: destaque ? C.terra : C.graf, alignment: 'center', lineHeight: 1 }, { text: rot, fontSize: 8.3, color: C.nota, alignment: 'center', margin: [0, 2, 0, 0] }] }]] },
+  layout: { hLineWidth: i => (i === 0 ? 3.7 : 0.6), vLineWidth: () => 0.6, hLineColor: i => (i === 0 ? (destaque ? C.terra : C.bege2) : C.linha), vLineColor: () => C.linha, paddingTop: () => 7, paddingBottom: () => 7, paddingLeft: () => 3, paddingRight: () => 3 } });
 
-let CAUTELAR = false; // na cautelar os status são "sem anomalia", "com anomalia" e "não verificado"
-const TAGS = () => ({ c: [CAUTELAR ? 'SEM ANOMALIA' : 'CONFORME', C.graf, null, C.bege2], nc: [CAUTELAR ? 'COM ANOMALIA' : 'NÃO CONFORME', '#fff', C.terra, C.terra], na: [CAUTELAR ? 'NÃO VERIFICADO' : 'NÃO AVALIADO', C.graf, C.bege, C.bege], in: ['INEXISTENTE', C.cinza2, null, '#c8bdb5'], seg: ['SEGURANÇA', '#fff', C.graf, C.graf], uso: ['USO', C.terra, null, C.terra],
+let ROT = null; // nomes dos status que mudam com o tipo de laudo (cautelar, inspeção predial e investigação)
+const ROT_CAUT = { c: 'SEM ANOMALIA', nc: 'COM ANOMALIA', na: 'NÃO VERIFICADO' };
+const TAGS = () => ({ c: [ROT?.c || 'CONFORME', C.graf, null, C.bege2], nc: [ROT?.nc || 'NÃO CONFORME', '#fff', C.terra, C.terra], na: [ROT?.na || 'NÃO AVALIADO', C.graf, C.bege, C.bege], in: [ROT?.in || 'INEXISTENTE', C.cinza2, null, '#c8bdb5'],
+  p1: ['PRIORIDADE 1', '#fff', '#A32A1E', '#A32A1E'], p2: ['PRIORIDADE 2', '#fff', C.terra, C.terra], p3: ['PRIORIDADE 3', '#fff', '#6E5F56', '#6E5F56'], p1c: ['P1', '#fff', '#A32A1E', '#A32A1E'], p2c: ['P2', '#fff', C.terra, C.terra], p3c: ['P3', '#fff', '#6E5F56', '#6E5F56'],
+  at: ['ATENDE', C.graf, null, C.bege2], nat: ['NÃO ATENDE', '#fff', C.terra, C.terra], nap: ['NÃO SE APLICA', C.cinza2, null, '#c8bdb5'], reg: ['REGULAR', C.graf, null, C.bege2], irr: ['IRREGULAR', '#fff', C.terra, C.terra],
+  dr: ['RECEBIDO', C.graf, null, C.bege2], dv: ['VENCIDO', '#fff', C.terra, C.terra], dn: ['NÃO APRESENTADO', '#fff', C.terra, C.terra], dx: ['NÃO EXISTE', C.graf, C.bege, C.bege], si: ['INSPECIONADO', C.graf, null, C.bege2], sn: ['NÃO INSPECIONADO', C.graf, C.bege, C.bege], sx: ['INEXISTENTE', C.cinza2, null, '#c8bdb5'],
+  hc: ['CONFIRMADA', '#fff', C.graf, C.graf], hp: ['PROVÁVEL', '#fff', C.terra, C.terra], ha: ['EM ABERTO', C.graf, C.bege, C.bege], hd: ['DESCARTADA', C.cinza2, null, '#c8bdb5'], seg: ['SEGURANÇA', '#fff', C.graf, C.graf], uso: ['USO', C.terra, null, C.terra],
   rc: ['CORRIGIDA', '#fff', '#3f7a4a', '#3f7a4a'], rp: ['PARCIAL', C.graf, '#F2D08A', '#E2B85A'], rn: ['NÃO CORRIGIDA', '#fff', C.terra, C.terra], rx: ['A VERIFICAR', C.graf, C.bege, C.bege], nova: ['NOVA', '#fff', C.graf, C.graf] });
 function tag(k) {
   const [t, cor, fundo, borda] = TAGS()[k];
@@ -273,8 +286,9 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
   const E = cfg.ler();
   aplicarCores(E.cor, E.cor2);
   const caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario';
-  CAUTELAR = caut;
-  const P = caut ? CAUT.PERFIS[via ? 'viario' : 'edificacao'] : (PERFIS[v.tipoLaudo] || PERFIS.recebimento);
+  const TEC = v.tipoLaudo === 'inspecao' ? INSP : v.tipoLaudo === 'patologia' ? INVE : null;   // inspeção predial ou investigação: capítulos próprios
+  const P = TEC ? TEC.PERFIL : caut ? CAUT.PERFIS[via ? 'viario' : 'edificacao'] : (PERFIS[v.tipoLaudo] || PERFIS.recebimento);
+  ROT = TEC ? P.rotulos : caut ? ROT_CAUT : null;
   const nums = numerarNCs(v);
   const ncsOrd = [...v.ncs].sort((a, b) => nums[a.id].localeCompare(nums[b.id]));
   const ordem = ambientesOrdenados(v);
@@ -314,7 +328,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
   const eqs = so ? [] : ordenarEq((v.equipamentos || []).map(id => cfg.equipamento(id)).filter(Boolean));
   const idsArt = op.art && !so ? (v.artFotos || []).map(f => f.id) : [];
   const ids = [...ncsFotos.flatMap(n => [...n.fotos.map(fid), ...(rev ? (n.rev?.fotos || []).map(fid) : [])]),
-    ...(so ? [] : [...ambs.map(a => a.fotoGeral).filter(Boolean), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : [])])];
+    ...(so ? [] : [...ambs.map(a => a.fotoGeral).filter(Boolean), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => (e.fotos || []).map(fid)) : [])])];
   const total = ids.length + idsArt.length + eqs.filter(e => e.fotoId).length;
   let k = 0;
   for (const id of ids) { etapa(`Preparando as fotos… ${++k} de ${total}`); const b = await lerFoto(id); if (b) img[id] = await jpeg(b); }
@@ -340,7 +354,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
   const fotosImovel = op.fotosImovel ? (v.fotosImovel || []).filter(f => img[fid(f)]) : [];
   const fotosAmb = ambsU.filter(a => img[a.fotoGeral]);
   const nr = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
-  const medidos = op.areas && !caut ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, ar: nr(a.med?.ar), l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => (x.l && x.c) || x.ar) : [];
+  const medidos = op.areas && !caut && !TEC ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, ar: nr(a.med?.ar), l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => (x.l && x.c) || x.ar) : [];
   const areaDe = x => x.ar ?? ((x.l || 0) * (x.c || 0) + x.ex.reduce((t, p) => t + p.l * p.c, 0));
   const areaTot = medidos.reduce((s, x) => s + areaDe(x), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
@@ -390,8 +404,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
   function montar(info) {
     const ct = [];
     const folhas = info.total ? String(info.total) : '00';
-    // dados e peças de layout para o módulo da cautelar (o resto entra mais abaixo)
-    const X = { v, P, im, via, caut, local, fotosImovel, temCq, ncsPorAmb, nomeA, dataBR, semPonto, inicialMin };
+    // dados e peças de layout para os módulos da cautelar, da inspeção e da investigação (o resto entra mais abaixo)
+    const X = { v, P, im, vi, ti, via, caut, local, fotosImovel, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd };
 
     // ===== CAPA =====
     ct.push(
@@ -404,7 +418,9 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
         { text: P.capa, font: 'Mont', bold: true, fontSize: 46, lineHeight: 0.98, color: C.titulo, margin: [0, 4, 0, 0] },
         { canvas: [{ type: 'rect', x: 0, y: 0, w: 15 * MM, h: 1.1 * MM, color: C.terra }], margin: [-2.5 * MM, 4 * MM, 0, 4 * MM] },
         { text: P.sub(ti), font: 'Mont', fontSize: 13, color: C.texto2, lineHeight: 1.2, margin: [0, 0, 40 * MM, 0] }] },
-      { absolutePosition: { x: 19 * MM, y: 197 * MM }, stack: caut ? [
+      { absolutePosition: { x: 19 * MM, y: 197 * MM }, stack: TEC ? (k => [
+        { text: k.rot, style: 'lbl' }, { text: k.nome, font: 'Mont', bold: true, fontSize: k.nome.length > 44 ? 15 : 19, color: C.titulo, margin: [0, 1, 20 * MM, 0] },
+        { text: k.linhas.filter(Boolean).join(' · '), font: 'Mont', fontSize: 10, color: C.texto2, margin: [0, 3, 20 * MM, 0] }])(TEC.capa(X)) : caut ? [
         { text: via ? 'VIA PÚBLICA VISTORIADA' : 'IMÓVEL VISTORIADO', style: 'lbl' },
         { text: [im.endereco, !via && im.unidade].filter(Boolean).join(', ') || '—', font: 'Mont', bold: true, fontSize: 19, color: C.titulo, margin: [0, 1, 0, 0] },
         { text: [im.cidade, nomeC && `Contratante: ${nomeC}`].filter(Boolean).join(' · '), font: 'Mont', fontSize: 10, color: C.texto2, margin: [0, 3, 0, 0] }] : [
@@ -412,9 +428,9 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
         { text: nomeC || '—', font: 'Mont', bold: true, fontSize: 23, color: C.titulo, margin: [0, 1, 0, 0] },
         { text: [im.empreendimento, im.unidade, [im.endereco, im.cidade].filter(Boolean).join(' – ')].filter(Boolean).join(' · '), font: 'Mont', fontSize: 10, color: C.texto2, margin: [0, 3, 0, 0] }] },
       { absolutePosition: { x: 19 * MM, y: 234 * MM }, columns: [
-        { width: 111 * MM, stack: [{ text: femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${rtTxt}\n${rt.crea}`, font: 'Mont', fontSize: 9.6, lineHeight: 1.3 },
+        { width: (cidade.length > 8 ? 99 : 111) * MM, stack: [{ text: femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${rtTxt}\n${rt.crea}`, font: 'Mont', fontSize: 9.6, lineHeight: 1.3 },
           ...(difRT ? [{ text: 'ELABORADO POR', style: 'lbl', fontSize: 7, margin: [0, 5, 0, 3] }, { text: `${respTxt}\n${r.crea}`, font: 'Mont', fontSize: 9.6, lineHeight: 1.3 }] : [])] },
-        { width: '*', stack: [{ text: 'EMISSÃO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${cidade || '________'}, ${extenso(hoje())}`, font: 'Mont', fontSize: 9.6 }] }] },
+        { width: '*', stack: [{ text: 'EMISSÃO', style: 'lbl', fontSize: 7, margin: [0, 0, 0, 3] }, { text: `${cidade || '________'}, ${extenso(hoje()).replace(/ de (\d{4})$/, '\u00a0de\u00a0$1')}`, font: 'Mont', fontSize: 9.6 }] }] },
       { text: '', pageBreak: 'after' },
     );
 
@@ -422,16 +438,16 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     ct.push(
       { text: 'APRESENTAÇÃO', style: 'tocT' },
       p(cfg.textoApresentacao(E, rt)),
-      caut ? p(CAUT.apresentacao(X)) : p(`O presente laudo apresenta os resultados da vistoria de recebimento realizada em ${dataBR(vi.data)} no imóvel identificado no item 1. ${P.apres2} O laudo reúne as não conformidades constatadas, com a localização e o registro fotográfico de cada uma, para subsidiar o contratante no recebimento ${P.objDe}.`),
+      TEC ? { stack: [p(TEC.apresentacao(X)), ...TEC.resumo(X)] } : caut ? p(CAUT.apresentacao(X)) : p(`O presente laudo apresenta os resultados da vistoria de recebimento realizada em ${dataBR(vi.data)} no imóvel identificado no item 1. ${P.apres2} O laudo reúne as não conformidades constatadas, com a localização e o registro fotográfico de cada uma, para subsidiar o contratante no recebimento ${P.objDe}.`),
       ...(rev && !caut ? [p(`Esta revisão ${v.revisao} atualiza o laudo após a revistoria de ${dataBR(RV.data)}, feita para verificar a correção das não conformidades constatadas na vistoria de ${dataBR(revAnt?.vistoria || vi.data)}.`)] : []),
       { text: '', pageBreak: 'after' },
     );
 
     // ===== SUMÁRIO =====
     const N = rev && !caut ? { an: 10, co: 11, en: 12 } : { an: 9, co: 10, en: 11 }; // com a revistoria, o item 9 é o resultado dela
-    const sum = caut ? CAUT.sumario(X) : [['Folha de controle e legenda', 'controle', 1], ['1. Identificação', 's1', 1], ['2. Objetivo e finalidade', 's2', 1],
+    const sum = TEC ? TEC.sumario(X) : caut ? CAUT.sumario(X) : [['Folha de controle e legenda', 'controle', 1], ['1. Identificação', 's1', 1], ['2. Objetivo e finalidade', 's2', 1],
       ['3. Pressupostos, ressalvas e condições limitantes', 's3', 1], ['4. Descrição do imóvel', 's4', 1]];
-    if (!caut) {
+    if (!caut && !TEC) {
       if (fotosImovel.length) sum.splice(2, 0, ['1.1 Fotos gerais do imóvel', 's1-1', 2]);
       if (medidos.length) sum.push(['4.1 Medição de áreas', 's4-2', 2]);
       sum.push(['5. Diretrizes e procedimentos adotados', 's5', 1], ['5.1 Fase inicial e documental', 's5-1', 2], ['5.2 Vistoria', 's5-2', 2], ['5.3 Equipamentos', 's5-3', 2], ['5.4 Normas e referências', 's5-4', 2],
@@ -450,11 +466,13 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     }
     // pontilhado na linha de base, começando logo depois do texto
     const PGW = 10 * MM;
+    // na inspeção e na investigação o sumário é maior: quando passaria de uma folha, as linhas ficam mais juntas
+    const mSum = n => (n === 0 ? 12 : n === 2 ? 4.5 : 7), hSum = sum.reduce((t, x) => t + (x[2] === 2 ? 14.4 : 15.4), 52), kSum = TEC ? Math.min(1, Math.max(0.25, (664 - hSum) / sum.reduce((t, x) => t + mSum(x[2]), 0))) : 1;
     ct.push({ text: 'SUMÁRIO', style: 'tocT' }, ...sum.map(([t, id, n]) => {
       const fs = n === 2 ? 10.2 : 11, bold = n !== 2, ind = n === 2 ? 7 * MM : 0;
       const tw = largura(t, bold, fs), colW = LARG - ind - PGW;
       const desce = fs * 1.12 - fs * 0.75 + 0.6; // do pé da linha até a linha de base
-      return { margin: [ind, n === 0 ? 12 : n === 2 ? 4.5 : 7, 0, 0], unbreakable: true, columns: [
+      return { margin: [ind, mSum(n) * kSum, 0, 0], unbreakable: true, columns: [
         { width: colW, stack: [{ text: t, bold, fontSize: fs, linkToDestination: id }, ...(tw + 10 < colW - 4 ? [{ canvas: [{ type: 'line', x1: tw + 5, y1: 0, x2: colW - 4, y2: 0, lineWidth: 1, lineColor: C.cinza2, dash: { length: 0.8, space: 2.2 }, lineCap: 'round' }], margin: [0, -desce, 0, desce] }] : [])] },
         { width: '*', text: '00', pageReference: id, noWrap: true, font: 'Mont', bold: true, fontSize: 10, color: C.terra, alignment: 'right', margin: [0, fs - 10 + 0.6, 0, 0] }], columnGap: 0 };
     }), { text: '', pageBreak: 'after' });
@@ -469,21 +487,21 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       kv([['Laudo', `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'],
         [femRT ? 'Responsável técnica' : 'Responsável técnico', `${rt.nome} · ${rt.titulo} · ${rt.crea}`],
         ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
-        ...(temA ? [['ART', `nº ${r.art || '—'} (anexo A)`]] : []), ['Vistoria', dataBR(rev ? revAnt?.vistoria || vi.data : vi.data)], ...(rev ? [['Revistoria', dataBR(RV.data)]] : []),
-        ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ')]] : [])]),
+        ...(temA ? [['ART', `nº ${r.art || '—'} (anexo A)`]] : []), ['Vistoria', TEC ? datasVist(X) : dataBR(rev ? revAnt?.vistoria || vi.data : vi.data)], ...(TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...(rev ? [['Revistoria', dataBR(RV.data)]] : []),
+        ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())]] : [])]),
       h3('Histórico de revisões'),
       tabela([20 * MM, 28 * MM, '*'], [[th('Revisão', { alignment: 'center' }), th('Data', { alignment: 'center' }), th('Descrição')],
         ...hist.map(([rv, d, t], i) => [T(rv, { alignment: 'center', bold: i === hist.length - 1 }), T(dataBR(d), { alignment: 'center' }), t]),
-        ...(caut ? [] : [[T(prox, { alignment: 'center' }), T('—', { alignment: 'center' }), `Revistoria após os reparos ${P.execDe} (a realizar, se necessária)`]])]),
+        ...(caut || TEC ? [] : [[T(prox, { alignment: 'center' }), T('—', { alignment: 'center' }), `Revistoria após os reparos ${P.execDe} (a realizar, se necessária)`]])]),
       h2('Legenda'),
       tabela([40 * MM, '*'], [[th('Sigla / termo'), th('Significado')],
-        caut ? [T('AN-01, AN-02…', { bold: true }), `Anomalia nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temCq ? ' e no croqui (item 7.1)' : ''}.`]
-          : [T('NC-01, NC-02…', { bold: true }), `Não conformidade nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temCq ? ' e no croqui (item 7.1)' : ''}.`],
-        [T('R00, R01…', { bold: true }), caut ? 'Revisão do laudo: R00 é a emissão inicial.' : 'Revisão do laudo: R00 é a emissão inicial; R01 é a atualização após a revistoria.'],
+        ...(TEC ? TEC.legenda(X).map(([a, b]) => [T(a, { bold: true }), b]) : [caut ? [T('AN-01, AN-02…', { bold: true }), `Anomalia nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temCq ? ' e no croqui (item 7.1)' : ''}.`]
+          : [T('NC-01, NC-02…', { bold: true }), `Não conformidade nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo, na ficha${temCq ? ' e no croqui (item 7.1)' : ''}.`]]),
+        [T('R00, R01…', { bold: true }), caut || TEC ? 'Revisão do laudo: R00 é a emissão inicial.' : 'Revisão do laudo: R00 é a emissão inicial; R01 é a atualização após a revistoria.'],
         [T('ART', { bold: true }), 'Anotação de Responsabilidade Técnica, registrada no CREA.'],
         [T('NBR', { bold: true }), 'Norma técnica brasileira publicada pela ABNT.']]),
       h3('Status dos itens verificados'),
-      tabela([40 * MM, '*'], (caut ? [
+      tabela([40 * MM, '*'], (TEC ? TEC.status(X).map(([k, t]) => [centro(k.map(tag)), t]) : caut ? [
         [centro([tag('c')]), 'Elemento verificado, sem anomalia aparente na data da vistoria.'],
         [centro([tag('nc')]), 'Elemento com anomalia aparente (fissura, mancha, desplacamento etc.), descrita em ficha com foto e, quando mensurável, abertura e extensão.'],
         [centro([tag('na')]), 'Elemento que não pôde ser verificado (ex.: sem acesso, mobiliário, não autorizado), com o motivo indicado.'],
@@ -513,12 +531,14 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       const num = nums[n.id];
       const fotos = n.fotos.filter(f => img[fid(f)]).map((f, i) => ({ im: img[fid(f)], leg: `Foto ${num}.${i + 1}${f.leg ? ` — ${f.leg}` : ''}` }));
       const fotosR = rev ? (n.rev?.fotos || []).filter(f => img[fid(f)]).map((f, i) => ({ im: img[fid(f)], leg: `Revistoria ${num}.${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })) : [];
-      const onde = a.tipo === 'P' ? (it.grupo || a.nome) : `${nomeA(a)}${it.grupo && it.grupo !== a.nome ? ` · ${it.grupo}` : ''}`;
+      const onde = TEC ? nomeA(a) : a.tipo === 'P' ? (it.grupo || a.nome) : `${nomeA(a)}${it.grupo && it.grupo !== a.nome ? ` · ${it.grupo}` : ''}`;
       const dados = [
         dt('Localização'), T(`${onde}${n.local ? ` · ${semPonto(n.local)}` : ''}${n.croqui && temCq ? ` (ponto ${num.slice(3)} do croqui, item 7.1)` : ''}.`),
         dt('Descrição'), T(NH(n.descricao || `Constatou-se ${inicialMin(n.titulo)}.`)),
       ];
-      if (caut) {
+      const DT = TEC?.dados(X, n);   // { a: sistema, b: descrição e medidas }
+      if (TEC) dados.splice(2, 2, ...DT.a, ...DT.b);
+      else if (caut) {
         const an = CAUT.anomaliaDe(v, n);
         const cls = an?.fis ? CAUT.classe(n.abertura) : null;
         const lin = [an && ['Tipo', `${an.k} · ${an.t}`], cls && ['Classe pela abertura', `${cls.t} (${cls.d})`], nr(n.abertura) && ['Abertura', `${String(n.abertura).replace('.', ',')} mm (fissurômetro)`],
@@ -535,21 +555,33 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       }
       // fotos: até 2 ao lado do texto (arranjo automático); com outro arranjo escolhido, todas embaixo
       const lay = n.lay && n.lay !== 'auto' ? n.lay : null;
-      const lado = lay ? [] : fotos.slice(0, 2), baixo = lay ? fotos : fotos.slice(2);
-      const colFotos = lado.map(f => figura(f.im, [60 * MM, 42 * MM], f.leg));
+      let lado = lay ? [] : fotos.slice(0, 2), baixo = lay ? fotos : fotos.slice(2), cx = [60 * MM, 42 * MM], wf = 60 * MM, dentro = [], corpo = dados;
+      if (TEC && !lay) {   // inspeção e investigação: 1 foto ao lado do texto, 2 lado a lado, de 3 a 6 em linhas de três dentro da ficha
+        const pe = lado.length && lado.every(f => f.im.h > f.im.w);   // foto em pé ganha altura
+        if (fotos.length > 2) { lado = []; dentro = fotos.slice(0, 6); baixo = fotos.slice(6); }
+        else if (fotos.length === 2) { cx = pe ? [42 * MM, 56 * MM] : [50 * MM, 38 * MM]; wf = 2 * cx[0] + 3 * MM; }
+        else if (pe) { cx = [46 * MM, 61 * MM]; wf = cx[0]; }
+      }
+      if (TEC && !lado.length) corpo = [...(DT.a.length ? [{ columns: [{ width: '*', stack: dados.slice(0, 2) }, { width: '*', stack: DT.a }], columnGap: 5 * MM }] : dados.slice(0, 2)), ...DT.b];
+      if (dentro.length) { const LI = LARG - 18, w3 = (LI - 8 * MM) / 3; corpo.push({ stack: grade(dentro.map(f => figura(f.im, [w3, 39 * MM], f.leg)), 3, LI), margin: [0, 6, 0, -3] }); }
+      const colFotos = TEC && lado.length === 2 ? [{ columns: lado.map(f => ({ width: cx[0], stack: [figura(f.im, cx, f.leg)] })), columnGap: 3 * MM }] : lado.map(f => figura(f.im, cx, f.leg));
       const topo = { columns: [{ width: 'auto', text: num, font: 'Mont', bold: true, fontSize: 11, color: C.terra }, { width: '*', text: n.titulo, font: 'Mont', italics: true, fontSize: 8.6, margin: [0, 2, 0, 0] },
-        ...(n.destaque ? [{ width: 'auto', stack: [tag(n.destaque)], margin: [0, 1, 0, 0] }] : []), { width: 'auto', stack: [tag('nc')], margin: [0, 1, 0, 0] }], columnGap: 7 };
+        ...(n.destaque ? [{ width: 'auto', stack: [tag(n.destaque)], margin: [0, 1, 0, 0] }] : []), ...(TEC ? TEC.tags(n) : ['nc']).map(k => ({ width: 'auto', stack: [tag(k)], margin: [0, 1, 0, 0] }))], columnGap: 7 };
+      const an = TEC?.analise(X, n), temAn = !!an?.stack.length, junto = temAn && cabe(X, an.alt);   // análise: bloco próprio, encostado na ficha
       const out = [{ stack: [...(cab || []), { table: { widths: ['*'], body: [[{ stack: [topo], fillColor: C.off }], [{ columns: [
-          ...(colFotos.length ? [{ width: 60 * MM, stack: colFotos }] : []),
-          { width: '*', stack: dados, fontSize: 9.1 }], columnGap: 4 * MM }]] },
+          ...(colFotos.length ? [{ width: wf, stack: colFotos }] : []),
+          { width: '*', stack: corpo, fontSize: 9.1 }], columnGap: 4 * MM }]] },
         layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.linha, vLineColor: () => C.linha, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: i => (i === 0 ? 5 : 8), paddingBottom: i => (i === 0 ? 4 : 3) } }],
-        unbreakable: true, margin: [0, 0, 0, baixo.length || fotosR.length ? 4 : 10] }];
+        unbreakable: true, margin: [0, 0, 0, temAn ? 0 : baixo.length || fotosR.length ? 4 : 10] }];
+      if (temAn) out.push({ table: { widths: ['*'], body: [[{ stack: [{ text: `${num} · análise e providências`, font: 'Mont', fontSize: 6.6, color: C.cinza, margin: [0, 0, 0, 1] }, ...an.stack], fontSize: 9.1 }]], dontBreakRows: junto }, unbreakable: junto, margin: [0, 0, 0, baixo.length ? 4 : 10],
+        layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.linha, vLineColor: () => C.linha, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 4, paddingBottom: () => 5 } });
       if (baixo.length) out.push(...blocoFotos(baixo, lay || 'tres'), { text: '', margin: [0, 0, 0, 6] });
       if (fotosR.length) out.push({ text: `REGISTRO DA REVISTORIA (${dataBR(RV.data)})`, font: 'Mont', bold: true, fontSize: 6.8, color: C.terra, characterSpacing: 0.7, margin: [0, 2, 0, 3] }, ...blocoFotos(fotosR, fotosR.length > 2 ? 'tres' : 'par'), { text: '', margin: [0, 0, 0, 6] });
       return out;
     }
     const fichas = (pre, titFn, dest = ct) => ncsPorAmb.forEach((x, ia) => x.ncs.forEach((n, iN) => dest.push(...ficha(n, x.a, iN === 0 ? [h3(`${pre}.${ia + 1} ${titFn(x.a)}`, `s8-${ia + 1}`, false)] : null))));
 
+    Object.assign(X, { dt, nr, img, fid });
     // prévia de uma ficha só
     if (so) {
       const n = ncsOrd.find(x => x.id === so), a = n && v.ambientes.find(x => x.id === n.ambId);
@@ -570,20 +602,37 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       if (acima > ZASS) { const k = ZASS / acima; w *= k; h *= k; acima *= k; abaixo *= k; }
       return { image: img.url, width: w, height: h, alignment: 'center', margin: [0, ZASS - acima, 0, abaixo ? -abaixo : 1] };
     };
+    // cartões de equipamento (com foto) e de números, usados em mais de um tipo de laudo
+    const eqCard = e => {
+      const foto = e.fotoId && img[e.fotoId];
+      const wTxt = (LARG - 3 * MM) / 2 - 14 - (foto ? 19 * MM : 0);   // largura útil do texto dentro do cartão
+      const tl = [[e.nome, 8.2, true], [e.modelo, 9, false], [inicialMai(e.uso || ''), 8.4, false], ...(e.calibracao ? [[`Calibração: ${e.calibracao}`, 7.8, false]] : [])];
+      const hTxt = tl.reduce((s, [t, fs, b]) => s + Math.max(1, Math.ceil(largura(t || ' ', b, fs) / wTxt * 1.06)) * fs * 1.12, 0);
+      const txt = { stack: [{ text: e.nome, font: 'Mont', bold: true, fontSize: 8.2, color: C.terra }, { text: e.modelo, fontSize: 9 }, { text: inicialMai(e.uso || ''), fontSize: 8.4, color: C.cinza },
+        ...(e.calibracao ? [{ text: `Calibração: ${e.calibracao}`, fontSize: 7.8, color: C.cinza }] : [])] };
+      let corpo = txt;
+      if (foto) {
+        const s = Math.min(16 * MM / foto.w, 13 * MM / foto.h), hImg = foto.h * s, H = Math.max(hTxt, hImg, 13 * MM);
+        corpo = { columns: [{ width: 16 * MM, image: foto.url, fit: [16 * MM, 13 * MM], alignment: 'center', margin: [0, (H - hImg) / 2, 0, 0] }, { width: '*', stack: [txt], margin: [0, (H - hTxt) / 2, 0, 0] }], columnGap: 3 * MM };
+      }
+      return { table: { widths: ['*'], body: [[corpo]] },
+        layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.linha, vLineColor: () => C.linha, paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => 5, paddingBottom: () => 5 } };
+    };
+    const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
-    Object.assign(X, { encerramento: t => encerramento(t), ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, naMotivos, cidade, nomeC, quem, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
+    Object.assign(X, { encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, naMotivos, cidade, nomeC, quem, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
       p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
     // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
-    const T71 = `7.1 Croqui de localização das ${caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
+    const T71 = `7.1 Croqui de localização das ${TEC ? P.termos : caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
     const croquiNoQuadro = () => {
-      if (!temCq) return []; const termo = caut ? 'anomalia' : 'não conformidade', out = [];
+      if (!temCq) return []; const termo = TEC ? P.termo : caut ? 'anomalia' : 'não conformidade', out = [];
       croquis.forEach((cq, i) => {
         out.push({ unbreakable: true, stack: [...(i ? [] : [h3(T71, 's7-1', false), p(`Croqui esquemático, sem escala, sobre a planta ${P.objDe}${v.tipoLaudo === 'recebimento' ? ', com a mesma nomenclatura de ambientes da construtora' : ''}. Os números correspondem às fichas do item 8.${croquis.length > 1 ? ' Há uma planta para cada pavimento com planta própria.' : ''}`)]),
           ...(cq.nome ? [{ text: cq.nome, font: 'Mont', bold: true, fontSize: 9, color: C.terra, margin: [0, 4, 0, 2] }] : []),
           { image: cq.img.url, fit: [LARG, (cq.img.h > cq.img.w ? 132 : i ? 125 : 118) * MM], alignment: 'center', margin: [0, 2, 0, 8] }] });
-        if (cq.ncs.length) out.push(tabela([18 * MM, 50 * MM, '*'], [[th('Nº', { alignment: 'center' }), th(via ? 'Trecho' : 'Ambiente'), th(inicialMai(termo))],
+        if (cq.ncs.length) out.push(tabela([18 * MM, 50 * MM, '*'], [[th('Nº', { alignment: 'center' }), th(via ? 'Trecho' : TEC ? 'Local' : 'Ambiente'), th(inicialMai(termo))],
           ...cq.ncs.map(n => [T(nums[n.id].slice(3), { alignment: 'center', bold: true, color: C.terra }), tituloAmb(v.ambientes.find(a => a.id === n.ambId)), `${n.titulo}${n.croqui ? '' : ' (sem marcação no croqui)'}`])]));
-        else out.push(nota(`Nenhuma ${termo} nos ambientes desta planta.`));
+        else out.push(nota(`Nenhuma ${termo} nos ${TEC ? 'locais' : 'ambientes'} desta planta.`));
       });
       const semPlanta = ncsOrd.filter(n => !croquis.some(cq => cq.ncs.includes(n)));
       if (semPlanta.length) out.push(nota(`Sem planta: ${lista(semPlanta.map(n => nums[n.id]))}.`));
@@ -591,7 +640,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     };
     let deu72 = !temCq; const titulo72 = () => (deu72 ? [] : (deu72 = true, [{ ...h3(T72, 's7-2', false), margin: [0, 6, 0, 6] }]));   // fica no bloco do primeiro ambiente, para não sobrar sozinho no fim da página
     Object.assign(X, { croquiNoQuadro, titulo72 });
-    if (caut) ct.push(...CAUT.corpo(X));
+    if (TEC) ct.push(...TEC.corpo(X));
+    else if (caut) ct.push(...CAUT.corpo(X));
     else {
 
     // ===== 1. IDENTIFICAÇÃO =====
@@ -623,7 +673,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       const loc = inicialMin(semPonto(vi.naoAcessados)), varios = /,|;|\s+e\s+/.test(loc);
       condicoes.push(varios ? `Não houve acesso aos seguintes locais na data da vistoria: ${loc}. Esses locais não estão abrangidos pelas constatações deste laudo.` : `Não houve acesso ao seguinte local na data da vistoria: ${loc}. Esse local não está abrangido pelas constatações deste laudo.`);
     }
-    if (vi.representante) condicoes.push(`A vistoria foi acompanhada por ${semPonto(vi.representante)}, representante ${P.execDe}.`);
+    if (vi.representante) condicoes.push(`A vistoria foi acompanhada ${porQuem(vi.representante)}, representante ${P.execDe}.`);
     if (!condicoes.length) condicoes.push(`Na data da vistoria, ${P.obj} dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de energia elétrica, água e gás, e todos os ambientes foram acessados.`);
     const sit = (ok, s, n) => ok ? T(s, { alignment: 'center' }) : T(n, { alignment: 'center', bold: true, color: C.terra });
     ct.push(h2('3. Pressupostos, ressalvas e condições limitantes', 's3'),
@@ -692,35 +742,18 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     }
 
     // ===== 5. PROCEDIMENTOS =====
-    const eqCard = e => {
-      const foto = e.fotoId && img[e.fotoId];
-      const wTxt = (LARG - 3 * MM) / 2 - 14 - (foto ? 19 * MM : 0);   // largura útil do texto dentro do cartão
-      const tl = [[e.nome, 8.2, true], [e.modelo, 9, false], [inicialMai(e.uso || ''), 8.4, false], ...(e.calibracao ? [[`Calibração: ${e.calibracao}`, 7.8, false]] : [])];
-      const hTxt = tl.reduce((s, [t, fs, b]) => s + Math.max(1, Math.ceil(largura(t || ' ', b, fs) / wTxt * 1.06)) * fs * 1.12, 0);
-      const txt = { stack: [{ text: e.nome, font: 'Mont', bold: true, fontSize: 8.2, color: C.terra }, { text: e.modelo, fontSize: 9 }, { text: inicialMai(e.uso || ''), fontSize: 8.4, color: C.cinza },
-        ...(e.calibracao ? [{ text: `Calibração: ${e.calibracao}`, fontSize: 7.8, color: C.cinza }] : [])] };
-      let corpo = txt;
-      if (foto) {
-        const s = Math.min(16 * MM / foto.w, 13 * MM / foto.h), hImg = foto.h * s, H = Math.max(hTxt, hImg, 13 * MM);
-        corpo = { columns: [{ width: 16 * MM, image: foto.url, fit: [16 * MM, 13 * MM], alignment: 'center', margin: [0, (H - hImg) / 2, 0, 0] }, { width: '*', stack: [txt], margin: [0, (H - hTxt) / 2, 0, 0] }], columnGap: 3 * MM };
-      }
-      return { table: { widths: ['*'], body: [[corpo]] },
-        layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.linha, vLineColor: () => C.linha, paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => 5, paddingBottom: () => 5 } };
-    };
-    const eqLinhas = [];
-    for (let i = 0; i < eqs.length; i += 2) eqLinhas.push({ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true });
     const temTipo = t => ambs.some(a => t.includes(a.tipo));
     ct.push(h2('5. Diretrizes e procedimentos adotados', 's5'),
       h3('5.1 Fase inicial e documental', 's5-1'),
       ul([`Entrevista com o contratante para levantamento das informações sobre ${v.tipoLaudo === 'obra' ? 'a obra, o contrato de execução' : v.tipoLaudo === 'areas' ? 'a edificação, as áreas comuns' : 'a unidade, o empreendimento'} e o agendamento da entrega;`,
         `Levantamento da documentação disponibilizada, como ${lista(docs.slice(0, 3).map(d => d.frase || `${{ ms: 'o', fs: 'a', mp: 'os', fp: 'as' }[d.g]} ${inicialMin(d.t.replace(/ \(.*\)/, ''))}`))}, conforme o item 6.`]),
       h3('5.2 Vistoria', 's5-2'),
-      p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso por todos os ambientes ${P.objDe}${vi.acompanhantes ? `, acompanhada por ${semPonto(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
+      p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso por todos os ambientes ${P.objDe}${vi.acompanhantes ? `, acompanhada ${porQuem(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
       p(`Cada não conformidade foi identificada por número sequencial (NC-01, NC-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, a extensão, quando mensurável, e o requisito não atendido.${temCq ? ' A localização de cada não conformidade consta também do croqui do item 7.1.' : ''}`),
       ...(amTxt ? [amTxt] : []),
       h3('5.3 Equipamentos', 's5-3'),
       p(eqs.length ? `Foram utilizados durante a vistoria os seguintes equipamentos de auxílio à inspeção: ${eqs.map(e => `${e.nome.toLowerCase()} ${e.modelo}${e.uso ? `, para ${e.uso}` : ''}`).join('; ')}.` : 'A vistoria foi realizada por inspeção sensorial, com registro fotográfico.'),
-      ...eqLinhas,
+      ...eqBlocos(),
       h3('5.4 Normas e referências', 's5-4'),
       ul((() => {
         const base = ['ABNT NBR 13752:2024 – Perícias de engenharia na construção civil', 'ABNT NBR 15575:2021 e emendas – Edificações habitacionais – Desempenho',
@@ -729,7 +762,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
           ...(temTipo('V') ? ['ABNT NBR 14718:2019 – Esquadrias – Guarda-corpos para edificação'] : []),
           'ABNT NBR 5410:2004 – Instalações elétricas de baixa tensão', 'ABNT NBR 14136 – Plugues e tomadas para uso doméstico',
           'ABNT NBR 5626:2020 – Sistemas prediais de água fria e água quente', 'ABNT NBR 8160:1999 – Sistemas prediais de esgoto sanitário',
-          ...(v.tipoLaudo === 'areas' ? ['ABNT NBR 9050:2020 – Acessibilidade a edificações, mobiliário, espaços e equipamentos urbanos', 'ABNT NBR 5674:2012 – Manutenção de edificações'] : []),
+          ...(v.tipoLaudo === 'areas' ? ['ABNT NBR 9050:2020 – Acessibilidade a edificações, mobiliário, espaços e equipamentos urbanos', 'ABNT NBR 5674:2024 – Manutenção de edificações'] : []),
           ...pacNomes.flatMap(x => x.normas || []),
           'ABNT NBR 14037:2024 – Manual de uso, operação e manutenção das edificações', 'ABNT NBR 17170:2022 – Edificações – Garantias'];
         // sem repetir a mesma norma (a dos pacotes pode coincidir com a da base)
@@ -755,8 +788,6 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     if (docs.some(d => d.k === 'manual') && !v.documentos.manual) ct.push(p(`O manual de uso, operação e manutenção (ABNT NBR 14037) não foi disponibilizado. Recomenda-se que o contratante o solicite ${P.execA}, por conter as orientações de uso e manutenção e os prazos de garantia dos sistemas.`));
 
     // ===== 7. QUADRO-RESUMO =====
-    const card = (val, rot, destaque) => ({ width: '*', table: { widths: ['*'], body: [[{ stack: [{ text: String(val), font: 'Mont', bold: true, fontSize: 18, color: destaque ? C.terra : C.graf, alignment: 'center', lineHeight: 1 }, { text: rot, fontSize: 8.3, color: C.nota, alignment: 'center', margin: [0, 2, 0, 0] }] }]] },
-      layout: { hLineWidth: i => (i === 0 ? 3.7 : 0.6), vLineWidth: () => 0.6, hLineColor: i => (i === 0 ? (destaque ? C.terra : C.bege2) : C.linha), vLineColor: () => C.linha, paddingTop: () => 7, paddingBottom: () => 7, paddingLeft: () => 3, paddingRight: () => 3 } });
     ct.push({ text: '', pageBreak: 'before' }, h2('7. Quadro-resumo por ambiente', 's7'),
       p('Os quadros abaixo apresentam, para cada ambiente, a situação dos sistemas verificados. Os itens não conformes remetem às fichas do item 8.'),
       { columns: [card(v.ambientes.filter(a => a.tipo !== 'P').length, 'ambientes vistoriados'), card(nItens, 'itens verificados'), card(nNC, nNC === 1 ? 'não conformidade' : 'não conformidades', true),
@@ -801,7 +832,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       const WR = [20 * MM, 44 * MM, LARG - 96 * MM, 32 * MM];
       const linhaR = n => rowV(WR, [T(nums[n.id], { alignment: 'center', bold: true }), tituloAmb(v.ambientes.find(a => a.id === n.ambId)), n.titulo, centro([tag(n.novaRev ? 'nova' : n.rev?.s ? `r${n.rev.s}` : 'rx')])]);
       ct.push({ text: '', pageBreak: 'before' }, h2('9. Resultado da revistoria', 's9r'),
-        p(`A revistoria foi realizada em ${dataBR(RV.data)}${RV.acompanhantes ? `, acompanhada por ${semPonto(RV.acompanhantes)}` : ''}${RV.representante ? `${RV.acompanhantes ? ' e' : ', com a presença de'} ${semPonto(RV.representante)}, representante ${P.execDe}` : ''}, para verificar a correção das ${pl(ncsAnt.length, 'não conformidade constatada', 'não conformidades constatadas')} na vistoria de ${dataBR(revAnt?.vistoria || vi.data)}${revAnt ? ` (revisão ${revAnt.rev})` : ''}. Cada não conformidade foi verificada no local, com novo registro fotográfico quando necessário.`),
+        p(`A revistoria foi realizada em ${dataBR(RV.data)}${RV.acompanhantes ? `, acompanhada ${porQuem(RV.acompanhantes)}` : ''}${RV.representante ? `${RV.acompanhantes ? ' e' : ', com a presença de'} ${semPonto(RV.representante)}, representante ${P.execDe}` : ''}, para verificar a correção das ${pl(ncsAnt.length, 'não conformidade constatada', 'não conformidades constatadas')} na vistoria de ${dataBR(revAnt?.vistoria || vi.data)}${revAnt ? ` (revisão ${revAnt.rev})` : ''}. Cada não conformidade foi verificada no local, com novo registro fotográfico quando necessário.`),
         { columns: [card(rc.length, rc.length === 1 ? 'corrigida' : 'corrigidas'), card(rp.length, rp.length === 1 ? 'corrigida em parte' : 'corrigidas em parte'), card(rn.length, rn.length === 1 ? 'não corrigida' : 'não corrigidas', true), card(ncsNovas.length, ncsNovas.length === 1 ? 'nova' : 'novas'), ...(rx.length ? [card(rx.length, 'não verificadas')] : [])], columnGap: 3 * MM, margin: [0, 2, 0, 10] },
         tabela([20 * MM, 44 * MM, '*', 32 * MM], [[th('Ficha', { alignment: 'center' }), th('Ambiente'), th('Não conformidade'), th('Revistoria', { alignment: 'center' })], ...ncsOrd.map(linhaR)]));
       if (ncsNovas.length) ct.push(p(`${ncsNovas.length === 1 ? 'A não conformidade' : 'As não conformidades'} ${lista(ncsNovas.map(n => nums[n.id]))} ${ncsNovas.length === 1 ? 'foi constatada' : 'foram constatadas'} pela primeira vez na revistoria${ncsNovas.length === 1 ? '' : ''}, por não estar${ncsNovas.length === 1 ? '' : 'em'} aparente${ncsNovas.length === 1 ? '' : 's'} ou acessíve${ncsNovas.length === 1 ? 'l' : 'is'} na vistoria anterior ou por ter${ncsNovas.length === 1 ? '' : 'em'} surgido depois dela.`));
@@ -859,8 +890,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     ct.push(encerramento(`${N.en}. Encerramento`));
     } // fim do laudo de recebimento
 
-    // Encerramento com a assinatura (usado também pela cautelar)
-    function encerramento(titulo) {
+    // Encerramento com a assinatura (usado por todos os laudos). extra: frase exigida pela norma daquele laudo
+    function encerramento(titulo, id = 's11', extra = '') {
       const LA = 80 * MM, LA2 = 72 * MM;
       const bloco = (img, meta, nome, linha2, rotulo, larg) => ({ width: larg, stack: [
         rotulo ? { text: rotulo, style: 'lbl', fontSize: 7, alignment: 'center', margin: [0, 0, 0, 3] } : '',
@@ -873,8 +904,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
         : difRT
         ? `Este ${P.nome} é composto por ${folhas} folhas numeradas${anexos.length ? `, ${anexos.length > 1 ? 'incluídos os anexos' : 'incluído o anexo'} ${lista(anexos)}` : ''}, e foi elaborado ${fem ? 'pela' : 'pelo'} ${respTxt}, sob a responsabilidade técnica ${femRT ? 'da' : 'do'} ${rtTxt}${r.art ? `, conforme a ART nº ${r.art}` : ''}. ${femRT ? 'A responsável técnica permanece' : 'O responsável técnico permanece'} à disposição para quaisquer esclarecimentos.`
         : `Este ${P.nome} é composto por ${folhas} folhas numeradas${anexos.length ? `, ${anexos.length > 1 ? 'incluídos os anexos' : 'incluído o anexo'} ${lista(anexos)}` : ''}, e foi elaborado ${fem ? 'pela' : 'pelo'} ${respTxt}${r.art ? `, conforme a ART nº ${r.art}` : ''}. ${fem ? 'A responsável técnica permanece' : 'O responsável técnico permanece'} à disposição para quaisquer esclarecimentos.`;
-      return { stack: [{ ...h2(titulo, 's11'), headlineLevel: undefined }, // dentro de bloco inquebrável: sem a regra de "não deixar título no pé"
-        p(frase),
+      return { stack: [{ ...h2(titulo, id), headlineLevel: undefined }, // dentro de bloco inquebrável: sem a regra de "não deixar título no pé"
+        p(frase), ...(extra ? [p(extra)] : []),
         p(`${cidade || '__________'}, ${extenso(hoje())}.`, { margin: [0, 4, 0, 0] }),
         difRT && !soAut
           ? { columns: [bloco(assin, mAss, r.nome, `${r.titulo} · ${r.crea}`, 'ELABORADO POR', LA2), bloco(assRT, mRT, rt.nome, `${rt.titulo} · ${rt.crea}`, femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', LA2)], columnGap: (LARG - 2 * LA2) , margin: [0, assin || assRT ? 7 * MM : 6 * MM, 0, 0] }
@@ -918,7 +949,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       defaultStyle: { font: 'Carlito', fontSize: 10.5, lineHeight: 1.12, color: C.graf },
       styles: ESTILOS(),
       header: pg => (pg === 1 || ehArt(pg) ? null : { margin: [ML, 9 * MM, ML, 0], columns: [
-        { width: '*', margin: [0, 15 * MM - 19, 0, 0], stack: [{ text: `Laudo nº ${v.numero} · ${v.revisao}`, font: 'Mont', italics: true, fontSize: 7.5, color: C.terra }, { text: `${P.curto}${caut ? (im.endereco ? ` · ${im.endereco}` : '') : im.unidade ? ` · ${im.unidade}` : ''}`, font: 'Mont', fontSize: 7.5 }] },
+        { width: '*', margin: [0, 15 * MM - 19, 0, 0], stack: [{ text: `Laudo nº ${v.numero} · ${v.revisao}`, font: 'Mont', italics: true, fontSize: 7.5, color: C.terra }, { text: `${P.curto}${TEC ? (TEC.cabecalho(X) ? ` · ${TEC.cabecalho(X)}` : '') : caut ? (im.endereco ? ` · ${im.endereco}` : '') : im.unidade ? ` · ${im.unidade}` : ''}`, font: 'Mont', fontSize: 7.5 }] },
         { width: 27.7 * MM, ...logoNo(27.7 * MM, 15 * MM) }] }),
       footer: (pg, n) => { info.contou = n; return pg === 1 || ehArt(pg) ? null : { margin: [ML, MB - 5.5 * MM - 15, ML, 0], columns: [
         { width: '*', text: E.rodape !== false ? contato : '', font: 'Mont', italics: true, fontSize: 7.3, color: C.terra, margin: [0, 3.5, 0, 0] },
@@ -947,7 +978,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       pageBreakBefore: no => {
         if (typeof no.headlineLevel === 'string' && no.startPosition) info.pag[no.headlineLevel] = no.startPosition.pageNumber;
         const vr = no.startPosition?.verticalRatio ?? 0;
-        return (no.headlineLevel === 1 && vr > 0.78) || (no.headlineLevel === 2 && vr > 0.86);
+        return (no.headlineLevel === 1 && vr > 0.78) || (no.headlineLevel === 2 && vr > 0.86) || (no.headlineLevel === 3 && vr > 0.5);   // 3: seção que começa com ficha ou tabela grande
       },
       content: ct,
     };

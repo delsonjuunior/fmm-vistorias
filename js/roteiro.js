@@ -3,6 +3,8 @@
 // Cada item: id, o (o que verificar), c (como testar), nc (título padrão da NC), d (destaque sugerido), ref (critério/norma)
 import { PACOTES, pacote } from './pacotes.js';
 import { GRUPOS_CAUTELAR } from './roteiro-cautelar.js';
+import { GRUPOS_INSPECAO, gruposInspecao } from './roteiro-inspecao.js';
+import { GRUPOS_INVESTIGACAO, gruposInvestigacao, DOCS_INV } from './roteiro-investigacao.js';
 
 export const TIPOS_AMBIENTE = {
   S: 'Seco (sala, dormitório, circulação)',
@@ -144,11 +146,13 @@ export const GRUPO_DIM = { id: 'dim', nome: 'Dimensões', tipos: 'SMCV', itens: 
 function gruposBase(a, v) {
   if (a.tipo === 'P') { const p = pacote(a.pac); return p ? p.grupos.map(g => ({ ...g, tipos: 'P' })) : []; }
   if (v?.tipoLaudo === 'cautelar') { const obj = v.cautelar?.objeto || 'edificacao'; return GRUPOS_CAUTELAR.filter(g => g.tipos.includes(a.tipo) && (!g.obj || g.obj === obj)); }
+  if (v?.tipoLaudo === 'inspecao') return gruposInspecao(a.tipo);
+  if (v?.tipoLaudo === 'patologia') return gruposInvestigacao(a.tipo, v.invest?.temas);
   const out = itensDoTipo(a.tipo);
   if (v?.opcionais?.areas && 'SMCV'.includes(a.tipo)) out.push(GRUPO_DIM);
   return out;
 }
-export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR];
+export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR, ...GRUPOS_INSPECAO, ...GRUPOS_INVESTIGACAO];
 // Itens que eram conjuntos ("spa / ofurô / hidro") foram separados na versão 2.0. Laudos começados antes, já com resposta nesses itens,
 // continuam com a lista antiga (v.lista = 1), para não aparecerem itens sem resposta num laudo pronto.
 export const ITENS_SEPARADOS = () => TODOS_GRUPOS.flatMap(g => g.itens).filter(i => i.antes).map(i => i.id);
@@ -166,9 +170,9 @@ export const TIPOS_LAUDO = [
   { id: 'recebimento', nome: 'Vistoria de recebimento de imóvel', desc: 'Entrega de imóvel novo pela construtora (ABNT NBR 13752:2024, 7.3.3.6)', ativo: true },
   { id: 'obra', nome: 'Vistoria de recebimento de obra', desc: 'Construção ou reforma entregue por construtora ou empreiteira, conferida com o contrato e o projeto', ativo: true },
   { id: 'areas', nome: 'Vistoria de recebimento de áreas comuns', desc: 'Condomínio recebendo da construtora as áreas comuns do edifício (contratante: síndico)', ativo: true },
-  { id: 'inspecao', nome: 'Inspeção predial', desc: 'IBAPE 2025 e ABNT NBR 16747', ativo: false },
+  { id: 'inspecao', nome: 'Inspeção predial', desc: 'Prédio, condomínio, casa ou galpão em uso: estado de cada sistema, documentos, manutenção, prioridades e prazos (ABNT NBR 16747 e IBAPE 2025)', ativo: true },
   { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obra vizinha: uma edificação (casa, prédio) ou um trecho de rua por laudo. Constata o estado de conservação (ABNT NBR 13752:2024)', ativo: true },
-  { id: 'patologia', nome: 'Investigação de manifestação patológica', desc: 'Fissuras, umidade, destacamentos', ativo: false },
+  { id: 'patologia', nome: 'Investigação de manifestações patológicas', desc: 'Umidade, fissuras, revestimento solto, corrosão, perda de água ou muro em movimento: ensaios, causa e recuperação (ABNT NBR 13752:2024)', ativo: true },
   { id: 'croqui', nome: 'Só o croqui (sem laudo)', desc: 'Desenho livre do local para visita técnica, inspeção de infiltração, orçamento etc. Exporta em PDF com a identidade da empresa, CAD (DXF) e imagem', ativo: true },
 ];
 
@@ -193,6 +197,8 @@ export const DOCUMENTOS = {
     { k: 'plantaImovel', t: 'Planta ou croqui do imóvel', g: 'fs', obs: 'Base do croqui de localização' },
     { k: 'docImovel', t: 'Documento do imóvel (IPTU ou matrícula)', g: 'ms', frase: 'o documento do imóvel', obs: 'Identificação do imóvel' },
   ],
+  inspecao: [],   // tem tela própria, com validade e situação de cada documento
+  patologia: DOCS_INV,
   areas: [
     { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
     { k: 'projetos', t: 'Projetos executivos (as built)', g: 'mp', obs: 'Consulta de especificações', pad: true },

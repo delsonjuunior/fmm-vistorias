@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 2.4
+# FMM Vistorias — protótipo 2.5
 
 App de vistoria e laudo da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -9,9 +9,11 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
 1. Tipos de laudo ativos:
    - recebimento de imóvel;
    - recebimento de obra (construção ou reforma);
-   - recebimento de áreas comuns.
-
-   Os demais tipos aparecem como "em breve".
+   - recebimento de áreas comuns;
+   - inspeção predial;
+   - vistoria cautelar de vizinhança;
+   - investigação de manifestações patológicas;
+   - só o croqui, sem laudo.
 2. Tela **Empresa** (na tela inicial), com:
    - os dados da empresa e o texto da apresentação;
    - o responsável técnico padrão;
@@ -126,8 +128,16 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **prévia do laudo inteiro**, com a palavra PRÉVIA e sem assinatura;
    - **aproveitar os dados de outro trabalho** ao começar um novo;
    - correção: os botões Anotar e Enquadrar apareciam um por cima do outro.
+22. Inspeção predial e investigação de manifestações patológicas (2.5):
+   - **inspeção predial** (ABNT NBR 16747, NBR 5674 e norma do IBAPE de 2025): dados da edificação, documentos com situação e validade, roteiro por local, avaliação da manutenção e do uso, plano de ação por prioridade e próxima inspeção. A causa sai como "provável, a confirmar";
+   - **investigação** (ABNT NBR 13752:2024): relato com perguntas que orientam a busca, ensaios com leitura automática, causas (confirmada, provável, em aberto ou descartada) com as evidências, recuperação e o que evitar;
+   - **catálogo próprio**: 160 manifestações em 22 sistemas, 109 tratamentos, 101 materiais (tipo técnico, sem marca), 36 ensaios e 51 causas. São sugestões: quem vistoria escolhe, ajusta e confere;
+   - **título e descrição montados com o que foi visto**: toque nas opções da ficha;
+   - busca do catálogo por palavras do dia a dia (mofo, goteira, ferrugem);
+   - correção: o laudo com áreas comuns citava a NBR 5674 de 2012; agora cita a de 2024.
 
 ## Ainda não tem (próximos protótipos)
+- Revistoria (R01) na inspeção predial, na investigação e na cautelar.
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 
 ## Endereço publicado
@@ -146,6 +156,13 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/desenho.js`: assinatura;
   - `js/pendencias.js`: o que falta para emitir e a etapa de cada trabalho;
   - `js/planilha.js` e `js/zip.js`: planilha e pacote de fotos;
+  - `js/tecnico.js` e `js/analise.js`: telas e regras da inspeção predial e da investigação;
+  - `js/catalogo.js`, `js/catalogo2.js` e `js/variacoes.js`: manifestações, causas prováveis e títulos;
+  - `js/terapias.js` e `js/terapias2.js`: tratamentos e materiais;
+  - `js/ensaios.js` e `js/hipoteses.js`: ensaios, medições e causas da investigação;
+  - `js/roteiro-inspecao.js` e `js/roteiro-investigacao.js`: itens por local, documentos, prioridades, prazos e leis;
+  - `js/normas.js`: título e ano das normas citadas;
+  - `js/pdftec.js`, `js/pdfinspecao.js` e `js/pdfinvestigacao.js`: os dois laudos em PDF;
   - `js/artpdf.js`: leitura de PDF.
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
 - `vendor/pdf.min.js` e `pdf.worker.min.js`: leitor de PDF (PDF.js 3.11, licença Apache 2.0), usado na ART e na planta.
@@ -153,3 +170,5 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
 - `sw.js`: guarda o app para abrir sem internet. Aumente a versão ao mudar arquivos.
 - `servidor.ps1`: servidor local de teste.
 - `dev/teste_pdf.html`: gera um PDF com dados fictícios (`?tipo=obra` ou `?tipo=areas` para os outros modelos).
+- `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
+- `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

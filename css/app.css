@@ -43,10 +43,12 @@ details.cfg summary{color:var(--terra);font-size:13px;padding:8px 0}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#6b5e57}
 .fld input,.fld select,.fld textarea,select.mot{font:15px Mont,sans-serif;color:var(--graf);border:1.5px solid var(--linha);border-radius:10px;padding:11px;background:#fff;width:100%}
 .fld input:focus,.fld textarea:focus{outline:2px solid var(--terra);border-color:transparent}
+.fld textarea{field-sizing:content;min-height:66px;max-height:60vh}   /* a caixa cresce com o texto, onde o navegador permite */
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;background:#fff;border:1px solid var(--linha);border-radius:10px;padding:10px}
 .chk input{width:20px;height:20px;accent-color:var(--terra)}
 .linha2,.linha3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .linha3{grid-template-columns:1fr 1fr 1fr}
+.linha2>.fld,.linha3>.fld{justify-content:flex-end}   /* campos alinhados mesmo quando um rótulo ocupa mais linhas */
 .acoes{display:flex;flex-direction:column;gap:10px;margin-top:20px}
 .grupo{margin-bottom:8px}
 .item{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:12px;margin:8px 0}
@@ -325,3 +327,76 @@ i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
 .fotos figure .foto-bts{position:absolute;left:4px;right:4px;bottom:42px;margin:0;gap:4px;flex-wrap:nowrap}
 .foto-bts .foto-anot{position:static;flex:0 1 auto;min-width:0;padding:5px 7px;white-space:nowrap;font-size:11px}
 .pad>.cartao.fino+.cartao.fino{margin-top:8px}
+
+/* ---- 2.5: inspeção predial e investigação de manifestações ---- */
+.sts.peq,.form .sts.peq{grid-template-columns:repeat(4,auto)}
+.sts.peq .st{font-size:12px;padding:8px 4px}
+.form .sts.duas{grid-template-columns:1fr 1fr}
+@media (max-width:480px){.sts.peq{gap:4px}.sts.peq .st{font-size:11px;padding:8px 2px}}
+.g-bts{display:flex;flex-wrap:wrap;gap:0 18px}
+.sub-it{display:block;font:400 12.5px Mont,sans-serif;color:#6b5e57;margin-top:2px}
+.doc-al{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;margin-top:4px}
+/* escolha da manifestação */
+.mnfs{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
+.mnf{border:1.5px solid var(--linha);background:#fff;border-radius:10px;padding:11px 12px;min-height:44px;font:600 13.5px Mont,sans-serif;color:var(--graf);text-align:left}
+.mnf:active{background:var(--terra2);border-color:var(--terra)}
+.mnf-sel{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mnf-sel b{font-size:15px}
+.mnf-bloco .mini{margin:6px 0 0}
+.vistos{border-top:1px solid var(--linha);margin-top:10px;padding-top:10px}.vistos .chips+.chips{margin-top:8px;padding-top:8px;border-top:1px dashed var(--linha)}.vistos .chips{margin-top:6px}
+/* seções da análise */
+.tec-secs{background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.tec-sec+.tec-sec{border-top:1px solid var(--linha)}
+.tec-sec summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;cursor:pointer;list-style:none}
+.tec-sec summary::-webkit-details-marker{display:none}
+.tec-sec summary>i{width:11px;height:11px;border-radius:50%;flex:none;border:1.5px solid #c9beb5;background:#fff}
+.tec-sec summary>i.p-d{background:#c9beb5}
+.tec-sec summary span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tec-sec summary b{font-size:14.5px}
+.tec-sec summary small{color:#6b5e57;font-size:12.5px}
+.tec-sec summary em{font-style:normal;color:var(--terra);font-size:20px;line-height:1;transition:transform .15s}
+.tec-sec[open] summary em{transform:rotate(90deg)}
+.tec-sec[open] summary{border-bottom:1px solid var(--linha);background:var(--off)}
+.tec-sec>.form{padding:12px 14px 16px}
+.causa{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--linha);border-radius:10px;padding:10px 12px;cursor:pointer}
+.causa input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--terra)}
+.causa span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.causa b{font-size:14px}.causa small{font-size:12.5px;color:#5b4f48;line-height:1.4}
+.causa:has(input:checked){border-color:var(--terra);background:var(--terra2)}
+.crits,.temas{display:flex;flex-direction:column;gap:6px}
+.crit{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--linha);background:#fff;border-radius:10px;padding:10px 12px;min-height:44px;font:500 13.5px Mont,sans-serif;color:var(--graf);text-align:left}
+.crit>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.crit b{font-size:14px}.crit small{font-size:12.5px;color:#6b5e57;font-weight:400;line-height:1.35}
+.crit.on{border-color:var(--terra);background:var(--terra2)}
+.prio{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;padding:3px 10px;font:700 12px Mont,sans-serif;color:#fff;background:#6E5F56;white-space:nowrap}
+.crit .prio{min-width:24px;height:24px;padding:0;flex:none}
+.prio.p1{background:#A32A1E}.prio.p2{background:#B15C34}.prio.p3{background:#6E5F56}.prio.p0{background:#fff;color:var(--graf);border:1.5px solid var(--linha)}
+.gut{display:grid;grid-template-columns:92px 1fr;gap:2px 10px;align-items:center}
+.gut b{font-size:13.5px}.gut small{grid-column:2;color:#6b5e57;font-size:12.5px}
+.gut-b{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.gut-b button{border:1.5px solid var(--linha);background:#fff;border-radius:9px;min-height:42px;font:700 15px Mont,sans-serif;color:var(--graf)}
+.gut-b button.on{background:var(--terra);border-color:var(--terra);color:#fff}
+/* itens de catálogo: tratamentos, ensaios, causas sugeridas */
+.cats{display:flex;flex-direction:column;gap:6px}
+.cat-l{display:flex;align-items:center;gap:8px;border:1px solid var(--linha);border-radius:10px;background:#fff;padding:8px 8px 8px 12px}
+.cat-n{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;border:0;background:none;padding:2px 0;font:14px Mont,sans-serif;color:var(--graf);text-align:left}
+.cat-n b{font-weight:600}.cat-n small{color:#6b5e57;font-size:12.5px;line-height:1.35}
+.cat-x{flex:none;width:40px;height:40px;border:0;background:none;font:400 24px Mont,sans-serif;color:#8a4a4a}
+.cat-l .mini-btn{flex:none}
+.ord{display:flex;flex-direction:column;gap:2px}.ord button{border:1px solid var(--linha);background:#fff;border-radius:6px;width:36px;height:24px;font-size:10px;color:var(--graf);padding:0}
+.esc-l{display:flex;flex-direction:column;gap:6px;max-height:48vh;overflow-y:auto;margin:8px 0}
+.esc-l>*,.opcoes>*,.modelos>*{flex:none}.esc-l .btn{height:auto;padding:9px 14px;line-height:1.3;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:normal}
+.esc-l .btn small{font:400 12.5px Mont,sans-serif;color:#6b5e57}
+#esf{margin-top:8px}
+/* leituras dos ensaios e linha do tempo */
+.pt{display:grid;grid-template-columns:1fr 40px;gap:0 6px;align-items:center;border:1px solid var(--linha);border-radius:10px;background:#fff;padding:10px 6px 10px 12px}
+.pt-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.pt-c .fld{margin:0}.pt-l{grid-column:1}.pt .cat-x{grid-column:2;grid-row:1}
+@media (max-width:600px){.pt-c .larga{grid-column:1/-1}}
+.ler{font-size:13px;margin:8px 0 0;color:var(--graf)}.ler.ok{color:#256b4c}.ler.al{color:#A32A1E}
+.hist-l{display:grid;grid-template-columns:120px 1fr 40px;gap:8px}
+.hist-l input{border:1.5px solid var(--linha);border-radius:10px;padding:10px;font:15px Mont,sans-serif;min-width:0;width:100%;background:#fff}
+.conf span{font-weight:600}
+@media (max-width:480px){.gut{grid-template-columns:78px 1fr}.hist-l{grid-template-columns:92px 1fr 40px}}
+#fissmsg:empty{display:none}
+.mais-nr{margin:8px 0}.mais-nr summary{cursor:pointer;color:var(--terra);font:600 14px Mont,sans-serif;padding:8px 0}

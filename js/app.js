@@ -1,4 +1,4 @@
-// FMM Vistorias — protótipo 2.4 (recebimento de imóvel, de obra e de áreas comuns; vistoria cautelar de vizinhança; revistoria)
+// FMM Vistorias — protótipo 2.5 (recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -11,6 +11,10 @@ import { COMO_MAIS, OQUE } from './comotestar2.js';
 import { TIPOS_AMBIENTE, AMBIENTES_SUGERIDOS, AMBIENTES_AREAS, MOTIVOS_NA, TIPOS_LAUDO, TIPOS_IMOVEL, CONDICOES, PACOTES, pacote, docsDe, gruposDoAmbiente, acharItem, ITENS_SEPARADOS } from './roteiro.js';
 import { PACOTES_PADRAO } from './pacotes.js';
 import { TIPOS_AMB_CAUTELAR, AMBIENTES_CAUTELAR, ROTULOS_CAUTELAR, CONSERVACAO, anomalias, acharAnom, classeFissura } from './roteiro-cautelar.js';
+import { inspecaoVazia } from './roteiro-inspecao.js';
+import { investVazia } from './roteiro-investigacao.js';
+import { plural } from './analise.js';
+import * as Tec from './tecnico.js';
 import { pendencias, situacao, SECOES } from './pendencias.js';
 import { numerarNCs, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsPlanta, prefixo } from './laudo.js';
 
@@ -110,9 +114,10 @@ const INFO = {
   fotos: ['Fotos', 'Tire pelo menos duas por não conformidade:\n- uma de longe, para mostrar onde é;\n- uma de perto, com o defeito nítido e, se houver medida, o instrumento encostado.\nNa legenda, diga o que a foto mostra (ex.: "água parada após o teste"). Em Anotar, use setas e círculos para apontar o defeito.\nEvite pessoas, documentos e objetos pessoais na foto. Se aparecerem, use Anotar › Ocultar: a área fica borrada no laudo e no pacote de fotos. A foto original, sem borrão, continua só neste aparelho e na cópia de segurança.'],
   emitir: ['Para emitir', 'O app confere o que falta antes de gerar o laudo.\n- Vermelho: faz falta no laudo (item sem resposta, ficha sem foto, contratante sem nome).\n- Amarelo: vale conferir, mas o laudo sai completo sem isso.\n- Verde: nada a fazer.\nToque numa pendência para ir direto ao lugar onde ela se resolve. Depois use o botão "‹ Pendências" para voltar aqui.\nO app não impede a emissão: a decisão é sua.'],
   arquivos: ['Outros arquivos', 'Acompanham o laudo e são opcionais:\n- Planilha: abre no Excel ou no Google Planilhas, com uma linha para cada registro e colunas para responsável, prazo e situação. Serve para cobrar os reparos.\n- Fotos: um arquivo .zip com as fotos como saem no laudo, com o número da ficha no nome.\nO laudo assinado continua sendo o documento técnico.'],
-  modelos: ['Meus modelos', 'São os textos que você já usou e quer aproveitar.\n- Guardar: salva título, descrição, requisito e destaque desta ficha para este item do checklist.\n- Usar: na próxima ficha do mesmo item, o texto entra pronto, já com o nome do ambiente certo.\nConfira sempre o texto antes de emitir. Medidas, local e fotos não são guardados. Os modelos ficam neste aparelho.'],
+  modelos: ['Meus modelos', 'São os textos que você já usou e quer aproveitar.\n- Guardar: salva o texto desta ficha para este item do checklist. Na inspeção predial, a análise vai junto: causas, origem, prioridade e tratamento.\n- Usar: na próxima ficha do mesmo item, o texto entra pronto, já com o nome do ambiente certo.\nConfira sempre o texto antes de emitir. Medidas, local e fotos não são guardados. Os modelos ficam neste aparelho.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
+Object.assign(INFO, Tec.INFO_TEC);
 // monta o texto do "i": linhas que começam com "- " viram lista
 function textoInfo(k) {
   const [t, s] = INFO[k] || ['Ajuda', 'Sem informação para este campo.']; let h = '', lista = false;
@@ -128,20 +133,21 @@ const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista',
 function novaVistoria(tipoLaudo, objeto = 'edificacao') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
-  const caut = tipoLaudo === 'cautelar';
-  const nomeG = caut ? (objeto === 'viario' ? 'Geral do logradouro' : 'Geral da edificação') : tipoLaudo === 'areas' ? 'Geral da edificação' : 'Geral do imóvel';
-  const tipoIm = tipoLaudo === 'areas' ? 'edificio' : tipoLaudo === 'obra' || caut ? 'casa' : 'apartamento';
+  const caut = tipoLaudo === 'cautelar', insp = tipoLaudo === 'inspecao', inv = tipoLaudo === 'patologia';
+  const nomeG = caut ? (objeto === 'viario' ? 'Geral do logradouro' : 'Geral da edificação') : tipoLaudo === 'areas' || insp ? 'Geral da edificação' : 'Geral do imóvel';
+  const tipoIm = tipoLaudo === 'areas' || insp ? 'edificio' : tipoLaudo === 'obra' || caut ? 'casa' : 'apartamento';
   const v = normalizar({
     id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: `000/${new Date().getFullYear()}`,
-    ambientes: [{ id: db.uid(), nome: nomeG, sigla: 'GERAL', tipo: 'G', itens: {}, extras: [] }], ncs: [],
-    cliente: tipoLaudo === 'areas' ? { tratamento: 'Sr.', condicao: 'sindico' } : caut ? { tratamento: 'Empresa', condicao: 'representante' } : undefined,
+    ambientes: inv ? [] : [{ id: db.uid(), nome: nomeG, sigla: 'GERAL', tipo: 'G', itens: {}, extras: [] }], ncs: [],
+    cliente: tipoLaudo === 'areas' || insp ? { tratamento: 'Sr.', condicao: 'sindico' } : caut ? { tratamento: 'Empresa', condicao: 'representante' } : undefined,
     imovel: { tipo: tipoIm },
     cautelar: caut ? { objeto } : undefined,
-    pacotes: caut ? [] : [...(PACOTES_PADRAO[tipoIm] || [])],
+    opcionais: insp ? { art: true } : undefined,   // a inspeção predial exige ART ou RRT
+    pacotes: caut || insp || inv ? [] : [...(PACOTES_PADRAO[tipoIm] || [])],
     responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' },
     equipamentos: E.equipamentos.filter(e => e.marcado).map(e => e.id),
   });
-  if (caut) v.vistoria.gas = v.vistoria.energia = v.vistoria.agua = true;
+  if (caut || insp || inv) v.vistoria.gas = v.vistoria.energia = v.vistoria.agua = true;
   sincronizarPacotes(v);
   return v;
 }
@@ -155,10 +161,12 @@ function normalizar(v) {
   v.pacotes ??= []; v.pavs ??= []; v.historico ??= [];
   v.documentos = { ...Object.fromEntries(docsDe(v).map(d => [d.k, !!d.pad])), ...v.documentos };
   v.responsavel = { ...cfg.ler().resp, art: '', ...v.responsavel };
-  v.opcionais = { art: false, croqui: false, fotosImovel: true, tolDim: '1', ...v.opcionais };
+  v.opcionais = { art: false, croqui: false, fotosImovel: true, tolDim: '1', passos: true, ...v.opcionais };
   v.equipamentos ??= cfg.ler().equipamentos.filter(e => e.marcado).map(e => e.id);
   v.fotosImovel ??= []; v.artFotos ??= []; v.planta ??= null; v.assinatura ??= null;
   if (v.tipoLaudo === 'cautelar') v.cautelar = { objeto: 'edificacao', ocupante: '', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '', idade: '', estrutura: '', cobertura: '', padrao: '', conservacao: '', extensao: '', largura: '', pavimento: '', calcadas: '', drenagem: '', trafego: '', assOcupante: null, ...v.cautelar, obra: { desc: '', executora: '', endereco: '', distancia: '', inicio: '', ...(v.cautelar?.obra || {}) } };
+  if (Tec.ehInsp(v)) { const o = v.inspecao || {}, p = inspecaoVazia(); v.inspecao = { ...p, ...o, resp: { ...p.resp, ...o.resp }, usoEd: { ...p.usoEd, ...o.usoEd }, prox: { ...p.prox, ...o.prox } }; }
+  if (Tec.ehInv(v)) v.invest = { ...investVazia(), ...v.invest };
   if (v.tipoLaudo === 'croqui') { v.croqui = { titulo: 'Croqui da edificação', assunto: '', obs: '', mostrarAutor: true, papel: 'A4', orient: 'auto', modo: 'tec', folhas: [], ...v.croqui }; if (!v.croqui.folhas.length) v.croqui.folhas.push({ id: db.uid(), nome: '', planta: null }); }
   v.lista ??= ITENS_SEPARADOS().some(id => v.ambientes.some(a => a.itens?.[id]?.s)) ? 1 : 2;
   v.ncs.forEach(n => { n.medida2 ??= ''; if (n.descricao?.includes('{local preciso}')) n.descricao = ''; });
@@ -167,7 +175,13 @@ function normalizar(v) {
 const feminino = () => V.cliente.tratamento === 'Sra.' || V.cliente.tratamento === 'Empresa';
 const ehCaut = () => V.tipoLaudo === 'cautelar';
 const ehVia = () => ehCaut() && V.cautelar.objeto === 'viario';
-const termoNC = (pl = false) => (ehCaut() ? (pl ? 'anomalias' : 'anomalia') : (pl ? 'não conformidades' : 'não conformidade'));
+const rotFotos = () => `Fotos gerais d${ehVia() ? 'a via' : Tec.ehInsp(V) ? 'a edificação' : 'o imóvel'}`;
+// na inspeção e na investigação, o prédio não é só as áreas comuns
+const nomeTipo = t => (t?.id === 'edificio' && Tec.ehTec(V) ? 'Edifício ou condomínio' : t?.nome);
+const termoNC = (pl = false) => Tec.perfil(V)?.termo[pl ? 1 : 0] || (ehCaut() ? (pl ? 'anomalias' : 'anomalia') : (pl ? 'não conformidades' : 'não conformidade'));
+// nome do trabalho na lista do início e no topo do painel
+const nomeTrab = v => (Tec.ehTec(v) ? [v.imovel.empreendimento, v.imovel.unidade].filter(Boolean).join(' · ') || v.imovel.endereco || (Tec.ehInsp(v) ? 'Edificação' : 'Imóvel')
+  : v.tipoLaudo === 'croqui' ? `${v.croqui.titulo || 'Croqui'}${v.imovel.endereco ? ` · ${v.imovel.endereco}` : ''}` : v.tipoLaudo === 'cautelar' ? `${v.cautelar?.objeto === 'viario' ? 'Via pública' : 'Edificação'} · ${v.imovel.endereco || 'endereço?'}` : `${v.imovel.empreendimento || 'Sem empreendimento'} · ${v.imovel.unidade || 'unidade?'}`);
 // Cada pacote ligado vira um "ambiente" de itens (tipo P), antes do geral. O pacote I (documentos) só soma documentos.
 function sincronizarPacotes(v) {
   for (const id of v.pacotes) {
@@ -179,12 +193,16 @@ function sincronizarPacotes(v) {
   v.documentos = { ...Object.fromEntries(docsDe(v).map(d => [d.k, !!d.pad])), ...v.documentos };
 }
 const excluirFotosNC = n => { n.fotos.forEach(excluirFotoAnot); (n.rev?.fotos || []).forEach(excluirFotoAnot); };
+// retira fichas com as fotos e desfaz a ligação delas com os ensaios e as causas da investigação
+const tirarNCs = l => { l.forEach(excluirFotosNC); const ids = new Set(l.map(n => n.id)); V.ncs = V.ncs.filter(n => !ids.has(n.id)); if (V.invest) [...V.invest.hip, ...V.invest.ens].forEach(x => { x.ncs = (x.ncs || []).filter(k => !ids.has(k)); }); };
 
 // ---------- rotas ----------
+const TELAS_TEC = /^(edif|docs|manut|conc|relato|causas|terapia)$/;   // telas em que o último trecho do endereço é um campo
 async function rota() {
+  document.querySelectorAll('.modal.jan').forEach(m => m.remove());   // "voltar" do aparelho com uma pergunta aberta: ela sai junto com a tela
   trena.receberEm(null); await gravarJa();
   const p = location.hash.replace(/^#\/?/, '').split('/');
-  const alvo = p[0] === 'v' ? (p[2] === 'a' || p[2] === 'nc' ? p[4] : p[2] === 'dados' ? p[3] : '') : '';
+  const alvo = p[0] === 'v' ? (p[2] === 'a' || p[2] === 'nc' ? p[4] : p[2] === 'dados' || TELAS_TEC.test(p[2]) ? p[3] : '') : '';
   if (p[0] !== 'v' || !p[2] || p[2] === 'pend' || p[2] === 'laudo' || p[2] === 'previa') dePend = false;
   $('#volta-pend')?.remove();
   if (dePend) document.body.insertAdjacentHTML('beforeend', `<a id="volta-pend" class="btn prim" href="#/v/${esc(p[1])}/pend">‹ Pendências</a>`);
@@ -200,6 +218,7 @@ async function rota() {
     if (t[p[2]]) return t[p[2]]();
     if (p[2] === 'a' && p[3]) return telaAmbiente(p[3]);
     if (p[2] === 'nc' && p[3]) return telaNC(p[3]);
+    if (Tec.temTela(V, p[2])) return Tec.abrirTela(p[2], p[3]);
     return telaVistoria();
   }
   V = null;
@@ -210,11 +229,13 @@ window.addEventListener('hashchange', rota);
 let dePend = false;
 function irPara(tela, alvo) {
   const el = tela === 'dados' ? app.querySelector(alvo === 'numero' ? '[data-raiz="numero"]' : `[data-c="${CSS.escape(alvo)}"]`)
-    : tela === 'a' ? app.querySelector({ itens: '.item:not(.feito)', foto: '.fotogeral', medidas: '.med-amb' }[alvo] || '#nada')
-      : app.querySelector({ titulo: '[data-n="titulo"]', local: '[data-n="local"]', fotos: '#cam', croqui: '#marcar', revistoria: '.rev-bloco' }[alvo] || '#nada');
+    : TELAS_TEC.test(tela) ? app.querySelector(`[data-c="${CSS.escape(alvo)}"]`) || Tec.abrirSecao(alvo)
+      : tela === 'a' ? app.querySelector({ itens: '.item:not(.feito)', foto: '.fotogeral', medidas: '.med-amb' }[alvo] || '#nada')
+        : app.querySelector({ titulo: '[data-n="titulo"]', local: '[data-n="local"]', fotos: '#cam', croqui: '#marcar', revistoria: '.rev-bloco' }[alvo] || '#nada') || (Tec.ehTec(V) ? Tec.abrirSecao(alvo) : null);
   if (!el) return;
   const cx = el.id === 'cam' ? el.closest('.linha2') : el.closest('.fld') || el;
-  cx.scrollIntoView({ block: 'center' }); cx.classList.add('aqui'); setTimeout(() => cx.classList.remove('aqui'), 2600);
+  cx.style.scrollMarginTop = '72px'; cx.scrollIntoView({ block: cx.offsetHeight > innerHeight * .6 ? 'start' : 'center' });   // bloco alto: começa pelo título, abaixo da barra
+  cx.classList.add('aqui'); setTimeout(() => cx.classList.remove('aqui'), 2600);
   if (el.matches('input:not([type=file]),textarea')) el.focus({ preventScroll: true });
 }
 
@@ -242,12 +263,12 @@ async function telaInicio() {
     ${GR.length > 2 ? `<div class="chips filtros">${GR.map(([k, t, n]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}
     <div class="lista" id="trabs">${lista.map((v, i) => `<a class="cartao" data-i="${i}" href="#/v/${v.id}">
         <span class="mini t">${esc(TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome)}</span>
-        <b>${v.tipoLaudo === 'croqui' ? `${esc(v.croqui.titulo || 'Croqui')}${v.imovel.endereco ? ` · ${esc(v.imovel.endereco)}` : ''}` : v.tipoLaudo === 'cautelar' ? `${v.cautelar?.objeto === 'viario' ? 'Via pública' : 'Edificação'} · ${esc(v.imovel.endereco || 'endereço?')}` : `${esc(v.imovel.empreendimento || 'Sem empreendimento')} · ${esc(v.imovel.unidade || 'unidade?')}`}</b>
+        <b>${esc(nomeTrab(v))}</b>
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
-        <span class="mini">${v.tipoLaudo === 'croqui' ? `${v.croqui.folhas.filter(f => f.planta).length} desenho(s)` : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span>${etapas(sit.get(v))}${resumo(v, sit.get(v))}</a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
+        <span class="mini">${v.tipoLaudo === 'croqui' ? plural(v.croqui.folhas.filter(f => f.planta).length, 'desenho', 'desenhos') : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ${Tec.ehTec(v) ? 'locais' : 'ambientes'} · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span>${etapas(sit.get(v))}${resumo(v, sit.get(v))}</a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <p class="vazio" id="nadaf" hidden>Nenhum trabalho encontrado.</p>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 2.4 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 2.5 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   const filtrar = () => { let n = 0; app.querySelectorAll('#trabs [data-i]').forEach(el => { const v = lista[+el.dataset.i], ok = (filtro === 'todos' || sit.get(v).grupo === filtro) && semAc(busca).split(/\s+/).every(p => textoDe(v).includes(p)); el.hidden = !ok; n += ok; }); $('#nadaf').hidden = !!n || !lista.length; };
   app.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); });
@@ -269,7 +290,7 @@ function telaTipoLaudo() {
   const criar = async (tl, obj) => { const v = novaVistoria(tl, obj); await db.salvarVistoria(v); V = v; location.hash = `#/v/${v.id}${tl === 'croqui' ? '' : '/dados'}`; };
   app.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => {
     if (b.dataset.tl !== 'cautelar') return criar(b.dataset.tl);
-    modal(`<h2>Vistoria cautelar: o que será vistoriado?</h2><p class="mini">${esc(INFO.cautelarObj)}</p>`, [
+    modal(`<h2>Vistoria cautelar: o que será vistoriado?</h2>${textoInfo('cautelarObj').replace(/^<h2>.*?<\/h2>/, '')}`, [
       { t: 'Cancelar', f: () => {} }, { t: 'Via pública (uma rua)', f: () => criar('cautelar', 'viario') }, { t: 'Edificação (casa ou prédio)', prim: true, f: () => criar('cautelar', 'edificacao') }]);
   });
 }
@@ -288,6 +309,7 @@ function aproveitarDados(lista, depois) {
     const leva = (de, para, ks) => ks.forEach(k => { if (!String(para[k] || '').trim() && de?.[k]) para[k] = de[k]; });
     if (im) leva(o.imovel, V.imovel, ['empreendimento', 'endereco', 'cidade', ...(ehCaut() ? [] : ['construtora'])]);
     if (im && ehCaut()) leva(o.cautelar?.obra, V.cautelar.obra, ['desc', 'executora', 'endereco', 'inicio']);
+    if (im && Tec.ehInsp(V) && o.inspecao) { leva(o.imovel, V.imovel, ['areaMemorial']); leva(o.inspecao, V.inspecao, ['ocup', 'habite', 'nPav', 'nTipo', 'nSub', 'nUn', 'vagas', 'nElev', 'expo', 'tipObs']); if (!Object.keys(V.inspecao.tip).length) V.inspecao.tip = JSON.parse(JSON.stringify(o.inspecao.tip || {})); }
     if (cl) { leva(o.cliente, V.cliente, ['nome', 'cpf', 'telefone', 'email']); V.cliente.tratamento = o.cliente?.tratamento || V.cliente.tratamento; if (!ehCaut() && CONDICOES.some(c => c.id === o.cliente?.condicao)) V.cliente.condicao = o.cliente.condicao; }
     m.remove(); salvar(); depois(); toast('Dados copiados. Confira antes de seguir.');
   });
@@ -306,29 +328,30 @@ const opcoes = (rotulo, caminho, lista) => `<div class="fld">${rotulo}<div class
 
 function telaDados() {
   const ti = TIPOS_IMOVEL.find(t => t.id === V.imovel.tipo);
-  const caut = ehCaut(), via = ehVia(), K = V.cautelar;
+  const caut = ehCaut(), via = ehVia(), K = V.cautelar, insp = Tec.ehInsp(V), inv = Tec.ehInv(V), tecn = insp || inv;
   const E = cfg.ler();
   const pacs = PACOTES.filter(p => !p.comp), comps = PACOTES.filter(p => p.comp);
   const chPac = p => `<label class="chave" for="pac-${p.id}"><span><b>${esc(p.id)}. ${esc(p.nome)}</b><small>${esc(p.info.split('.')[0])}.</small></span><button class="i" type="button" data-pinfo="${p.id}" aria-label="O que entra">i</button><input type="checkbox" role="switch" id="pac-${p.id}" data-pac="${p.id}" ${V.pacotes.includes(p.id) ? 'checked' : ''}><i></i></label>`;
-  const rotDados = caut ? (via ? 'Via pública vistoriada' : 'Edificação vistoriada') : V.tipoLaudo === 'obra' ? 'Obra' : V.tipoLaudo === 'areas' ? 'Edificação' : 'Imóvel';
+  const rotDados = caut ? (via ? 'Via pública vistoriada' : 'Edificação vistoriada') : V.tipoLaudo === 'obra' ? 'Obra' : V.tipoLaudo === 'areas' || insp ? 'Edificação' : 'Imóvel';
   app.innerHTML = `${topo('Dados da vistoria', `#/v/${V.id}`)}
   <main class="pad form">
     <p class="mini t">${esc(TIPOS_LAUDO.find(t => t.id === V.tipoLaudo)?.nome)}${caut ? ` · ${via ? 'via pública' : 'edificação'}` : ''}${V.revisao !== 'R00' ? ` · revisão ${esc(V.revisao)}` : ''}</p>
-    ${via ? '' : `<h2>Tipo de imóvel ${btnI('tipoImovel')}</h2>
-    <div class="chips">${TIPOS_IMOVEL.map(t => `<button class="chip ${V.imovel.tipo === t.id ? 'on' : ''}" data-ti="${t.id}">${esc(t.nome)}</button>`).join('')}</div>`}
-    ${caut ? '' : `<h2>Pacotes de itens ${btnI('pacotes')}</h2>
+    ${via ? '' : `<h2>Tipo de imóvel ${btnI(tecn ? 'tipoImovelTec' : 'tipoImovel')}</h2>
+    <div class="chips">${TIPOS_IMOVEL.map(t => `<button class="chip ${V.imovel.tipo === t.id ? 'on' : ''}" data-ti="${t.id}">${esc(nomeTipo(t))}</button>`).join('')}</div>`}
+    ${caut || tecn ? '' : `<h2>Pacotes de itens ${btnI('pacotes')}</h2>
     <div class="chaves">${pacs.map(chPac).join('')}</div>
     <h2>Complementos ${btnI('complementos')}</h2>
     <div class="chaves">${comps.map(chPac).join('')}</div>`}
-    <h2>Opcionais do laudo ${btnI('opcionais')}</h2>
+    <h2>Opcionais do laudo ${btnI(tecn ? 'opcionaisTec' : 'opcionais')}</h2>
     <div class="chaves">
-      ${chave('ART', 'opcionais.art', 'Anexo A: o PDF da ART, cada página numa folha inteira')}
-      ${chave('Croqui', 'opcionais.croqui', caut ? 'Planta ou croqui com a localização de cada anomalia; sai no item 7' : 'Envie a planta ou desenhe o croqui antes de começar; sai no item 7')}
-      ${chave(via ? 'Fotos gerais da via' : 'Fotos gerais do imóvel', 'opcionais.fotosImovel', via ? 'Vista geral do trecho, esquinas, referências' : 'Fachada, acesso, porta da unidade')}
-      ${caut ? '' : chave('Medição de áreas', 'opcionais.areas', 'Medidas de cada ambiente (trena), conferência com o projeto e comparação com o memorial; item 4.2')}
+      ${chave('ART', 'opcionais.art', insp ? 'Exigida na inspeção predial. Anexo A: o PDF da ART, cada página numa folha inteira' : 'Anexo A: o PDF da ART, cada página numa folha inteira')}
+      ${chave('Croqui', 'opcionais.croqui', caut || tecn ? `Planta ou croqui com a localização de cada ${termoNC()}; sai no item 7` : 'Envie a planta ou desenhe o croqui antes de começar; sai no item 7')}
+      ${chave(rotFotos(), 'opcionais.fotosImovel', via ? 'Vista geral do trecho, esquinas, referências' : 'Fachada, acesso, porta da unidade')}
+      ${tecn ? chave('Passo a passo dos serviços', 'opcionais.passos', 'Etapas, materiais e cuidados de cada serviço indicado. Desligue para um laudo mais curto: fica só a lista dos serviços') : ''}
+      ${caut || tecn ? '' : chave('Medição de áreas', 'opcionais.areas', 'Medidas de cada ambiente (trena), conferência com o projeto e comparação com o memorial; item 4.2')}
       ${chave('Exibir o CPF ou CNPJ no laudo', 'cliente.exibirCpf', 'O documento é sempre pedido no cadastro')}
     </div>
-    ${V.opcionais.areas && !caut ? `<label class="fld"><span class="rot">Tolerância das dimensões em relação ao projeto (%) ${btnI('tolDim')}</span><input data-c="opcionais.tolDim" value="${esc(V.opcionais.tolDim)}" inputmode="decimal"></label>` : ''}
+    ${V.opcionais.areas && !caut && !tecn ? `<label class="fld"><span class="rot">Tolerância das dimensões em relação ao projeto (%) ${btnI('tolDim')}</span><input data-c="opcionais.tolDim" value="${esc(V.opcionais.tolDim)}" inputmode="decimal"></label>` : ''}
     <h2>Laudo</h2>
     <label class="fld">Número do laudo<input data-raiz="numero" value="${esc(V.numero)}"></label>
     <button class="btn sec" id="copiard" hidden>Aproveitar os dados de outro trabalho</button>
@@ -344,12 +367,12 @@ function telaDados() {
     ${campo('Endereço da obra', 'cautelar.obra.endereco')}
     <div class="linha2">${campo('Distância aproximada do imóvel (m)', 'cautelar.obra.distancia', 'text', 'inputmode="decimal" data-tm')}${campo('Início previsto da obra', 'cautelar.obra.inicio', 'date')}</div>${trena.barra()}` : ''}
     <h2>${rotDados}</h2>
-    ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Nome da obra ou do local (opcional)' : 'Empreendimento', 'imovel.empreendimento')}
-    ${caut || V.tipoLaudo === 'areas' ? '' : campo(V.tipoLaudo === 'obra' ? 'Complemento (ex.: casa 2, lote 14)' : 'Unidade (ex.: Apto 52, Bloco B, vaga 31)', 'imovel.unidade')}
-    ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Empresa executora (construtora ou empreiteira)' : 'Construtora / incorporadora', 'imovel.construtora')}
+    ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Nome da obra ou do local (opcional)' : tecn ? 'Nome da edificação ou do condomínio (se houver)' : 'Empreendimento', 'imovel.empreendimento')}
+    ${caut || V.tipoLaudo === 'areas' || insp ? '' : campo(V.tipoLaudo === 'obra' ? 'Complemento (ex.: casa 2, lote 14)' : inv ? 'Unidade ou complemento (ex.: Apto 52, casa 2)' : 'Unidade (ex.: Apto 52, Bloco B, vaga 31)', 'imovel.unidade')}
+    ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Empresa executora (construtora ou empreiteira)' : tecn ? 'Construtora (se souber)' : 'Construtora / incorporadora', 'imovel.construtora')}
     ${campo(via ? 'Logradouro e trecho (ex.: Rua das Flores, do nº 100 ao nº 300)' : 'Endereço (rua e número)', 'imovel.endereco')}
     ${caut && !via ? campo('Complemento (ex.: casa 2, apto 31)', 'imovel.unidade') : ''}
-    <div class="linha2">${campo('Cidade/UF', 'imovel.cidade')}${caut ? (via ? campo('Extensão do trecho (m)', 'cautelar.extensao', 'text', 'inputmode="decimal" data-tm') : campo('Área construída aproximada (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')) : campo(V.tipoLaudo === 'recebimento' ? 'Área privativa no memorial (m²)' : V.tipoLaudo === 'obra' ? 'Área da obra no projeto (m²)' : 'Área construída (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')}</div>
+    <div class="linha2">${campo('Cidade/UF', 'imovel.cidade')}${caut ? (via ? campo('Extensão do trecho (m)', 'cautelar.extensao', 'text', 'inputmode="decimal" data-tm') : campo('Área construída aproximada (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')) : campo(V.tipoLaudo === 'recebimento' ? 'Área privativa no memorial (m²)' : V.tipoLaudo === 'obra' ? 'Área da obra no projeto (m²)' : inv ? 'Área do imóvel (m²), se souber' : 'Área construída (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')}</div>
     ${caut && !via ? `${opcoes('Uso', 'cautelar.uso', ['Residencial', 'Comercial', 'Misto', 'Industrial', 'Institucional'])}
     <div class="linha2">${campo('Nº de pavimentos', 'cautelar.pavimentos', 'text', 'inputmode="numeric"')}${campo('Idade aparente (anos)', 'cautelar.idade', 'text', 'inputmode="numeric"')}</div>
     ${opcoes('Estrutura', 'cautelar.estrutura', ['Concreto armado', 'Alvenaria estrutural', 'Alvenaria autoportante', 'Metálica', 'Madeira'])}
@@ -370,11 +393,12 @@ function telaDados() {
     <h2>Vistoria</h2>
     ${campo('Data da vistoria', 'vistoria.data', 'date')}
     ${campo(caut ? 'Quem acompanhou (além do ocupante, se houver)' : 'Quem acompanhou (ex.: Sr. João Silva, contratante)', 'vistoria.acompanhantes')}
-    ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'vistoria.representante')}
-    ${caut ? '' : `<div class="linha3">${campo('Com energia', 'vistoria.energia', 'check')}${campo('Com água', 'vistoria.agua', 'check')}${campo('Com gás', 'vistoria.gas', 'check')}</div>`}
+    ${tecn ? `${campo('Outras datas de vistoria (se houver)', 'vistoria.outrasDatas', 'text', 'placeholder="ex.: 15/01/2027 e 18/01/2027"')}${campo('Equipe que participou (nome e função)', 'vistoria.equipe', 'text', 'placeholder="ex.: João Silva, estagiário de engenharia"')}` : ''}
+    ${caut || tecn ? '' : campo(V.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'vistoria.representante')}
+    ${caut || tecn ? '' : `<div class="linha3">${campo('Com energia', 'vistoria.energia', 'check')}${campo('Com água', 'vistoria.agua', 'check')}${campo('Com gás', 'vistoria.gas', 'check')}</div>`}
     ${campo(via ? 'Trechos não vistoriados e motivo (se houver)' : 'Locais não acessados e motivo (se houver)', 'vistoria.naoAcessados', 'area')}
-    <h2>Documentos recebidos</h2>
-    <div class="linha2">${docsDe(V).map(d => campo(esc(d.t), `documentos.${d.k}`, 'check')).join('')}</div>
+    ${insp ? '' : `<h2>Documentos recebidos</h2>
+    <div class="linha2">${docsDe(V).map(d => campo(esc(d.t), `documentos.${d.k}`, 'check')).join('')}</div>`}
     <h2>Equipamentos usados <small><a class="t" href="#/empresa">editar a lista</a></small></h2>
     <div class="eqs">${E.equipamentos.map(e => `<label class="chk"><input type="checkbox" data-eq="${e.id}" ${V.equipamentos.includes(e.id) ? 'checked' : ''}> <span>${esc(e.nome)}<small>${esc(e.modelo)}</small></span></label>`).join('')}</div>
     <h2>Quem fez a vistoria e o laudo ${btnI('engenheiro')} <small><a class="t" href="#/empresa">editar a equipe</a></small></h2>
@@ -383,7 +407,7 @@ function telaDados() {
     ${campo('Nome de quem elaborou', 'responsavel.nome')}
     <div class="linha2">${campo('Cargo', 'responsavel.titulo')}${campo('Registro (CREA, CAU, CFT)', 'responsavel.crea')}</div>
     ${V.opcionais.art ? campo('Nº da ART', 'responsavel.art', 'text', 'inputmode="numeric"') : ''}
-    <button class="btn prim grande" id="seguir">${V.opcionais.croqui && !V.planta ? 'Continuar: planta ou croqui ›' : 'Continuar para os ambientes ›'}</button>
+    <button class="btn prim grande" id="seguir">${insp ? 'Continuar: edificação e histórico ›' : inv ? 'Continuar: relato e triagem ›' : V.opcionais.croqui && !V.planta ? 'Continuar: planta ou croqui ›' : 'Continuar para os ambientes ›'}</button>
   </main>`;
   const redesenhar = () => { const y = scrollY; telaDados(); scrollTo(0, y); };
   // campos em metros: a medida da trena vai para o campo tocado por último
@@ -406,14 +430,14 @@ function telaDados() {
     const ncs = V.ncs.filter(n => n.ambId === a.id);
     if (!ncs.length && !Object.keys(a.itens).length) { V.ambientes = V.ambientes.filter(x => x !== a); return tirar(); }
     el.checked = true;
-    confirmar(`Desligar o pacote "${pacote(id).nome}"? As respostas dele${ncs.length ? ` e as ${ncs.length} NC(s), com as fotos,` : ''} serão excluídas.`, 'Desligar', () => {
-      ncs.forEach(excluirFotosNC); V.ncs = V.ncs.filter(n => n.ambId !== a.id); V.ambientes = V.ambientes.filter(x => x !== a); tirar();
+    confirmar(`Desligar o pacote "${pacote(id).nome}"? As respostas dele${ncs.length ? ` e ${plural(ncs.length, 'ficha', 'fichas')}, com as fotos,` : ''} serão excluídas.`, 'Desligar', () => {
+      tirarNCs(ncs); V.ambientes = V.ambientes.filter(x => x !== a); tirar();
     });
   });
   app.querySelectorAll('[data-ti]').forEach(b => b.onclick = () => {
     if (V.imovel.tipo === b.dataset.ti) return;
     V.imovel.tipo = b.dataset.ti;
-    if (!caut) { const novos = (PACOTES_PADRAO[V.imovel.tipo] || []).filter(p => !V.pacotes.includes(p)); V.pacotes.push(...novos); sincronizarPacotes(V); if (novos.length) toast(`Pacotes ligados: ${novos.join(', ')}. Desligue os que não fizerem parte.`, 4000); }
+    if (!caut && !tecn) { const novos = (PACOTES_PADRAO[V.imovel.tipo] || []).filter(p => !V.pacotes.includes(p)); V.pacotes.push(...novos); sincronizarPacotes(V); if (novos.length) toast(`Pacotes ligados: ${novos.join(', ')}. Desligue os que não fizerem parte.`, 4000); }
     salvar(); redesenhar();
   });
   app.querySelectorAll('[data-trat]').forEach(b => b.onclick = () => { V.cliente.tratamento = b.dataset.trat; salvar(); redesenhar(); });
@@ -434,17 +458,17 @@ function telaDados() {
       await db.salvarVistoria(V); redesenhar();
     };
   }
-  $('#seguir').onclick = () => { location.hash = V.opcionais.croqui && !V.planta ? `#/v/${V.id}/planta` : `#/v/${V.id}`; };
+  $('#seguir').onclick = () => { location.hash = `#/v/${V.id}${insp ? '/edif' : inv ? '/relato' : V.opcionais.croqui && !V.planta ? '/planta' : ''}`; };
 }
 
 // ---------- painel ----------
 const temPavs = () => V.pavs.length > 0 || ['edificio', 'galpao'].includes(V.imovel.tipo) || V.tipoLaudo === 'areas';
 function telaVistoria() {
   const nums = numerarNCs(V);
-  const caut = ehCaut(), via = ehVia(), pre = prefixo(V);
-  const sem = caut ? [] : [!V.vistoria.energia && 'energia', !V.vistoria.agua && 'água', !V.vistoria.gas && 'gás'].filter(Boolean);
+  const caut = ehCaut(), via = ehVia(), pre = prefixo(V), pf = Tec.perfil(V);
+  const sem = caut || pf ? [] : [!V.vistoria.energia && 'energia', !V.vistoria.agua && 'água', !V.vistoria.gas && 'gás'].filter(Boolean);
   const ti = TIPOS_IMOVEL.find(t => t.id === V.imovel.tipo);
-  const titulo = caut ? (V.imovel.endereco || (via ? 'Via pública' : 'Edificação')) : `${V.imovel.empreendimento || 'Vistoria'} · ${V.imovel.unidade || ''}`;
+  const titulo = pf ? nomeTrab(V) : caut ? (V.imovel.endereco || (via ? 'Via pública' : 'Edificação')) : `${V.imovel.empreendimento || 'Vistoria'} · ${V.imovel.unidade || ''}`;
   const ord = ambientesOrdenados(V);
   const comPlanta = V.ncs.filter(n => n.croqui).length;
   const nPlantas = (V.planta ? 1 : 0) + V.pavs.filter(p => p.planta).length;
@@ -457,19 +481,21 @@ function telaVistoria() {
     grupoAtual = g;
     if (g === 'pac') return `<h3 class="sub-amb">Pacotes de itens <small>verificados uma vez</small></h3>`;
     if (g === 'geral') return '';
-    if (g === 'sem') return V.pavs.length ? '<h3 class="sub-amb">Sem pavimento</h3>' : '';
+    if (g === 'sem') return V.pavs.length ? `<h3 class="sub-amb">${V.tipoLaudo === 'inspecao' ? 'Áreas comuns e sistemas' : 'Sem pavimento'}</h3>` : '';
     return `<h3 class="sub-amb">${esc(pavNome(pavDe(V, a)))}</h3>`;
   };
   app.innerHTML = `${topo(titulo, '#/')}
   <main class="pad">
-    ${rev ? `<a class="cartao fino destaque-rev" href="#/v/${V.id}/rev"><b>Revistoria ${esc(V.revisao)} ${btnI('revisao')}</b><span>${revCont.c} corrigida(s) · ${revCont.p} parcial(is) · ${revCont.n} não corrigida(s) · ${V.ncs.length - revCont.c - revCont.p - revCont.n} a verificar</span></a>` : ''}
-    <a class="cartao fino" href="#/v/${V.id}/dados"><b>Dados da vistoria</b><span>${via ? 'Via pública' : esc(ti?.nome)} · ${esc(V.cliente.nome || 'preencher contratante')} · ${dataBR(V.vistoria.data)}${sem.length ? ` · <em>sem ${sem.join(', ')}</em>` : ''}${V.pacotes.length ? ` · pacotes ${V.pacotes.join(', ')}` : ''}</span></a>
-    ${temPavs() && !caut ? `<a class="cartao fino" href="#/v/${V.id}/pavs"><b>Pavimentos, blocos e amostragem</b><span>${V.pavs.length ? `${V.pavs.length} pavimento(s)/unidade(s)` : 'organizar os ambientes por pavimento'}${V.amostra?.unidades?.length ? ` · amostra de ${V.amostra.unidades.length} unidades` : ''}</span></a>` : ''}
+    ${rev ? `<a class="cartao fino destaque-rev" href="#/v/${V.id}/rev"><b>Revistoria ${esc(V.revisao)} ${btnI('revisao')}</b><span>${plural(revCont.c, 'corrigida', 'corrigidas')} · ${plural(revCont.p, 'parcial', 'parciais')} · ${plural(revCont.n, 'não corrigida', 'não corrigidas')} · ${V.ncs.length - revCont.c - revCont.p - revCont.n} a verificar</span></a>` : ''}
+    <a class="cartao fino" href="#/v/${V.id}/dados"><b>Dados da vistoria</b><span>${via ? 'Via pública' : esc(nomeTipo(ti))} · ${esc(V.cliente.nome || 'preencher contratante')} · ${dataBR(V.vistoria.data)}${sem.length ? ` · <em>sem ${sem.join(', ')}</em>` : ''}${V.pacotes.length ? ` · pacotes ${V.pacotes.join(', ')}` : ''}</span></a>
+    ${pf ? Tec.cartoesAntes() : ''}
+    ${temPavs() && !caut ? `<a class="cartao fino" href="#/v/${V.id}/pavs"><b>Pavimentos, blocos e amostragem</b><span>${V.pavs.length ? plural(V.pavs.length, 'pavimento ou unidade', 'pavimentos e unidades') : 'organizar os ambientes por pavimento'}${V.amostra?.unidades?.length ? ` · amostra de ${V.amostra.unidades.length} unidades` : ''}</span></a>` : ''}
     ${V.opcionais.croqui ? `<a class="cartao fino" href="#/v/${V.id}/planta"><b>Planta e croqui</b><span>${nPlantas ? `${nPlantas > 1 ? `${nPlantas} plantas · ` : ''}${comPlanta} de ${V.ncs.length} ${pre} marcadas` : '<b class="t">enviar a planta</b>'}</span></a>` : ''}
-    ${V.opcionais.fotosImovel ? `<a class="cartao fino" href="#/v/${V.id}/fotos"><b>${via ? 'Fotos gerais da via' : 'Fotos gerais do imóvel'}</b><span>${V.fotosImovel.length} foto(s) · ${via ? 'vista do trecho, esquinas' : 'fachada, acesso, porta'}</span></a>` : ''}
-    ${V.opcionais.art ? `<a class="cartao fino" href="#/v/${V.id}/art"><b>ART</b><span>${V.responsavel.art ? `nº ${esc(V.responsavel.art)}` : 'sem número'} · ${V.artFotos.length} página(s)</span></a>` : ''}
+    ${V.opcionais.fotosImovel ? `<a class="cartao fino" href="#/v/${V.id}/fotos"><b>${rotFotos()}</b><span>${plural(V.fotosImovel.length, 'foto', 'fotos')} · ${via ? 'vista do trecho, esquinas' : 'fachada, acesso, porta'}</span></a>` : ''}
+    ${V.opcionais.art ? `<a class="cartao fino" href="#/v/${V.id}/art"><b>ART</b><span>${V.responsavel.art ? `nº ${esc(V.responsavel.art)}` : 'sem número'} · ${plural(V.artFotos.length, 'página', 'páginas')}</span></a>` : ''}
     <a class="cartao fino" href="#/v/${V.id}/pend"><b>Para emitir</b>${semaforo(listaPend())}</a>
-    <h2>${via ? 'Trechos' : 'Ambientes'} <small>na ordem do percurso</small></h2>
+    <h2>${via ? 'Trechos' : pf ? 'Locais' : 'Ambientes'} <small>na ordem do percurso</small></h2>
+    ${pf && !ord.some(a => a.tipo !== 'G') ? '<button class="btn prim" id="locais">Criar a lista de locais</button>' : ''}
     <div class="lista">${ord.map(a => {
       const i = V.ambientes.indexOf(a);
       const p = progressoAmbiente(a, V);
@@ -481,29 +507,31 @@ function telaVistoria() {
         ${a.tipo !== 'G' && a.tipo !== 'P' ? `<div class="ordem"><button data-sobe="${i}" aria-label="Subir">▲</button><button data-desce="${i}" aria-label="Descer">▼</button></div>
         <button class="rem" data-rem="${a.id}" aria-label="Remover ${esc(a.nome)} do laudo" title="Remover do laudo">🗑</button>` : ''}</div>`;
     }).join('')}</div>
-    <details class="add"><summary class="btn sec">+ Adicionar ${via ? 'trecho' : 'ambiente'}</summary>
+    <details class="add"><summary class="btn sec">+ Adicionar ${via ? 'trecho' : pf ? 'local' : 'ambiente'}</summary>
       <div class="sug">${sugeridos().map((s, i) => `<button class="chip" data-sug="${i}">${esc(s.nome)}</button>`).join('')}</div>
       <div class="form">
-        <label class="fld">${via ? 'Nome do trecho (ex.: Trecho 1 – do nº 100 ao nº 180, lado par)' : caut ? 'Nome do ambiente' : 'Nome (como na planta da construtora)'}<input id="an"></label>
-        <label class="fld">Sigla no croqui<input id="as" placeholder="${via ? 'ex.: T1' : 'ex.: DORM. 3'}"></label>
+        <label class="fld">${via ? 'Nome do trecho (ex.: Trecho 1 – do nº 100 ao nº 180, lado par)' : pf ? 'Nome do local' : caut ? 'Nome do ambiente' : 'Nome (como na planta da construtora)'}<input id="an"></label>
+        <label class="fld">Sigla no croqui<input id="as" placeholder="${via ? 'ex.: T1' : pf ? 'ex.: GAR. 2' : 'ex.: DORM. 3'}"></label>
         <label class="fld">Tipo<select id="at">${Object.entries(tiposAmb()).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         ${V.pavs.length ? `<label class="fld">Pavimento<select id="ap"><option value="">Sem pavimento</option>${V.pavs.map(p => `<option value="${p.id}">${esc(pavNome(p))}</option>`).join('')}</select></label>` : ''}
         <button class="btn prim" id="addamb">Adicionar</button>
       </div>
     </details>
-    <h2>${caut ? 'Anomalias registradas' : 'Não conformidades'} <small>${V.ncs.length}</small></h2>
+    <h2>${pf ? pf.lista : caut ? 'Anomalias registradas' : 'Não conformidades'} <small>${V.ncs.length}</small></h2>
     <div class="lista">${[...V.ncs].sort((x, y) => nums[x.id].localeCompare(nums[y.id])).map(n => {
       const a = V.ambientes.find(x => x.id === n.ambId);
       const rs = n.rev?.s ? { c: 'corrigida', p: 'parcialmente corrigida', n: 'não corrigida' }[n.rev.s] : '';
-      return `<a class="cartao fino" href="#/v/${V.id}/nc/${n.id}"><b>${nums[n.id]} · ${esc(n.titulo)}</b><span>${esc(a ? nomeAmb(V, a) : '')}${n.destaque ? ` · <b class="t">${n.destaque === 'seg' ? 'SEGURANÇA' : 'USO'}</b>` : ''} · ${n.fotos.length} foto(s)${rev ? ` · <b class="${n.rev?.s === 'c' ? 'ok' : 't'}">${rs || 'a verificar'}</b>` : ''}${n.novaRev ? ' · nova na revistoria' : ''}</span></a>`;
+      return `<a class="cartao fino" href="#/v/${V.id}/nc/${n.id}"><b>${nums[n.id]} · ${esc(n.titulo || 'sem título')}</b><span>${esc(a ? nomeAmb(V, a) : '')}${pf ? Tec.resumoNC(n) : ''}${n.destaque ? ` · <b class="t">${n.destaque === 'seg' ? 'SEGURANÇA' : 'USO'}</b>` : ''} · ${plural(n.fotos.length, 'foto', 'fotos')}${rev ? ` · <b class="${n.rev?.s === 'c' ? 'ok' : 't'}">${rs || 'a verificar'}</b>` : ''}${n.novaRev ? ' · nova na revistoria' : ''}</span></a>`;
     }).join('') || `<p class="vazio">Nenhuma ${termoNC()} registrada.</p>`}</div>
+    ${pf ? Tec.cartoesDepois() : ''}
     <div class="acoes">
       <a class="btn prim grande" id="fin" href="#/v/${V.id}/pend">Finalizar e gerar o PDF</a>
-      ${caut ? '' : `<button class="btn sec" id="revnova">${rev ? `Nova revistoria (R${String(+V.revisao.slice(1) + 1).padStart(2, '0')})` : 'Iniciar a revistoria (R01)'}</button>`}
+      ${caut || pf ? '' : `<button class="btn sec" id="revnova">${rev ? `Nova revistoria (R${String(+V.revisao.slice(1) + 1).padStart(2, '0')})` : 'Iniciar a revistoria (R01)'}</button>`}
       <button class="btn sec" id="exp">Cópia de segurança (.json)</button>
       <button class="btn perigo" id="del">Excluir vistoria</button>
     </div>
   </main>`;
+  if ($('#locais')) $('#locais').onclick = () => Tec.criarLocais(telaVistoria);
   app.querySelectorAll('[data-rem]').forEach(b => b.onclick = () => removerAmbiente(V.ambientes.find(a => a.id === b.dataset.rem)));
   app.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => {
     const s = sugeridos()[b.dataset.sug];
@@ -537,16 +565,16 @@ function telaVistoria() {
     clearTimeout(timer); pendente = null; await db.excluirVistoria(V.id); location.hash = '';
   });
 }
-const tiposAmb = () => (ehCaut() ? TIPOS_AMB_CAUTELAR[V.cautelar.objeto] : Object.fromEntries(Object.entries(TIPOS_AMBIENTE).filter(([k]) => k !== 'G')));
-const sugeridos = () => (ehCaut() ? AMBIENTES_CAUTELAR[V.cautelar.objeto] : V.tipoLaudo === 'areas' ? AMBIENTES_AREAS : AMBIENTES_SUGERIDOS);
+const tiposAmb = () => (Tec.perfil(V) ? Tec.perfil(V).locais : ehCaut() ? TIPOS_AMB_CAUTELAR[V.cautelar.objeto] : Object.fromEntries(Object.entries(TIPOS_AMBIENTE).filter(([k]) => k !== 'G')));
+const sugeridos = () => (Tec.ehTec(V) ? Tec.locaisSugeridos(V) : ehCaut() ? AMBIENTES_CAUTELAR[V.cautelar.objeto] : V.tipoLaudo === 'areas' ? AMBIENTES_AREAS : AMBIENTES_SUGERIDOS);
 // Remove o ambiente do laudo (com as NCs e as fotos dele)
 function removerAmbiente(a, aoFim = () => telaVistoria()) {
   if (!a || a.tipo === 'G' || a.tipo === 'P') return;
   const ncs = V.ncs.filter(n => n.ambId === a.id);
-  confirmar(`Remover "${a.nome}" do laudo?${ncs.length ? ` As ${ncs.length} ${termoNC(true)} deste ambiente e as fotos delas também serão excluídas.` : ''} Não dá para desfazer.`, 'Remover', () => {
-    ncs.forEach(excluirFotosNC);
+  confirmar(`Remover "${a.nome}" do laudo?${ncs.length ? ` ${ncs.length > 1 ? `As ${ncs.length} fichas deste ${Tec.ehTec(V) ? 'local' : 'ambiente'} e as fotos delas também serão excluídas` : `A ficha deste ${Tec.ehTec(V) ? 'local' : 'ambiente'} e as fotos dela também serão excluídas`}.` : ''} Não dá para desfazer.`, 'Remover', () => {
+    tirarNCs(ncs);
     if (a.fotoGeral) db.excluirFoto(a.fotoGeral);
-    V.ncs = V.ncs.filter(n => n.ambId !== a.id);
+    (V.invest?.ens || []).forEach(e => { if (e.ambId === a.id) e.ambId = ''; });
     V.ambientes = V.ambientes.filter(x => x !== a);
     salvar(); toast(`${a.nome} removido do laudo.`); aoFim();
   });
@@ -593,7 +621,7 @@ function listaPend() {
 // uma bolinha por parte do laudo: vermelha, amarela ou verde
 const corSec = (l, s) => { const x = l.filter(p => p.sec === s); return x.some(p => p.g === 'r') ? 'r' : x.length ? 'a' : 'v'; };
 const NOMECOR = { r: 'falta', a: 'conferir', v: 'pronto' };
-const temSec = s => (s === 'croqui' ? V.opcionais.croqui : s === 'anexos' ? V.opcionais.art || V.opcionais.fotosImovel : s === 'fichas' ? V.ncs.length : true);
+const temSec = s => (s === 'tec' ? Tec.ehTec(V) : s === 'croqui' ? V.opcionais.croqui : s === 'anexos' ? V.opcionais.art || V.opcionais.fotosImovel : s === 'fichas' ? V.ncs.length : true);
 const semaforo = l => `<span class="semaf">${SECOES.filter(s => temSec(s[0])).map(([k, t]) => { const c = corSec(l, k); return `<span class="sm" aria-label="${t}: ${NOMECOR[c]}"><i class="p-${c}"></i>${t}</span>`; }).join('')}</span>`;
 function telaPendencias() {
   const l = listaPend(), nr = l.filter(p => p.g === 'r' && p.sec !== 'ass').length, na = l.filter(p => p.g === 'a').length;
@@ -604,7 +632,7 @@ function telaPendencias() {
     ${semaforo(l)}
     ${SECOES.map(([k, t]) => { const x = l.filter(p => p.sec === k).sort((a, b) => (a.g === b.g ? 0 : a.g === 'r' ? -1 : 1)); if (!x.length) return ''; const mais = x.length > 8; return `<h2>${t} <small>${x.length}</small></h2><div class="pends">${x.slice(0, mais ? 6 : 8).map(linha).join('')}${mais ? `<details><summary>Ver mais ${x.length - 6}</summary>${x.slice(6).map(linha).join('')}</details>` : ''}</div>`; }).join('')}
     <h2>Emissão</h2>
-    ${l.some(p => p.sec === 'itens' && p.link.endsWith('/itens')) ? '<p class="mini">Se emitir assim, os itens sem resposta saem como <b>Não avaliado</b> no laudo.</p>' : ''}
+    ${l.some(p => p.sec === 'itens' && p.link.endsWith('/itens')) ? `<p class="mini">Se emitir assim, os itens sem resposta saem como <b>${Tec.ehTec(V) ? Tec.perfil(V).rot.NA : ehCaut() ? ROTULOS_CAUTELAR.NA : 'Não avaliado'}</b> no laudo.</p>` : ''}
     <div class="acoes topo0">
       <a class="btn sec" href="#/v/${V.id}/previa">Ver uma prévia do laudo inteiro</a>
       <button class="btn prim grande" id="emitir">${V.assinatura ? 'Gerar o PDF' : 'Assinar e gerar o PDF'}</button>
@@ -627,7 +655,7 @@ function telaPendencias() {
 // ---------- planilha e fotos que acompanham o laudo ----------
 const outrosArquivos = () => (V.ncs.length || V.fotosImovel.length || V.ambientes.some(a => a.fotoGeral) ? `<h2>Outros arquivos ${btnI('arquivos')}</h2>
     <div class="acoes topo0">${V.ncs.length ? `<button class="btn sec" data-arq="plan">Planilha das ${termoNC(true)} (Excel)</button>` : ''}<button class="btn sec" data-arq="zip">Fotos numeradas (.zip)</button></div>` : '');
-const nomeBase = () => { const resto = (ehCaut() ? `Cautelar ${V.imovel.endereco}` : `${V.imovel.empreendimento} ${V.imovel.unidade}`).trim(); return `Laudo ${V.numero.replace(/\//g, '_')} ${V.revisao}${resto ? ` - ${resto}` : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim(); };
+const nomeBase = () => { const resto = (Tec.ehTec(V) ? `${Tec.ehInsp(V) ? 'Inspeção predial' : 'Investigação'} ${[V.imovel.empreendimento, V.imovel.unidade].filter(Boolean).join(' ') || V.imovel.endereco}` : ehCaut() ? `Cautelar ${V.imovel.endereco}` : `${V.imovel.empreendimento} ${V.imovel.unidade}`).trim(); return `Laudo ${V.numero.replace(/\//g, '_')} ${V.revisao}${resto ? ` - ${resto}` : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim(); };
 // iPhone e iPad: o caminho natural para guardar um arquivo é a janela de compartilhar; nos demais, vai para Downloads
 async function entregar(blob, nome) {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), arq = new File([blob], nome, { type: blob.type });
@@ -639,7 +667,7 @@ function ligarArquivos() {
     const txt = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
     try {
       const { planilhaNCs, zipFotos } = await import('./planilha.js');
-      if (b.dataset.arq === 'plan') await entregar(await planilhaNCs(V), `${nomeBase()} - ${ehCaut() ? 'relação de anomalias' : 'acompanhamento'}.xlsx`);
+      if (b.dataset.arq === 'plan') await entregar(await planilhaNCs(V), `${nomeBase()} - ${Tec.ehInsp(V) ? 'plano de ação' : Tec.ehInv(V) ? 'relação de manifestações' : ehCaut() ? 'relação de anomalias' : 'acompanhamento'}.xlsx`);
       else { const r = await zipFotos(V, id => db.lerFoto(id)); if (r) await entregar(r.blob, `${nomeBase()} - fotos.zip`); else toast('Este trabalho ainda não tem fotos.'); }
     } catch (e) { console.error(e); toast(`Não foi possível gerar o arquivo: ${e.message}`, 5000); }
     b.disabled = false; b.textContent = txt;
@@ -661,9 +689,9 @@ function repetirNC(n, a) {
 }
 // o texto guardado troca o ambiente e o local por marcas, para servir em outro lugar
 const trocar = (s, de, por_) => (de ? s.split(de).join(por_) : s);
-const modeloDe = (n, a) => ({ itemId: n.itemId, titulo: n.titulo, requisito: n.requisito || '', destaque: n.destaque || '', anom: n.anom, titManual: !!n.titManual, descricao: n.descManual ? trocar(trocar(n.descricao, String(n.local || '').trim(), '{local}'), a.nome, '{ambiente}') : '' });
+const modeloDe = (n, a) => ({ itemId: n.itemId, tec: n.tec ? { ...JSON.parse(JSON.stringify(n.tec)), ok: false } : undefined, titulo: n.titulo, requisito: n.requisito || '', destaque: n.destaque || '', anom: n.anom, titManual: !!n.titManual, descricao: n.descManual ? trocar(trocar(n.descricao, String(n.local || '').trim(), '{local}'), a.nome, '{ambiente}') : '' });
 function aplicarModelo(n, a, m) {
-  n.titulo = m.titulo; n.requisito = m.requisito; n.destaque = m.destaque; n.titManual = m.titManual; if (ehCaut() && m.anom !== undefined) n.anom = m.anom;
+  n.titulo = m.titulo; n.requisito = m.requisito; n.destaque = m.destaque; n.titManual = m.titManual; if (ehCaut() && m.anom !== undefined) n.anom = m.anom; if (m.tec) n.tec = JSON.parse(JSON.stringify(m.tec));
   const loc = String(n.local || '').trim();
   n.descManual = !!m.descricao;
   if (m.descricao) n.descricao = trocar(loc ? trocar(m.descricao, '{local}', loc) : m.descricao.replace(/,?\s*\{local\}/g, ''), '{ambiente}', a.nome);
@@ -761,7 +789,7 @@ function telaRevistoria() {
     ${campo(V.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'revistoria.representante')}
     <div class="lista">${lista.map(n => {
       const a = V.ambientes.find(x => x.id === n.ambId);
-      return `<div class="cartao rev-item"><a href="#/v/${V.id}/nc/${n.id}"><b>${nums[n.id]} · ${esc(n.titulo)}</b><span class="mini">${esc(a ? nomeAmb(V, a) : '')} · ${(n.rev?.fotos || []).length} foto(s) da revistoria${n.revAnt?.s ? ` · antes: ${esc(REV.find(r => r[0] === n.revAnt.s)?.[1].toLowerCase())}` : ''}</span></a>
+      return `<div class="cartao rev-item"><a href="#/v/${V.id}/nc/${n.id}"><b>${nums[n.id]} · ${esc(n.titulo)}</b><span class="mini">${esc(a ? nomeAmb(V, a) : '')} · ${plural((n.rev?.fotos || []).length, 'foto', 'fotos')} da revistoria${n.revAnt?.s ? ` · antes: ${esc(REV.find(r => r[0] === n.revAnt.s)?.[1].toLowerCase())}` : ''}</span></a>
         <div class="sts tres">${REV.map(([k, t]) => `<button class="st st-${k === 'c' ? 'C' : k === 'n' ? 'NC' : 'NA'} ${n.rev?.s === k ? 'on' : ''}" data-rv="${n.id}" data-s="${k}">${t}</button>`).join('')}</div></div>`;
     }).join('')}</div>
     <a class="btn prim grande" href="#/v/${V.id}">Concluir ›</a>
@@ -775,7 +803,7 @@ function telaRevistoria() {
 
 function modal(html, botoes) {
   const m = document.createElement('div');
-  m.className = 'modal';
+  m.className = 'modal jan';
   m.innerHTML = `<div class="caixa">${html}<div class="mbot">${botoes.map((b, i) => `<button class="btn ${b.prim ? 'prim' : b.perigo ? 'perigo' : 'sec'}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div>`;
   document.body.appendChild(m);
   m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.remove(); botoes[b.dataset.i].f(); });
@@ -824,13 +852,13 @@ function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf 
       const pags = await paginasDoPdf(f, (i, n) => { msg.textContent = `Lendo o PDF… página ${i} de ${n}`; });
       lista.splice(0).forEach(x => db.excluirFoto(x.id));
       for (let i = 0; i < pags.length; i++) { const id = db.uid(); await db.salvarFoto(id, pags[i]); lista.push({ id, leg: `Página ${i + 1} de ${pags.length}`, pdf: true }); }
-      salvar(); toast(`ART com ${pags.length} página(s) anexada.`); rota();
+      salvar(); toast(`ART anexada: ${plural(pags.length, 'página', 'páginas')}.`); rota();
     } catch (err) { msg.textContent = `Não foi possível ler o PDF: ${err.message}.`; msg.classList.add('t'); }
   };
   const art = $('#artnum'); if (art) art.oninput = () => { V.responsavel.art = art.value; salvar(); };
   const aa = $('#artass'); if (aa) { const g = () => { V.artAss = { on: aa.checked, local: $('#artloc').value, data: $('#artdat').value, y: +$('#arty').value || 85 }; salvar(); $('#artassc').hidden = !aa.checked; }; aa.onchange = g; ['#artloc', '#artdat', '#arty'].forEach(s => $(s).oninput = g); }
 }
-const telaFotosImovel = () => telaListaFotos({ titulo: ehVia() ? 'Fotos gerais da via' : 'Fotos gerais do imóvel', chaveLista: 'fotosImovel', ajuda: ehVia() ? 'Vista geral do trecho nos dois sentidos, esquinas, placas com o nome da rua e números de referência. Saem no item 4 do laudo.' : 'Fachada do prédio ou da casa, acesso, porta da unidade, medidores. Saem no item 4 do laudo.', legendaPh: 'Legenda (ex.: fachada principal)' });
+const telaFotosImovel = () => telaListaFotos({ titulo: rotFotos(), chaveLista: 'fotosImovel', ajuda: ehVia() ? 'Vista geral do trecho nos dois sentidos, esquinas, placas com o nome da rua e números de referência. Saem no item 1.1 do laudo.' : `Fachada do prédio ou da casa, acesso, ${Tec.ehInsp(V) ? 'entorno e cobertura' : 'porta da unidade, medidores'}. Saem no item 1.1 do laudo.`, legendaPh: 'Legenda (ex.: fachada principal)' });
 const telaArt = () => telaListaFotos({ titulo: 'ART', chaveLista: 'artFotos', pdf: true, ajuda: 'A ART entra no Anexo A ocupando a folha inteira, sem cabeçalho, como o documento original. Pode ter quantas páginas forem necessárias.', legendaPh: 'Página',
   extra: `<label class="fld">Nº da ART<input id="artnum" value="${esc(V.responsavel.art)}" inputmode="numeric"></label>
     <label class="chk"><input type="checkbox" id="artass" ${V.artAss?.on ? 'checked' : ''}> Assinar a ART neste laudo (use só se a ART enviada ainda não estiver assinada)</label>
@@ -1062,9 +1090,11 @@ function copiarAmbientes(de, para) {
     V.ambientes.splice(g < 0 ? V.ambientes.length : g, 0, { id: db.uid(), nome: a.nome, sigla: a.sigla, tipo: a.tipo, pavId: para, itens: {}, extras: [] });
   });
 }
+// na inspeção e na investigação cada unidade começa como um local só; dá para separar por ambiente, se for preciso
+const ambsUnidade = () => (Tec.ehTec(V) ? [...Tec.perfil(V).ambs, ...AMB_UNIDADE] : AMB_UNIDADE), ambsPadrao = () => (Tec.ehTec(V) ? Tec.perfil(V).ambs : AMB_UNIDADE);
 function gerarAmbientesUnidade(pavId, nomes) {
   for (const nome of nomes) {
-    const s = AMBIENTES_SUGERIDOS.find(x => x.nome === nome) || { nome, sigla: nome.toUpperCase().slice(0, 8), tipo: 'S' };
+    const s0 = AMBIENTES_SUGERIDOS.find(x => x.nome === nome) || { nome, sigla: nome === 'Unidade inteira' ? 'UNID.' : nome.toUpperCase().slice(0, 8), tipo: 'S' }, s = Tec.ehTec(V) ? { ...s0, tipo: Tec.perfil(V).unidade } : s0;
     const g = V.ambientes.findIndex(x => x.tipo === 'G' || x.tipo === 'P');
     V.ambientes.splice(g < 0 ? V.ambientes.length : g, 0, { id: db.uid(), nome: s.nome, sigla: s.sigla, tipo: s.tipo, pavId, itens: {}, extras: [] });
   }
@@ -1097,7 +1127,7 @@ function telaPavs() {
   <main class="pad form">
     <h2>Pavimentos e blocos ${btnI('pavs')}</h2>
     <div class="lista">${V.pavs.map((p, i) => `<div class="cartao pav">
-      <div class="pav-t"><b>${esc(pavNome(p))}</b><span class="mini">${contar(p.id)} ambiente(s)${p.planta ? ' · com planta' : ''}${p.tipo === 'unidade' ? ' · unidade da amostra' : ''}</span></div>
+      <div class="pav-t"><b>${esc(pavNome(p))}</b><span class="mini">${plural(contar(p.id), Tec.ehTec(V) ? 'local' : 'ambiente', Tec.ehTec(V) ? 'locais' : 'ambientes')}${p.planta ? ' · com planta' : ''}${p.tipo === 'unidade' ? ' · unidade da amostra' : ''}</span></div>
       <div class="linha3">${p.tipo === 'faixa' ? `<label class="fld">Do<input data-pv="${i}" data-k="de" value="${p.de}" inputmode="numeric"></label><label class="fld">ao<input data-pv="${i}" data-k="ate" value="${p.ate}" inputmode="numeric"></label><label class="fld">Rótulo<input data-pv="${i}" data-k="rotulo" value="${esc(p.rotulo || '')}" placeholder="tipo A"></label>`
         : `<label class="fld">Nome<input data-pv="${i}" data-k="nome" value="${esc(p.nome)}"></label>`}<label class="fld">Bloco<input data-pv="${i}" data-k="bloco" value="${esc(p.bloco || '')}" placeholder="A"></label></div>
       <div class="pav-b"><a class="btn sec mini-btn" href="#/v/${V.id}/planta/${p.id}">Planta</a><button class="btn sec mini-btn" data-pdup="${i}">Duplicar</button>${p.tipo === 'faixa' && p.ate > p.de ? `<button class="btn sec mini-btn" data-pdiv="${i}">Dividir faixa</button>` : ''}<button class="btn sec mini-btn" data-psobe="${i}">▲</button><button class="btn link" data-prem="${i}">Remover</button></div>
@@ -1113,7 +1143,7 @@ function telaPavs() {
     <label class="fld">Tamanho da amostra<input id="amn" value="${A.unidades.length || minimo || ''}" inputmode="numeric"></label>
     <button class="btn sec" id="amsort" ${tot ? '' : 'disabled'}>Sortear as unidades</button>
     ${A.unidades.length ? `<div class="aviso">Sorteio de ${dataBR(A.data)}: <b>${A.unidades.map(esc).join(', ')}</b></div>
-      <div class="fld"><span class="rot">Ambientes de cada unidade</span><div class="chips">${AMB_UNIDADE.map(n => `<button class="chip ${(A.ambs || AMB_UNIDADE).includes(n) ? 'on' : ''}" data-amb="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
+      <div class="fld"><span class="rot">Ambientes de cada unidade</span><div class="chips">${ambsUnidade().map(n => `<button class="chip ${(A.ambs || ambsPadrao()).includes(n) ? 'on' : ''}" data-amb="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
       <button class="btn prim" id="amger">Gerar os ambientes das unidades sorteadas</button>` : ''}` : ''}
     <a class="btn prim grande" href="#/v/${V.id}">Concluir ›</a>
   </main>`;
@@ -1142,10 +1172,10 @@ function telaPavs() {
   app.querySelectorAll('[data-psobe]').forEach(b => b.onclick = () => { const i = +b.dataset.psobe; if (i > 0) { [V.pavs[i - 1], V.pavs[i]] = [V.pavs[i], V.pavs[i - 1]]; salvar(); re(); } });
   app.querySelectorAll('[data-prem]').forEach(b => b.onclick = () => {
     const p = V.pavs[+b.dataset.prem], ambs = V.ambientes.filter(a => a.pavId === p.id), ncs = V.ncs.filter(n => ambs.some(a => a.id === n.ambId));
-    confirmar(`Remover ${pavNome(p)}?${ambs.length ? ` Os ${ambs.length} ambiente(s) dele${ncs.length ? `, as ${ncs.length} NC(s) e as fotos` : ''} também serão excluídos.` : ''}`, 'Remover', () => {
-      ncs.forEach(excluirFotosNC); ambs.forEach(a => { if (a.fotoGeral) db.excluirFoto(a.fotoGeral); });
+    confirmar(`Remover ${pavNome(p)}?${ambs.length ? ` Também serão excluídos: ${plural(ambs.length, 'ambiente dele', 'ambientes dele')}${ncs.length ? `, ${plural(ncs.length, 'ficha', 'fichas')} e as fotos` : ''}.` : ''}`, 'Remover', () => {
+      tirarNCs(ncs); ambs.forEach(a => { if (a.fotoGeral) db.excluirFoto(a.fotoGeral); });
       for (const id of new Set(idsPlanta(p.planta).filter(Boolean))) db.excluirFoto(id);
-      V.ncs = V.ncs.filter(n => !ncs.includes(n)); V.ambientes = V.ambientes.filter(a => !ambs.includes(a)); V.pavs = V.pavs.filter(x => x !== p);
+      V.ambientes = V.ambientes.filter(a => !ambs.includes(a)); V.pavs = V.pavs.filter(x => x !== p);
       if (A.unidades.length) A.gerado = false;
       salvar(); re();
     });
@@ -1157,14 +1187,15 @@ function telaPavs() {
     if (n < minimo) toast(`Atenção: abaixo da amostra mínima (${minimo}).`, 4000);
     A.unidades = sortearAmostra(lista(), n, andar); A.data = hojeLocal(); A.total = tot; A.minimo = minimo; salvar(); re();
   };
-  app.querySelectorAll('[data-amb]').forEach(b => b.onclick = () => { const s = new Set(A.ambs || AMB_UNIDADE); s.has(b.dataset.amb) ? s.delete(b.dataset.amb) : s.add(b.dataset.amb); A.ambs = [...s]; salvar(); re(); });
+  app.querySelectorAll('[data-amb]').forEach(b => b.onclick = () => { const s = new Set(A.ambs || ambsPadrao()); s.has(b.dataset.amb) ? s.delete(b.dataset.amb) : s.add(b.dataset.amb); A.ambs = [...s]; salvar(); re(); });
   const ger = $('#amger');
   if (ger) ger.onclick = () => {
     const ja = new Set(V.pavs.filter(p => p.tipo === 'unidade').map(p => p.unidade));
     const novas = A.unidades.filter(u => !ja.has(u));
     if (!novas.length) return toast('As unidades sorteadas já estão na lista.');
-    for (const u of novas) { const id = db.uid(); const [b, n] = u.includes('-') ? u.split('-') : ['', u]; V.pavs.push({ id, tipo: 'unidade', nome: `Unidade ${n}`, bloco: b, unidade: u }); gerarAmbientesUnidade(id, A.ambs || AMB_UNIDADE); }
-    salvar(); toast(`${novas.length} unidade(s) com ${(A.ambs || AMB_UNIDADE).length} ambientes cada.`); re();
+    for (const u of novas) { const id = db.uid(); const [b, n] = u.includes('-') ? u.split('-') : ['', u]; V.pavs.push({ id, tipo: 'unidade', nome: `Unidade ${n}`, bloco: b, unidade: u }); gerarAmbientesUnidade(id, A.ambs || ambsPadrao()); }
+    if (Tec.ehInv(V)) { V.invest.unTot ||= String(A.total || tot); V.invest.unVis ||= String(A.unidades.length); }
+    salvar(); toast(`${plural(novas.length, 'unidade', 'unidades')} com ${plural((A.ambs || ambsPadrao()).length, 'ambiente', 'ambientes')}${novas.length > 1 ? ' cada' : ''}.`); re();
   };
 }
 
@@ -1187,6 +1218,7 @@ function novaNC(a, itemId, extra = {}) {
   const n = { id: db.uid(), ambId: a.id, itemId, titulo: it.nc || 'Não conformidade', destaque: it.d || '', descricao: '', descManual: false,
     requisito: it.ref || '', medida: '', medida2: '', unidade: it.medida || '', local: '', fotos: [], croqui: null, criadoEm: new Date().toISOString(), ...extra };
   if (ehCaut()) { n.anom = it.an ?? ''; n.abertura = ''; n.destaque = ''; n.requisito = ''; n.unidade = it.medida || ''; }
+  if (Tec.ehTec(V)) { Object.assign(n, { titulo: '', destaque: '', requisito: '', abertura: '', area: '', tec: Tec.tecVazio() }); if (it.mf?.length === 1) Tec.aplicarManif(n, it.mf[0], V); }
   if (V.revisao !== 'R00') { n.novaRev = true; n.rev = { s: '', obs: '', fotos: [] }; }
   V.ncs.push(n);
   return n;
@@ -1194,11 +1226,11 @@ function novaNC(a, itemId, extra = {}) {
 function telaAmbiente(ambId) {
   const a = V.ambientes.find(x => x.id === ambId);
   if (!a) { location.hash = `#/v/${V.id}`; return; }
-  const caut = ehCaut(), pre = prefixo(V), pac = a.tipo === 'P' ? pacote(a.pac) : null;
+  const caut = ehCaut(), pre = prefixo(V), pac = a.tipo === 'P' ? pacote(a.pac) : null, pf = Tec.perfil(V);
   const grupos = gruposDoAmbiente(a, V);
-  const semCond = g => caut ? null : (g.id === 'eletrica' && !V.vistoria.energia) ? 'Sem energia'
+  const semCond = g => caut || pf ? null : (g.id === 'eletrica' && !V.vistoria.energia) ? 'Sem energia'
     : (g.id === 'hidro' && !V.vistoria.agua) ? 'Sem água' : (g.id === 'gas' && !V.vistoria.gas) ? 'Sem gás' : null;
-  const ROT = caut ? ROTULOS_CAUTELAR : { C: 'Conforme', NC: 'Não conforme', IN: 'Inexistente', NA: 'Não avaliado' };
+  const ROT = pf ? pf.rot : caut ? ROTULOS_CAUTELAR : { C: 'Conforme', NC: 'Não conforme', IN: 'Inexistente', NA: 'Não avaliado' };
   const nums = numerarNCs(V);
 
   const linha = item => {
@@ -1207,12 +1239,12 @@ function telaAmbiente(ambId) {
     return `<div class="item ${r.s ? 'feito' : ''}" data-item="${item.id}">
       <div class="it-t"><span>${esc(item.o)}${item.d === 'seg' ? ' <b class="t mini">segurança</b>' : ''}</span>
         <button class="i" data-info="${item.id}" aria-label="Como testar">i</button></div>
-      <div class="sts">
+      <div class="sts${pf ? ' peq' : ''}">
         ${['C', 'NC', 'IN', 'NA'].map(k => `<button class="st st-${k} ${r.s === k ? 'on' : ''}" data-s="${k}">${ROT[k]}</button>`).join('')}
       </div>
-      ${r.s === 'NA' ? `<select class="mot" data-mot>${(caut ? ['Sem acesso', 'Mobiliário ou objetos impedem', 'Não autorizado pelo ocupante', 'Exige ensaio específico', 'Outro'] : MOTIVOS_NA).map(m => `<option ${r.motivo === m ? 'selected' : ''}>${m}</option>`).join('')}</select>` : ''}
+      ${r.s === 'NA' ? `<select class="mot" data-mot>${(pf ? pf.motivos : caut ? ['Sem acesso', 'Mobiliário ou objetos impedem', 'Não autorizado pelo ocupante', 'Exige ensaio específico', 'Outro'] : MOTIVOS_NA).map(m => `<option ${r.motivo === m ? 'selected' : ''}>${m}</option>`).join('')}</select>` : ''}
       ${item.qtd && r.s && r.s !== 'IN' ? `<div class="qtd">Testadas: <input type="number" min="0" data-qn value="${r.qn ?? ''}"> de <input type="number" min="0" data-qt value="${r.qt ?? ''}"></div>` : ''}
-      ${ncs.length ? `<div class="nc-links">${ncs.map(n => `<a class="btn mini-btn" href="#/v/${V.id}/nc/${n.id}">Abrir ${nums[n.id]} ›</a>`).join('')}<button class="btn link" data-outra="${item.id}">+ outra ${caut ? 'anomalia' : 'NC'} neste item</button></div>` : ''}
+      ${ncs.length ? `<div class="nc-links">${ncs.map(n => `<a class="btn mini-btn" href="#/v/${V.id}/nc/${n.id}">Abrir ${nums[n.id]} ›</a>`).join('')}<button class="btn link" data-outra="${item.id}">+ outra ${pf ? pf.outra : caut ? 'anomalia' : 'NC'} neste item</button></div>` : ''}
     </div>`;
   };
   const conf = V.opcionais.areas && 'SMCV'.includes(a.tipo) && !caut;
@@ -1221,9 +1253,9 @@ function telaAmbiente(ambId) {
     ${pavDe(V, a) ? `<p class="mini t">${esc(pavNome(pavDe(V, a)))}</p>` : ''}
     ${pac ? `<div class="aviso">${esc(pac.info)}</div>` : ''}
     ${a.tipo !== 'G' && !pac ? `<div class="fotogeral">${a.fotoGeral ? `<img id="fg" alt="Foto geral">` : '<div class="semfoto">Sem foto geral</div>'}
-      <label class="btn sec">${a.fotoGeral ? 'Trocar foto geral' : (ehVia() ? 'Foto geral do trecho' : 'Foto geral do ambiente')}<input type="file" accept="image/*" capture="environment" id="fgin" hidden></label></div>` : ''}
-    ${pac ? '' : `<div class="linha2 nome-amb"><label class="fld">Nome do ambiente<input id="enome" value="${esc(a.nome)}"></label><label class="fld">Sigla (croqui)<input id="esigla" value="${esc(a.sigla)}" maxlength="10"></label></div>
-    ${(V.pavs.length && a.tipo !== 'G') || a.tipo !== 'G' ? `<details class="cfg"><summary>${V.pavs.length && a.tipo !== 'G' ? 'Pavimento e remover ambiente' : 'Remover ambiente'}</summary><div class="form">
+      <label class="btn sec">${a.fotoGeral ? 'Trocar foto geral' : (ehVia() ? 'Foto geral do trecho' : pf ? 'Foto geral do local' : 'Foto geral do ambiente')}<input type="file" accept="image/*" capture="environment" id="fgin" hidden></label></div>` : ''}
+    ${pac ? '' : `<div class="linha2 nome-amb"><label class="fld">Nome do ${pf ? 'local' : 'ambiente'}<input id="enome" value="${esc(a.nome)}"></label><label class="fld">Sigla (croqui)<input id="esigla" value="${esc(a.sigla)}" maxlength="10"></label></div>
+    ${(V.pavs.length && a.tipo !== 'G') || a.tipo !== 'G' ? `<details class="cfg"><summary>${V.pavs.length && a.tipo !== 'G' ? `Pavimento e remover ${pf ? 'local' : 'ambiente'}` : `Remover ${pf ? 'local' : 'ambiente'}`}</summary><div class="form">
       ${V.pavs.length && a.tipo !== 'G' ? `<label class="fld">Pavimento<select id="epav"><option value="">Sem pavimento</option>${V.pavs.map(p => `<option value="${p.id}" ${a.pavId === p.id ? 'selected' : ''}>${esc(pavNome(p))}</option>`).join('')}</select></label>` : ''}
       ${a.tipo !== 'G' ? `<button class="btn perigo" id="delamb">Remover do laudo</button>` : ''}
     </div></details>` : ''}`}
@@ -1232,14 +1264,14 @@ function telaAmbiente(ambId) {
       <div class="linha3"><label class="fld">Largura<input data-med="l" value="${esc(a.med?.l || '')}" inputmode="decimal"></label><label class="fld">Comprimento<input data-med="c" value="${esc(a.med?.c || '')}" inputmode="decimal"></label><label class="fld">Pé-direito<input data-med="pd" value="${esc(a.med?.pd || '')}" inputmode="decimal"></label></div>
       <div class="linha3"><label class="fld">Largura no projeto<input data-med="lp" value="${esc(a.med?.lp || '')}" inputmode="decimal"></label><label class="fld">Comprimento no projeto<input data-med="cp" value="${esc(a.med?.cp || '')}" inputmode="decimal"></label><span></span></div>
       <div id="medex"></div><p class="mini" id="medar"></p><div id="medconf"></div></div>` : ''}
-    <p class="mini como-marcar">Como marcar cada item ${btnI(caut ? 'statusCaut' : 'status')}</p>
+    <p class="mini como-marcar">Como marcar cada item ${btnI(pf ? pf.status : caut ? 'statusCaut' : 'status')}</p>
     ${grupos.map(g => {
       const cond = semCond(g);
       return `<section class="grupo" data-g="${g.id}"><h2>${esc(g.nome)}</h2>
         ${cond ? `<div class="aviso">${cond} na vistoria. <button class="btn mini-btn" data-gna="${g.id}" data-motivo="${cond}">Marcar grupo como não avaliado</button></div>` : ''}
         ${g.id === 'dim' ? '<p class="mini">Preenchidos pela conferência das medidas acima; ajuste se precisar.</p>' : ''}
         ${g.itens.map(linha).join('')}
-        <button class="btn link" data-gc="${g.id}">Marcar restantes deste grupo como ${caut ? 'sem anomalia' : 'conforme'}</button></section>`;
+        <div class="g-bts"><button class="btn link" data-gc="${g.id}">Marcar restantes deste grupo como ${pf ? pf.restantes : caut ? 'sem anomalia' : 'conforme'}</button>${pf && g.itens.some(i => !a.itens[i.id]?.s) ? `<button class="btn link" data-gin="${g.id}">${pf === Tec.PERFIL.inspecao ? 'Não existe neste local' : 'Não se aplica aqui'}</button>` : ''}</div></section>`;
     }).join('')}
   </main>`;
 
@@ -1305,6 +1337,7 @@ function telaAmbiente(ambId) {
   if (del) del.onclick = () => removerAmbiente(a, () => { location.hash = `#/v/${V.id}`; });
 
   app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
+    if (pf) return modal(Tec.ajudaItem(acharItem(b.dataset.info)), [{ t: 'Fechar', prim: true, f: () => {} }]);
     const it = acharItem(b.dataset.info), como = V.lista === 2 || caut ? { ...COMO_TESTAR, ...COMO_MAIS } : { ...COMO_MAIS, ...COMO_TESTAR }, ct = como[it.id] || como[it.como];   // na lista antiga, os itens juntos mantêm o texto antigo
     modal(`<h2>${esc(it.o)}</h2>
       ${OQUE[it.id] ? `<p><b>O que é:</b> ${esc(OQUE[it.id])}</p>` : ''}
@@ -1329,7 +1362,11 @@ function telaAmbiente(ambId) {
     const g = grupos.find(x => x.id === b.dataset.gc);
     const rest = g.itens.filter(i => !a.itens[i.id]?.s);
     if (!rest.length) return toast('Nenhum item restante.');
-    confirmar(`Marcar ${rest.length} item(ns) restante(s) de "${g.nome}" como ${caut ? 'sem anomalia' : 'conforme'}?`, 'Marcar', () => { rest.forEach(i => a.itens[i.id] = { s: 'C' }); salvar(); telaAmbiente(ambId); });
+    confirmar(`Marcar ${plural(rest.length, 'item restante', 'itens restantes')} de "${g.nome}" como ${pf ? pf.restantes : caut ? 'sem anomalia' : 'conforme'}?`, 'Marcar', () => { rest.forEach(i => a.itens[i.id] = { s: 'C' }); salvar(); telaAmbiente(ambId); });
+  });
+  app.querySelectorAll('[data-gin]').forEach(b => b.onclick = () => {
+    const g = grupos.find(x => x.id === b.dataset.gin), y = scrollY; g.itens.filter(i => !a.itens[i.id]?.s).forEach(i => { a.itens[i.id] = { s: 'IN' }; });
+    salvar(); telaAmbiente(ambId); scrollTo(0, y); toast(`${g.nome}: marcado como ${ROT.IN.toLowerCase()}.`);
   });
   app.querySelectorAll('[data-gna]').forEach(b => b.onclick = () => {
     const g = grupos.find(x => x.id === b.dataset.gna);
@@ -1343,7 +1380,7 @@ function marcar(a, itemId, s) {
   const ncs = V.ncs.filter(n => n.ambId === a.id && n.itemId === itemId);
   const aplicar = () => {
     a.itens[itemId] = { ...(a.itens[itemId] || {}), s };
-    if (s === 'NA' && !a.itens[itemId].motivo) a.itens[itemId].motivo = ehCaut() ? 'Sem acesso' : MOTIVOS_NA[0];
+    if (s === 'NA' && !a.itens[itemId].motivo) a.itens[itemId].motivo = Tec.perfil(V)?.motivos[0] || (ehCaut() ? 'Sem acesso' : MOTIVOS_NA[0]);
     if (s === 'NC' && !V.ncs.some(n => n.ambId === a.id && n.itemId === itemId)) {
       const novo = novaNC(a, itemId); salvar();
       location.hash = `#/v/${V.id}/nc/${novo.id}`;
@@ -1353,7 +1390,7 @@ function marcar(a, itemId, s) {
   };
   if (atual === 'NC' && s !== 'NC' && ncs.length) {
     return confirmar(`Este item tem ${ncs.length > 1 ? `${ncs.length} fichas` : 'uma ficha'}. Trocar o status exclui ${ncs.length > 1 ? 'as fichas' : 'a ficha'} e as fotos. Continuar?`, 'Trocar', () => {
-      ncs.forEach(excluirFotosNC); V.ncs = V.ncs.filter(n => !ncs.includes(n)); aplicar();
+      tirarNCs(ncs); aplicar();
     });
   }
   aplicar();
@@ -1361,6 +1398,7 @@ function marcar(a, itemId, s) {
 
 // Descrição automática: título + ambiente + local (até a pessoa editar à mão). Na cautelar: tipo, abertura e extensão.
 export function descricaoAuto(n, a) {
+  if (Tec.ehTec(V)) return Tec.descricaoTec(n, a);
   const onde = a.tipo === 'G' || a.tipo === 'P' ? '' : ` ${ehVia() ? 'no' : 'no ambiente'} ${a.nome}`;
   if (ehCaut()) {
     const an = acharAnom(V.cautelar.objeto, n.anom);
@@ -1378,7 +1416,7 @@ function telaNC(ncId) {
   const a = V.ambientes.find(x => x.id === n.ambId);
   const it = acharItem(n.itemId) || {};
   const num = numerarNCs(V)[n.id];
-  const caut = ehCaut();
+  const caut = ehCaut(), tecn = Tec.ehTec(V);
   const un = n.unidade || it.medida || '';
   const temMedida = !!(it.medida || n.medida || n.mostrarMedida);
   const pl = plantaDoAmb(V, a);
@@ -1394,8 +1432,10 @@ function telaNC(ncId) {
     <p class="mini">${esc(nomeAmb(V, a))} · ${esc(it.grupo || '')}${n.novaRev ? ` · <b class="t">constatada na revistoria ${esc(V.revisao)}</b>` : ''}</p>
     ${caut ? `<label class="fld"><span class="rot">Tipo de anomalia ${btnI('anom')}</span><select id="anom">${ANS.map(x => `<option value="${x.k}" ${String(x.k) === String(n.anom) ? 'selected' : ''}>${esc(String(x.k))} · ${esc(x.t)}${x.d ? ` (${esc(x.d)})` : ''}</option>`).join('')}</select></label>` : ''}
     ${nMod ? `<button class="btn sec" id="usamod">★ Usar um dos meus modelos <small>(${nMod})</small></button>` : ''}
-    <label class="fld"><span class="rot">Título ${btnI('titulo')}</span><input data-n="titulo" value="${esc(n.titulo)}"></label>
-    <label class="fld"><span class="rot">Local exato ${btnI('local')}</span><input data-n="local" value="${esc(n.local)}" placeholder="${caut ? 'ex.: parede da janela, canto superior esquerdo' : 'ex.: junto ao ralo do box'}"></label>
+    ${tecn ? Tec.fichaAntes(n, it) : ''}
+    <label class="fld"><span class="rot">Título ${btnI(tecn ? 'tituloTec' : 'titulo')}</span><input data-n="titulo" value="${esc(n.titulo)}"></label>
+    <label class="fld"><span class="rot">Local exato ${btnI('local')}</span><input data-n="local" value="${esc(n.local)}" placeholder="${caut ? 'ex.: parede da janela, canto superior esquerdo' : Tec.ehInsp(V) ? 'ex.: pilar da vaga 12, a 0,40 m do piso' : tecn ? 'ex.: teto, junto à parede do banheiro' : 'ex.: junto ao ralo do box'}"></label>
+    ${tecn ? Tec.fichaMedidas(n, it) : ''}
     ${caut ? `<div class="bloco"><span class="rot"><span>Abertura e extensão<br><small>abertura com o fissurômetro; extensão com a trena</small></span></span>
       <div class="linha2"><label class="fld">Abertura (mm)<input data-n="abertura" id="abert" value="${esc(n.abertura || '')}" inputmode="decimal"></label><label class="fld">Extensão (m)<input data-n="medida2" data-trena id="ext" value="${esc(n.medida2 || '')}" inputmode="decimal"></label></div>
       <p class="mini" id="clsmsg">${cls ? `Classe pela abertura: <b>${esc(cls.t)}</b> (${esc(cls.d)})` : an?.fis ? 'Informe a abertura para classificar (fissura, trinca, rachadura, fenda ou brecha).' : ''}</p>
@@ -1403,7 +1443,7 @@ function telaNC(ncId) {
       ${botTrena('Medir a extensão com a trena')}</div>` : ''}
     <label class="fld"><span class="rot">Descrição no laudo ${btnI('descricao')}</span><textarea data-n="descricao" rows="3">${esc(n.descricao)}</textarea></label>
     ${n.descManual ? '<button class="btn link" id="refaz">Refazer a descrição automática</button>' : ''}
-    ${caut ? '' : `<label class="fld"><span class="rot">Requisito de referência (norma ou memorial) ${btnI('requisito')}</span><textarea data-n="requisito" rows="2" placeholder="ex.: ABNT NBR 13753, item 4.4.3; memorial descritivo, item 5.2">${esc(n.requisito)}</textarea></label>
+    ${caut || tecn ? '' : `<label class="fld"><span class="rot">Requisito de referência (norma ou memorial) ${btnI('requisito')}</span><textarea data-n="requisito" rows="2" placeholder="ex.: ABNT NBR 13753, item 4.4.3; memorial descritivo, item 5.2">${esc(n.requisito)}</textarea></label>
     ${temMedida ? `<div class="bloco"><span class="rot"><span>${esc(it.mlabel || 'Valor medido')}${it.instr ? `<br><small>com ${esc(it.instr)}</small>` : ''}</span> ${btnI('medida')}</span>
       <div class="linha2"><input data-n="medida" id="medida" ${un === 'mm' || un === '%' ? '' : 'data-trena'} value="${esc(n.medida)}" inputmode="decimal" placeholder="valor"><input data-n="unidade" value="${esc(un)}" placeholder="unidade (m, mm, %)"></div>
       ${it.extra ? `<label class="fld">${esc(it.extra)}<input data-n="medida2" data-trena value="${esc(n.medida2)}" inputmode="decimal"></label>` : ''}
@@ -1423,6 +1463,7 @@ function telaNC(ncId) {
     </div>
     <p class="mini">Toque em <b>✎ Anotar</b> para marcar a foto com seta, círculo, retângulo, texto ou caneta e em <b>⛶ Enquadrar</b> para recortar, endireitar ou clarear. A foto original é guardada sem alteração.</p>
     ${n.fotos.length > 1 ? chipsLay(n.lay) : ''}
+    ${tecn ? Tec.fichaDepois(n) : ''}
     ${rev ? `<div class="bloco rev-bloco"><span class="rot">Revistoria ${esc(V.revisao)} ${btnI('revisao')}</span>
       <div class="sts tres">${REV.map(([k, t]) => `<button class="st st-${k === 'c' ? 'C' : k === 'n' ? 'NC' : 'NA'} ${n.rev?.s === k ? 'on' : ''}" data-rvs="${k}">${t}</button>`).join('')}</div>
       <label class="fld">Observação da revistoria<textarea id="rvobs" rows="2" placeholder="ex.: piso refeito; caimento conferido com lâmina d'água">${esc(n.rev?.obs || '')}</textarea></label>
@@ -1432,6 +1473,7 @@ function telaNC(ncId) {
     <div class="linha2 rep-mod"><span class="com-i"><button class="btn sec" id="repete">Repetir em outro lugar</button>${btnI('repetir')}</span><span class="com-i"><button class="btn sec" id="guardam">★ Guardar como modelo</button>${btnI('modelos')}</span></div>
     <button class="btn sec" id="previa">Ver a prévia desta ficha no laudo</button>
     <a class="btn prim grande" href="#/v/${V.id}/a/${a.id}">Concluir ficha ›</a>
+    ${rev ? '' : '<button class="btn link" id="xnc">Excluir esta ficha</button>'}
   </main>`;
 
   const desc = app.querySelector('[data-n="descricao"]');
@@ -1448,6 +1490,7 @@ function telaNC(ncId) {
     }
     salvar();
   });
+  if (tecn) Tec.ligarFicha(n, it, () => telaNC(ncId), refazDesc);
   const sa = $('#anom');
   if (sa) sa.onchange = () => { n.anom = sa.value; const x = acharAnom(V.cautelar.objeto, n.anom); if (!n.titManual && x) n.titulo = tituloAnom(x, it); salvar(); telaNC(ncId); };
   const refaz = $('#refaz'); if (refaz) refaz.onclick = () => { n.descManual = false; salvar(); telaNC(ncId); };
@@ -1480,6 +1523,11 @@ function telaNC(ncId) {
   }
   const mk = $('#marcar'); if (mk) mk.onclick = () => marcarNaPlanta(n, num, () => telaNC(ncId));
   $('#previa').onclick = () => previaFicha(n, num);
+  // a última ficha do item leva a resposta junto: o item volta a ficar sem resposta
+  if ($('#xnc')) $('#xnc').onclick = () => confirmar(`Excluir a ficha ${num}, com as fotos? Não dá para desfazer.`, 'Excluir', () => {
+    tirarNCs([n]); if (!V.ncs.some(x => x.ambId === a.id && x.itemId === n.itemId)) delete a.itens[n.itemId];
+    salvar(); location.hash = `#/v/${V.id}/a/${a.id}`; toast('Ficha excluída.');
+  });
   $('#repete').onclick = () => repetirNC(n, a);
   $('#guardam').onclick = () => guardarModelo(n, a, () => telaNC(ncId));
   if ($('#usamod')) $('#usamod').onclick = () => escolherModelo(n, a, () => telaNC(ncId));
@@ -1494,7 +1542,7 @@ function telaNC(ncId) {
       if (princ && uAt !== 'm' && !cm) return toast(`Este campo está em ${uAt}. A trena mede em m ou cm: troque a unidade ou digite o valor.`, 5000);
       alvo.value = (cm ? m * 100 : m).toFixed(cm ? 1 : casas).replace('.', ','); n[alvo.dataset.n] = alvo.value;
       if (princ) { n.unidade = cm ? 'cm' : 'm'; const u = app.querySelector('[data-n="unidade"]'); if (u) u.value = n.unidade; }
-      refazDesc(); salvar();
+      refazDesc(); salvar(); if (tecn) alvo.dispatchEvent(new Event('input'));   // a área é calculada quando os dois lados chegam
       if (navigator.vibrate) navigator.vibrate(60);
       toast(`Medida recebida: ${alvo.value} ${cm ? 'cm' : 'm'}`);
     });
@@ -1691,5 +1739,6 @@ async function telaEmpresa() {
   $('#eqadd').onclick = () => { E.equipamentos.push({ id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, fotoId: null, calibracao: '' }); guardar(); telaEmpresa(); scrollTo(0, document.body.scrollHeight); };
 }
 
+Tec.ligar({ v: () => V, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 rota();

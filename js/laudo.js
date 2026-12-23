@@ -31,8 +31,8 @@ export function plantas(v) {
   return out;
 }
 
-// NC-01, NC-02… (na cautelar, AN-01, AN-02…) na ordem do percurso (ordem dos ambientes, depois a ordem do roteiro)
-export const prefixo = v => (v.tipoLaudo === 'cautelar' ? 'AN' : 'NC');
+// NC-01, NC-02… na ordem do percurso (ordem dos ambientes, depois a ordem do roteiro). AN: anomalia (cautelar e inspeção); MP: manifestação patológica
+export const prefixo = v => ({ cautelar: 'AN', inspecao: 'AN', patologia: 'MP' }[v.tipoLaudo] || 'NC');
 export function numerarNCs(v) {
   const ordemItem = {}; let k = 0;
   for (const g of TODOS_GRUPOS) for (const i of g.itens) ordemItem[i.id] = k++;
@@ -54,6 +54,7 @@ export function todasFotos(v) {
     ...(v.fotosImovel || []).flatMap(idsFoto), ...(v.artFotos || []).map(f => f.id),
     ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta)),
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
+    ...(v.invest?.ens || []).flatMap(e => (e.fotos || []).flatMap(idsFoto)),
     v.assinatura?.id, v.cautelar?.assOcupante?.id,
   ].filter(Boolean))];
 }

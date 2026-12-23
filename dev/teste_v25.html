@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 2.5 (dados fictícios)</title><base href="../"></head><body><p id="st">Use semear(), catalogo(), pdf('t25-insp'), planilha('t25-inv') e limpar() no console.</p>
+<script type="module">
+// Dados fictícios para conferir a versão 2.5: inspeção predial, investigação de manifestações e o catálogo técnico.
+import * as db from './js/db.js';
+import { gruposDoAmbiente, TODOS_GRUPOS } from './js/roteiro.js';
+import { SISTEMAS, MANIF, manif, constatou, buscarManif, variacoes, tituloDe, tituloGeral } from './js/catalogo.js';
+import { VARIA } from './js/variacoes.js';
+import { TERAPIAS, MATERIAIS, TIPO_TER, QUEM_TER } from './js/terapias.js';
+import { ENSAIOS, lerLinha, lerConjunto } from './js/ensaios.js';
+import { HIPOTESES, PERGUNTAS, hipotese, triagem } from './js/hipoteses.js';
+import { AMBIENTES_INSP, DOCS_INSP, MANUT, CRITERIOS, ORIGENS, inspecaoVazia, TETO, prazoSugerido } from './js/roteiro-inspecao.js';
+import { AMBIENTES_INV, NAO_REC, ORIGENS_INV, NATUREZAS, investVazia } from './js/roteiro-investigacao.js';
+import * as A from './js/analise.js';
+import { listaNormas } from './js/normas.js';
+import { gerarPDF } from './js/pdf.js';
+import { planilhaNCs, zipFotos } from './js/planilha.js';
+import { pendencias, situacao } from './js/pendencias.js';
+const COR = ['#7a8fa6', '#a0704f', '#6f8f6a', '#8a6fa0', '#a08a5f'], ids = []; let nf = 0;
+const foto = (t, w = 1200, h = 900) => new Promise(ok => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = COR[nf % 5]; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(Math.random() * w, 0); g.lineTo(Math.random() * w, h); g.stroke(); } g.fillStyle = '#fff'; g.font = `600 ${Math.round(h / 13)}px sans-serif`; String(t).match(/.{1,24}(\s|$)/g)?.forEach((l, i) => g.fillText(l, 50, h / 2 + i * h / 10)); c.toBlob(ok, 'image/jpeg', .8); });
+const F = async (t, w, h) => { const id = `t25-f${++nf}`; ids.push(id); await db.salvarFoto(id, await foto(t, w, h)); return id; };
+const planta = (w = 1600, h = 1000) => new Promise(ok => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3A2E29'; g.lineWidth = 12; g.strokeRect(120, 120, w - 240, h - 240); g.beginPath(); g.moveTo(w * .4, 120); g.lineTo(w * .4, h - 120); g.moveTo(w * .4, h * .55); g.lineTo(w - 120, h * .55); g.stroke(); g.fillStyle = '#3A2E29'; g.font = '600 38px sans-serif'; g.fillText('BLOCO', w * .2, h * .5); g.fillText('GARAGEM', w * .6, h * .35); g.fillText('ÁREA EXTERNA', w * .58, h * .75); c.toBlob(ok, 'image/png'); });
+const comum = { criadoEm: '2026-12-10T10:00:00Z', revisao: 'R00', pacotes: [], pavs: [], historico: [], ncs: [], ambientes: [], fotosImovel: [], artFotos: [], planta: null, assinatura: null, documentos: {}, lista: 2, equipamentos: ['cel', 'trena', 'umid', 'higro', 'termo', 'fiss', 'martelo'],
+  vistoria: { data: '2026-12-10', acompanhantes: 'o zelador', representante: '', energia: true, agua: true, gas: true, naoAcessados: '' }, responsavel: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '' } };
+const cheia = v => v.ambientes.forEach(a => gruposDoAmbiente(a, v).forEach(g => g.itens.forEach(i => { a.itens[i.id] ??= { s: 'C' }; })));
+let k = 0;
+// registro completo: escolhe a manifestação, marca a primeira causa, aceita a origem sugerida e confere
+async function nc(v, a, mf, x = {}, nfotos = 1) {
+  const its = gruposDoAmbiente(a, v).flatMap(g => g.itens), it = its.find(i => (i.mf || []).includes(mf)); if (!it) throw Error(`${mf} não aparece em ${a.nome}`);
+  const n = { id: `t25-n${++k}`, ambId: a.id, itemId: it.id, titulo: '', destaque: '', descricao: '', descManual: false, requisito: '', medida: '', medida2: '', unidade: '', abertura: '', area: '', local: '', fotos: [], croqui: null, criadoEm: `2026-12-10T10:00:${String(k).padStart(2, '0')}.000Z`, tec: A.tecVazio(), ...x };
+  A.aplicarManif(n, mf, v); const t = A.tecDe(n), m = manif(mf); if (x.vs) { t.vs = x.vs; n.titulo = A.tituloFicha(mf, x.vs, v); delete n.vs; }
+  if (A.ehInsp(v)) { t.causas = m.c.slice(0, x.nc || 1).map(c => c[0]); t.origem = A.origensSugeridas(n)[0] || 'inv'; t.ok = true; }
+  for (let i = 0; i < nfotos; i++) n.fotos.push({ id: await F(`${n.titulo.slice(0, 40)} ${i + 1}`), leg: i ? 'vista aproximada' : 'vista geral' });
+  n.descricao = A.descricaoTec(n, a); a.itens[it.id] = { s: 'NC' }; v.ncs.push(n); return n;
+}
+window.semear = async () => {
+  // ----- inspeção predial de um condomínio -----
+  const v = structuredClone({ ...comum, id: 't25-insp', tipoLaudo: 'inspecao', numero: '201/2026', cliente: { tratamento: 'Condomínio', nome: 'Condomínio Edifício Exemplo do Mar', cpf: '', condicao: 'sindico', exibirCpf: false },
+    imovel: { tipo: 'edificio', unidade: '', empreendimento: 'Edifício Exemplo do Mar', construtora: '', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '4.850,00' }, opcionais: { art: true, croqui: true, fotosImovel: true, tolDim: '1' }, inspecao: inspecaoVazia() });
+  v.vistoria.outrasDatas = '11/12/2026'; v.vistoria.equipe = 'Eng.ª Fabíola Monteiro Martins e um auxiliar técnico'; v.vistoria.naoAcessados = 'casa de máquinas do elevador 2';
+  v.ambientes = [...AMBIENTES_INSP.edificio.map((a, i) => ({ ...a, id: `t25-a${i}`, itens: {}, extras: [] })), { id: 't25-g', nome: 'Geral da edificação', sigla: 'GERAL', tipo: 'G', itens: {}, extras: [] }];
+  const L = s => v.ambientes.find(a => a.nome.startsWith(s));
+  Object.assign(v.inspecao, { resp: { nome: 'Síndico Fictício', cargo: 'Síndico(a)', doc: '' }, ocup: '08/1988', habite: '06/1988', uso: 'Residencial', nEd: '1', nPav: '13', nTipo: '11', nSub: '1', nUn: '44', vagas: '44', nElev: '2', expo: 'mar',
+    tip: { est: ['Concreto armado'], ved: ['Bloco cerâmico'], fac: ['Cerâmica ou pastilha', 'Pintura'], cob: ['Laje impermeabilizada'], esq: ['Alumínio'], hid: ['Reservatórios inferior e superior', 'Com bombas'], esg: ['Rede pública'], gas: ['Gás natural'], ele: ['Medição individual'], spd: ['Possui'], inc: ['Extintores', 'Hidrantes', 'Escada protegida'], elv: ['Com casa de máquinas'] },
+    anam: { queixas: 'infiltração em apartamentos do último andar e queda de pastilhas na lateral direita', reparos: 'pintura da garagem em 2019; troca das bombas em 2022', voltou: 'infiltração no teto do 11º andar, reparada em 2021', previstas: 'recuperação da fachada, ainda sem data' }, prox: { meses: '12', just: 'Há anomalia de prioridade 1' } });
+  const NAO = ['atas', 'laudos', 'estr', 'equip', 'eletr', 'potab', 'fachada'], NSA = ['alvara', 'gerador', 'pmoc'], VENC = ['avcb', 'brigada', 'limpres'];   // o prédio do exemplo é residencial, sem gerador nem ar-condicionado central
+  DOCS_INSP.forEach(d => { const s = NAO.includes(d.k) ? 'n' : NSA.includes(d.k) ? 'a' : 'r'; v.inspecao.docs[d.k] = { s, val: d.val && s === 'r' ? (VENC.includes(d.k) ? '2026-08-15' : '2027-06-30') : '', em: '', obs: '' }; });
+  MANUT.forEach((m, i) => { v.inspecao.manut[m.k] = { s: i % 3 === 2 ? 'N' : 'A', obs: i === 2 ? 'não há registro dos serviços de 2025 e 2026' : '' }; }); v.inspecao.usoEd = { s: 'I', tp: ['Rota de fuga ocupada', 'Reforma sem responsável técnico'], obs: '' };
+  await nc(v, L('Garagem'), 'est-armadura', { local: 'pilar P12 e viga próxima à vaga 18', area: '1,80', nc: 2 }, 2);
+  await nc(v, L('Garagem'), 'est-lixiv', { local: 'teto, junto à junta de dilatação', medida2: '2,40' });
+  await nc(v, L('Fachada lateral direita'), 'fac-ceramica', { local: 'entre o 6º e o 9º andar', area: '12,50', nc: 2, vs: ['Pastilha'] }, 3);
+  await nc(v, L('Cobertura'), 'imp-exposta', { local: 'laje da casa de máquinas', area: '38,00', vs: ['ressecada', 'com emendas abertas'] }, 2);
+  await nc(v, L('Escada'), 'inc-pcf', { local: '3º, 5º e 8º andar', vs: ['que não fecha sozinha'] });
+  await nc(v, L('Halls'), 'rev-pintura', { local: '2º ao 6º andar', vs: ['com manchas', 'descascando'] });
+  await nc(v, L('Quadros'), 'ele-quadro', { local: 'quadro das bombas', vs: ['sem identificação', 'sem tampa interna'] });
+  await nc(v, L('Área externa'), 'ext-piso', { local: 'calçada frontal', area: '4,20', vs: ['Calçada', 'com afundamento'] });
+  await nc(v, L('Reservatório superior'), 'hid-tampa', { local: 'reservatório 1', vs: ['com tampa sem vedação', 'com ventilação sem tela'] }, 0);
+  await nc(v, L('Geral'), 'ges-doc', { doc: '*', titulo: 'Documentos não apresentados ou vencidos', titManual: true, descManual: true }, 0);
+  v.ncs.at(-1).descricao = 'Não foram apresentados ou estão vencidos os documentos relacionados no item 6.';
+  const mq = L('Elevadores'); gruposDoAmbiente(mq, v).flatMap(g => g.itens).slice(0, 4).forEach(i => { mq.itens[i.id] = { s: 'NA', motivo: 'Sem acesso' }; });
+  L('Gerador').tipo === 'd' && gruposDoAmbiente(L('Gerador'), v).flatMap(g => g.itens).forEach(i => { L('Gerador').itens[i.id] = { s: 'IN' }; });
+  gruposDoAmbiente(L('Central de gás'), v).flatMap(g => g.itens).filter(i => i.id.includes('gas')).forEach(i => { L('Central de gás').itens[i.id] = { s: 'NA', motivo: 'Local fechado ou ocupado' }; });
+  cheia(v);
+  for (const a of v.ambientes.slice(0, 9)) a.fotoGeral = await F(a.nome);
+  for (const t of ['Fachada frontal', 'Entrada']) v.fotosImovel.push({ id: await F(t), leg: t });
+  const pl = `t25-pl1`; ids.push(pl); await db.salvarFoto(pl, await planta()); v.planta = { id: pl };
+  [[.5, .22], [.82, .45], [.36, .2], [.14, .24], [.14, .74], [.27, .62], [.33, .78], [.74, .84]].forEach(([x, y], i) => { v.ncs[i].croqui = { x, y }; });   // cada ponto no local da sua ficha; o reservatório fica sem marcação
+  await db.salvarVistoria(v);
+  // ----- investigação de infiltração -----
+  const w = structuredClone({ ...comum, id: 't25-inv', tipoLaudo: 'patologia', numero: '202/2026', cliente: { tratamento: 'Sra.', nome: 'Cliente Fictícia', cpf: '', condicao: 'proprietario', exibirCpf: false }, documentos: { reparos: true, fotosAnt: true },
+    imovel: { tipo: 'apartamento', unidade: 'Apto 42', empreendimento: 'Residencial Exemplo', construtora: '', endereco: 'Avenida Exemplo, 500', cidade: 'São Vicente/SP', areaMemorial: '' }, opcionais: { art: false, croqui: false, fotosImovel: true, tolDim: '1' }, invest: investVazia() });
+  w.vistoria.acompanhantes = 'a contratante'; w.vistoria.outrasDatas = '11/12/2026'; const J = w.invest; J.temas = ['umi'];
+  w.ambientes = AMBIENTES_INV.umi.map((a, i) => ({ ...a, id: `t25-b${i}`, itens: {}, extras: [] })); w.ambientes[0].nome = 'Dormitório 1'; w.ambientes[0].sigla = 'DORM. 1';
+  Object.assign(J, { motivo: 'descobrir a origem da mancha no teto do dormitório e indicar o reparo', sist: 'estrutura de concreto, paredes de bloco cerâmico; o banheiro da unidade de cima fica sobre o dormitório', idade: '32', tri: { umi: { quando: ['uso'], onde: ['tetopar'], forma: ['aneis'], sinais: ['voltou'] } },
+    sint: { cron: 'há cerca de um ano; aumentou nos últimos três meses', loc: 'teto do dormitório 1, junto à parede do banheiro', quant: 'cerca de 60 cm de diâmetro; goteja duas vezes por semana', circ: 'depois do uso do chuveiro da unidade de cima', assoc: 'disjuntor do quarto desarmou uma vez' }, hist: [{ d: '01/2026', t: 'primeira mancha' }, { d: '06/2026', t: 'pintura do teto, sem reparo na origem' }, { d: '09/2026', t: 'a mancha voltou, maior' }], unTot: '48', unVis: '3' });
+  const n1 = await nc(w, w.ambientes[0], 'umi-mancha', { local: 'junto à parede do banheiro', area: '0,45', vs: ['no teto'] }, 2), n2 = await nc(w, w.ambientes[1], 'ved-condensa', { local: 'acima do box', vs: ['no teto'] }), n3 = await nc(w, w.ambientes[3], 'rev-rejunte', { local: 'piso do box', medida2: '1,60', vs: ['gasto', 'com falhas'] }, 2);
+  J.ens = [{ id: 't25-e1', tp: 'umid', nome: '', ambId: 't25-b0', ncs: [n1.id], data: '2026-12-10', instr: 'Medidor de umidade digital', quem: '', pts: [{ p: 'Centro da mancha', h: '260', v: '28' }, { p: 'Borda da mancha', h: '260', v: '19' }, { p: 'Referência (parede oposta)', h: '260', v: '6' }], res: 'O centro da mancha está quase cinco vezes mais úmido que a parede de referência.', lim: 'feito dois dias depois da última chuva', fotos: [{ id: await F('Medidor de umidade'), leg: 'centro da mancha' }] },
+    { id: 't25-e2', tp: 'corante', nome: '', ambId: 't25-b3', ncs: [n1.id, n3.id], data: '2026-12-11', instr: '', quem: '', pts: [{}], res: 'O corante colocado no box da unidade de cima apareceu no teto do dormitório depois de 25 minutos.', lim: '', fotos: [{ id: await F('Corante no box'), leg: 'unidade de cima' }, { id: await F('Corante no teto'), leg: 'depois de 25 minutos' }] },
+    { id: 't25-e3', tp: 'higro', nome: '', ambId: 't25-b1', ncs: [n2.id], data: '2026-12-10', instr: 'Termo-higrômetro', quem: '', pts: [{ p: 'Teto do banheiro', ta: '24', ur: '78', ts: '21,5' }], res: '', lim: '', fotos: [] }];
+  const h = (id, st, x) => { const y = hipotese(id); return { id: `t25-h-${id}`, k: id, t: y.t, m: y.m, favs: [], fav: '', cons: [], con: '', st, o: st === 'desc' ? '' : y.o, nt: st === 'desc' ? '' : y.nt, ncs: [], ens: [], ...x }; };
+  J.hip = [h('u-agua', 'desc', { cons: [hipotese('u-agua').co[0]], con: 'o hidrômetro da unidade de cima ficou parado por 40 minutos' }), h('u-imp', 'conf', { favs: hipotese('u-imp').fa.slice(0, 2), fav: 'o corante do box apareceu no teto', ncs: [n1.id, n3.id], ens: ['t25-e1', 't25-e2'] }), h('u-cond', 'prov', { favs: hipotese('u-cond').fa.slice(0, 1), ncs: [n2.id], ens: ['t25-e3'] }), h('u-cob', 'desc', { cons: hipotese('u-cob').co.slice(0, 1) })];
+  J.trs = [...new Set([...(hipotese('u-imp').tr || []), ...(hipotese('u-cond').tr || [])])]; J.nr = hipotese('u-imp').nr; J.inv = ['plast', 'termo']; J.imed = 'não usar o box da unidade de cima até o reparo e desligar o circuito do teto do dormitório'; J.ques = [{ p: 'Qual a origem da infiltração?', r: 'falha de impermeabilização do box da unidade de cima, conforme o item 10' }];
+  cheia(w); for (const a of w.ambientes.slice(0, 4)) a.fotoGeral = await F(a.nome); w.fotosImovel.push({ id: await F('Fachada do prédio'), leg: 'Fachada' });
+  await db.salvarVistoria(w); return [v.ncs.length, w.ncs.length, ids.length];
+};
+window.limpar = async () => { for (const v of await db.listarVistorias()) if (v.id.startsWith('t25-')) await db.excluirVistoria(v.id); for (let i = 0; i < 90; i++) await db.excluirFoto(`t25-f${i}`); await db.excluirFoto('t25-pl1'); return (await db.listarVistorias()).map(v => v.id); };
+// todos os códigos citados existem? os textos têm o mínimo? as frases automáticas saem escritas?
+window.catalogo = () => {
+  const e = [], tem = (o, x, onde) => { if (!o[x]) e.push(`${onde}: ${x}`); }, mf = Object.fromEntries(MANIF.map(m => [m.id, m])), cr = Object.fromEntries(CRITERIOS.map(c => [c.k, c]));
+  for (const m of MANIF) { tem(SISTEMAS, m.s, `${m.id} sistema`); tem(cr, m.p, `${m.id} critério`); m.tr.forEach(x => tem(TERAPIAS, x, `${m.id} tratamento`)); m.en.forEach(x => tem(ENSAIOS, x, `${m.id} ensaio`)); m.c.forEach(c => { tem(ORIGENS, c[4], `${m.id} origem`); if (c[3]) tem(ENSAIOS, c[3], `${m.id} ensaio da causa`); }); if (!m.q || !m.v || !m.c.length || m.g.length !== 3) e.push(`${m.id} incompleta`); const z = prazoSugerido(cr[m.p]?.p, m.g); if (z === '' || z > TETO[cr[m.p]?.p]) e.push(`${m.id} prazo ${z}`); }
+  for (const [id, t] of Object.entries(TERAPIAS)) { tem(TIPO_TER, t.tp, id); tem(QUEM_TER, t.qm, id); (t.mt || []).forEach(x => tem(MATERIAIS, x, `${id} material`)); if (!t.ps?.length || !t.ac || !t.q) e.push(`${id} incompleto`); }
+  for (const h of HIPOTESES) { h.en.forEach(x => tem(ENSAIOS, x, h.id)); h.tr.forEach(x => tem(TERAPIAS, x, h.id)); h.nr.forEach(x => tem(NAO_REC, x, h.id)); tem(ORIGENS_INV, h.o, h.id); tem(NATUREZAS, h.nt, h.id); const op = new Set((PERGUNTAS[h.tm] || []).flatMap(p => Object.keys(p[2]))); Object.keys(h.si || {}).forEach(s => { if (!op.has(s)) e.push(`${h.id} sinal ${s}`); }); }
+  const itens = TODOS_GRUPOS.filter(g => /^i[pv]-/.test(g.id)).flatMap(g => g.itens); itens.forEach(i => (i.mf || []).forEach(x => tem(mf, x, i.id))); DOCS_INSP.forEach(d => tem(mf, d.mf, d.k));
+  for (const id of Object.keys(VARIA)) { const g = variacoes(id), op = g.flatMap(x => x.op); tem(mf, id, 'variação'); if (!g.length || g.some(x => x.op.length < 2) || new Set(op).size !== op.length || op.some(o => o !== o.trim() || !o)) e.push(`variação ${id}`); if (tituloGeral(id, g.map(x => x.op[0]))) e.push(`variação ${id} não fecha`); }
+  MANIF.forEach(m => { if (/ ou /.test(m.t) && !VARIA[m.id]) e.push(`sem variação: ${m.id}`); });
+  const u = l => l.length - new Set(l).size; if (u(MANIF.map(m => m.id)) || u(itens.map(i => i.id)) || u(HIPOTESES.map(h => h.id))) e.push('código repetido');
+  return { erros: e, manif: MANIF.length, tratamentos: Object.keys(TERAPIAS).length, materiais: Object.keys(MATERIAIS).length, ensaios: Object.keys(ENSAIOS).length, hipoteses: HIPOTESES.length, itens: itens.length };
+};
+window.frases = () => MANIF.map(m => constatou(m.t));
+window.variantes = () => Object.keys(VARIA).map(id => { const g = variacoes(id); return [constatou(tituloDe(id, g.map(x => x.op[0]))), constatou(tituloDe(id, g.flatMap(x => (x.uma ? [x.op.at(-1)] : x.op))))]; });
+window.normas = () => listaNormas([], [...MANIF.map(m => m.n), ...Object.values(TERAPIAS).map(t => t.n), ...Object.values(ENSAIOS).map(t => t.n)]);
+window.busca = q => buscarManif(q).slice(0, 8).map(m => m.t);
+window.pdf = async (id, so = null, previa = false) => gerarPDF(await db.lerVistoria(id), { lerFoto: db.lerFoto, so, previa });
+window.enviar = async (nome, b) => { await fetch(`http://localhost:8767/${nome}`, { method: 'POST', mode: 'no-cors', body: b }); return `${nome}: ${Math.round(b.size / 1024)} KB`; };
+// planilha de conferência do catálogo: a ferramenta (dev/validacao.js) fica só no computador da empresa, fora do repositório
+window.validacao = async () => (await import('/dev/validacao.js')).planilhaValidacao();
+window.dadosValidacao = async () => (await import('/dev/validacao.js')).dadosValidacao();
+window.planilha = async id => planilhaNCs(await db.lerVistoria(id));
+window.fotosZip = async id => (await zipFotos(await db.lerVistoria(id), db.lerFoto)).blob;
+window.pend = async id => pendencias(await db.lerVistoria(id)).map(p => `${p.g} ${p.sec}: ${p.t} (${p.det || ''}) ${p.link || p.acao || ''}`);
+window.sit = async id => situacao(await db.lerVistoria(id));
+window.conc = async id => A.conclusaoAuto(await db.lerVistoria(id));
+Object.assign(window, { db, A, triagem, lerLinha, lerConjunto, pronto: true });
+</script></body></html>

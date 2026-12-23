@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 1.4
+# FMM Vistorias — protótipo 2.4
 
 App de vistoria e laudo da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -117,6 +117,15 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **pia reta, em L ou em U**, com medida dos braços e da bancada, 1 ou 2 cubas e posição da cuba;
    - **papel quadriculado**: cada lado pode ser aumentado ou reduzido, e "Ajustar o papel ao desenho" tira toda a sobra, sem cortar o desenho nem as marcações;
    - **laudo em PDF**: o croqui sai recortado no desenho e nas marcações, maior na folha. Vale também para croquis já salvos.
+21. Emissão e organização (2.4):
+   - **Para emitir**: o que falta em cada parte do laudo, em vermelho ou amarelo. Tocar leva ao campo; o botão "‹ Pendências" traz de volta. O app avisa, mas não impede;
+   - **início**: etapas de cada trabalho, próximo passo, dias sem mudança, filtros e busca;
+   - **planilha de acompanhamento (.xlsx)** e **fotos numeradas (.zip)**, geradas no aparelho;
+   - **repetir em outro lugar** e **meus modelos** na ficha;
+   - **ocultar** rosto, placa ou documento na foto;
+   - **prévia do laudo inteiro**, com a palavra PRÉVIA e sem assinatura;
+   - **aproveitar os dados de outro trabalho** ao começar um novo;
+   - correção: os botões Anotar e Enquadrar apareciam um por cima do outro.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -135,6 +144,8 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/croqui.js`: editor do croqui;
   - `js/anotacao.js`: anotação nas fotos;
   - `js/desenho.js`: assinatura;
+  - `js/pendencias.js`: o que falta para emitir e a etapa de cada trabalho;
+  - `js/planilha.js` e `js/zip.js`: planilha e pacote de fotos;
   - `js/artpdf.js`: leitura de PDF.
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
 - `vendor/pdf.min.js` e `pdf.worker.min.js`: leitor de PDF (PDF.js 3.11, licença Apache 2.0), usado na ART e na planta.

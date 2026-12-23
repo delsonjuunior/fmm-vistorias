@@ -265,8 +265,9 @@ const ESTILOS = () => ({
 });
 // ---------- o laudo ----------
 // so: id de uma NC para gerar só a ficha dela (prévia na tela)
-export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
+export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = false }) {
   v = { pacotes: [], pavs: [], historico: [], ...v }; // vistorias de versões anteriores
+  if (previa) { v.assinatura = null; if (v.artAss) v.artAss = { ...v.artAss, on: false }; }   // prévia: sem nenhuma assinatura de quem responde pelo laudo
   etapa('Carregando fontes e modelo…');
   const rec = await carregar();
   const E = cfg.ler();
@@ -330,7 +331,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
   let assin = null, assOc = null, assRT = null;
   if (v.assinatura?.id && !so) { const b = await lerFoto(v.assinatura.id); if (b) assin = await png(b, 1400); }
   const engRT = E.engenheiros.find(e => e.id === E.rtId) || E.engenheiros[0];
-  if (difRT && !soAut && engRT?.assinaturaId && !so) { const b = await lerFoto(engRT.assinaturaId); if (b) assRT = await png(b, 1400); }
+  if (difRT && !soAut && engRT?.assinaturaId && !so && !previa) { const b = await lerFoto(engRT.assinaturaId); if (b) assRT = await png(b, 1400); }
   const mAss = v.assinatura?.meta || null, mRT = engRT?.assinaturaMeta || null, mOc = v.cautelar?.assOcupante?.meta || null;
   let assArt = null, mArt = null;   // assinatura do RT na última página da ART (opcional, quando a ART enviada não está assinada)
   if (op.art && v.artAss?.on && !so) { const idA = engRT?.assinaturaId || v.assinatura?.id; mArt = engRT?.assinaturaId ? engRT.assinaturaMeta : v.assinatura?.meta; if (idA) { const b = await lerFoto(idA); if (b) assArt = await png(b, 1400); } }
@@ -912,6 +913,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
 
     return {
       pageSize: 'A4', pageMargins: [ML, MT, ML, MB],
+      ...(previa ? { watermark: { text: 'PRÉVIA', font: 'Mont', bold: true, color: C.terra, opacity: 0.16, fontSize: 130, angle: -52 } } : {}),
       info: { title: `Laudo ${v.numero} ${v.revisao} – ${P.curto.replace('Vistoria de ', '')}`, author: E.nome, subject: P.nome, creator: 'FMM Vistorias' },
       defaultStyle: { font: 'Carlito', fontSize: 10.5, lineHeight: 1.12, color: C.graf },
       styles: ESTILOS(),

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 2.4 (dados fictícios)</title><base href="../"></head><body><p>Use semear(), testar() e limpar() no console.</p>
+<script type="module">
+// Dados fictícios para conferir a versão 2.4: lista do início, pendências, planilha, zip e modelos.
+import * as db from './js/db.js';
+import { itensDoTipo } from './js/roteiro.js';
+import { planilhaNCs, zipFotos } from './js/planilha.js';
+import { crc32 } from './js/zip.js';
+import { pendencias, situacao } from './js/pendencias.js';
+const foto = (t, cor) => new Promise(ok => { const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const g = c.getContext('2d'); g.fillStyle = cor; g.fillRect(0, 0, 1200, 900); g.fillStyle = '#fff'; g.font = '700 90px sans-serif'; g.fillText(t, 120, 480); c.toBlob(ok, 'image/jpeg', .85); });
+const amb = (id, nome, sigla, tipo, cheio = true) => { const itens = {}; if (cheio) itensDoTipo(tipo).forEach(g => g.itens.forEach(i => itens[i.id] = { s: 'C' })); return { id, nome, sigla, tipo, itens, extras: [] }; };
+const nc = (id, ambId, itemId, titulo, extra = {}) => ({ id, ambId, itemId, titulo, destaque: '', descricao: `Constatou-se ${titulo.toLowerCase()}.`, requisito: '', medida: '', medida2: '', unidade: '', local: '', fotos: [], croqui: null, criadoEm: '2026-12-10T10:00:00.00' + id.slice(-1) + 'Z', ...extra });
+const base = (id, extra) => ({ id, criadoEm: '2026-12-10T10:00:00Z', tipoLaudo: 'recebimento', revisao: 'R00', numero: '101/2026', cliente: { tratamento: 'Sr.', nome: 'Cliente Fictício & Filhos', cpf: '', condicao: 'proprietario' },
+  imovel: { tipo: 'apartamento', unidade: 'Apto 12', empreendimento: 'Residencial Exemplo', construtora: 'Construtora Exemplo', endereco: 'Rua Exemplo, 100', cidade: 'Santos/SP' }, vistoria: { data: '2026-12-10', energia: true, agua: true, gas: true },
+  opcionais: { art: false, croqui: false, fotosImovel: true }, pacotes: [], fotosImovel: [], artFotos: [], ambientes: [], ncs: [], ...extra });
+const A = () => [amb('a1', 'Sala', 'SALA', 'S'), { ...amb('a2', 'Banheiro social', 'WC', 'M'), fotoGeral: 't24-g2' }, amb('a3', 'Cozinha', 'COZ.', 'C', false), amb('g', 'Geral do imóvel', 'GERAL', 'G')];
+window.semear = async () => {
+  const f = { 't24-f1': ['PLACA ABC1D23', '#7a8fa6'], 't24-f2': ['Foto 2', '#a0704f'], 't24-g2': ['Banheiro', '#6f8f6a'], 't24-i1': ['Fachada', '#8a6fa0'] };
+  for (const [k, [t, c]] of Object.entries(f)) await db.salvarFoto(k, await foto(t, c));
+  const amb1 = A(); amb1[1].itens['piso-caimento'] = { s: 'NC' }; amb1[0].itens['ele-tomada'] = { s: 'NC' };
+  const vs = [
+    base('t24-a', { ambientes: amb1, fotosImovel: [{ id: 't24-i1', leg: 'Fachada <norte>' }], ncs: [nc('n1', 'a1', 'ele-tomada', 'Tomada sem energia', { destaque: 'uso' }), nc('n2', 'a2', 'piso-caimento', 'Caimento "insuficiente" & invertido', { destaque: 'seg', local: 'box', medida: '0,8', unidade: '%', requisito: 'Caimento de 1,5% a 2,5%', fotos: [{ id: 't24-f1', leg: '' }, { id: 't24-f2', leg: '' }] })] }),
+    base('t24-b', { numero: '000/2026', cliente: { tratamento: 'Sra.', nome: '' }, imovel: { tipo: 'casa' }, ambientes: [amb('g', 'Geral do imóvel', 'GERAL', 'G', false)] }),
+    base('t24-c', { numero: '102/2026', imovel: { tipo: 'apartamento', unidade: 'Apto 21', empreendimento: 'Edifício São João', endereco: 'Av. Teste, 5', cidade: 'Santos/SP' }, ambientes: A().filter(a => a.id !== 'a3'), assinatura: { id: 'x' }, emitidoEm: '2026-12-15' }),
+    { id: 't24-d', criadoEm: '2026-12-10T10:00:00Z', tipoLaudo: 'croqui', revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: {} }];
+  for (const v of vs) await db.salvarVistoria(v);
+  return 'ok';
+};
+window.limpar = async () => { for (const v of await db.listarVistorias()) if (v.id.startsWith('t24-')) await db.excluirVistoria(v.id); for (const k of ['t24-f1', 't24-f2', 't24-g2', 't24-i1']) await db.excluirFoto(k); return (await db.listarVistorias()).length; };
+// lê o zip de volta: confere assinaturas, tamanhos e CRC de cada arquivo
+const abrir = async blob => { const b = new Uint8Array(await blob.arrayBuffer()), d = new DataView(b.buffer), out = {}; const n = d.getUint16(b.length - 12, true); let p = d.getUint32(b.length - 6, true); for (let i = 0; i < n; i++) { if (d.getUint32(p, true) !== 0x02014b50) throw Error('índice'); const crc = d.getUint32(p + 16, true), tam = d.getUint32(p + 24, true), nl = d.getUint16(p + 28, true), loc = d.getUint32(p + 42, true), nome = new TextDecoder().decode(b.slice(p + 46, p + 46 + nl)); if (d.getUint32(loc, true) !== 0x04034b50) throw Error('local'); const ini = loc + 30 + d.getUint16(loc + 26, true), dados = b.slice(ini, ini + tam); if (crc32(dados) !== crc) throw Error('crc ' + nome); out[nome] = dados; p += 46 + nl; } return out; };
+window.testar = async () => {
+  const r = {}, v = await db.lerVistoria('t24-a'), x = await abrir(await planilhaNCs(v));
+  r.partes = Object.keys(x); r.xmlOk = Object.entries(x).every(([, d]) => !new DOMParser().parseFromString(new TextDecoder().decode(d), 'text/xml').querySelector('parsererror'));
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(x['xl/worksheets/sheet1.xml']), 'text/xml'); r.linhas = [...doc.querySelectorAll('row')].map(l => [...l.querySelectorAll('c')].map(c => c.querySelector('t,v')?.textContent || '').join(' | '));
+  const c = structuredClone(v); c.tipoLaudo = 'cautelar'; c.cautelar = { objeto: 'edificacao', obra: {} }; r.cautelar = Object.keys(await abrir(await planilhaNCs(c))).length;
+  const vz = structuredClone(v); vz.ncs = []; r.vazia = Object.keys(await abrir(await planilhaNCs(vz))).length;
+  r.zip = Object.keys(await abrir((await zipFotos(v, db.lerFoto)).blob));
+  r.pend = pendencias({ ...v, artFotos: [], responsavel: {} }).map(p => `${p.g} ${p.sec}: ${p.t} (${p.det}) ${p.link || p.acao}`);
+  r.sit = (await db.listarVistorias()).map(s => { const q = situacao({ responsavel: {}, ...s }); return `${s.id} ${q.grupo} ${q.etapas} ${q.prox}`; });
+  return r;
+};
+window.planilha = async id => planilhaNCs(await db.lerVistoria(id));
+</script></body></html>

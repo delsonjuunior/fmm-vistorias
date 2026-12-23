@@ -290,3 +290,38 @@ input[type=color]{height:48px;padding:4px}
 .sel-bar.duas button{flex:1 1 45%}
 .papel-lados span{flex:1;min-width:0;text-align:center;font:600 11px Mont,sans-serif;color:var(--graf);white-space:nowrap}
 .papel-lados button{flex:0 0 30px;height:42px;border:0;background:none;font:700 17px Mont,sans-serif;color:var(--terra,#B15C34);padding:0}
+/* ---- 2.4: pendências, etapas, filtros, modelos, ocultar ---- */
+.filtros{margin:10px 0}.filtros small{opacity:.75}
+#busca{margin-top:4px}
+[hidden].cartao{display:none}
+.etapas{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+.cartao .et{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--cinza)}
+.et i,.sm i,.pend>i{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block;border:1.5px solid #c9beb5;background:#fff}
+.et.e1 i{border-color:var(--terra);background:linear-gradient(90deg,var(--terra) 50%,#fff 50%)}
+.et.e2 i{border-color:var(--verde);background:var(--verde)}
+.cartao .et.e1,.cartao .et.e2{color:var(--graf)}
+.semaf{display:flex;flex-wrap:wrap;gap:6px 14px}
+.sm{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--graf)}
+i.p-r{background:#c0392b!important;border-color:#c0392b!important}
+i.p-a{background:#e0a100!important;border-color:#e0a100!important}
+i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
+.pends{background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.pend{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 14px;border:0;border-top:1px solid var(--linha);background:none;font:14px Mont,sans-serif;color:var(--graf);text-align:left;cursor:pointer}
+.pends>.pend:first-child{border-top:0}
+.pend span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pend b{font-weight:600}.pend small{color:#6b5e57;font-size:12.5px}.pend em{font-style:normal;color:var(--terra);font-size:20px;line-height:1}
+.pends summary{padding:12px 14px;border-top:1px solid var(--linha);color:var(--terra);font:600 13px Mont,sans-serif;cursor:pointer}
+.acoes.topo0{margin-top:8px}
+#volta-pend{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:4;min-height:44px;padding:10px 16px;box-shadow:0 2px 10px rgba(58,46,41,.35)}
+.aqui{outline:3px solid var(--terra);outline-offset:4px;border-radius:12px;transition:outline-color .4s}
+.com-i{display:flex;align-items:center;gap:6px}.com-i .btn{flex:1}
+.modelos{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}
+.modelos>div{display:flex;gap:6px}.modelos .btn{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+.modelos .btn small{font-weight:400;font-size:12px;color:#6b5e57}
+.an-lado.so-tarja>:not(.an-tit):not(.an-acoes):not(#ndica){display:none}
+@media (max-width:480px){.rep-mod{grid-template-columns:1fr}}
+.pend-res{font-size:13.5px;margin:4px 0 10px}.pend-res span{flex:1}
+/* os dois botões da foto lado a lado (antes, um ficava por cima do outro) */
+.fotos figure .foto-bts{position:absolute;left:4px;right:4px;bottom:42px;margin:0;gap:4px;flex-wrap:nowrap}
+.foto-bts .foto-anot{position:static;flex:0 1 auto;min-width:0;padding:5px 7px;white-space:nowrap;font-size:11px}
+.pad>.cartao.fino+.cartao.fino{margin-top:8px}

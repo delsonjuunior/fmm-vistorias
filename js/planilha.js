@@ -1,0 +1,83 @@
+// Arquivos que acompanham o laudo: planilha de acompanhamento das não conformidades (.xlsx) e fotos numeradas (.zip).
+import { criarZip } from './zip.js';
+import { numerarNCs, nomeAmb, fotoLaudo, plantas, prefixo, ambientesOrdenados } from './laudo.js';
+import { acharItem, grupoDoItem } from './roteiro.js';
+import { acharAnom } from './roteiro-cautelar.js';
+import * as cfg from './config.js';
+
+const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
+const limpo = s => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');   // caracteres que o Excel não aceita
+const xml = s => limpo(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const nomeArq = (s, max = 60) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, max);
+const col = i => String.fromCharCode(65 + i);   // até 26 colunas
+const ordenadas = v => { const nums = numerarNCs(v); return { nums, ncs: [...v.ncs].sort((a, b) => parseInt(nums[a.id].slice(3), 10) - parseInt(nums[b.id].slice(3), 10)) }; };
+
+// nome de cada foto: o mesmo no .zip e na coluna "Fotos" da planilha
+const nomesFotos = (n, num) => [...n.fotos.map((f, i) => ({ f, nome: `${num}_foto${i + 1}.jpg` })), ...(n.rev?.fotos || []).map((f, i) => ({ f, nome: `${num}_revistoria${i + 1}.jpg` }))];
+
+export const SITUACOES = ['Pendente', 'Em reparo', 'Corrigida', 'Parcialmente corrigida', 'Não corrigida'];
+
+export async function planilhaNCs(v) {
+  const caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', E = cfg.ler(), { nums, ncs } = ordenadas(v);
+  const rs = { c: 'Corrigida', p: 'Parcialmente corrigida', n: 'Não corrigida' };
+  const med = n => (n.medida ? `${n.medida} ${n.unidade || ''}`.trim() : '');
+  const base = [
+    ['Nº', 8, n => nums[n.id], 5], [via ? 'Trecho' : 'Ambiente', 24, n => nomeAmb(v, v.ambientes.find(a => a.id === n.ambId))], [caut ? 'Elemento' : 'Sistema', 22, n => grupoDoItem(n.itemId)?.nome || acharItem(n.itemId)?.grupo || ''],
+    [caut ? 'Anomalia' : 'Não conformidade', 32, n => n.titulo], ['Descrição', 48, n => n.descricao]];
+  const cols = caut ? [...base, ['Tipo', 20, n => acharAnom(v.cautelar.objeto, n.anom)?.t || ''], ['Abertura (mm)', 11, n => n.abertura || '', 5], ['Extensão (m)', 11, n => n.medida2 || '', 5], ['Fotos', 24, (n) => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')], ['Observações', 34, () => '']]
+    : [...base, ['Requisito de referência', 34, n => n.requisito], ['Medido', 11, med, 5], ['Destaque', 13, n => (n.destaque === 'seg' ? 'SEGURANÇA' : n.destaque === 'uso' ? 'USO' : ''), 5],
+      ['Fotos', 24, n => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')], ['Situação', 17, n => rs[n.rev?.s] || 'Pendente', 6], ['Responsável pelo reparo', 24, () => '', 6], ['Prazo', 13, () => '', 7], ['Concluído em', 13, () => '', 7], ['Observações', 34, n => n.rev?.obs || '', 6]];
+  const cs = i => cols.findIndex(c => c[0] === i), ult = col(cols.length - 1), L0 = 7, Lf = L0 + ncs.length;
+  const im = v.imovel, local = [im.empreendimento, im.unidade, im.endereco, im.cidade].filter(Boolean).join(' · ');
+  const cel = (ref, txt, st) => (txt === '' || txt == null ? `<c r="${ref}" s="${st}"/>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xml(txt)}</t></is></c>`);
+  const lin = (r, cs_, alt) => `<row r="${r}"${alt ? ` ht="${alt}" customHeight="1"` : ''}>${cs_.join('')}</row>`;
+  const linhas = [
+    lin(1, [cel('A1', caut ? 'Relação de anomalias' : 'Plano de acompanhamento das não conformidades', 1)], 26),
+    lin(2, [cel('A2', `Laudo nº ${v.numero} · revisão ${v.revisao} · vistoria de ${dataBR(v.revistoria?.data || v.vistoria?.data)}`, 2)]),
+    lin(3, [cel('A3', local || 'Imóvel não informado', 2)]),
+    lin(4, [cel('A4', `Elaborado por ${E.nome}. Planilha de apoio: não substitui o laudo, que é o documento técnico assinado.`, 3)]),
+  ];
+  if (!caut) {   // contagem que muda sozinha quando a coluna "Situação" é atualizada
+    const S = col(cs('Situação')), cont = s => ncs.filter(n => (rs[n.rev?.s] || 'Pendente') === s).length, c = [];
+    SITUACOES.forEach((s, i) => { c.push(`<c r="${col(i + 1)}5" s="8" t="str"><f>"${s}: "&amp;COUNTIF($${S}$${L0 + 1}:$${S}$${Math.max(Lf, L0 + 1)},"${s}")</f><v>${s}: ${cont(s)}</v></c>`); });
+    linhas.push(lin(5, c, 30));
+  }
+  linhas.push(lin(L0, cols.map((c, i) => cel(`${col(i)}${L0}`, c[0], 4)), 30));
+  ncs.forEach((n, k) => {
+    const r = L0 + 1 + k, tx = cols.map(c => c[2](n));
+    const nl = Math.max(1, ...tx.map((t, i) => String(t || '').split('\n').reduce((s, p) => s + Math.max(1, Math.ceil(p.length * 1.12 / cols[i][1])), 0)));
+    linhas.push(lin(r, tx.map((t, i) => cel(`${col(i)}${r}`, t, cols[i][3] ?? 9)), Math.min(400, Math.max(30, nl * 14 + 6))));
+  });
+  const val = !caut && ncs.length ? (() => { const S = col(cs('Situação')), P = col(cs('Prazo')), C = col(cs('Concluído em')); return `<dataValidations count="2"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${S}${L0 + 1}:${S}${Lf}"><formula1>"${SITUACOES.join(',')}"</formula1></dataValidation><dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Data" error="Digite uma data, como 15/03/2027." sqref="${P}${L0 + 1}:${C}${Lf}"><formula1>36526</formula1></dataValidation></dataValidations>`; })() : '';
+  const aba = caut ? 'Anomalias' : 'Acompanhamento';
+  const cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PK = 'http://schemas.openxmlformats.org/package/2006';
+  const folha = `${cab}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${ult}${Math.max(Lf, L0)}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${L0}" topLeftCell="A${L0 + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${L0 + 1}" sqref="A${L0 + 1}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[1]}" customWidth="1"/>`).join('')}</cols><sheetData>${linhas.join('')}</sheetData><autoFilter ref="A${L0}:${ult}${Math.max(Lf, L0)}"/>${val}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;LLaudo ${xml(v.numero).replace(/&amp;/g, '&amp;&amp;')} ${xml(v.revisao)}&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>`;
+  const cor = 'FF' + String(E.cor || '#B15C34').replace('#', '').toUpperCase(), borda = '<left style="thin"><color rgb="FFE6DCCF"/></left><right style="thin"><color rgb="FFE6DCCF"/></right><top style="thin"><color rgb="FFE6DCCF"/></top><bottom style="thin"><color rgb="FFE6DCCF"/></bottom><diagonal/>';
+  const al = (h, w = 1) => `<alignment horizontal="${h}" vertical="top"${w ? ' wrapText="1"' : ''}/>`;
+  const xf = (font, fill, b, fmt, a) => `<xf numFmtId="${fmt}" fontId="${font}" fillId="${fill}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${a}</xf>`;
+  const estilos = `${cab}<styleSheet xmlns="${NS}"><fonts count="5"><font><sz val="10"/><color rgb="FF3A2E29"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="${cor}"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF3A2E29"/><name val="Calibri"/></font><font><i/><sz val="9"/><color rgb="FF8A7F78"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>`
+    + `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${cor}"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF9EC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8F4EE"/><bgColor indexed="64"/></patternFill></fill></fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${borda}</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">`
+    + [xf(0, 0, 0, 0, al('left', 0)), xf(1, 0, 0, 0, al('left', 0)), xf(2, 0, 0, 0, al('left', 0)), xf(3, 0, 0, 0, al('left', 0)), xf(4, 2, 1, 0, '<alignment horizontal="center" vertical="center" wrapText="1"/>'), xf(0, 0, 1, 0, al('center')), xf(0, 3, 1, 0, al('left')), xf(0, 3, 1, 14, al('center')), xf(0, 4, 1, 0, '<alignment horizontal="center" vertical="center" wrapText="1"/>'), xf(0, 0, 1, 0, al('left'))].join('')
+    + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  return criarZip([
+    { nome: '[Content_Types].xml', dados: `${cab}<Types xmlns="${PK}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { nome: '_rels/.rels', dados: `${cab}<Relationships xmlns="${PK}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { nome: 'xl/workbook.xml', dados: `${cab}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="${aba}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${aba}!$A$${L0}:$${ult}$${Math.max(Lf, L0)}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">${aba}!$${L0}:$${L0}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { nome: 'xl/_rels/workbook.xml.rels', dados: `${cab}<Relationships xmlns="${PK}/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
+    { nome: 'xl/worksheets/sheet1.xml', dados: folha }, { nome: 'xl/styles.xml', dados: estilos },
+  ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+
+// Fotos como saem no laudo (com marcações e enquadramento), numeradas pela não conformidade, mais fotos gerais e croquis.
+export async function zipFotos(v, lerFoto) {
+  const { nums, ncs } = ordenadas(v), arq = [], usados = new Set();
+  const por = async (nome, id) => { const b = id && await lerFoto(id); if (!b) return; let n = nome, k = 2; while (usados.has(n)) n = nome.replace(/(\.\w+)$/, `_${k++}$1`); usados.add(n); arq.push({ nome: n, dados: b }); };
+  const pasta = prefixo(v) === 'AN' ? 'Anomalias' : 'Nao_conformidades';
+  for (const n of ncs) for (const x of nomesFotos(n, nums[n.id])) await por(`${pasta}/${x.nome}`, fotoLaudo(x.f));
+  let k = 0;
+  for (const a of ambientesOrdenados(v)) if (a.fotoGeral) await por(`Ambientes/${String(++k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}.jpg`, a.fotoGeral);
+  for (const [i, f] of (v.fotosImovel || []).entries()) await por(`Imovel/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
+  for (const p of plantas(v)) { const b = await lerFoto(p.planta.id); if (b) await por(`Croqui/${nomeArq(p.nome) || 'planta_geral'}.${/png/.test(b.type) ? 'png' : 'jpg'}`, p.planta.id); }
+  return arq.length ? { blob: await criarZip(arq), n: arq.length } : null;
+}

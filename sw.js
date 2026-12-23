@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir sem internet. Ao mudar qualquer arquivo, aumente a versão.
-const V = 'fmm-v16';
-const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'js/config.js', 'js/desenho.js', 'js/comotestar.js', 'js/comotestar2.js', 'js/artpdf.js', 'js/croqui.js', 'js/anotacao.js', 'js/ajuste.js', 'js/caneta.js', 'js/seguro.js', 'js/cad.js', 'js/pacotes.js', 'js/roteiro-cautelar.js', 'js/enquadrar.js', 'js/pdfcautelar.js',
+const V = 'fmm-v17';
+const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/laudo.js', 'js/roteiro.js', 'js/trena.js', 'js/pdf.js', 'js/config.js', 'js/desenho.js', 'js/comotestar.js', 'js/comotestar2.js', 'js/artpdf.js', 'js/croqui.js', 'js/anotacao.js', 'js/ajuste.js', 'js/caneta.js', 'js/seguro.js', 'js/cad.js', 'js/pacotes.js', 'js/roteiro-cautelar.js', 'js/enquadrar.js', 'js/pdfcautelar.js', 'js/pendencias.js', 'js/planilha.js', 'js/zip.js',
   'vendor/pdfmake.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'manifest.webmanifest', 'assets/fmm-logo-completo-terracota.svg', 'assets/fmm-logo-simbolo-terracota.svg',
   'assets/Montserrat_400Regular.ttf', 'assets/Montserrat_600SemiBold.ttf', 'assets/Montserrat_700Bold.ttf',

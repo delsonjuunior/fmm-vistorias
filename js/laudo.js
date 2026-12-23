@@ -58,6 +58,7 @@ export function todasFotos(v) {
     ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta)),
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
     ...(v.invest?.ens || []).flatMap(e => (e.fotos || []).flatMap(idsFoto)),
+    ...(v.fotosObra || []).flatMap(idsFoto), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
     v.assinatura?.id, v.cautelar?.assOcupante?.id,
   ].filter(Boolean))];
 }

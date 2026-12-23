@@ -21,7 +21,7 @@ export function telaNormas(C) {
     <div class="lista" id="nl">${nums.map(k => `<button class="cartao norma" data-nk="${k}"><span>${esc(nomeNorma(k))}</span>${aj[k] ? '<span class="mini t">trocada pela empresa</span>' : ''}</button>`).join('')}</div>
     <p class="vazio" id="nada" hidden>Nenhuma norma encontrada.</p>
     <div class="linha2"><button class="btn sec" id="nmais">+ Outra norma ABNT</button><button class="btn sec" id="nconf">Conferi todas hoje</button></div>
-    <h2>Leis, NRs, ITs e normas estrangeiras <small>${OUTRAS.length}</small></h2>
+    <h2>Leis, NRs, ITs, IBAPE, DNIT e normas estrangeiras <small>${OUTRAS.length}</small></h2>
     <div class="lista" id="nl2">${OUTRAS.map(o => `<div class="cartao norma"><span>${esc(o[1])}</span></div>`).join('')}</div>
   </main>`;
   const grava = (k, v) => { const n = { ...aj }; if (v) n[k] = v; else delete n[k]; E.normas = n; cfg.salvar(E); usarNormas(); const y = scrollY; telaNormas(C); scrollTo(0, y); };

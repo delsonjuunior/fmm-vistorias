@@ -17,6 +17,8 @@ import { plural } from './analise.js';
 import * as Tec from './tecnico.js';
 import { telaNormas } from './telanormas.js';
 import * as Rev from './telarevisao.js';
+import * as Caut from './telacautelar.js';
+import { cautelarNova, nivelDe } from './cautelar.js';
 import { comVisita, verificando, nomeRes } from './revisao.js';
 import { pendencias, situacao, SECOES } from './pendencias.js';
 import { numerarNCs, porNum, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsPlanta, prefixo } from './laudo.js';
@@ -120,7 +122,7 @@ const INFO = {
   modelos: ['Meus modelos', 'São os textos que você já usou e quer aproveitar.\n- Guardar: salva o texto desta ficha para este item do checklist. Na inspeção predial, a análise vai junto: causas, origem, prioridade e tratamento.\n- Usar: na próxima ficha do mesmo item, o texto entra pronto, já com o nome do ambiente certo.\nConfira sempre o texto antes de emitir. Medidas, local e fotos não são guardados. Os modelos ficam neste aparelho.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
-Object.assign(INFO, Tec.INFO_TEC);
+Object.assign(INFO, Tec.INFO_TEC, Caut.INFO_CAUT);
 // monta o texto do "i": linhas que começam com "- " viram lista
 function textoInfo(k) {
   const [t, s] = INFO[k] || ['Ajuda', 'Sem informação para este campo.']; let h = '', lista = false;
@@ -133,6 +135,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-aj
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
 
+export const VERSAO = '2.6';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -140,7 +143,7 @@ function novaVistoria(tipoLaudo, objeto = 'edificacao') {
   const nomeG = caut ? (objeto === 'viario' ? 'Geral do logradouro' : 'Geral da edificação') : tipoLaudo === 'areas' || insp ? 'Geral da edificação' : 'Geral do imóvel';
   const tipoIm = tipoLaudo === 'areas' || insp ? 'edificio' : tipoLaudo === 'obra' || caut ? 'casa' : 'apartamento';
   const v = normalizar({
-    id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: `000/${new Date().getFullYear()}`,
+    id: db.uid(), criadoEm: new Date().toISOString(), versao: VERSAO, tipoLaudo, revisao: 'R00', numero: `000/${new Date().getFullYear()}`,
     ambientes: inv ? [] : [{ id: db.uid(), nome: nomeG, sigla: 'GERAL', tipo: 'G', itens: {}, extras: [] }], ncs: [],
     cliente: tipoLaudo === 'areas' || insp ? { tratamento: 'Sr.', condicao: 'sindico' } : caut ? { tratamento: 'Empresa', condicao: 'representante' } : undefined,
     imovel: { tipo: tipoIm },
@@ -167,7 +170,11 @@ function normalizar(v) {
   v.opcionais = { art: false, croqui: false, fotosImovel: true, tolDim: '1', passos: true, ...v.opcionais };
   v.equipamentos ??= cfg.ler().equipamentos.filter(e => e.marcado).map(e => e.id);
   v.fotosImovel ??= []; v.artFotos ??= []; v.planta ??= null; v.assinatura ??= null;
-  if (v.tipoLaudo === 'cautelar') v.cautelar = { objeto: 'edificacao', ocupante: '', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '', idade: '', estrutura: '', cobertura: '', padrao: '', conservacao: '', extensao: '', largura: '', pavimento: '', calcadas: '', drenagem: '', trafego: '', assOcupante: null, ...v.cautelar, obra: { desc: '', executora: '', endereco: '', distancia: '', inicio: '', ...(v.cautelar?.obra || {}) } };
+  if (v.tipoLaudo === 'cautelar') {
+    const n = cautelarNova(); v.fotosObra ??= [];
+    v.cautelar = { objeto: 'edificacao', ocupante: '', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '', idade: '', estrutura: '', cobertura: '', padrao: '', conservacao: '', extensao: '', largura: '', pavimento: '', calcadas: '', drenagem: '', trafego: '', assOcupante: null, ...n, ...v.cautelar,
+      acab: { ...n.acab, ...v.cautelar?.acab }, situacao: { ...n.situacao, ...v.cautelar?.situacao }, obra: { desc: '', executora: '', endereco: '', distancia: '', inicio: '', situacao: '', area: '', ...(v.cautelar?.obra || {}) } };
+  }
   if (Tec.ehInsp(v)) { const o = v.inspecao || {}, p = inspecaoVazia(); v.inspecao = { ...p, ...o, resp: { ...p.resp, ...o.resp }, usoEd: { ...p.usoEd, ...o.usoEd }, prox: { ...p.prox, ...o.prox } }; }
   if (Tec.ehInv(v)) v.invest = { ...investVazia(), ...v.invest };
   if (v.tipoLaudo === 'croqui') { v.croqui = { titulo: 'Croqui da edificação', assunto: '', obs: '', mostrarAutor: true, papel: 'A4', orient: 'auto', modo: 'tec', folhas: [], ...v.croqui }; if (!v.croqui.folhas.length) v.croqui.folhas.push({ id: db.uid(), nome: '', planta: null }); }
@@ -217,7 +224,7 @@ async function rota() {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
     if (!V) { location.hash = ''; return; }
     if (V.tipoLaudo === 'croqui') return telaCroqui();
-    const t = { dados: telaDados, fotos: telaFotosImovel, art: telaArt, laudo: () => telaLaudo(), previa: () => telaLaudo(true), pavs: telaPavs, rev: () => Rev.telaRevisao(CTX), pend: telaPendencias };
+    const t = { dados: telaDados, fotos: telaFotosImovel, fotosobra: telaFotosObra, art: telaArt, laudo: () => telaLaudo(), previa: () => telaLaudo(true), pavs: telaPavs, rev: () => Rev.telaRevisao(CTX), pend: telaPendencias };
     if (p[2] === 'planta') return telaPlanta(p[3] || null);
     if (t[p[2]]) return t[p[2]]();
     if (p[2] === 'a' && p[3]) return telaAmbiente(p[3]);
@@ -232,7 +239,7 @@ window.addEventListener('hashchange', rota);
 // quem veio da lista de pendências: a tela abre no campo certo, e um botão leva de volta à lista
 let dePend = false;
 function irPara(tela, alvo) {
-  const el = tela === 'dados' ? app.querySelector(alvo === 'numero' ? '[data-raiz="numero"]' : `[data-c="${CSS.escape(alvo)}"]`)
+  const el = tela === 'dados' ? app.querySelector(alvo === 'numero' ? '[data-raiz="numero"]' : `[data-c="${CSS.escape(alvo)}"]`) || document.getElementById(alvo)
     : TELAS_TEC.test(tela) ? app.querySelector(`[data-c="${CSS.escape(alvo)}"]`) || Tec.abrirSecao(alvo)
       : tela === 'a' ? app.querySelector({ itens: '.item:not(.feito)', foto: '.fotogeral', medidas: '.med-amb' }[alvo] || '#nada')
         : app.querySelector({ titulo: '[data-n="titulo"]', local: '[data-n="local"]', fotos: '#cam', croqui: '#marcar', revistoria: '.rev-bloco' }[alvo] || '#nada') || (Tec.ehTec(V) ? Tec.abrirSecao(alvo) : null);
@@ -365,11 +372,7 @@ function telaDados() {
     <label class="fld"><span class="rot">CPF ou CNPJ (para a nota fiscal) ${btnI('doc')}</span><input data-c="cliente.cpf" data-mask="doc" value="${esc(V.cliente.cpf)}" inputmode="numeric" placeholder="000.000.000-00"><small class="dica-doc mini"></small></label>
     ${caut ? '' : `<div class="fld"><span class="rot">Condição do contratante ${btnI('condicao')}</span><div class="chips">${CONDICOES.map(o => `<button class="chip ${V.cliente.condicao === o.id ? 'on' : ''}" data-cond="${o.id}">${esc(feminino() ? o.f : o.m)}</button>`).join('')}</div></div>`}
     <div class="linha2"><label class="fld">Telefone<input type="tel" data-c="cliente.telefone" data-mask="tel" value="${esc(V.cliente.telefone)}" inputmode="tel" placeholder="(13) 98102-4454"></label>${campo('E-mail', 'cliente.email', 'email')}</div>
-    ${caut ? `<h2>Obra vizinha</h2>
-    ${campo('O que será executado (ex.: construção de edifício de 12 pavimentos, com subsolo)', 'cautelar.obra.desc', 'area')}
-    ${campo('Responsável pela obra (construtora ou órgão)', 'cautelar.obra.executora')}
-    ${campo('Endereço da obra', 'cautelar.obra.endereco')}
-    <div class="linha2">${campo('Distância aproximada do imóvel (m)', 'cautelar.obra.distancia', 'text', 'inputmode="decimal" data-tm')}${campo('Início previsto da obra', 'cautelar.obra.inicio', 'date')}</div>${trena.barra()}` : ''}
+    ${caut ? Caut.blocoObra(CTX) : ''}
     <h2>${rotDados}</h2>
     ${caut ? '' : campo(V.tipoLaudo === 'obra' ? 'Nome da obra ou do local (opcional)' : tecn ? 'Nome da edificação ou do condomínio (se houver)' : 'Empreendimento', 'imovel.empreendimento')}
     ${caut || V.tipoLaudo === 'areas' || insp ? '' : campo(V.tipoLaudo === 'obra' ? 'Complemento (ex.: casa 2, lote 14)' : inv ? 'Unidade ou complemento (ex.: Apto 52, casa 2)' : 'Unidade (ex.: Apto 52, Bloco B, vaga 31)', 'imovel.unidade')}
@@ -377,23 +380,20 @@ function telaDados() {
     ${campo(via ? 'Logradouro e trecho (ex.: Rua das Flores, do nº 100 ao nº 300)' : 'Endereço (rua e número)', 'imovel.endereco')}
     ${caut && !via ? campo('Complemento (ex.: casa 2, apto 31)', 'imovel.unidade') : ''}
     <div class="linha2">${campo('Cidade/UF', 'imovel.cidade')}${caut ? (via ? campo('Extensão do trecho (m)', 'cautelar.extensao', 'text', 'inputmode="decimal" data-tm') : campo('Área construída aproximada (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')) : campo(V.tipoLaudo === 'recebimento' ? 'Área privativa no memorial (m²)' : V.tipoLaudo === 'obra' ? 'Área da obra no projeto (m²)' : inv ? 'Área do imóvel (m²), se souber' : 'Área construída (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')}</div>
-    ${caut && !via ? `${opcoes('Uso', 'cautelar.uso', ['Residencial', 'Comercial', 'Misto', 'Industrial', 'Institucional'])}
-    <div class="linha2">${campo('Nº de pavimentos', 'cautelar.pavimentos', 'text', 'inputmode="numeric"')}${campo('Idade aparente (anos)', 'cautelar.idade', 'text', 'inputmode="numeric"')}</div>
-    ${opcoes('Estrutura', 'cautelar.estrutura', ['Concreto armado', 'Alvenaria estrutural', 'Alvenaria autoportante', 'Metálica', 'Madeira'])}
-    ${opcoes('Cobertura', 'cautelar.cobertura', ['Telha cerâmica', 'Telha de fibrocimento', 'Telha metálica', 'Laje impermeabilizada', 'Telha de concreto'])}
-    ${opcoes('Padrão construtivo', 'cautelar.padrao', ['Simples', 'Médio', 'Alto'])}` : ''}
+    ${caut && !via ? Caut.blocoDescricao(CTX) : ''}
     ${via ? `<div class="linha2">${campo('Largura da pista (m)', 'cautelar.largura', 'text', 'inputmode="decimal" data-tm')}${campo('Calçadas (material)', 'cautelar.calcadas')}</div>
     ${trena.barra()}
     ${opcoes('Pavimento da pista', 'cautelar.pavimento', ['Asfalto', 'Paralelepípedo', 'Bloco intertravado', 'Concreto', 'Sem pavimento'])}
     ${opcoes('Drenagem', 'cautelar.drenagem', ['Bocas de lobo e galerias', 'Só sarjetas', 'Inexistente'])}
-    ${opcoes('Tráfego', 'cautelar.trafego', ['Leve', 'Médio', 'Pesado'])}` : ''}
-    ${caut ? opcoes('Estado geral de conservação', 'cautelar.conservacao', CONSERVACAO) : ''}
+    ${opcoes('Tráfego', 'cautelar.trafego', ['Leve', 'Médio', 'Pesado'])}
+    ${opcoes('Estado geral de conservação', 'cautelar.conservacao', CONSERVACAO)}` : ''}
     ${caut ? `<h2>${via ? 'Quem acompanhou pela via (opcional)' : 'Proprietário ou ocupante'} ${btnI('ocupante')}</h2>
+    ${Caut.blocoAcesso(CTX)}
     ${campo('Nome', 'cautelar.ocupante')}
     ${via ? '' : opcoes('Condição', 'cautelar.ocupanteCond', ['Proprietário(a)', 'Locatário(a)', 'Síndico(a)', 'Responsável', 'Ocupante'])}
     <label class="fld">Telefone<input type="tel" data-c="cautelar.ocupanteTel" data-mask="tel" value="${esc(K.ocupanteTel)}" inputmode="tel"></label>
-    <div class="ass-prev">${K.assOcupante ? '<img id="assoc" alt="Assinatura do ocupante">' : '<span class="mini">Sem assinatura de quem acompanhou. Ela entra no termo de acompanhamento (último anexo).</span>'}</div>
-    <button class="btn sec" id="assocb">${K.assOcupante ? 'Colher a assinatura de novo' : 'Colher a assinatura de quem acompanhou'}</button>` : ''}
+    <div class="ass-prev" id="termo">${K.assOcupante ? '<img id="assoc" alt="Assinatura do ocupante">' : `<span class="mini">Sem assinatura. Ela entra no termo de ${via ? 'acompanhamento' : 'autorização de acesso'} (Anexo D).</span>`}</div>
+    <button class="btn sec" id="assocb">${K.assOcupante ? 'Colher a assinatura de novo' : via ? 'Colher a assinatura de quem acompanhou' : 'Colher a assinatura de quem autorizou'}</button>` : ''}
     <h2>Vistoria</h2>
     ${campo('Data da vistoria', 'vistoria.data', 'date')}
     ${campo(caut ? 'Quem acompanhou (além do ocupante, se houver)' : 'Quem acompanhou (ex.: Sr. João Silva, contratante)', 'vistoria.acompanhantes')}
@@ -453,6 +453,7 @@ function telaDados() {
   });
   app.querySelector('[data-raiz]').oninput = e => { V.numero = e.target.value; salvar(); };
   if (caut) {
+    Caut.ligar(CTX, redesenhar);
     if (K.assOcupante) urlFoto(K.assOcupante.id).then(u => { const i = $('#assoc'); if (i) i.src = u; });
     $('#assocb').onclick = async () => {
       const r = await assinar({ nome: esc(K.ocupante || ''), semPadrao: true, titulo: 'Assinatura de quem acompanhou' });
@@ -494,6 +495,7 @@ function telaVistoria() {
     ${temPavs() && !caut ? `<a class="cartao fino" href="#/v/${V.id}/pavs"><b>Pavimentos, blocos e amostragem</b><span>${V.pavs.length ? plural(V.pavs.length, 'pavimento ou unidade', 'pavimentos e unidades') : 'organizar os ambientes por pavimento'}${V.amostra?.unidades?.length ? ` · amostra de ${V.amostra.unidades.length} unidades` : ''}</span></a>` : ''}
     ${V.opcionais.croqui ? `<a class="cartao fino" href="#/v/${V.id}/planta"><b>Planta e croqui</b><span>${nPlantas ? `${nPlantas > 1 ? `${nPlantas} plantas · ` : ''}${comPlanta} de ${V.ncs.length} ${pre} marcadas` : '<b class="t">enviar a planta</b>'}</span></a>` : ''}
     ${V.opcionais.fotosImovel ? `<a class="cartao fino" href="#/v/${V.id}/fotos"><b>${rotFotos()}</b><span>${plural(V.fotosImovel.length, 'foto', 'fotos')} · ${via ? 'vista do trecho, esquinas' : 'fachada, acesso, porta'}</span></a>` : ''}
+    ${caut ? `<a class="cartao fino" href="#/v/${V.id}/fotosobra"><b>Fotos da obra vizinha</b><span>${plural(V.fotosObra.length, 'foto', 'fotos')} · terreno, limites e muros, vistos da rua</span></a>` : ''}
     ${V.opcionais.art ? `<a class="cartao fino" href="#/v/${V.id}/art"><b>ART</b><span>${V.responsavel.art ? `nº ${esc(V.responsavel.art)}` : 'sem número'} · ${plural(V.artFotos.length, 'página', 'páginas')}</span></a>` : ''}
     <a class="cartao fino" href="#/v/${V.id}/pend"><b>Para emitir</b>${semaforo(listaPend())}</a>
     <h2>${via ? 'Trechos' : pf ? 'Locais' : 'Ambientes'} <small>na ordem do percurso</small></h2>
@@ -567,7 +569,7 @@ function telaVistoria() {
   });
 }
 const tiposAmb = () => (Tec.perfil(V) ? Tec.perfil(V).locais : ehCaut() ? TIPOS_AMB_CAUTELAR[V.cautelar.objeto] : Object.fromEntries(Object.entries(TIPOS_AMBIENTE).filter(([k]) => k !== 'G')));
-const sugeridos = () => (Tec.ehTec(V) ? Tec.locaisSugeridos(V) : ehCaut() ? AMBIENTES_CAUTELAR[V.cautelar.objeto] : V.tipoLaudo === 'areas' ? AMBIENTES_AREAS : AMBIENTES_SUGERIDOS);
+const sugeridos = () => (Tec.ehTec(V) ? Tec.locaisSugeridos(V) : ehCaut() ? AMBIENTES_CAUTELAR[V.cautelar.objeto].filter(a => a.tipo !== 'I' || nivelDe(V) !== '1') : V.tipoLaudo === 'areas' ? AMBIENTES_AREAS : AMBIENTES_SUGERIDOS);
 // Remove o ambiente do laudo (com as NCs e as fotos dele)
 function removerAmbiente(a, aoFim = () => telaVistoria()) {
   if (!a || a.tipo === 'G' || a.tipo === 'P') return;
@@ -772,13 +774,13 @@ const confirmar = (txt, ok, f) => modal(`<p>${esc(txt)}</p>`, [{ t: 'Cancelar', 
 // ---------- listas de fotos (imóvel e ART) ----------
 const LAYS = [['auto', 'Automático'], ['par', 'Par'], ['tres', 'Três'], ['grade', 'Grade 2×2'], ['destaque', 'Destaque'], ['termo', 'Termográfica'], ['faixa', 'Faixa']];
 const chipsLay = atual => `<div class="fld"><span class="rot">Arranjo das fotos no laudo ${btnI('lay')}</span><div class="chips">${LAYS.map(([k, t]) => `<button class="chip ${(atual || 'auto') === k ? 'on' : ''}" data-lay="${k}">${t}</button>`).join('')}</div></div>`;
-function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf = false }) {
+function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf = false, lay = 'layFotosImovel' }) {
   const lista = V[chaveLista];
   app.innerHTML = `${topo(titulo, `#/v/${V.id}`)}
   <main class="pad form">
     <p class="mini">${ajuda}</p>
     ${extra}
-    ${pdf ? '' : chipsLay(V.layFotosImovel)}
+    ${pdf ? '' : chipsLay(V[lay])}
     <div class="fotos ${pdf ? 'paginas' : ''}">${lista.map((f, i) => pdf ? `<figure><img data-foto="${f.id}" alt="">
       <input class="leg" data-leg="${i}" value="${esc(f.leg)}" placeholder="${legendaPh}">
       <button class="x" data-xf="${i}" aria-label="Excluir">×</button></figure>` : figFoto(f, i, legendaPh)).join('')}</div>
@@ -792,7 +794,7 @@ function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf 
   </main>`;
   app.querySelectorAll('[data-foto]').forEach(img => urlFoto(img.dataset.foto).then(u => img.src = u));
   app.querySelectorAll('[data-leg]').forEach(el => el.oninput = () => { lista[el.dataset.leg].leg = el.value; salvar(); });
-  app.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { V.layFotosImovel = b.dataset.lay; salvar(); rota(); });
+  app.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { V[lay] = b.dataset.lay; salvar(); rota(); });
   app.querySelectorAll('[data-xf]').forEach(b => b.onclick = () => confirmar(pdf ? 'Excluir esta página?' : 'Excluir esta foto?', 'Excluir', () => {
     const [f] = lista.splice(+b.dataset.xf, 1); excluirFotoAnot(f); salvar(); rota();
   }));
@@ -815,7 +817,9 @@ function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf 
   const art = $('#artnum'); if (art) art.oninput = () => { V.responsavel.art = art.value; salvar(); };
   const aa = $('#artass'); if (aa) { const g = () => { V.artAss = { on: aa.checked, local: $('#artloc').value, data: $('#artdat').value, y: +$('#arty').value || 85 }; salvar(); $('#artassc').hidden = !aa.checked; }; aa.onchange = g; ['#artloc', '#artdat', '#arty'].forEach(s => $(s).oninput = g); }
 }
-const telaFotosImovel = () => telaListaFotos({ titulo: rotFotos(), chaveLista: 'fotosImovel', ajuda: ehVia() ? 'Vista geral do trecho nos dois sentidos, esquinas, placas com o nome da rua e números de referência. Saem no item 1.1 do laudo.' : `Fachada do prédio ou da casa, acesso, ${Tec.ehInsp(V) ? 'entorno e cobertura' : 'porta da unidade, medidores'}. Saem no item 1.1 do laudo.`, legendaPh: 'Legenda (ex.: fachada principal)' });
+const telaFotosImovel = () => telaListaFotos({ titulo: rotFotos(), chaveLista: 'fotosImovel', ajuda: ehVia() ? 'Vista geral do trecho nos dois sentidos, esquinas, placas com o nome da rua e números de referência. Saem no item 1 do laudo.' : `Fachada do prédio ou da casa, acesso, ${Tec.ehInsp(V) ? 'entorno e cobertura' : 'porta da unidade, medidores'}. Saem no item ${ehCaut() ? '1' : '1.1'} do laudo.`, legendaPh: 'Legenda (ex.: fachada principal)' });
+// cautelar: a norma do IBAPE/SP pede o registro do canteiro (ou do terreno) visto da rua e, quando possível, por dentro
+const telaFotosObra = () => telaListaFotos({ titulo: 'Fotos da obra vizinha', chaveLista: 'fotosObra', lay: 'layFotosObra', ajuda: 'Fotografe da rua o terreno ou o canteiro inteiro, os dois lados, os muros e as divisas com os vizinhos. Entre só se for autorizado. As fotos saem no item 1 do laudo.', legendaPh: 'Legenda (ex.: terreno visto da rua, divisa direita)' });
 const telaArt = () => telaListaFotos({ titulo: 'ART', chaveLista: 'artFotos', pdf: true, ajuda: 'A ART entra no Anexo A ocupando a folha inteira, sem cabeçalho, como o documento original. Pode ter quantas páginas forem necessárias.', legendaPh: 'Página',
   extra: `<label class="fld">Nº da ART<input id="artnum" value="${esc(V.responsavel.art)}" inputmode="numeric"></label>
     <label class="chk"><input type="checkbox" id="artass" ${V.artAss?.on ? 'checked' : ''}> Assinar a ART neste laudo (use só se a ART enviada ainda não estiver assinada)</label>

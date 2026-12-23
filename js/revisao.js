@@ -96,7 +96,7 @@ export function novaRevisao(V, tipo, { id, hoje, prazoDe }) {
     x.rev = r?.s === 'c' ? { ...r, em: r.em || em } : { s: '', obs: '', fotos: [] };   // o que já estava resolvido continua assim, com a data em que foi verificado
     if (x.tec && z !== undefined && z !== '') x.tec.ini = x.tec.ini?.d === z ? x.tec.ini : { d: z, em: emissao };   // o prazo antigo continua contando da emissão antiga
   }
-  if (n.cautelar) n.cautelar.assOcupante = null;   // o termo é da nova vistoria: precisa de nova assinatura
+  if (n.cautelar) Object.assign(n.cautelar, { assOcupante: null, acesso: '', tentativas: '' });   // o acesso e o termo são da nova vistoria: nova resposta e nova assinatura
   if (n.inspecao) { const { docs, manut, usoEd, cert } = n.inspecao; n.inspecao.antes = JSON.parse(JSON.stringify({ docs, manut, usoEd, cert, data: dataRef(V) })); }
   if (n.invest) { n.invest.hip.forEach(h => { h.antes = h.st || 'aberta'; }); n.invest.ens.forEach(e => { e.antes = true; }); }
   return n;

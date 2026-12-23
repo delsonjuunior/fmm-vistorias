@@ -34,6 +34,7 @@ window.revisar = async (id, tipo, data, res, x = {}) => {
   }
   await db.excluirVistoria(uid); await db.salvarVistoria(n); return `${n.id}: ${n.ncs.length} fichas, resultado ${JSON.stringify(Object.fromEntries(Object.entries(R.resultado(n)).map(([k, y]) => [k, y.length])))}`;
 };
+window.mudar = async (id, f) => { const v = await db.lerVistoria(id); await f(v); await db.salvarVistoria(v); return id; };   // altera um trabalho de teste
 window.pdf = async (id, so = null) => gerarPDF(await db.lerVistoria(id), { lerFoto: db.lerFoto, so });
 window.ver = async id => { const b = window.pdfBlob = await pdf(id); window.pgs = null; return { id, ...await vistoria(b) }; };
 window.texto = async (de, ate) => (await trecho(window.pdfBlob, de, ate)).map(l => l.t);

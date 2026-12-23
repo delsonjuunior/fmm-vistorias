@@ -89,7 +89,7 @@ export function corpo(X) {
   // ===== 1. IDENTIFICAÇÃO =====
   out.push(h2('1. Identificação e motivo da investigação', 's1'), p(`${K.contratante(X, ed ? 'da edificação' : 'do imóvel')} solicitou a elaboração do presente ${P.nome}.`),
     kv([['Contratante', X.nomeC || '—'], [ed ? 'Edificação' : 'Imóvel', nomeIm(X)], ['Endereço', ender(X) || '—'], ['Vistoria', K.datasVist(X)], ...(cheio(vi.equipe) ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...(tms ? [['Assunto', frase(tms)]] : []), ...(cheio(J.motivo) ? [['Pedido do contratante', frase(J.motivo)]] : [])]));
-  if (X.fotosImovel.length) out.push(h3('1.1 Fotos gerais do imóvel', 's1-1'), ...X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto'));
+  if (X.fotosImovel.length) out.push(...X.comTitulo(h3('1.1 Fotos gerais do imóvel', 's1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto')));
 
   // ===== 2. OBJETIVO =====
   out.push(h2('2. Objetivo e finalidade', 's2'), p(`O objetivo é registrar os danos existentes na data da vistoria, identificar a causa mais provável de cada um, com base em evidências, e classificar a origem.`),

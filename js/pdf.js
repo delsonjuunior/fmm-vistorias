@@ -10,6 +10,7 @@ import * as INSP from './pdfinspecao.js';
 import * as INVE from './pdfinvestigacao.js';
 import { datasVist, cabe } from './pdftec.js';
 import { listaNormas } from './normas.js';
+import { quandoObra, textoNivel } from './cautelar.js';
 import * as cfg from './config.js';
 
 const MM = 72 / 25.4;
@@ -241,6 +242,9 @@ function grade(figs, porLinha, larg = LARG) {
   return linhas;
 }
 // Blocos de imagens na largura útil. fotos: [{ im, leg }]. lay: par, tres, grade, destaque, termo (pares visível + térmica com a mesma altura), faixa (panorâmica)
+// título junto da primeira linha do que vem depois: não sobra um título sozinho no fim da folha
+// (dentro do bloco, o título não pode pedir quebra de página: o pdfmake perde o conteúdo e deixa a folha em branco)
+const comTitulo = ({ headlineLevel, ...t }, blocos) => (blocos.length ? [{ stack: [t, { ...blocos[0], unbreakable: false }], unbreakable: true }, ...blocos.slice(1)] : [{ headlineLevel, ...t }]);
 function blocoFotos(fotos, lay, larg = LARG) {
   if (!fotos.length) return [];
   const G = 4 * MM, fig = (f, caixa) => figura(f.im, caixa, f.leg);
@@ -333,7 +337,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
   const eqs = so ? [] : ordenarEq((v.equipamentos || []).map(id => cfg.equipamento(id)).filter(Boolean));
   const idsArt = op.art && !so ? (v.artFotos || []).map(f => f.id) : [];
   const ids = [...ncsFotos.flatMap(n => [...n.fotos.map(fid), ...(rev ? (n.rev?.fotos || []).map(fid) : [])]),
-    ...(so ? [] : [...ambs.map(a => a.fotoGeral).filter(Boolean), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => (e.fotos || []).map(fid)) : [])])];
+    ...(so ? [] : [...ambs.map(a => a.fotoGeral).filter(Boolean), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : []), ...(caut ? [...(v.fotosObra || []), v.cautelar.situacao?.img].filter(Boolean).map(fid) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => (e.fotos || []).map(fid)) : [])])];
   const total = ids.length + idsArt.length + eqs.filter(e => e.fotoId).length;
   let k = 0;
   for (const id of ids) { etapa(`Preparando as fotos… ${++k} de ${total}`); const b = await lerFoto(id); if (b) img[id] = await jpeg(b); }
@@ -357,15 +361,16 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
   if (caut && v.cautelar?.assOcupante?.id && !so) { const b = await lerFoto(v.cautelar.assOcupante.id); if (b) assOc = await png(b, 1400); }
 
   const fotosImovel = op.fotosImovel ? (v.fotosImovel || []).filter(f => img[fid(f)]) : [];
+  const fotosObra = caut ? (v.fotosObra || []).filter(f => img[fid(f)]) : [], imgSit = caut && v.cautelar.situacao?.img ? img[fid(v.cautelar.situacao.img)] || null : null;
   const fotosAmb = ambsU.filter(a => img[a.fotoGeral]);
   const nr = s => { const x = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
   const medidos = op.areas && !caut && !TEC ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, ar: nr(a.med?.ar), l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => (x.l && x.c) || x.ar) : [];
   const areaDe = x => x.ar ?? ((x.l || 0) * (x.c || 0) + x.ex.reduce((t, p) => t + p.l * p.c, 0));
   const areaTot = medidos.reduce((s, x) => s + areaDe(x), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
-  const temOc = caut && !!(v.cautelar?.ocupante || assOc);
+  const temOc = caut && !!((v.cautelar?.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso)) || assOc);
   const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed), temC = false, temD = temOc;
-  const anexos = [temA && 'A – ART', temB && 'B – Croqui de medidas', temC && 'C – Fotos gerais', temD && 'D – Termo de acompanhamento'].filter(Boolean);
+  const anexos = [temA && 'A – ART', temB && 'B – Croqui de medidas', temC && 'C – Fotos gerais', temD && `D – Termo de ${via ? 'acompanhamento' : 'autorização de acesso'}`].filter(Boolean);
   const nFotos = ids.filter(id => img[id]).length;
 
   // contagens
@@ -406,7 +411,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     const ct = [];
     const folhas = info.total ? String(info.total) : '00';
     // dados e peças de layout para os módulos da cautelar, da inspeção e da investigação (o resto entra mais abaixo)
-    const X = { v, P, im, vi, ti, via, caut, local, fotosImovel, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd, rev, hoje };
+    const X = { v, P, im, vi, ti, via, caut, local, fotosImovel, fotosObra, imgSit, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd, rev, hoje };
 
     // ===== CAPA =====
     ct.push(
@@ -462,7 +467,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
       if (temA) sum.push(['Anexo A — Anotação de Responsabilidade Técnica (ART)', idA, 2]);
       if (temB) sum.push(['Anexo B — Croqui de medidas e áreas', 'aB', 2]);
       if (temC) sum.push([`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC', 2]);
-      if (temD) sum.push(['Anexo D — Termo de acompanhamento da vistoria', 'aD', 2]);
+      if (temD) sum.push([via ? 'Anexo D — Termo de acompanhamento da vistoria' : 'Anexo D — Termo de autorização de acesso e de acompanhamento', 'aD', 2]);
     }
     // pontilhado na linha de base, começando logo depois do texto
     const PGW = 10 * MM;
@@ -480,11 +485,11 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     // ===== FOLHA DE CONTROLE E LEGENDA =====
     // histórico: as emissões anteriores (guardadas ao criar a revisão) e a atual
     const hist = [...(v.historico || []), REV.atual(v, hoje())].map(h => [h.rev, h.emitido || h.data, REV.textoHist(v, h)]);
-    const prox = proxRev(v.revisao), quemRep = caut ? v.cautelar.ocupante && `${v.cautelar.ocupante} (${(v.cautelar.ocupanteCond || 'ocupante').toLowerCase()})` : (x => x && `${x} (${P.execRot.toLowerCase()})`)((rev ? RV : vi).representante);
+    const prox = proxRev(v.revisao), quemRep = caut ? v.cautelar.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso) && `${v.cautelar.ocupante} (${(v.cautelar.ocupanteCond || 'ocupante').toLowerCase()})` : (x => x && `${x} (${P.execRot.toLowerCase()})`)((rev ? RV : vi).representante);
     const acomp = [(rev ? RV : vi).acompanhantes, quemRep], [lVist, ...lRev] = REV.linhasVisita(v, TEC ? datasVist(X) : dataBR(vi.data));
     if (lRev.length && RV.acompanhantes && !quemRep) { lRev[0][1] += `, acompanhada ${porQuem(RV.acompanhantes)}`; acomp.length = 0; }
     ct.push(h2('Folha de controle', 'controle'),
-      kv([['Laudo', `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'],
+      kv([['Laudo', `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'], ...(caut && textoNivel(v) ? [['Nível da vistoria', textoNivel(v).replace(/^Nível (\d): /, 'Nível $1 – ')]] : []),
         [femRT ? 'Responsável técnica' : 'Responsável técnico', `${rt.nome} · ${rt.titulo} · ${rt.crea}`],
         ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
         ...(temA ? [['ART', `nº ${r.art || '—'} (anexo A)`]] : []), lVist, ...(TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...lRev,
@@ -499,7 +504,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
           : [T('NC-01, NC-02…', { bold: true }), `Não conformidade nº 01, nº 02…, numeradas na ordem do percurso da vistoria. O mesmo número aparece no quadro-resumo${temCq ? ', na ficha e no croqui (item 7.1)' : ' e na ficha'}.`]]),
         [T('R00, R01…', { bold: true }), 'Revisões do laudo. A R00 é a emissão inicial (ver o histórico acima).'],
         [T('ART, NBR', { bold: true }), 'Anotação de Responsabilidade Técnica (CREA); norma brasileira (ABNT).']]),
-      { unbreakable: true, stack: [h3('Status dos itens verificados'),
+      { unbreakable: true, stack: [h3('Status dos itens verificados', undefined, false),
       tabela([40 * MM, '*'], [...(TEC ? TEC.status(X).map(([k, t]) => [centro(k.map(tag)), t]) : caut ? [
         [centro([tag('c')]), 'Elemento verificado, sem anomalia aparente na data da vistoria.'],
         [centro([tag('nc')]), 'Elemento com anomalia aparente, descrita em ficha com foto e medidas.'],
@@ -615,7 +620,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
     Object.assign(X, { encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temC, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
-      p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
+      p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, comTitulo, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
     // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
     const T71 = `7.1 Croqui de localização das ${TEC ? P.termos : caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
     const croquiNoQuadro = () => {
@@ -647,8 +652,8 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
         [v.tipoLaudo === 'obra' ? 'Local' : 'Empreendimento', [im.empreendimento, [im.endereco, im.cidade].filter(Boolean).join(' – ')].filter(Boolean).join(' · ') || '—'],
         [P.execRot, execNome || '—'], ...(im.areaMemorial ? [[v.tipoLaudo === 'recebimento' ? 'Área privativa' : 'Área', `${im.areaMemorial} m² (${v.tipoLaudo === 'obra' ? 'projeto' : 'memorial descritivo'})`]] : []),
         ['Situação', P.situacao]]));
-    if (fotosImovel.length) ct.push(h3('1.1 Fotos gerais do imóvel', 's1-1'),
-      ...blocoFotos(fotosImovel.map((f, i) => ({ im: img[fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto'));
+    if (fotosImovel.length) ct.push(...comTitulo(h3('1.1 Fotos gerais do imóvel', 's1-1'),
+      blocoFotos(fotosImovel.map((f, i) => ({ im: img[fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto')));
 
     // ===== 2. OBJETIVO =====
     ct.push(h2('2. Objetivo e finalidade', 's2'),
@@ -910,7 +915,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null, previa
     }
     if (temC) {
       ct.push({ text: '', pageBreak: 'before' }, h2(`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC'),
-        p(caut ? `Registro fotográfico geral de cada ${via ? 'trecho' : 'ambiente'}, na data da vistoria, para documentar o estado de conservação ${P.objDe} antes do início da obra vizinha.` : `Registro fotográfico geral de cada ambiente, na data da vistoria, para documentar as condições de entrega ${P.objDe}.`),
+        p(caut ? `Registro fotográfico geral de cada ${via ? 'trecho' : 'ambiente'}, na data da vistoria, para documentar o estado de conservação ${P.objDe} ${quandoObra(v)}.` : `Registro fotográfico geral de cada ambiente, na data da vistoria, para documentar as condições de entrega ${P.objDe}.`),
         ...grade(fotosAmb.map(a => figura(img[a.fotoGeral], [84 * MM, 60 * MM], `${a.sigla} · ${nomeA(a)}`)), 2));
     }
     if (temD) ct.push({ text: '', pageBreak: 'before' }, ...CAUT.termo(X));

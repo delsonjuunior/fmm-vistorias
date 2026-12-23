@@ -113,6 +113,11 @@ export const NBR = {
   61643: ['2021', 'Dispositivos de proteção contra surtos (DPS) de baixa tensão (Parte 11)'],
 };
 export const OUTRAS = [
+  [/^IBAPE Nacional/, 'IBAPE Nacional – Norma de Inspeção Predial (2025)'],
+  [/^IBAPE\/SP/, 'IBAPE/SP – Norma de Vistoria Cautelar de Vizinhança (2025)'],
+  [/^Lei 10\.406\/2002|^Código Civil/, 'Lei 10.406/2002 – Código Civil, arts. 1.277 e 1.311 (direitos de vizinhança)'],
+  [/^Lei 13\.709\/2018/, 'Lei 13.709/2018 – Proteção de dados pessoais (LGPD)'],
+  [/^DNIT 005/, 'DNIT 005/2003-TER – Defeitos nos pavimentos flexíveis e semirrígidos: terminologia'],
   [/^NR 10\b/, 'NR 10 – Segurança em instalações e serviços em eletricidade'],
   [/^NR 15/, 'NR 15, Anexo 12 – Poeiras minerais (amianto)'],
   [/^NR 18\b/, 'NR 18 – Segurança e saúde no trabalho na indústria da construção'],

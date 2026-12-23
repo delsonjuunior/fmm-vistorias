@@ -83,10 +83,13 @@ if (CEN === 'cedif' || CEN === 'cvia') {
   const via = CEN === 'cvia';
   v.tipoLaudo = 'cautelar'; v.imovel = { tipo: 'casa', unidade: via ? '' : 'casa 2', empreendimento: '', construtora: '', endereco: via ? 'Rua das Flores, do nº 100 ao nº 300' : 'Rua das Flores, 120', cidade: 'Santos/SP', areaMemorial: via ? '' : '180' };
   v.cliente = { ...v.cliente, tratamento: 'Empresa', nome: 'Construtora Fictícia Ltda.', condicao: 'representante' };
-  v.cautelar = { objeto: via ? 'viario' : 'edificacao', ocupante: via ? '' : 'Proprietário Fictício', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '2', idade: '25', estrutura: 'Concreto armado', cobertura: 'Telha cerâmica', padrao: 'Médio', conservacao: 'Regular',
+  v.cautelar = { objeto: via ? 'viario' : 'edificacao', ocupante: via ? '' : 'Proprietário Fictício', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '2', idade: '25', estrutura: 'Concreto armado', cobertura: 'Telha cerâmica', padrao: 'Médio', conservacao: via ? 'Regular' : 'Entre regular e reparos simples',
+    nivel: via ? '' : '2', acesso: via ? '' : 'ok', tentativas: '', ocupacao: 'Ocupado', vedacoes: 'Bloco cerâmico', contencao: 'Muro de arrimo', aderidos: via ? '' : 'armário embutido na sala, junto à divisa com a obra',
+    acab: { piso: ['Cerâmica', 'Laminado ou vinílico'], parede: ['Pintura', 'Azulejo ou cerâmica'], forro: ['Laje com pintura', 'PVC'], esq: ['Alumínio'], fach: ['Pintura', 'Textura'] }, situacao: { pos: via ? 'vfr' : 'dir', img: null },
     extensao: '200', largura: '7,5', pavimento: 'Asfalto', calcadas: 'concreto', drenagem: 'Bocas de lobo e galerias', trafego: 'Médio', assOcupante: null,
-    obra: { desc: 'Construção de edifício residencial de 12 pavimentos, com subsolo', executora: 'Construtora Fictícia Ltda.', endereco: 'Rua das Flores, 150', distancia: '15', inicio: '2027-01-15' } };
-  v.documentos = { obraDesc: true };
+    obra: { desc: 'Construção de edifício residencial de 12 pavimentos, com subsolo', executora: 'Construtora Fictícia Ltda.', endereco: 'Rua das Flores, 150', distancia: via ? '' : '1,5', inicio: '2027-01-15', situacao: 'Não começou', area: 'cont' } };
+  v.fotosObra = [{ id: await F('Terreno da obra', 1600, 900), leg: 'Terreno da obra, visto da rua' }, { id: await F('Divisa', 1600, 900), leg: via ? 'Tapume na calçada' : 'Muro de divisa com o imóvel' }];
+  v.versao = '2.6'; v.documentos = { obraDesc: true };
   v.vistoria.naoAcessados = via ? '' : 'sótão';
   if (!via) {
     const f = amb('Fachada frontal', 'FACH.', 'X'); const s = amb('Sala', 'SALA', 'I'); const q = amb('Dormitório 1', 'DORM. 1', 'I'); amb('Cobertura / telhado', 'COB.', 'T');

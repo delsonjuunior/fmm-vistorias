@@ -105,6 +105,7 @@ export async function zipFotos(v, lerFoto) {
   let k = 0;
   for (const a of ambientesOrdenados(v)) if (a.fotoGeral) await por(`Ambientes/${String(++k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}.jpg`, a.fotoGeral);
   for (const [i, f] of (v.fotosImovel || []).entries()) await por(`Imovel/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
+  for (const [i, f] of (v.fotosObra || []).entries()) await por(`Obra_vizinha/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
   for (const p of plantas(v)) { const b = await lerFoto(p.planta.id); if (b) await por(`Croqui/${nomeArq(p.nome) || 'planta_geral'}.${/png/.test(b.type) ? 'png' : 'jpg'}`, p.planta.id); }
   return arq.length ? { blob: await criarZip(arq), n: arq.length } : null;
 }

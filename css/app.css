@@ -414,3 +414,8 @@ button.norma{cursor:pointer}
 small.ant{display:block;font-weight:400;color:#6b5e57}
 [readonly]{background:var(--off)!important;color:#6b5e57}
 @media (max-width:480px){.form .sts.rvs.q4{grid-template-columns:1fr 1fr}.form .sts.rvs.q5{grid-template-columns:repeat(3,1fr)}.sts.rvs .st{font-size:12px;padding:8px 3px}}
+.sit-prev svg{width:100%;height:auto;max-width:560px;margin:0 auto;display:block;border-radius:10px}
+.sit-prev:not(.fotos){background:#fff;border:1px solid var(--linha);border-radius:12px;padding:8px}
+details.cfg#acab{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:4px 14px 12px}
+details.cfg#acab>summary{font-weight:600;font-size:14px}
+#acab .chips{margin-bottom:12px}

@@ -6,6 +6,8 @@ import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
 import { verificando, soTexto, resolvida, resultados, contradiz } from './revisao.js';
+import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
+import { classeFissura, acharAnom } from './roteiro-cautelar.js';
 
 export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 
@@ -22,7 +24,29 @@ export function pendencias(v, x = {}) {
   if (vazio(im.cidade)) por('dados', 'a', 'Cidade e estado', 'dados/imovel.cidade');
   if (x.docRuim) por('dados', 'a', 'CPF ou CNPJ', 'dados/cliente.cpf', 'os dígitos não conferem');
   if (!caut && v.tipoLaudo === 'recebimento' && vazio(im.unidade)) por('dados', 'a', 'Unidade', 'dados/imovel.unidade');
-  if (caut && vazio(v.cautelar?.obra?.desc)) por('dados', 'a', 'Obra vizinha: o que será executado', 'dados/cautelar.obra.desc');
+  if (caut) {   // o que a NBR 13752 (7.3.3.2) e a norma do IBAPE/SP pedem no laudo cautelar
+    const K = v.cautelar, o = K.obra, n = nivelDe(v), am = new Set(v.ambientes.map(a => a.tipo)), junta = l => l.filter(Boolean).join(', ');
+    if (vazio(o.desc)) por('dados', 'a', 'Obra vizinha: o que será executado', 'dados/cautelar.obra.desc');
+    if (!rev && !o.situacao) por('dados', 'a', 'Situação da obra no dia da vistoria', 'dados/situacao', 'não começou, em demolição, em escavação…');
+    if (jaComecou(v) && o.inicio > vi.data) por('dados', 'a', 'Início da obra', 'dados/cautelar.obra.inicio', 'a data é depois da vistoria, mas a obra está marcada como já começada');
+    if (!posicao(v) && !K.situacao?.img) por('dados', 'a', `Posição d${via ? 'a via' : 'o imóvel'} em relação à obra`, 'dados/situacao', 'a norma pede esse croqui no laudo');
+    if (!via) {
+      if (!n) por('dados', 'r', 'Nível da vistoria', 'dados/nivel', 'a norma pede que ele conste no laudo');
+      else if (n === '1' && am.has('I')) por('dados', 'a', 'Nível da vistoria', 'dados/nivel', 'está no nível 1 (só por fora), mas há ambientes internos na lista');
+      else if (n !== '1' && !am.has('I') && !semAcesso(v)) por('dados', 'a', 'Nível da vistoria', 'dados/nivel', `está no nível ${n}, mas não há ambiente interno na lista`);
+      else if (n === '3' && !(am.has('T') && am.has('X'))) por('dados', 'a', 'Nível da vistoria', 'dados/nivel', 'o nível 3 inclui a cobertura e a área externa');
+      const acab = Object.values(K.acab || {}).some(l => l.length), d = junta([!K.uso && 'uso', !K.ocupacao && 'ocupação', vazio(K.idade) && 'idade aparente', !K.estrutura && 'estrutura', !K.cobertura && 'cobertura', !K.padrao && 'padrão construtivo', !K.conservacao && 'conservação', n > '1' && !acab && 'acabamentos']);
+      if (d) por('dados', 'a', 'Descrição do imóvel', 'dados/descimovel', `falta ${d}`);
+      if (!K.acesso) por('dados', 'a', 'Acesso ao imóvel', 'dados/acesso', 'autorizado, recusado ou ninguém no local');
+      else if (semAcesso(v) && vazio(K.tentativas)) por('dados', 'a', 'Tentativas de contato', 'dados/cautelar.tentativas', 'datas e como foi feito');
+      // contradição: o laudo diria que não houve entrada e, ao mesmo tempo, traria ambientes internos vistoriados
+      const dentro = v.ambientes.filter(a => a.tipo === 'I' && Object.values(a.itens || {}).some(i => i?.s && i.s !== 'NA')).length;
+      if (dentro && semAcesso(v) && n !== '1') por('dados', 'a', 'Acesso ao imóvel', 'dados/acesso', `está sem acesso ao interior, mas há ${dentro === 1 ? '1 ambiente interno vistoriado' : `${dentro} ambientes internos vistoriados`}`);
+      else if (K.acesso === 'ok' && !K.assOcupante) por('dados', 'a', 'Assinatura do termo de acesso', 'dados/termo', 'de quem autorizou a entrada');
+    }
+    if (!v.fotosObra?.length) por('anexos', 'a', 'Fotos da obra vizinha', 'fotosobra', 'terreno, limites e muros, vistos da rua');
+    if (!op.art) por('anexos', 'a', 'ART ou RRT', 'dados/opcionais.art', 'a norma pede a ART no laudo cautelar; ligue a opção e anexe');
+  }
   if (rev && vazio(v.revistoria?.data)) por('dados', 'r', caut ? 'Data da nova vistoria' : 'Data da revistoria', 'rev');
   if (rev && caut && !v.revistoria?.fase) por('dados', 'a', 'Fase da obra vizinha', 'rev', 'durante ou depois da obra');
   if (soTexto(v) && vazio(v.revistoria.comp.desc)) por('dados', 'r', `O que mudou na revisão ${v.revisao}`, 'rev', 'sai no histórico do laudo');
@@ -96,6 +120,7 @@ export function pendencias(v, x = {}) {
       if (!k.ok) pf('a', 'conferi', 'análise ainda não conferida');
     }
     if (inv && !fim && vazio(n.tec?.conseq)) pf('a', 'efeito', 'sem a consequência');
+    if (caut && !via) { const an = acharAnom('edificacao', n.anom), cl = classeFissura(n.abertura); if (an?.fis && cl && cl.k !== an.k) pf('a', 'titulo', `o tipo é ${an.t.toLowerCase()}, mas ${n.abertura} mm é ${cl.t.toLowerCase()}`); }
     if (rev && !n.novaRev && !n.rev?.s) pf('r', 'revistoria', caut ? 'sem a comparação' : 'sem o resultado da revistoria');
     if (rev && !n.novaRev && n.rev?.s && !n.rev.em) {
       if (n.rev.s === 'x' && vazio(n.rev.obs)) pf('a', 'revistoria', 'sem o motivo de não ter sido verificada');

@@ -136,12 +136,15 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - busca do catálogo por palavras do dia a dia (mofo, goteira, ferrugem);
    - correção: o laudo com áreas comuns citava a NBR 5674 de 2012; agora cita a de 2024.
 
-23. Normas e revistoria (2.6):
-   - **Normas citadas** (tela Empresa): as 132 referências que o app usa, com a edição e a situação conferidas em 23/12/2026;
+23. Normas, revistoria e vistoria cautelar (2.6):
+   - **Normas citadas** (tela Empresa): todas as referências que o app usa, com a edição e a situação conferidas em 23/12/2026;
    - **prazos do plano de ação** seguem a nota de urgência, e a próxima inspeção segue a lei da cidade (Santos, São Vicente, Guarujá e Praia Grande), a idade e as anomalias;
    - **revisão em todos os laudos** (R01, R02…). O laudo anterior fica guardado. Há três motivos: conferir os serviços, fazer nova medição para comparar (investigação e cautelar) ou só corrigir o texto;
    - **resultado de cada ficha**, com foto e medida de agora ao lado da anterior. O app calcula a diferença e avisa quando a medida aumentou;
    - **o laudo mostra** o que foi resolvido, o que falta, o que é novo, os prazos vencidos e o histórico das revisões. Na planilha sai a coluna "agora".
+   - **vistoria cautelar conforme a norma do IBAPE/SP de 2025**: nível da vistoria, situação da obra, croqui de situação desenhado pelo app (ou uma imagem sua), fotos da obra vizinha, acabamentos, padrão construtivo e nove classes de conservação;
+   - **acesso ao imóvel**: autorizado, só por fora, recusado ou ninguém no local. O laudo registra as tentativas de contato, e o termo assinado cita a proteção de dados (LGPD);
+   - o laudo da via pública pede documentos próprios da rua e mostra só os códigos usados.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -171,6 +174,7 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/pdftec.js`, `js/pdfinspecao.js` e `js/pdfinvestigacao.js`: os dois laudos em PDF;
   - `js/revisao.js`, `js/telarevisao.js` e `js/pdfrevisao.js`: regras, telas e páginas da revistoria;
   - `js/telanormas.js`: tela Normas citadas;
+  - `js/cautelar.js` e `js/telacautelar.js`: regras, croqui de situação e telas da vistoria cautelar;
   - `js/artpdf.js`: leitura de PDF.
 - `vendor/pdfmake.min.js`: gerador de PDF (pdfmake 0.2.12, licença MIT).
 - `vendor/pdf.min.js` e `pdf.worker.min.js`: leitor de PDF (PDF.js 3.11, licença Apache 2.0), usado na ART e na planta.

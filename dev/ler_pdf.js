@@ -17,4 +17,5 @@ export async function linhas(blob) {
 // trecho entre dois títulos (regex), já sem as linhas do cabeçalho e do rodapé
 export async function trecho(blob, de, ate) { const l = await linhas(blob), i = l.findIndex((x, k) => de.test(x.t) && k > 0 && !/\.{4}|\s\d+$/.test(x.t)), j = l.findIndex((x, k) => k > i && ate.test(x.t)); return l.slice(i, j < 0 ? i + 40 : j).map(x => x.t); }
 // erros comuns de montagem em qualquer página
-export async function vistoria(blob) { const l = await linhas(blob); return { paginas: Math.max(...l.map(x => x.p)), ruins: l.filter(x => /undefined|NaN|\[object|null\b|\{\w+\}|  ,|,,|\.\.(?!\.)/.test(x.t) && !/\.{4}/.test(x.t)).map(x => `p${x.p}: ${x.t}`) }; }
+// vazias: folhas só com cabeçalho e rodapé (as da ART não têm texto nenhum e não entram)
+export async function vistoria(blob) { const l = await linhas(blob), n = {}; l.forEach(x => { n[x.p] = (n[x.p] || 0) + (x.y > 60 && x.y < 755 ? 1 : 0); }); return { paginas: Math.max(...l.map(x => x.p)), vazias: Object.keys(n).filter(p => +p > 1 && !n[p]).map(Number), ruins: l.filter(x => /undefined|NaN|\[object|null\b|\{\w+\}|  ,|,,|\.\.(?!\.)/.test(x.t) && !/\.{4}/.test(x.t)).map(x => `p${x.p}: ${x.t}`) }; }

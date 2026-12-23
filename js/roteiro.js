@@ -3,6 +3,7 @@
 // Cada item: id, o (o que verificar), c (como testar), nc (título padrão da NC), d (destaque sugerido), ref (critério/norma)
 import { PACOTES, pacote } from './pacotes.js';
 import { GRUPOS_CAUTELAR } from './roteiro-cautelar.js';
+import { itemDoNivel } from './cautelar.js';
 import { GRUPOS_INSPECAO, gruposInspecao } from './roteiro-inspecao.js';
 import { GRUPOS_INVESTIGACAO, gruposInvestigacao, DOCS_INV } from './roteiro-investigacao.js';
 
@@ -145,7 +146,7 @@ export const GRUPO_DIM = { id: 'dim', nome: 'Dimensões', tipos: 'SMCV', itens: 
 // Grupos de itens de um ambiente: roteiro da unidade, pacote (tipo P) ou cautelar
 function gruposBase(a, v) {
   if (a.tipo === 'P') { const p = pacote(a.pac); return p ? p.grupos.map(g => ({ ...g, tipos: 'P' })) : []; }
-  if (v?.tipoLaudo === 'cautelar') { const obj = v.cautelar?.objeto || 'edificacao'; return GRUPOS_CAUTELAR.filter(g => g.tipos.includes(a.tipo) && (!g.obj || g.obj === obj)); }
+  if (v?.tipoLaudo === 'cautelar') { const obj = v.cautelar?.objeto || 'edificacao'; return GRUPOS_CAUTELAR.filter(g => g.tipos.includes(a.tipo) && (!g.obj || g.obj === obj)).map(g => (g.itens.some(i => i.n3) ? { ...g, itens: g.itens.filter(i => itemDoNivel(i, a, v)) } : g)).filter(g => g.itens.length); }
   if (v?.tipoLaudo === 'inspecao') return gruposInspecao(a.tipo);
   if (v?.tipoLaudo === 'patologia') return gruposInvestigacao(a.tipo, v.invest?.temas);
   const out = itensDoTipo(a.tipo);
@@ -196,6 +197,14 @@ export const DOCUMENTOS = {
     { k: 'cronograma', t: 'Cronograma da obra vizinha', g: 'ms', obs: 'Início previsto das atividades' },
     { k: 'plantaImovel', t: 'Planta ou croqui do imóvel', g: 'fs', obs: 'Base do croqui de localização' },
     { k: 'docImovel', t: 'Documento do imóvel (IPTU ou matrícula)', g: 'ms', frase: 'o documento do imóvel', obs: 'Identificação do imóvel' },
+    { k: 'estudoArea', t: 'Estudo da área de influência da obra (solo, fundação e escavação)', g: 'ms', frase: 'o estudo da área de influência da obra', obs: 'Base para escolher os imóveis a vistoriar', novo: true },
+  ],
+  cautelarVia: [
+    { k: 'obraDesc', t: 'Descrição ou projeto da obra vizinha', g: 'fs', frase: 'a descrição da obra vizinha', obs: 'Natureza e localização da obra', pad: true },
+    { k: 'cronograma', t: 'Cronograma da obra vizinha', g: 'ms', obs: 'Início previsto das atividades' },
+    { k: 'plantaVia', t: 'Planta ou cadastro da via', g: 'fs', frase: 'a planta da via', obs: 'Traçado e larguras' },
+    { k: 'redes', t: 'Cadastro das redes enterradas (água, esgoto, gás, energia)', g: 'ms', frase: 'o cadastro das redes enterradas', obs: 'Redes que passam pelo trecho' },
+    { k: 'rota', t: 'Rota dos caminhões da obra', g: 'fs', frase: 'a rota dos caminhões da obra', obs: 'Trechos com mais tráfego pesado' },
   ],
   inspecao: [],   // tem tela própria, com validade e situação de cada documento
   patologia: DOCS_INV,
@@ -260,7 +269,9 @@ export const EQUIPAMENTOS = ordenarEq([
 const COBERTOS_PELO_I = ['manual', 'avcb', 'equip'];
 export const docsDe = v => {
   const comI = (v.pacotes || []).includes('I');
-  const base = (DOCUMENTOS[v.tipoLaudo] || DOCUMENTOS.recebimento).filter(d => !comI || !COBERTOS_PELO_I.includes(d.k) && !(v.tipoLaudo === 'areas' && d.k === 'projetos'));
+  // documentos incluídos na versão 2.6 só valem para trabalhos criados a partir dela: nos antigos, eles não foram pedidos
+  const novo = v.versao >= '2.6', via = v.tipoLaudo === 'cautelar' && v.cautelar?.objeto === 'viario' && novo;
+  const base = (DOCUMENTOS[via ? 'cautelarVia' : v.tipoLaudo] || DOCUMENTOS.recebimento).filter(d => novo || !d.novo).filter(d => !comI || !COBERTOS_PELO_I.includes(d.k) && !(v.tipoLaudo === 'areas' && d.k === 'projetos'));
   return [...base, ...(comI ? pacote('I').docs : [])];
 };
 export { PACOTES, pacote };

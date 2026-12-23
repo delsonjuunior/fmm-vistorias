@@ -97,6 +97,14 @@ export const GRUPOS_CAUTELAR = [
   { id: 'cX-piso', nome: 'Calçada e piso externo', tipos: 'X', itens: [
     { id: 'cX-calc', o: 'Calçada e pisos externos (trincas, afundamentos, desníveis)', c: 'Visual + régua', nc: 'Calçada trincada', an: 18 },
   ]},
+  // só no nível 3 (vistoria completa)
+  { id: 'cX-agua', nome: 'Captação de água da chuva', tipos: 'X', itens: [
+    { id: 'cX-agua-cap', o: 'Ralos, grelhas, canaletas e caixas do piso externo (quebras, entupimento, água parada)', c: 'Visual; abrir as tampas que saem à mão', nc: 'Ralo ou canaleta externa danificada', an: 21, n3: true },
+  ]},
+  { id: 'cX-veg', nome: 'Vegetação e cursos d\'água', tipos: 'X', itens: [
+    { id: 'cX-veg-arv', o: 'Árvores e plantas junto a paredes, muros e pisos (raízes, galhos sobre o telhado)', c: 'Visual; medir a distância com a trena', nc: 'Piso levantado por raízes', an: 18, n3: true },
+    { id: 'cX-veg-agua', o: 'Córrego, canal, nascente ou lago no terreno ou na divisa (margens, muros de proteção)', c: 'Visual, sem descer na margem', nc: 'Margem com erosão', an: 21, n3: true },
+  ]},
   { id: 'cX-prumo', nome: 'Prumo e nivelamento', tipos: 'X', itens: [
     { id: 'cX-prumo-ed', o: 'Prumo de paredes e cantos externos; sinais de recalque (degraus, portas que arrastam)', c: 'Nível laser, prumo ou inclinômetro Huepar DL141 em cantos de referência', nc: 'Indício de desaprumo ou recalque', an: 19, medida: '%', mlabel: 'Desvio medido', instr: 'inclinômetro digital Huepar DL141' },
   ]},
@@ -158,4 +166,4 @@ export const AMBIENTES_CAUTELAR = {
   ],
 };
 export const ROTULOS_CAUTELAR = { C: 'Sem anomalia', NC: 'Com anomalia', IN: 'Inexistente', NA: 'Não verificado' };
-export const CONSERVACAO = ['Novo', 'Bom', 'Regular', 'Ruim', 'Precário'];
+export const CONSERVACAO = ['Novo', 'Bom', 'Regular', 'Ruim', 'Precário'];   // via pública; a edificação usa as nove classes de cautelar.js

@@ -95,8 +95,10 @@ export function parcelas(valor, cond, x = {}) {
 export const estado = (l, h = hojeISO()) => (l.pago || l.semData ? 'pago' : l.venc && l.venc < h ? 'atraso' : 'aberto');
 export const horasDe = s => (s.horas || []).reduce((n, x) => n + (Number(x.h) || 0), 0);
 export function resumoServ(s, lancs, imposto = 0) {
-  const l = lancs.filter(x => x.servicoId === s.id), R = l.filter(x => x.tipo === 'rec'), D = l.filter(x => x.tipo === 'desp'), rec = soma(R.filter(x => x.pago)), total = soma(R), custos = soma(D), h = horasDe(s), base = s.valor || total, liq = r2(base * (1 - imposto) - custos);
-  return { l, R, D, rec, total, falta: r2(total - rec), semLanc: r2(Math.max(0, (s.valor || 0) - total)), custos, liq, h, hora: h ? r2(liq / h) : 0 };
+  const l = lancs.filter(x => x.servicoId === s.id), R = l.filter(x => x.tipo === 'rec'), D = l.filter(x => x.tipo === 'desp'), rec = soma(R.filter(x => x.pago)), total = soma(R), custos = soma(D), h = horasDe(s), base = Math.max(s.valor || 0, total), liq = r2(base * (1 - imposto) - custos);
+  // no contrato mensal em andamento, o valor por hora conta só o que já entrou: as horas dos próximos meses ainda não foram gastas
+  const ganho = tipoServ(s.tipo).mensal && !['entregue', 'fim'].includes(s.etapa) ? r2(rec * (1 - imposto) - custos) : liq;
+  return { l, R, D, rec, total, base, falta: r2(total - rec), semLanc: r2(Math.max(0, (s.valor || 0) - total)), custos, liq, h, hora: h ? r2(ganho / h) : 0 };
 }
 
 // ---------- financeiro ----------
@@ -121,7 +123,7 @@ export function avisos(D, h = hojeISO()) {
     const des = e => [...(s.hist || [])].reverse().find(x => x.e === e)?.em || (s.criadoEm || h).slice(0, 10);
     if (s.etapa === 'contato' && !tem && entre(des('contato'), h) >= 2) por('contato', 'Responder ao pedido', quem, lk, maisDias(des('contato'), 2));
     if (s.etapa === 'proposta') { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade); else if (!tem && entre(em, h) >= 5) por('proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5)); }
-    if (s.etapa === 'fechado' && !s.vistoria) por('vistoria', 'Marcar a vistoria', quem, lk, des('fechado'));
+    if (s.etapa === 'fechado' && !s.vistoria) por('vistoria', tipoServ(s.tipo).laudo ? 'Marcar a vistoria' : 'Marcar a visita ou começar', quem, lk, des('fechado'));
     if (['fechado', 'execucao'].includes(s.etapa) && s.vistoria && n(s.vistoria) >= 0 && n(s.vistoria) <= 7) por('vistoria', `Vistoria${s.hora ? ` às ${s.hora}` : ''}`, quem, lk, s.vistoria);
     if (s.etapa === 'execucao' && emit) por('entrega', 'Laudo pronto: registrar a entrega', quem, lk, vs.map(v => v.emitidoEm).sort().at(-1));
     else if (['fechado', 'execucao'].includes(s.etapa) && s.entrega && n(s.entrega) <= 7) por('entrega', 'Prazo de entrega do laudo', quem, lk, s.entrega);

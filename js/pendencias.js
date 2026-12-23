@@ -140,7 +140,8 @@ export function pendencias(v, x = {}) {
     if (op.croqui && a && plantaDoAmb(v, a) && !n.croqui && !n.doc) por('croqui', 'a', t, `nc/${n.id}/croqui`, 'sem marcação na planta');
   }
   if (op.croqui && !temPlanta) por('croqui', 'r', 'Planta ou croqui', 'planta', 'a opção está ligada, mas não há planta');
-  // ART e fotos do imóvel
+  // ART e fotos do imóvel. Todo contrato de serviço de engenharia, até o verbal, precisa de ART (Lei 6.496/1977, arts. 1º a 3º)
+  if (!op.art && !insp && !caut) por('anexos', 'a', 'ART ou RRT', 'dados/opcionais.art', 'a lei pede ART em todo serviço de engenharia; para sair no laudo, ligue a opção');
   if (op.art && vazio(v.responsavel.art)) por('anexos', 'r', 'Número da ART', 'art');
   if (op.art && !v.artFotos.length) por('anexos', 'r', 'PDF da ART', 'art', 'não foi enviado');
   if (op.fotosImovel && !v.fotosImovel.length) por('anexos', 'a', `Fotos gerais d${via ? 'a via' : v.tipoLaudo === 'inspecao' ? 'a edificação' : 'o imóvel'}`, 'fotos', 'a opção está ligada, mas não há foto');

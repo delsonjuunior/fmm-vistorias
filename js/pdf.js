@@ -323,6 +323,23 @@ function blocoFotos(fotos, lay, larg = LARG) {
 
 // letras do miolo na escala do layout (as muito pequenas não diminuem); a capa e o sumário ficam de fora
 const escFonte = fs => (ESC < 1 ? Math.max(fs * ESC, Math.min(fs, 7)) : fs * ESC);
+// Número e unidade, "item" e número, "NBR" e número ficam na mesma linha (espaço que não quebra).
+const semQuebra = s => s.replace(/(\d) (m[²³]?|mm|cm|km|kg|kN|MPa|kPa|[°º]C|%|lux|dB|V|A|W|kW|L)(?![\p{L}\p{N}])/gu, '$1\u00A0$2').replace(/(^|[^\p{L}])(item|itens|NBR|IEC|ISO|nº|arts?\.|R\$|folha|Foto) (?=\d)/gu, '$1$2\u00A0').replace(/(^|[^\p{L}])([Aa]nexo) (?=[A-Z](?!\p{L}))/gu, '$1$2\u00A0');
+// Em texto justificado o pdfmake abre espaço entre dois trechos vizinhos mesmo quando não há espaço entre eles ("Nome , CPF"). A pontuação passa para o trecho anterior.
+// Devolve listas novas: as listas do conteúdo podem ser as mesmas do catálogo ou da vistoria, que não podem mudar.
+function colar(n) {
+  if (typeof n === 'string') return semQuebra(n);
+  if (Array.isArray(n)) return n.map(colar);
+  if (!n || typeof n !== 'object') return n;
+  if (typeof n.text === 'string') n.text = semQuebra(n.text);
+  if (Array.isArray(n.text)) {
+    const l = colar(n.text), ler = x => (typeof x === 'string' ? x : typeof x?.text === 'string' && !x.fontSize && !x.font ? x.text : ''), com = (x, t) => (typeof x === 'string' ? t : { ...x, text: t }); let mudou = false;
+    for (let i = 1; i < l.length; i++) { const a = ler(l[i - 1]), b = ler(l[i]), m = /\S$/.test(a) && b.match(/^[,.;:!?)]+/); if (m) { l[i - 1] = com(l[i - 1], a + m[0]); l[i] = com(l[i], b.slice(m[0].length)); mudou = true; } }
+    n.text = mudou ? l.filter(x => x !== '' && x?.text !== '') : l;
+  }
+  ['stack', 'columns', 'ul', 'ol'].forEach(k => { if (n[k]) n[k] = colar(n[k]); }); if (n.table?.body) n.table.body = colar(n.table.body);
+  return n;
+}
 function escalar(no, vistos = new Set()) {
   if (!no || typeof no !== 'object' || vistos.has(no) || no.semEscala) return; vistos.add(no);
   if (Array.isArray(no)) { no.forEach(x => escalar(x, vistos)); return; }
@@ -353,7 +370,7 @@ let fila = Promise.resolve();
 const naFila = f => (...a) => { const r = fila.then(() => f(...a)); fila = r.catch(() => {}); return r; };
 export const gerarPDF = naFila(montarPDF), gerarFolhaCroqui = naFila(montarFolhaCroqui);
 // peças do laudo usadas também na proposta e no recibo (pdfproposta.js)
-export const KIT = { carregar, aplicarCores, aplicarLayout, sobreBranco, png, arquivo, naFila, onda, FONTES, C, MM, W, H, get LAYOUTS() { return LAYOUTS; }, estilos: () => ESTILOS(), h2: (...a) => h2(...a), ul: (...a) => ul(...a), kv: (...a) => kv(...a), tabela: (...a) => tabela(...a), th: (...a) => th(...a), medidas: () => ({ L, ML, MT, MB, LARG, ESC, ALT }) };
+export const KIT = { colar, carregar, aplicarCores, aplicarLayout, sobreBranco, png, arquivo, naFila, onda, FONTES, C, MM, W, H, get LAYOUTS() { return LAYOUTS; }, estilos: () => ESTILOS(), h2: (...a) => h2(...a), ul: (...a) => ul(...a), kv: (...a) => kv(...a), tabela: (...a) => tabela(...a), th: (...a) => th(...a), medidas: () => ({ L, ML, MT, MB, LARG, ESC, ALT }) };
 async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = false, layout = null, saida = null }) {
   v = { pacotes: [], pavs: [], historico: [], ...v }; // vistorias de versões anteriores
   if (previa) { v.assinatura = null; if (v.artAss) v.artAss = { ...v.artAss, on: false }; }   // prévia: sem nenhuma assinatura de quem responde pelo laudo
@@ -545,10 +562,10 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     // pontilhado na linha de base, começando logo depois do texto
     const PGW = 10 * MM, ls = L.sumSub ? sum : sum.filter(x => !(x[2] === 2 && /^s\d/.test(x[1])));   // sem subitens: ficam os itens e os anexos
     // na inspeção e na investigação o sumário é maior: quando passaria de uma folha, as linhas ficam mais juntas
-    const mSum = n => (n === 0 ? 12 : n === 2 ? 4.5 : 7), hLin = x => (x[2] === 2 ? 14.4 : 15.4) * ESC * ALT / 1.12, altFolha = Math.round(H - MT - MB - 10.6), hSum = ls.reduce((t, x) => t + hLin(x), 52), hMar = ls.reduce((t, x) => t + mSum(x[2]), 0), kSum = TEC || L.partes === 'livre' ? Math.min(1, Math.max(0.25, (altFolha - hSum) / hMar)) : 1;
+    const mSum = n => (n === 0 ? 12 : n === 2 ? 4.5 : 7), hLin = x => (x[2] === 2 ? 14.4 : 15.4) * ESC * ALT / 1.12, altFolha = Math.round(H - MT - MB - 10.6), junto = L.partes === 'livre' && ct.length > iMiolo, hSum = ls.reduce((t, x) => t + hLin(x), junto ? 52 + 5 * MM : 52), hMar = ls.reduce((t, x) => t + mSum(x[2]), 0), kSum = TEC || L.partes === 'livre' ? Math.min(1, Math.max(0.25, (altFolha - hSum) / hMar)) : 1;
     const guia = { pont: { lineWidth: 1, lineColor: C.cinza2, dash: { length: 0.8, space: 2.2 }, lineCap: 'round' }, trac: { lineWidth: 0.6, lineColor: C.cinza2, dash: { length: 3.4, space: 2.4 } }, linha: { lineWidth: 0.5, lineColor: C.bege2 } }[L.sumGuia];
     info.sum = (hSum + hMar + 14 * MM) / (H - MT - MB);
-    if (L.sumario) ct.push({ text: 'SUMÁRIO', style: 'tocT', id: 'sumario', ...(L.partes === 'livre' && ct.length > iMiolo ? { headlineLevel: 5, margin: [0, 9 * MM, 0, 6 * MM] } : {}) }, ...ls.map(([t, id, n]) => {
+    if (L.sumario) ct.push({ text: 'SUMÁRIO', style: 'tocT', id: 'sumario', ...(junto ? { headlineLevel: 5, margin: [0, 9 * MM, 0, 6 * MM] } : {}) }, ...ls.map(([t, id, n]) => {
       const fs = (n === 2 ? 10.2 : 11) * ESC, bold = n !== 2, ind = n === 2 ? 7 * MM : 0;
       const tw = largura(t, bold, fs), colW = LARG - ind - PGW;
       const desce = fs * ALT - fs * 0.75 + 0.6; // do pé da linha até a linha de base
@@ -1092,12 +1109,13 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     }
     return out;
   }
-  const novo = dd => window.pdfMake.createPdf(dd, LAYOUTS, FONTES, rec.vfs);
+  const novo = dd => { dd.content = colar(dd.content); return window.pdfMake.createPdf(dd, LAYOUTS, FONTES, rec.vfs); };
   const gerar = dd => arquivo(novo(dd));
   const medir = async dd => { novo(dd).getStream(); await new Promise(r => setTimeout(r)); return dd; };   // só distribui o conteúdo pelas folhas, sem montar o arquivo
   // Cada quebra que o pdfmake acrescenta antes de um título faz ele distribuir tudo de novo. As que já apareceram na medição entram prontas na passada seguinte.
   const titulos = (n, l = [], dentro = false) => { if (Array.isArray(n)) n.forEach(x => titulos(x, l, dentro)); else if (n && typeof n === 'object') { const f = dentro || !!n.fichaDe; if (n.headlineLevel) l.push([n, f]); if (n.fichaDe) l.push([null, true]); titulos(n.stack || n.columns || n.ul || n.ol || n.table?.body, l, f); } return l; };
-  const repetir = (dd, de, ateFicha) => { const a = titulos(de.content), b = titulos(dd.content); for (let i = 0; i < a.length && i < b.length; i++) { if (ateFicha && b[i][1]) break; if (b[i][0] && a[i][0]?.pageBreak === 'before') b[i][0].pageBreak = 'before'; } return dd; };
+  // O sumário que ficou em folha própria volta à margem normal do título (a maior só serve quando ele vem logo abaixo da apresentação).
+  const repetir = (dd, de, ateFicha) => { const a = titulos(de.content), b = titulos(dd.content); for (let i = 0; i < a.length && i < b.length; i++) { if (ateFicha && b[i][1]) break; if (b[i][0] && a[i][0]?.pageBreak === 'before') { b[i][0].pageBreak = 'before'; if (b[i][0].headlineLevel === 5) delete b[i][0].margin; } } return dd; };
   const paginas = (n, pag) => { if (Array.isArray(n)) n.forEach(x => paginas(x, pag)); else if (n && typeof n === 'object') { if (typeof n.id === 'string' && n.positions?.length) pag[n.id] ??= n.positions[0].pageNumber; paginas(n.stack || n.columns || n.table?.body, pag); } return pag; };
   etapa('Montando as páginas…');
   let info = { total: 0, pag: {} }, dd = montar(info);

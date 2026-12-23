@@ -16,7 +16,7 @@ async function base(E) {
   if (b) { const l = await K.sobreBranco(b), s = Math.min(44 * MM / l.w, 20 * MM / l.h); logo = { image: l.url, width: l.w * s }; } else logo = { svg: rec.logo.replace(/#B15C34/gi, C.terra), width: 36 * MM };
   return { rec, logo, M: K.medidas() };
 }
-const fazer = (dd, rec) => K.arquivo(window.pdfMake.createPdf(dd, K.LAYOUTS, K.FONTES, rec.vfs));
+const fazer = (dd, rec) => { dd.content = K.colar(dd.content); return K.arquivo(window.pdfMake.createPdf(dd, K.LAYOUTS, K.FONTES, rec.vfs)); };
 const contato = E => [E.nome, E.site, E.telefone].filter(cheio).join(' · ');
 async function assinado(E, usar) { const rt = rtDe(E), b = usar && rt?.assinaturaId ? await db.lerFoto(rt.assinaturaId) : null; if (!b) return null; const i = await K.png(b), s = Math.min(56 * MM / i.w, 18 * MM / i.h); return { image: i.url, width: i.w * s, h: i.h * s }; }
 // linha de assinatura; img: assinatura salva, apoiada na linha

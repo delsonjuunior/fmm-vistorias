@@ -157,6 +157,8 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **Clientes**: ficha com dados gerais, imóveis (blocos, pavimentos e vagas), documentos com validade, laudos, serviços, contatos e quem recebe o laudo. O laudo novo nasce com os dados da ficha, e o app cria a ficha dos clientes dos laudos antigos;
    - **Gestão › Painel**: o que fazer agora, recebido e a receber, propostas abertas e aceitas, gráfico dos últimos 6 meses;
    - **Gestão › Serviços**: cada pedido passa por contato, proposta, fechado, em execução, entregue e concluído. O serviço guarda proposta, laudos, valores, custos, tarefas e horas;
+   - ao fechar o serviço, o app lança os recebimentos e lembra de registrar a ART, que precisa sair antes de o trabalho começar;
+   - contrato mensal: as mensalidades ficam ligadas, e a mudança de valor ou de vencimento pode ir para todas as próximas;
    - **Gestão › Preços e propostas**: calculadora com a sua tabela (digitada ou trazida da planilha de precificação), textos padrão e proposta em PDF com aceite;
    - **Gestão › Financeiro**: recebimentos e despesas por mês, parcelas, lançamentos que se repetem, recibo em PDF, exportação para o Excel e leitura de planilha;
    - **Gestão › Agenda**: vistorias, entregas e tarefas, com arquivo para o calendário do celular;
@@ -190,7 +192,9 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **arquivos no iPhone**: PDF, planilha, fotos e cópia de segurança saem pela janela de compartilhar, que tem "Salvar em Arquivos";
    - **gravação que se recupera**: se o aparelho derruba a ligação com o banco de dados, o app liga de novo. A última mudança que não gravou volta na próxima abertura;
    - **celular deitado**: no croqui e nas anotações, o painel vai para o lado e o desenho usa a altura toda. As telas respeitam o recorte da câmera e a barra de baixo;
-   - correções: brilho e contraste das fotos não funcionavam no iPhone; a cópia de segurança contava como feita mesmo com o envio cancelado; respostas do checklist passavam da borda em telas estreitas e com o celular deitado.
+   - correções: brilho e contraste das fotos não funcionavam no iPhone; a cópia de segurança contava como feita mesmo com o envio cancelado; respostas do checklist passavam da borda em telas estreitas e com o celular deitado; plantas e certificados deitados apareciam esticados ao abrir;
+   - **PDF**: o número não se separa mais da unidade nem de "item" e "NBR" no fim da linha, e a vírgula não se afasta do texto em negrito;
+   - **ART**: a conferência avisa em todos os tipos de laudo quando ela não está incluída (Lei 6.496/1977).
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.

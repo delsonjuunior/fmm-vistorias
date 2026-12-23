@@ -131,16 +131,29 @@ async function png(blob, max = 1200, alfa = 1) {
   const g = cv.getContext('2d'); g.globalAlpha = alfa; g.drawImage(bmp, 0, 0, cv.width, cv.height);
   return { url: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
 }
-async function croqui(blob, pinos) {
-  const bmp = await createImageBitmap(blob);
-  const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
-  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+// parte desenhada da imagem do croqui, em pixels: o que não é branco (a imagem salva não leva o quadriculado)
+function areaDesenhada(bmp) {
+  const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+  const { data, width: w, height: h } = g.getImageData(0, 0, cv.width, cv.height); let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (data[i] < 244 || data[i + 1] < 244 || data[i + 2] < 244) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : [(x0 - 1) / k, (y0 - 1) / k, (x1 + 2) / k, (y1 + 2) / k];
+}
+// recorta = tira os vazios em volta do desenho (e das marcações), para ele ocupar a folha
+async function croqui(blob, pinos, recorta = false) {
+  const bmp = await createImageBitmap(blob), W0 = bmp.width, H0 = bmp.height, a = recorta && areaDesenhada(bmp); let rx = 0, ry = 0, rw = W0, rh = H0;
+  if (a) {
+    pinos.forEach(p => { a[0] = Math.min(a[0], p.x * W0); a[1] = Math.min(a[1], p.y * H0); a[2] = Math.max(a[2], p.x * W0); a[3] = Math.max(a[3], p.y * H0); });
+    const mg = Math.max(a[2] - a[0], a[3] - a[1]) * 0.03 + 4; rx = Math.max(0, Math.floor(a[0] - mg)); ry = Math.max(0, Math.floor(a[1] - mg)); rw = Math.min(W0, Math.ceil(a[2] + mg)) - rx; rh = Math.min(H0, Math.ceil(a[3] + mg)) - ry;
+  }
+  const k = Math.min(1, 2200 / Math.max(rw, rh));
+  const cv = document.createElement('canvas'); cv.width = Math.round(rw * k); cv.height = Math.round(rh * k);
   const g = cv.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-  g.drawImage(bmp, 0, 0, cv.width, cv.height);
+  g.drawImage(bmp, rx, ry, rw, rh, 0, 0, cv.width, cv.height);
   const r = Math.max(13, Math.round(Math.max(cv.width, cv.height) * 0.021));
   for (const p of pinos) {
-    const m = r * 1.2, x = Math.min(cv.width - m, Math.max(m, p.x * cv.width)), y = Math.min(cv.height - m, Math.max(m, p.y * cv.height));
+    const m = r * 1.2, x = Math.min(cv.width - m, Math.max(m, (p.x * W0 - rx) * k)), y = Math.min(cv.height - m, Math.max(m, (p.y * H0 - ry) * k));
     g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fillStyle = C.terra; g.fill();
     g.lineWidth = Math.max(2, r * 0.18); g.strokeStyle = '#fff'; g.stroke();
     g.fillStyle = '#fff'; g.font = `bold ${Math.round(r * 1.05)}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -312,7 +325,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     const b = await lerFoto(pq.planta.id); if (!b) continue;
     const daqui = ncsOrd.filter(n => { const a = v.ambientes.find(x => x.id === n.ambId); return a && plantaDoAmb(v, a) === pq.planta; });
     const bMed = pq.planta.idMed ? await lerFoto(pq.planta.idMed) : null;
-    croquis.push({ ...pq, ncs: daqui, img: await croqui(b, daqui.filter(n => n.croqui).map(n => ({ ...n.croqui, t: nums[n.id].slice(3) }))), imgMed: bMed ? await croqui(bMed, []) : null });
+    croquis.push({ ...pq, ncs: daqui, img: await croqui(b, daqui.filter(n => n.croqui).map(n => ({ ...n.croqui, t: nums[n.id].slice(3) })), !!pq.planta.desenho), imgMed: bMed ? await croqui(bMed, [], true) : null });
   }
   let assin = null, assOc = null, assRT = null;
   if (v.assinatura?.id && !so) { const b = await lerFoto(v.assinatura.id); if (b) assin = await png(b, 1400); }
@@ -566,7 +579,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
       croquis.forEach((cq, i) => {
         out.push({ unbreakable: true, stack: [...(i ? [] : [h3(T71, 's7-1', false), p(`Croqui esquemático, sem escala, sobre a planta ${P.objDe}${v.tipoLaudo === 'recebimento' ? ', com a mesma nomenclatura de ambientes da construtora' : ''}. Os números correspondem às fichas do item 8.${croquis.length > 1 ? ' Há uma planta para cada pavimento com planta própria.' : ''}`)]),
           ...(cq.nome ? [{ text: cq.nome, font: 'Mont', bold: true, fontSize: 9, color: C.terra, margin: [0, 4, 0, 2] }] : []),
-          { image: cq.img.url, fit: [LARG, (i ? 125 : 118) * MM], alignment: 'center', margin: [0, 2, 0, 8] }] });
+          { image: cq.img.url, fit: [LARG, (cq.img.h > cq.img.w ? 132 : i ? 125 : 118) * MM], alignment: 'center', margin: [0, 2, 0, 8] }] });
         if (cq.ncs.length) out.push(tabela([18 * MM, 50 * MM, '*'], [[th('Nº', { alignment: 'center' }), th(via ? 'Trecho' : 'Ambiente'), th(inicialMai(termo))],
           ...cq.ncs.map(n => [T(nums[n.id].slice(3), { alignment: 'center', bold: true, color: C.terra }), tituloAmb(v.ambientes.find(a => a.id === n.ambId)), `${n.titulo}${n.croqui ? '' : ' (sem marcação no croqui)'}`])]));
         else out.push(nota(`Nenhuma ${termo} nos ambientes desta planta.`));
@@ -883,7 +896,7 @@ export async function gerarPDF(v, { lerFoto, etapa = () => {}, so = null }) {
     if (temB) {   // Anexo B: só os croquis de medidas (o de localização fica no item 7)
       croquis.filter(q => q.imgMed).forEach((cq, i) => ct.push({ text: '', pageBreak: 'before' }, ...(i === 0 ? [h2('Anexo B — Croqui de medidas e áreas', 'aB')] : []), ...(cq.nome ? [h3(cq.nome, undefined, false)] : []),
         ...(i === 0 ? [p('Croqui esquemático com as cotas das paredes e as áreas dos ambientes, calculadas sobre o desenho (face a face das paredes), inclusive nos cômodos fora de esquadro. As medidas servem à constatação e não constituem levantamento cadastral.')] : []),
-        { image: cq.imgMed.url, fit: [LARG, (cq.nome ? 150 : 158) * MM], alignment: 'center', margin: [0, 2, 0, 8] }));
+        { image: cq.imgMed.url, fit: [LARG, (cq.nome ? 185 : 192) * MM], alignment: 'center', margin: [0, 2, 0, 8] }));
     }
     if (temC) {
       ct.push({ text: '', pageBreak: 'before' }, h2(`Anexo C — Fotos gerais ${via ? 'dos trechos' : 'dos ambientes'}`, 'aC'),

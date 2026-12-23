@@ -284,3 +284,9 @@ input[type=color]{height:48px;padding:4px}
 #dconf .aviso{margin-bottom:10px}.aviso .sel-bar{margin-top:8px}.aviso .confere{font-size:12.5px}.aviso p{margin:6px 0}
 .fld.dim input.alvo{border-color:#2F7D5B;box-shadow:0 0 0 2px #DDEEE6}
 .sel-flut{flex-wrap:wrap;max-width:calc(100% - 24px)}
+/* ---- 2.3: aumentar e reduzir cada lado do papel ---- */
+.papel-lados{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.papel-lados>div{display:flex;align-items:center;border:1.5px solid var(--linha);border-radius:10px;background:#fff;overflow:hidden}
+.sel-bar.duas button{flex:1 1 45%}
+.papel-lados span{flex:1;min-width:0;text-align:center;font:600 11px Mont,sans-serif;color:var(--graf);white-space:nowrap}
+.papel-lados button{flex:0 0 30px;height:42px;border:0;background:none;font:700 17px Mont,sans-serif;color:var(--terra,#B15C34);padding:0}

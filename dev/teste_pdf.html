@@ -31,11 +31,23 @@ for (const a of A) if (a.fotoGeral) fotos[a.fotoGeral] = await foto(a.nome, '#9a
 fotos.fi1 = await foto('Fachada', '#8899aa', 1600, 900); fotos.fi2 = await foto('Porta', '#aa9988', 900, 1200); fotos.fi3 = await foto('Hall', '#99aa88');
 fotos.art1 = await foto('ART pagina 1', '#ddd', 1654, 2339); fotos.art2 = await foto('ART pagina 2', '#ccc', 1654, 2339);
 fotos.ass = await new Promise(ok => { const c = document.createElement('canvas'); c.width = 900; c.height = 260; const g = c.getContext('2d'); g.strokeStyle = '#1d1a19'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(40, 180); g.bezierCurveTo(160, 20, 220, 260, 330, 120); g.bezierCurveTo(420, 30, 470, 220, 600, 140); g.bezierCurveTo(700, 80, 760, 170, 860, 110); g.stroke(); c.toBlob(ok, 'image/png'); }); fotos.pl = await foto('PLANTA', '#f2f2f2', 1600, 1100);
+// ?croqui=1: desenho pequeno num papel grande, para conferir o recorte; as marcações 2 e 3 ficam em pontos conhecidos
+const MODO = new URLSearchParams(location.search).get('croqui');   // 1 = planta larga; alta = planta estreita
+if (new URLSearchParams(location.search).get('croqui')) {
+  const { editarCroqui } = await import('./js/croqui.js'), L = (...a) => ({ t: 'linha', a });
+  const pr = editarCroqui({ itens: [L(1200, 900, 1900, 900), L(1900, 900, 1900, 1400), L(1900, 1400, 1200, 1400), L(1200, 1400, 1200, 900), { t: 'texto', x: 1550, y: 1150, s: 'COZINHA', r: 0 }, { t: 'el', k: 'pia', fm: 'L', w: 3.5, d: 1.8, b: .6, nc: 2, x: 1378.5, y: 993.5, r: 0, m: false, enc: true, ok: true, gx: -1, gy: -1 }], escala: { upm: 100 }, papel: { w: 3200, h: 2440 }, opcoes: { esp: .15, cotasNC: true, medicao: true } });
+  await new Promise(r => setTimeout(r, 300)); document.querySelector('#dok').click(); const r = await pr;
+  if (MODO === 'alta') { const gira = async b => { const m = await createImageBitmap(b), c = document.createElement('canvas'); c.width = m.height; c.height = m.width; const g = c.getContext('2d'); g.translate(m.height, 0); g.rotate(Math.PI / 2); g.drawImage(m, 0, 0); return new Promise(k => c.toBlob(k)); }; r.blob = await gira(r.blob); r.blobMed = await gira(r.blobMed); }
+  fotos.pl = r.blob; fotos.plm = r.blobMed; v.planta = { id: 'pl', idMed: 'plm', desenho: { itens: r.itens } };
+  ncs.forEach((n, i) => n.croqui = { x: [1200, 1900, 1550, 1900, 1200][i] / 3200, y: [900, 900, 1400, 1400, 1400][i] / 2440 });
+  if (MODO === 'alta') ncs.forEach(n => n.croqui = { x: 1 - n.croqui.y, y: n.croqui.x });
+}
 try {
   const t0 = performance.now();
   const blob = await gerarPDF(v, { lerFoto: async id => fotos[id], etapa: t => document.getElementById('st').textContent = t });
   const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   document.getElementById('st').textContent = `ok ${b.length} bytes ${Math.round(performance.now() - t0)} ms`;
+  window.pdfPronto = b;
   document.getElementById('out').textContent = 'PDFB64:' + btoa(s) + ':FIM';
 } catch (e) { document.getElementById('st').textContent = 'ERRO ' + e.message + ' ' + e.stack; }
 </script></body></html>

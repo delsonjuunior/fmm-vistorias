@@ -111,6 +111,13 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **medidas tiradas no local são mantidas**: o valor medido fica guardado (`vm` na cota) e nunca é trocado pelo do desenho. Diferença de até 2 cm (ou 0,3%) é aceita como normal de medição;
    - **medidas que não fecham**: o app mostra a soma dos trechos, a diferença e o que conferir (paredes contadas, geometria, trena). A medida pode ser guardada com ⚠ para conferir depois; o aviso aparece só na tela, não no laudo;
    - a última alteração digitada é gravada mesmo ao trocar de tela ou de aplicativo em seguida.
+20. Croqui (2.3):
+   - **box, pia e móveis encostam em paredes, cantos e itens vizinhos** ao arrastar; os lados encostados aparecem em verde. O box e a pia em L ou U não giram sozinhos;
+   - **tamanho pelas bordas**: arraste uma borda do item selecionado; o lado oposto fica parado e a borda gruda na parede ou no item próximo;
+   - **pia reta, em L ou em U**, com medida dos braços e da bancada, 1 ou 2 cubas e posição da cuba;
+   - **papel quadriculado**: cada lado pode ser aumentado ou reduzido, e "Ajustar o papel ao desenho" tira toda a sobra, sem cortar o desenho nem as marcações;
+   - **laudo em PDF**: o croqui sai recortado no desenho e nas marcações, maior na folha. Vale também para croquis já salvos.
+
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 

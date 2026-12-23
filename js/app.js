@@ -216,7 +216,7 @@ async function telaInicio() {
         <span>${esc(v.cliente.nome || 'Contratante não informado')} · ${dataBR(v.revistoria?.data || v.vistoria.data)}</span>
         <span class="mini">${v.tipoLaudo === 'croqui' ? `${v.croqui.folhas.filter(f => f.planta).length} desenho(s)` : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ambientes · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span></a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 2.2 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 2.3 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   $('#imp').onchange = async e => {
     try { const v = await db.importarVistoria(await e.target.files[0].text()); location.hash = `#/v/${v.id}`; }
@@ -759,7 +759,7 @@ async function telaPlanta(pavId = null) {
     const d = pl?.desenho, rascunho = db.rascunhoCroqui(V.id, pavId || 'geral');
     const fundoId = d ? d.fundoId : (pl?.id || null);
     const r = await editarCroqui({ itens: d?.itens || [], fundo: fundoId ? await urlFoto(fundoId) : null, escala: d?.escala || null, papel: d?.papel || null, opcoes: d?.opcoes || {},
-      ambientes: ambsDaqui.map(a => ({ id: a.id, nome: a.nome, sigla: a.sigla, med: a.med || {} })), areaMemorial: pav ? '' : V.imovel.areaMemorial, trena, rascunho });
+      ambientes: ambsDaqui.map(a => ({ id: a.id, nome: a.nome, sigla: a.sigla, med: a.med || {} })), areaMemorial: pav ? '' : V.imovel.areaMemorial, trena, rascunho, pinos: V.ncs.filter(n => n.croqui && daPlanta(n)).map(n => n.croqui) });
     if (!r) return rascunho.apagar();
     const id = db.uid(); await db.salvarFoto(id, r.blob);
     let idMed = null; if (r.blobMed) { idMed = db.uid(); await db.salvarFoto(idMed, r.blobMed); }
@@ -768,7 +768,7 @@ async function telaPlanta(pavId = null) {
     const mudou = pl && !d && V.ncs.some(n => n.croqui && daPlanta(n));
     r.ambientes.forEach(x => { const a = V.ambientes.find(y => y.id === x.id); if (a) a.med = x.med; });
     // papel ampliado: as marcações das NCs mudam de fração para continuarem no mesmo ponto do desenho
-    if (r.mapa && d && (r.mapa.q || r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0)) V.ncs.forEach(n => {
+    if (r.mapa && d && (r.mapa.q || r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0 || r.mapa.ox || r.mapa.oy)) V.ncs.forEach(n => {
       if (!n.croqui || !daPlanta(n)) return; let x = n.croqui.x * r.mapa.w0, y = n.croqui.y * r.mapa.h0; for (let i = 0; i < (r.mapa.q || 0); i++) [x, y] = [-y, x];
       n.croqui = { x: (x + r.mapa.ox) / r.mapa.w1, y: (y + r.mapa.oy) / r.mapa.h1 };
     });

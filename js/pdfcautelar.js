@@ -91,8 +91,8 @@ export function corpo(X) {
       ...(X.imgSit ? [centro([X.figura(X.imgSit, [150 * MM, 96 * MM], `Localização do imóvel e da obra${S.img?.leg ? ` — ${semPonto(S.img.leg)}` : ''}`)])]
         : [{ columns: [{ width: '*', text: '' }, { width: larg, stack: [{ svg: croquiSituacao(v, 'Mont'), width: larg, font: 'Mont' }] }, { width: '*', text: '' }], margin: [0, 2, 0, 8] }])], unbreakable: true });
   }
-  if (nf) out.push(...X.comTitulo(tit1('s1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto')));
-  if (X.fotosObra?.length) out.push(...X.comTitulo(tit1('s1-obr'), X.blocoFotos(X.fotosObra.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${nf + i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosObra || 'auto')));
+  if (nf) out.push(...X.comTitulo(tit1('s1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: X.legFoto(i + 1, f) })), v.layFotosImovel || 'auto')));
+  if (X.fotosObra?.length) out.push(...X.comTitulo(tit1('s1-obr'), X.blocoFotos(X.fotosObra.map((f, i) => ({ im: X.img[X.fid(f)], leg: X.legFoto(nf + i + 1, f) })), v.layFotosObra || 'auto')));
 
   // ===== 2. OBJETIVO =====
   const dono = via ? 'do órgão responsável pela via' : `do proprietário ${P.objDe}`;
@@ -190,7 +190,7 @@ export function corpo(X) {
       ...docs.map(d => [d.t, T('Sim', { alignment: 'center' }), rec(d) ? T('Sim', { alignment: 'center' }) : T('Não', { alignment: 'center', bold: true, color: C.terra }), rec(d) ? d.obs : 'Não disponibilizado até a emissão'])]));
 
   // ===== 7. QUADRO-RESUMO =====
-  out.push({ text: '', pageBreak: 'before' }, h2(`7. Quadro-resumo por ${P.amb}`, 's7'),
+  out.push(...X.quebra(), h2(`7. Quadro-resumo por ${P.amb}`, 's7'),
     p(`Os quadros abaixo apresentam, para cada ${P.amb}, a situação dos elementos verificados. Os elementos com anomalia remetem às fichas do item 8.`),
     tabela(['*', '*', '*', '*'], [[th(P.ambs, { alignment: 'center' }), th('Itens verificados', { alignment: 'center' }), th('Anomalias', { alignment: 'center' }), th('Não verificados', { alignment: 'center' })],
       [T(String(X.ambsU.length), { alignment: 'center', bold: true }), T(String(X.nItens), { alignment: 'center', bold: true }), T(String(X.nNC), { alignment: 'center', bold: true, color: C.terra }), T(String(X.nNA), { alignment: 'center', bold: true })]]));
@@ -213,11 +213,11 @@ export function corpo(X) {
     if (!linhas.length) continue;
     out.push({ stack: [...X.titulo72(),
       { columns: [{ width: '*', text: X.nomeA(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: nAmb.length ? pl(nAmb.length, 'anomalia', 'anomalias') : 'sem anomalias', font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
-      ...(fg ? [{ ...centro([X.figura(fg, [110 * MM, 74 * MM], 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
+      ...(fg ? [{ ...centro([X.figura(fg, X.cxGeral, 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
   }
 
   // ===== 8. FICHAS =====
-  out.push({ text: '', pageBreak: 'before' }, h2('8. Constatações — fichas das anomalias', 's8'));
+  out.push(...X.quebra(), h2('8. Constatações — fichas das anomalias', 's8'));
   if (!X.ncsOrd.length) out.push(p(`Não foram constatadas anomalias aparentes nos elementos vistoriados ${P.objDe}.`));
   else out.push(p(`As anomalias constatadas são apresentadas a seguir, agrupadas por ${P.amb}, na ordem do percurso da vistoria. Cada ficha contém a localização, a descrição, a caracterização (tipo, abertura e extensão, quando mensuráveis) e o registro fotográfico correspondente.`));
   // as fichas são montadas pelo pdf.js (mesmo layout do laudo de recebimento) e entram aqui

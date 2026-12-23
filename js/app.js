@@ -1,4 +1,4 @@
-// FMM Vistorias — protótipo 2.6 (recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
+// FMM Vistorias — protótipo 2.7 (recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -16,6 +16,8 @@ import { investVazia } from './roteiro-investigacao.js';
 import { plural } from './analise.js';
 import * as Tec from './tecnico.js';
 import { telaNormas } from './telanormas.js';
+import * as Lay from './telalayout.js';
+import { padraoDaEmpresa } from './layout.js';
 import * as Rev from './telarevisao.js';
 import * as Caut from './telacautelar.js';
 import { cautelarNova, nivelDe } from './cautelar.js';
@@ -95,7 +97,7 @@ const INFO = {
   complementos: ['Complementos', 'São verificações extras, usadas só em alguns imóveis:\n- Alto padrão: banheira de hidromassagem, piso aquecido, automação, pedras naturais.\n- Unidade acessível: medidas da NBR 9050 (norma de acessibilidade), como largura das portas e altura do lavatório.\nLigue só se o imóvel tiver esses itens ou se o contrato pedir.'],
   pavs: ['Pavimentos e blocos', 'Use em prédios. Cada pavimento, faixa de andares iguais (ex.: 3º ao 10º) ou bloco vira uma pasta, com ambientes, planta e croqui próprios.\nO que atende o prédio inteiro (elevador, incêndio, para-raios) não entra aqui: fica nos pacotes e é verificado uma vez.'],
   amostra: ['Unidades por amostragem', 'Quando há muitas unidades, vistoria-se uma parte delas.\nCritério da empresa:\n- no mínimo 10% das unidades, arredondado para cima, e nunca menos de 3;\n- ao menos uma de cada planta;\n- andares baixo, intermediário e último.\nO app faz o sorteio e guarda o registro. O laudo informa que a amostragem não é estatística, ou seja, o resultado vale para as unidades vistas.'],
-  lay: ['Arranjo das fotos', 'Escolha como as fotos desta ficha aparecem no laudo:\n- Automático: o app decide pela quantidade. Use este se tiver dúvida.\n- Par: duas lado a lado.\n- Três: três em linha.\n- Grade: duas por linha, em duas linhas.\n- Destaque: uma grande e duas pequenas.\n- Termográfica: foto comum e foto térmica lado a lado, com a mesma altura.\n- Faixa: foto larga ocupando a página.'],
+  lay: ['Arranjo das fotos', 'Escolha como estas fotos aparecem no laudo. O desenho de cada botão mostra o resultado.\n- Automático: o app decide pela quantidade e pela posição das fotos, em pé ou deitadas. Use este se tiver dúvida.\n- Destaque: uma grande e duas pequenas.\n- Termográfica: foto comum e foto térmica lado a lado, com a mesma altura.\n- Folha inteira: uma foto por folha, para detalhes que precisam de zoom.\nCom mais fotos do que o desenho, o arranjo se repete. Para montar um arranjo seu, vá em Empresa › Layout do laudo › Grades de fotos.'],
   tolDim: ['Tolerância das dimensões', 'É a diferença aceita entre a medida do projeto e a medida no local, em porcentagem.\nExemplo: com 5%, um quarto de 3,00 m no projeto é aceito entre 2,85 m e 3,15 m.\nFora disso, o app sugere registrar uma não conformidade. Confira o contrato e combine o valor com o responsável técnico.'],
   engenheiro: ['Quem fez a vistoria', 'Selecione quem foi ao local e escreveu o laudo. Pode ser engenheiro, arquiteto, técnico em edificações ou estagiário.\nO responsável técnico da empresa é outra pessoa no laudo: ele aparece sempre, em todos os documentos. Quem não pode assinar sozinho, como o estagiário, precisa da assinatura dele.\nPara incluir alguém, use "editar a equipe".'],
   cautelarObj: ['O que será vistoriado', 'A vistoria cautelar registra como o vizinho estava antes da obra. Faça um laudo para cada:\n- Edificação: uma casa, um prédio ou um galpão, por dentro e por fora;\n- Via pública: um trecho de rua, com pista, guias, calçadas, drenagem e sinalização.'],
@@ -135,7 +137,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-aj
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil', 'Estagiário(a) de Engenharia'];
 
-export const VERSAO = '2.6';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '2.7';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -219,7 +221,7 @@ async function rota() {
   if (dePend) document.body.insertAdjacentHTML('beforeend', `<a id="volta-pend" class="btn prim" href="#/v/${esc(p[1])}/pend">‹ Pendências</a>`);
   if (alvo) setTimeout(() => irPara(p[2], alvo), 80);
   if (p[0] === 'nova') return telaTipoLaudo();
-  if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : telaEmpresa(); }
+  if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : telaEmpresa(); }
   if (p[0] === 'v' && p[1]) {
     if (!V || V.id !== p[1]) { const v = await db.lerVistoria(p[1]); V = v && normalizar(v); }
     if (!V) { location.hash = ''; return; }
@@ -279,7 +281,7 @@ async function telaInicio() {
         <span class="mini">${v.tipoLaudo === 'croqui' ? plural(v.croqui.folhas.filter(f => f.planta).length, 'desenho', 'desenhos') : `${v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length} ${Tec.ehTec(v) ? 'locais' : 'ambientes'} · ${v.ncs.length} ${prefixo(v)} · laudo ${esc(v.numero)} <b class="t">${esc(v.revisao)}</b>`}</span>${etapas(sit.get(v))}${resumo(v, sit.get(v))}</a>`).join('') || '<p class="vazio">Nenhuma vistoria ou croqui ainda.</p>'}</div>
     <p class="vazio" id="nadaf" hidden>Nenhum trabalho encontrado.</p>
     <label class="btn sec">Importar cópia de segurança (.json)<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    <p class="nota">Protótipo 2.6 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
+    <p class="nota">Protótipo 2.7 · os dados ficam neste aparelho e funcionam sem internet. Faça a cópia de segurança de cada vistoria.</p>
   </main>`;
   const filtrar = () => { let n = 0; app.querySelectorAll('#trabs [data-i]').forEach(el => { const v = lista[+el.dataset.i], ok = (filtro === 'todos' || sit.get(v).grupo === filtro) && semAc(busca).split(/\s+/).every(p => textoDe(v).includes(p)); el.hidden = !ok; n += ok; }); $('#nadaf').hidden = !!n || !lista.length; };
   app.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); });
@@ -636,6 +638,7 @@ function telaPendencias() {
     ${semaforo(l)}
     ${SECOES.map(([k, t]) => { const x = l.filter(p => p.sec === k).sort((a, b) => (a.g === b.g ? 0 : a.g === 'r' ? -1 : 1)); if (!x.length) return ''; const mais = x.length > 8; return `<h2>${t} <small>${x.length}</small></h2><div class="pends">${x.slice(0, mais ? 6 : 8).map(linha).join('')}${mais ? `<details><summary>Ver mais ${x.length - 6}</summary>${x.slice(6).map(linha).join('')}</details>` : ''}</div>`; }).join('')}
     <h2>Emissão</h2>
+    ${Lay.cartaoLaudo(CTX)}
     ${l.some(p => p.sec === 'itens' && p.link.endsWith('/itens')) ? `<p class="mini">Se emitir assim, os itens sem resposta saem como <b>${Tec.ehTec(V) ? Tec.perfil(V).rot.NA : ehCaut() ? ROTULOS_CAUTELAR.NA : 'Não avaliado'}</b> no laudo.</p>` : ''}
     <div class="acoes topo0">
       <a class="btn sec" href="#/v/${V.id}/previa">Ver uma prévia do laudo inteiro</a>
@@ -653,6 +656,7 @@ function telaPendencias() {
   if ($('#semass')) $('#semass').onclick = () => emitir(irPDF);
   app.querySelectorAll('a.pend').forEach(a => a.onclick = () => { dePend = true; });
   app.querySelectorAll('[data-pa]').forEach(b => b.onclick = () => (b.dataset.pa === 'rt' ? assinarRT(telaPendencias) : assinarLaudo(telaPendencias)));
+  Lay.ligarCartaoLaudo(CTX, () => { const y = scrollY; telaPendencias(); scrollTo(0, y); });
   ligarArquivos();
 }
 
@@ -772,8 +776,7 @@ function modal(html, botoes) {
 const confirmar = (txt, ok, f) => modal(`<p>${esc(txt)}</p>`, [{ t: 'Cancelar', f: () => {} }, { t: ok, perigo: true, f }]);
 
 // ---------- listas de fotos (imóvel e ART) ----------
-const LAYS = [['auto', 'Automático'], ['par', 'Par'], ['tres', 'Três'], ['grade', 'Grade 2×2'], ['destaque', 'Destaque'], ['termo', 'Termográfica'], ['faixa', 'Faixa']];
-const chipsLay = atual => `<div class="fld"><span class="rot">Arranjo das fotos no laudo ${btnI('lay')}</span><div class="chips">${LAYS.map(([k, t]) => `<button class="chip ${(atual || 'auto') === k ? 'on' : ''}" data-lay="${k}">${t}</button>`).join('')}</div></div>`;
+const chipsLay = atual => Lay.escolherGrade(atual, btnI('lay'));
 function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf = false, lay = 'layFotosImovel' }) {
   const lista = V[chaveLista];
   app.innerHTML = `${topo(titulo, `#/v/${V.id}`)}
@@ -794,7 +797,7 @@ function telaListaFotos({ titulo, chaveLista, ajuda, legendaPh, extra = '', pdf 
   </main>`;
   app.querySelectorAll('[data-foto]').forEach(img => urlFoto(img.dataset.foto).then(u => img.src = u));
   app.querySelectorAll('[data-leg]').forEach(el => el.oninput = () => { lista[el.dataset.leg].leg = el.value; salvar(); });
-  app.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { V[lay] = b.dataset.lay; salvar(); rota(); });
+  Lay.ligarGrade(CTX, k => { V[lay] = k; salvar(); });
   app.querySelectorAll('[data-xf]').forEach(b => b.onclick = () => confirmar(pdf ? 'Excluir esta página?' : 'Excluir esta foto?', 'Excluir', () => {
     const [f] = lista.splice(+b.dataset.xf, 1); excluirFotoAnot(f); salvar(); rota();
   }));
@@ -1455,7 +1458,7 @@ function telaNC(ncId) {
   const refaz = $('#refaz'); if (refaz) refaz.onclick = () => { n.descManual = false; salvar(); telaNC(ncId); };
   const addmed = $('#addmed'); if (addmed) addmed.onclick = () => { n.mostrarMedida = true; telaNC(ncId); };
   app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { n.destaque = b.dataset.d; salvar(); app.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('on', x === b)); });
-  app.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { n.lay = b.dataset.lay; salvar(); app.querySelectorAll('[data-lay]').forEach(x => x.classList.toggle('on', x === b)); });
+  Lay.ligarGrade(CTX, k => { n.lay = k; salvar(); });
   app.querySelectorAll('[data-foto]').forEach(img => urlFoto(img.dataset.foto).then(u => img.src = u));
   app.querySelectorAll('[data-leg]').forEach(el => el.oninput = () => { n.fotos[el.dataset.leg].leg = el.value; salvar(); });
   app.querySelectorAll('[data-xf]').forEach(b => b.onclick = () => confirmar('Excluir esta foto?', 'Excluir', () => {
@@ -1570,12 +1573,10 @@ async function telaPrevia() {
     <p class="mini" id="pvn" hidden>Só para conferência: sai com a palavra PRÉVIA e sem assinatura. O laudo não fica marcado como emitido.</p>
     <div class="previa" id="pvs" hidden></div><div class="acoes" id="pva" hidden><button class="btn sec" id="pvb">Salvar esta prévia em PDF</button><a class="btn prim" href="#/v/${id}/pend">Voltar para emitir ›</a></div></main>`;
   try {
-    const [{ gerarPDF }, { paginasDoPdf }] = await Promise.all([import('./pdf.js'), import('./artpdf.js')]);
-    const blob = await gerarPDF(V, { lerFoto: f => db.lerFoto(f), previa: true, etapa: t => { const e = $('#etapa'); if (e) e.textContent = t; } }); if (!aqui()) return;
-    $('#etapa').textContent = 'Abrindo as páginas…';
-    const pags = await paginasDoPdf(blob); if (!aqui()) return;
+    const [{ gerarPDF }, { folhasNaTela }] = await Promise.all([import('./pdf.js'), import('./artpdf.js')]);
+    const blob = await gerarPDF(V, { lerFoto: f => db.lerFoto(f), previa: true, etapa: t => { if (!aqui()) throw new Error('a tela mudou'); $('#etapa').textContent = t; } }); if (!aqui()) return;
     $('#ger').hidden = true; ['#pvn', '#pvs', '#pva'].forEach(s => { $(s).hidden = false; });
-    pags.forEach((p, i) => { const im = document.createElement('img'); im.src = URL.createObjectURL(p); im.alt = `Página ${i + 1}`; im.onload = () => URL.revokeObjectURL(im.src); $('#pvs').appendChild(im); });
+    await folhasNaTela(blob, $('#pvs')); if (!aqui()) return;
     $('#pvb').onclick = () => entregar(blob, `PRÉVIA - ${nomeBase()}.pdf`);
   } catch (e) { console.error(e); if (aqui()) $('#ger').innerHTML = `<p>Não foi possível montar a prévia: ${esc(e.message)}</p>`; }
 }
@@ -1624,11 +1625,7 @@ async function telaEmpresa() {
       <label class="fld">Cor secundária (onda, destaques)<input type="color" data-e="cor2" value="${esc(E.cor2)}"></label>
     </div>
     <button class="btn link" id="coresPad">Voltar às cores FMM</button>
-    <div class="chaves">
-      <label class="chave"><span><b>Onda no pé das páginas</b><small>Faixa curva na cor secundária</small></span><input type="checkbox" role="switch" data-eb="onda" ${E.onda !== false ? 'checked' : ''}><i></i></label>
-      <label class="chave"><span><b>Marca d'água</b><small>Símbolo do logo, bem claro, no fundo das páginas</small></span><input type="checkbox" role="switch" data-eb="marcaDagua" ${E.marcaDagua !== false ? 'checked' : ''}><i></i></label>
-      <label class="chave"><span><b>Rodapé com os contatos</b><small>Nome, site e telefone ao lado do número da página</small></span><input type="checkbox" role="switch" data-eb="rodape" ${E.rodape !== false ? 'checked' : ''}><i></i></label>
-    </div>
+    <a class="cartao fino" href="#/empresa/layout"><b>Layout do laudo: ${esc(padraoDaEmpresa(E).nome)}</b><span>Capa, letra, margens, cabeçalho, fundo, fichas, fotos e textos próprios, com as folhas mudando na tela</span></a>
     <h2>Equipamentos <small>${E.equipamentos.length}</small></h2>
     <p class="mini">Marque "já vem marcado" nos que você usa em toda vistoria. A foto aparece no item 5.3 do laudo.</p>
     <div class="lista">${E.equipamentos.map((e, i) => `<div class="eqc">
@@ -1676,7 +1673,7 @@ async function telaEmpresa() {
     const [g] = E.engenheiros.splice(+b.dataset.enrem, 1); if (g.assinaturaId) db.excluirFoto(g.assinaturaId); guardar(); re();
   }));
   $('#enadd').onclick = () => { E.engenheiros.push({ id: db.uid(), nome: '', titulo: '', crea: '', assinaturaId: null }); guardar(); re(); };
-  app.querySelectorAll('[data-eb]').forEach(el => el.onchange = () => { E[el.dataset.eb] = el.checked; guardar(); });
+
   app.querySelectorAll('[data-eqimg]').forEach(im => urlFoto(im.dataset.eqimg).then(u => im.src = u));
   app.querySelectorAll('[data-eq]').forEach(el => el.oninput = () => { E.equipamentos[el.dataset.eq][el.dataset.k] = el.value; guardar(); });
   app.querySelectorAll('[data-eqm]').forEach(el => el.onchange = () => { E.equipamentos[el.dataset.eqm].marcado = el.checked; guardar(); });
@@ -1691,7 +1688,7 @@ async function telaEmpresa() {
   $('#eqadd').onclick = () => { E.equipamentos.push({ id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, fotoId: null, calibracao: '' }); guardar(); telaEmpresa(); scrollTo(0, document.body.scrollHeight); };
 }
 
-const CTX = { v: () => V, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
+const CTX = { v: () => V, novaVistoria, nomeTrab, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 rota();

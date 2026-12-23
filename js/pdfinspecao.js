@@ -90,7 +90,7 @@ export function corpo(X) {
     p(`${K.contratante(X, 'da edificação')} solicitou a elaboração do presente ${P.nome} da edificação identificada abaixo.`),
     kv([['Contratante', X.nomeC || '—'], ['Responsável legal', cheio(R.nome) ? `${semPonto(R.nome)}${R.cargo ? ` · ${R.cargo}` : ''}${c.exibirCpf && cheio(R.doc) ? `, ${X.formatarDoc(R.doc)}` : ''}` : 'Não informado'],
       ...(cheio(im.empreendimento) ? [['Edificação', semPonto(im.empreendimento)]] : []), ['Endereço', ender(X) || '—'], ['Vistoria', K.datasVist(X)], ...(cheio(vi.equipe) ? [['Equipe da vistoria', semPonto(vi.equipe)]] : [])]));
-  if (X.fotosImovel.length) out.push(...X.comTitulo(h3('1.1 Fotos gerais da edificação', 's1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: `Foto ${i + 1}${f.leg ? ` — ${f.leg}` : ''}` })), v.layFotosImovel || 'auto')));
+  if (X.fotosImovel.length) out.push(...X.comTitulo(h3('1.1 Fotos gerais da edificação', 's1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: X.legFoto(i + 1, f) })), v.layFotosImovel || 'auto')));
 
   // ===== 2. OBJETIVO =====
   out.push(h2('2. Objetivo e finalidade', 's2'),

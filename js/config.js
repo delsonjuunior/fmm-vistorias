@@ -15,7 +15,7 @@ export function padrao() {
     cor: '#B15C34', cor2: '#E3D5C1',
     logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor.
     assinaturaId: null, // assinatura padrão (PNG transparente)
-    onda: true, marcaDagua: true, rodape: true, // identidade visual: onda no pé da página, marca d'água e rodapé com os contatos
+    layouts: [], layoutPadrao: 'fmm', grades: [], // modelos de layout e grades de fotos da empresa (layout.js); o padrão vale para todo laudo que não tiver outro escolhido
     engenheiros: [],    // equipe: { id, nome, titulo (cargo), crea (registro), assinaturaId }. O primeiro é o padrão de quem vistoria.
     rtId: null,         // id do responsável técnico da empresa (fixo nos laudos)
     equipamentos: EQUIPAMENTOS.map(e => ({ id: e.id, nome: e.nome, modelo: e.modelo, uso: e.uso, marcado: e.marcado, fotoId: null, serie: '', calibracao: '' })),
@@ -29,6 +29,12 @@ export function ler() {
   try { s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch { s = null; }
   const p = padrao();
   cache = s ? { ...p, ...s, resp: { ...p.resp, ...(s.resp || {}) }, equipamentos: s.equipamentos?.length ? s.equipamentos : p.equipamentos } : p;
+  // até a versão 2.6, a onda, a marca d'água e o rodapé eram três chaves soltas: o que estava desligado vira um modelo de layout da empresa
+  if (s && !s.layouts && (s.onda === false || s.marcaDagua === false || s.rodape === false)) {
+    cache.layouts = [{ id: 'lay-meu', nome: 'Meu layout', ...(s.onda === false ? { fundo: 'nada' } : {}), ...(s.marcaDagua === false ? { marca: 'nao' } : {}), ...(s.rodape === false ? { rodape: false } : {}) }];
+    cache.layoutPadrao = 'lay-meu';
+  }
+  ['onda', 'marcaDagua', 'rodape'].forEach(k => delete cache[k]);
   if (!cache.engenheiros?.length) cache.engenheiros = [{ id: "eng1", ...cache.resp, assinaturaId: cache.assinaturaId || null }];
   sincronizar(cache);
   return cache;

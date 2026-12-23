@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 2.6
+# FMM Vistorias — protótipo 2.7
 
 App de vistoria e laudo da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -145,6 +145,14 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **vistoria cautelar conforme a norma do IBAPE/SP de 2025**: nível da vistoria, situação da obra, croqui de situação desenhado pelo app (ou uma imagem sua), fotos da obra vizinha, acabamentos, padrão construtivo e nove classes de conservação;
    - **acesso ao imóvel**: autorizado, só por fora, recusado ou ninguém no local. O laudo registra as tentativas de contato, e o termo assinado cita a proteção de dados (LGPD);
    - o laudo da via pública pede documentos próprios da rua e mostra só os códigos usados.
+24. Layout do laudo (2.7), em **Empresa › Layout do laudo**:
+   - **quatro modelos prontos** (Padrão FMM, Compacto, Fotos em destaque e Clássico). Copie um deles e ajuste do seu jeito; dá para ter quantos modelos quiser;
+   - **o que se ajusta**: modelo da capa (cinco opções, com ou sem foto), logo, cabeçalho, número da página, rodapé, marca d'água, margens, letra, tabelas, partes que aparecem e arrumação das fichas e das fotos;
+   - **textos próprios** antes ou depois dos itens do laudo, com campos que se preenchem sozinhos (cliente, endereço, número, data…), para todos os laudos ou só para alguns tipos;
+   - **grades de fotos** suas: quantas fotos por linha, a largura e a altura, com desenho da folha;
+   - **prévia ao lado dos ajustes**, com um laudo de exemplo ou com um dos seus. As folhas mudam enquanto você ajusta;
+   - em "Para emitir", cada laudo pode usar outro modelo e outra foto da capa;
+   - a prévia do laudo desenha as folhas conforme você rola, e o logo em imagem não deixa mais o PDF lento.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -159,6 +167,7 @@ No Galaxy: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar
   - `js/roteiro.js`: itens do checklist;
   - `js/comotestar.js` e `js/comotestar2.js`: passo a passo do "i";
   - `js/pdf.js`: laudo em PDF;
+  - `js/layout.js`, `js/pdfcapa.js` e `js/telalayout.js`: modelos de layout, capas e a tela de ajuste;
   - `js/config.js`: dados da empresa;
   - `js/croqui.js`: editor do croqui;
   - `js/anotacao.js`: anotação nas fotos;

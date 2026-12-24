@@ -204,6 +204,7 @@ export async function buscarCnpj(cnpj) {
 
 // ---------- atalhos ----------
 export const linkZap = (tel, txt = '') => { const d = digs(tel); return d.length >= 10 ? `https://wa.me/${d.length > 11 ? d : `55${d}`}${txt ? `?text=${encodeURIComponent(txt)}` : ''}` : ''; };
+export const linkRota = x => { const q = [x.endereco, x.cidade].filter(cheio).join(', '); return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}` : ''; };
 export const linkMapa = x => { const q = [x.endereco, x.cidade].filter(cheio).join(', '); return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : ''; };
 export const mascaraCep = s => digs(s).slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2');
 // pedido de documentos. quem: nome da pessoa; para: "o trabalho em Edifício X"; lista: [{ t, obs }]

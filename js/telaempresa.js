@@ -8,16 +8,18 @@ import { cfgIA, nomeIA } from './ia.js';
 import { CONFERIDO } from './normas.js';
 import { esc, campo, area, chave, ligarCampos } from './campos.js';
 import { naTela, guardarFoto, naoGravou } from './guarda.js';
+import { lerChave } from './pix.js';
+import { telaModelos } from './telamodelos.js';
 
 const cheio = s => String(s ?? '').trim() !== '', pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil'];
-const FALTA = [['cnpj', 'CNPJ'], ['endereco', 'endereço'], ['telefone', 'telefone'], ['email', 'e-mail'], ['cidade', 'cidade']];
+const FALTA = [['cnpj', 'CNPJ'], ['endereco', 'endereço'], ['telefone', 'telefone'], ['email', 'e-mail'], ['cidade', 'cidade'], ['pix', 'chave PIX']];
 let C = null;
 const gravar = E => { cfg.salvar(E); const s = document.querySelector('#salvo'); if (s) s.textContent = 'salvo ✓'; };
 const calib = e => { if (!cheio(e.calVal)) return null; const d = G.entre(G.hojeISO(), e.calVal); return { d, t: d < 0 ? `calibração vencida em ${G.dataBR(e.calVal)}` : `calibração até ${G.dataBR(e.calVal)}`, al: d <= 45 }; };
 const rtDe = E => E.engenheiros.find(g => g.id === E.rtId) || E.engenheiros[0] || {};
 
-export function telaEmpresa(ctx, sub) { C = ctx; const E = cfg.ler(); return ({ dados: telaDados, equipe: telaEquipe, equipamentos: telaEquip }[sub] || telaResumo)(E); }
+export function telaEmpresa(ctx, sub) { C = ctx; const E = cfg.ler(); return ({ dados: telaDados, equipe: telaEquipe, equipamentos: telaEquip, modelos: () => telaModelos(C) }[sub] || telaResumo)(E); }
 
 // ---------- página de entrada ----------
 function telaResumo(E) {
@@ -33,6 +35,7 @@ function telaResumo(E) {
     ${linha('equipamentos', 'Equipamentos', `${pl(eq.length, 'cadastrado', 'cadastrados')}, ${eq.filter(e => e.marcado).length} já ${eq.filter(e => e.marcado).length === 1 ? 'vem marcado' : 'vêm marcados'}`, venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
     <h2>Laudo</h2>
     ${linha('layout', 'Layout do laudo', padraoDaEmpresa(E).nome)}
+    ${linha('modelos', 'Modelos de ficha', E.modelos?.length ? pl(E.modelos.length, 'texto guardado', 'textos guardados') : 'Nenhum ainda: guarde a partir de uma ficha')}
     ${linha('normas', 'Normas citadas', `Edições conferidas em ${G.dataBR(CONFERIDO)}`)}
     ${linha('ia', 'Inteligência artificial', c.uso === false ? 'Desligada' : nomeIA(E) || 'Rascunho e conferência de textos, sem dados do cliente')}</main>`;
   logo(E);
@@ -47,6 +50,11 @@ function telaDados(E) {
     <label class="fld"><span>CNPJ</span><input data-f="cnpj" data-mask="doc" value="${esc(E.cnpj)}" inputmode="numeric" placeholder="00.000.000/0000-00"><small class="dica-doc mini"></small></label>
     <div class="linha2"><label class="fld"><span>Telefone</span><input type="tel" data-f="telefone" data-mask="tel" value="${esc(E.telefone)}"></label>${campo(E, 'cidade', 'Cidade/UF')}</div>
     ${campo(E, 'email', 'E-mail', 'autocapitalize="off"', 'email')}${campo(E, 'site', 'Site', 'autocapitalize="off" inputmode="url"')}${campo(E, 'endereco', 'Endereço (opcional)')}
+    <h2>Para receber</h2>
+    ${campo(E, 'pix', 'Chave PIX', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="CNPJ, celular, e-mail ou chave aleatória"')}<p class="mini" id="pixt" role="status"></p>
+    ${campo(E, 'pixNome', 'Nome de quem recebe, como aparece no banco', `placeholder="${esc(E.razao || E.nome || '')}"`)}
+    <p class="mini">Entram na mensagem do botão "Cobrar". Ficam só neste aparelho e na sua cópia de segurança. Confira a chave com atenção: o app não tem como saber se ela é a sua.</p>
+    <div class="chaves">${chave(E, 'nota', 'Emitir nota fiscal de todo serviço', 'cada recebimento novo já nasce com a nota a emitir')}</div>
     <h2>Logo e cores</h2>
     <div class="idv"><div class="logo-prev"><img id="logoimg" alt="Logo"></div><div class="form">
       <label class="btn sec">Trocar o logo<input type="file" accept="image/*" id="logoin" hidden></label>
@@ -57,7 +65,8 @@ function telaDados(E) {
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
     <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
     <div class="cx"><h2>Como sai no laudo</h2><p id="prev">${esc(cfg.textoApresentacao(E))}</p></div></main>`;
-  const cx = C.$('#ed'); C.mascarar(cx); ligarCampos(cx, E, () => { gravar(E); C.$('#prev').textContent = cfg.textoApresentacao(E); }); logo(E);
+  const verPix = () => { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); };
+  const cx = C.$('#ed'); C.mascarar(cx); ligarCampos(cx, E, () => { gravar(E); C.$('#prev').textContent = cfg.textoApresentacao(E); verPix(); }); logo(E); verPix();
   C.$('#logoin').onchange = async e => {
     const f = e.target.files[0], volta = naTela(refaz); if (!f) return; let id = null;
     if (f.type === 'image/png') { id = db.uid(); try { await db.salvarFoto(id, f); } catch (x) { return naoGravou(x, 'O logo'); } } else id = await guardarFoto(f, 1200);   // PNG fica como está, para não perder o fundo transparente
@@ -90,7 +99,7 @@ function telaEquipe(E, aberto = '') {
   C.app.querySelectorAll('[data-ass]').forEach(m => C.urlFoto(m.dataset.ass).then(u => { m.src = u; }));
   C.$('#enadd').onclick = () => { const g = { id: db.uid(), nome: '', titulo: '', crea: '', assinaturaId: null }; E.engenheiros.push(g); gravar(E); refaz(g.id); foco(`[data-g="${g.id}"]`); };
 }
-const foco = s => { const d = document.querySelector(s); d?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); d?.querySelector('input:not([type=file])')?.focus({ preventScroll: true }); };
+const foco = s => { const d = document.querySelector(s); d?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); d?.querySelector('input:not([type=file]),textarea')?.focus({ preventScroll: true }); };
 
 // ---------- equipamentos ----------
 function telaEquip(E, aberto = '') {

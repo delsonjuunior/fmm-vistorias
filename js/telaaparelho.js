@@ -6,6 +6,7 @@ import { camadaCaneta } from './caneta.js';
 import { errosGuardados, limparErros } from './guarda.js';
 import { exemplo } from './telalayout.js';
 import { telaArquivo } from './campos.js';
+import * as Pasta from './pasta.js';
 
 const MEM = 'fmm-aparelho';   // as respostas ficam guardadas: um dos testes pede para fechar o app
 const mem = () => { try { return JSON.parse(localStorage.getItem(MEM)) || {}; } catch { return {}; } };
@@ -64,6 +65,10 @@ const TESTES = [
     const d = await abrirPdf(PDF); await d.pagina(1, 400); d.fechar(); return [ms > 6e4 ? 'av' : 'ok', `Laudo de exemplo com ${s.total} folhas em ${seg(ms)}.`];
   }],
   ['enviar', 'Compartilhar arquivos', async () => (navigator.canShare?.({ files: [new File(['x'], 'teste.pdf', { type: 'application/pdf' })] }) ? ['ok', 'O laudo pode ir direto para o WhatsApp, o e-mail e outros aplicativos.'] : ['av', 'Este navegador não abre a janela de compartilhar: o PDF vai para a pasta Downloads.'])],
+  ['pasta', 'Cópia automática em uma pasta', async () => {
+    if (!Pasta.existe()) return ['av', Ap.ehIOS() ? 'O iPhone e o iPad não deixam o app gravar sozinho. Faça as cópias na tela Cópia de segurança.' : 'Este navegador não deixa o app gravar sozinho em uma pasta. Use o Chrome atualizado ou faça as cópias na tela Cópia de segurança.'];
+    return !Pasta.resumo() ? ['ok', 'Este navegador aceita. Para ligar, abra Cópia de segurança.'] : Pasta.emDia() ? ['ok', 'Ligada e em dia.'] : ['av', 'Ligada, mas ainda sem gravação completa. Veja em Cópia de segurança.'];
+  }],
   ['trena', 'Trena por Bluetooth', async () => {
     if (!navigator.bluetooth) return ['av', Ap.ehIOS() ? 'O iPhone e o iPad não conectam a trena: digite as medidas.' : 'Este navegador não conecta a trena. Use o Chrome.'];
     return await navigator.bluetooth.getAvailability?.().catch(() => true) === false ? ['av', 'O aparelho está com o Bluetooth desligado ou não tem Bluetooth.'] : ['ok', 'Pronto para conectar.'];

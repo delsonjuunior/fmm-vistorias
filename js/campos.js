@@ -2,7 +2,22 @@
 import { num, val } from './gestao.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const campo = (o, k, rot, ex = '', tipo = 'text') => `<label class="fld"><span>${rot}</span><input type="${tipo}" data-f="${k}" value="${esc(o[k] ?? '')}" ${ex}></label>`;
+// texto de uma linha que cresce: nome, título e endereço compridos aparecem inteiros no celular. Campo com lista ou teclado próprio continua como era
+export const umaLinha = (valor, ex = '', classe = '') => `<textarea class="cresce${classe ? ` ${classe}` : ''}" rows="1" enterkeyhint="done" ${ex}>${esc(valor)}</textarea>`;
+export const ehTexto = (tipo, ex) => tipo === 'text' && !/\b(list|inputmode)=/.test(ex);
+export const campo = (o, k, rot, ex = '', tipo = 'text') => `<label class="fld"><span>${rot}</span>${ehTexto(tipo, ex) ? umaLinha(o[k] ?? '', `data-f="${k}" ${ex}`) : `<input type="${tipo}" data-f="${k}" value="${esc(o[k] ?? '')}" ${ex}>`}</label>`;
+const SOZINHO = CSS.supports('field-sizing', 'content');   // navegador antigo não ajusta a altura: o app calcula
+const altura = t => { if (SOZINHO || !t.offsetParent) return; t.style.height = 'auto'; t.style.height = `${t.scrollHeight + t.offsetHeight - t.clientHeight}px`; };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('.cresce')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('input', e => {   // antes de quem grava: não entra quebra de linha
+  const t = e.target; if (!t.matches?.('.cresce')) return;
+  if (/[\r\n]/.test(t.value)) { if (/LineBreak|Paragraph/.test(e.inputType) || e.data === '\n') { t.value = t.value.replace(/[\r\n]+/g, ''); setTimeout(() => t.blur()); } else t.value = t.value.trim().replace(/\s*[\r\n]+\s*/g, ' '); }   // Enter do teclado do celular: sai do campo. Texto colado ou ditado: as linhas viram uma só
+  altura(t);
+}, true);
+if (!SOZINHO) {
+  new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) [n, ...n.querySelectorAll('.cresce')].forEach(x => { if (x.matches('.cresce')) altura(x); }); }))).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('toggle', e => e.target.querySelectorAll?.('.cresce').forEach(altura), true);
+}
 export const area = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><textarea data-f="${k}" rows="2" ${ex}>${esc(o[k] ?? '')}</textarea></label>`;
 export const chips = (o, k, rot, lista) => `<div class="fld"><span>${rot}</span><div class="chips">${lista.map(([v, t]) => `<button type="button" class="chip ${o[k] === v ? 'on' : ''}" data-fc="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div></div>`;
 // valores: em R$, em % (guardado como fração) ou número comum

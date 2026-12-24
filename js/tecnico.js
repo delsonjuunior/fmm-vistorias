@@ -18,6 +18,8 @@ import { responsavel, textoPedido, docsDiferentes, docsParaLaudo, docsParaCadast
 import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
 import { hojeISO } from './gestao.js';
 import { receberFotos } from './guarda.js';
+import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
+import { umaLinha, ehTexto } from './campos.js';
 export { ehInsp, ehInv, ehTec, tecVazio, aplicarManif, medidas };
 export { descricaoTec } from './analise.js';
 
@@ -96,7 +98,7 @@ const pagina = (titulo, corpo, voltar = '', fim = 'Concluir ›') => { const r =
 const varias = (rot, caminho, pares) => `<div class="fld">${rot ? `<span>${rot}</span>` : ''}<div class="chips">${pares.map(([k, t]) => `<button class="chip ${(C.pegar(caminho) || []).includes(k) ? 'on' : ''}" data-mul="${caminho}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
 const uma = (rot, caminho, pares) => `<div class="fld">${rot ? `<span>${rot}</span>` : ''}<div class="chips">${pares.map(([k, t]) => `<button class="chip ${String(C.pegar(caminho) ?? '') === String(k) ? 'on' : ''}" data-op="${caminho}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
 const texto = (rot, caminho, ph = '', linhas = 2) => `<label class="fld"><span>${rot}</span><textarea data-c="${caminho}" rows="${linhas}" placeholder="${esc(ph)}">${esc(C.pegar(caminho))}</textarea></label>`;
-const linhaT = (rot, caminho, ph = '', extra = '') => `<label class="fld"><span>${rot}</span><input data-c="${caminho}" value="${esc(C.pegar(caminho))}" placeholder="${esc(ph)}" ${extra}></label>`;
+const linhaT = (rot, caminho, ph = '', extra = '') => { const ex = `data-c="${caminho}" placeholder="${esc(ph)}" ${extra}`; return `<label class="fld"><span>${rot}</span>${ehTexto(/type="/.test(extra) ? '' : 'text', extra) ? umaLinha(C.pegar(caminho), ex) : `<input value="${esc(C.pegar(caminho))}" ${ex}>`}</label>`; };
 // data-c texto; data-op uma escolha (redesenha); data-mul várias escolhas
 function ligarCampos(depois) {
   const { app } = C;
@@ -115,7 +117,7 @@ function ligarAuto(caminho, depois) {
   const r = C.$('#autorefaz'); if (r) r.onclick = () => C.confirmar('Trocar o seu texto pelo automático? O que você escreveu será perdido.', 'Trocar', () => { C.definir(caminho, ''); C.salvar(); depois(); });
 }
 // janela com busca: lista [{ id, t, d, b: texto extra para a busca, grupo }]
-function escolher({ titulo, lista, ja = [], f, ajuda = '', filtros = null, busca = null }) {
+export function escolher({ titulo, lista, ja = [], f, ajuda = '', filtros = null, busca = null }) {
   const m = C.modal(`<h2>${titulo}</h2>${ajuda ? `<p class="mini">${ajuda}</p>` : ''}<input class="txt-in" type="search" id="esq" placeholder="Procurar" aria-label="Procurar">
     ${filtros ? `<select class="txt-in" id="esf" aria-label="Sistema"><option value="">Todos os sistemas</option>${filtros.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select>` : ''}
     <div class="esc-l" id="esl"></div>`, [{ t: 'Fechar', f: () => {} }]);
@@ -208,7 +210,7 @@ export function fichaMedidas(n, it) {
     ${q.has('a') || q.has('e') ? `<div class="linha2">${q.has('a') ? cp('abertura', 'Abertura (mm)', false) : ''}${q.has('e') ? cp('medida2', 'Extensão (m)') : ''}</div>` : ''}
     <p class="mini" id="fissmsg">${esc(avisoFissura(n))}</p>
     ${q.has('r') ? `<div class="linha3">${cp('areaL', 'Largura (m)')}${cp('areaC', 'Altura ou comprimento (m)')}${cp('area', 'Área (m²)', false)}</div>` : ''}
-    ${q.has('m') && !it.mlabel ? `<label class="fld">O que foi medido<input data-n="medNome" value="${esc(n.medNome || '')}" placeholder="ex.: umidade da parede"></label>` : ''}
+    ${q.has('m') && !it.mlabel ? `<label class="fld">O que foi medido${umaLinha(n.medNome || '', 'data-n="medNome" placeholder="ex.: umidade da parede"')}</label>` : ''}
     ${q.has('m') ? `<div class="linha2"><label class="fld">${esc(it.mlabel || 'Valor medido')}<input data-n="medida" id="medida" ${un === 'm' || un === 'cm' ? 'data-trena' : ''} value="${esc(n.medida || '')}" inputmode="decimal"></label><label class="fld">Unidade<input data-n="unidade" value="${esc(un)}" placeholder="mm, m, %, kPa"></label></div>` : ''}
     ${mais.length ? `<div class="chips">${mais.map(k => `<button class="chip" data-medx="${k}">+ ${nomes[k]}</button>`).join('')}</div>` : ''}
     ${temTrena ? C.trena.barra() : ''}</div>`;
@@ -352,7 +354,7 @@ function telaDocs(alvo = '') {
       <div class="sts peq">${Object.entries(STATUS_DOC).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ds="${d.k}" data-s="${k}">${t}</button>`).join('')}</div>
       ${r.ped && (!r.s || r.s === 'n') ? `<p class="mini">Pedido em ${BR(r.ped)}</p>` : ''}
       ${r.s === 'r' ? `<div class="linha2">${d.per && d.val ? `<label class="fld">Feito em<input type="date" data-dc="${d.k}" data-k="em" value="${esc(r.em || '')}"></label>` : ''}${d.val ? `<label class="fld">Válido até<input type="date" data-dc="${d.k}" data-k="val" value="${esc(r.val || '')}"></label>` : ''}</div>` : ''}
-      ${r.s && r.s !== 'a' ? `<label class="fld">Número ou observação<input data-dc="${d.k}" data-k="obs" value="${esc(r.obs || '')}"></label>` : ''}
+      ${r.s && r.s !== 'a' ? `<label class="fld">Número ou observação${umaLinha(r.obs || '', `data-dc="${d.k}" data-k="obs"`)}</label>` : ''}
       ${s.c === 'al' ? `<div class="doc-al"><b class="t">${s.t}</b>${n ? link(n) : d.grave ? `<button class="btn mini-btn" data-df="${d.k}">Registrar como anomalia</button>` : ''}</div>` : ''}</div>`;
   };
   const passa = x => !docsVer || (docsVer === 'sem' ? !x.r.s : x.s.c === 'al') || docAberto === x.d.k;
@@ -395,7 +397,7 @@ function telaDocs(alvo = '') {
 function telaManut() {
   const v = V(), M = v.inspecao.manut, U = v.inspecao.usoEd, de = manter(telaManut), gs = [...new Set(MANUT.map(m => m.g))], cl = { A: 'C', N: 'NC', X: 'IN' }, Rz = resumoManut(v), temPlano = v.ncs.some(n => n.tec?.man === 'ges-plano'), temUso = v.ncs.some(n => ['ges-uso', 'ges-reforma', 'est-carga'].includes(n.tec?.man));
   pagina('Manutenção e uso', `<div class="como-marcar"><span>Atende ou não atende, por aspecto</span>${I('manutInsp')}</div>
-    ${gs.map(g => `<section class="grupo"><h2>${g}</h2>${MANUT.filter(m => m.g === g).map(m => { const r = M[m.k] || {}; return `<div class="item ${r.s ? 'feito' : ''}" data-alvo="${m.k}"><div class="it-t"><span>${esc(m.t)}</span></div><div class="sts tres">${Object.entries(ROT_MANUT).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ma="${m.k}" data-s="${k}">${t}</button>`).join('')}</div>${r.s === 'N' || cheio(r.obs) ? `<label class="fld">Motivo<input data-mo="${m.k}" value="${esc(r.obs || '')}" placeholder="ex.: não há registro dos serviços de 2026"></label>` : ''}</div>`; }).join('')}</section>`).join('')}
+    ${gs.map(g => `<section class="grupo"><h2>${g}</h2>${MANUT.filter(m => m.g === g).map(m => { const r = M[m.k] || {}; return `<div class="item ${r.s ? 'feito' : ''}" data-alvo="${m.k}"><div class="it-t"><span>${esc(m.t)}</span></div><div class="sts tres">${Object.entries(ROT_MANUT).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ma="${m.k}" data-s="${k}">${t}</button>`).join('')}</div>${r.s === 'N' || cheio(r.obs) ? `<label class="fld">Motivo${umaLinha(r.obs || '', `data-mo="${m.k}" placeholder="ex.: não há registro dos serviços de 2026"`)}</label>` : ''}</div>`; }).join('')}</section>`).join('')}
     ${Rz.N.length && !temPlano ? '<button class="btn sec" id="mfic">Registrar a falha de gestão da manutenção como anomalia</button>' : ''}
     <h2>Uso da edificação ${I('usoInsp')}</h2>
     <div class="item ${U.s ? 'feito' : ''}" data-alvo="uso"><div class="sts duas"><button class="st st-C ${U.s === 'R' ? 'on' : ''}" data-us="R">Regular</button><button class="st st-NC ${U.s === 'I' ? 'on' : ''}" data-us="I">Irregular</button></div>
@@ -468,7 +470,7 @@ function telaRelato() {
     <h2>Sintoma em detalhe ${I('sintoma')}</h2>
     ${SINTOMA.map(([k, t, ph]) => texto(t, `invest.sint.${k}`, ph.replace(/^Ex\.: /, 'ex.: '), 2)).join('')}
     <h2>Linha do tempo ${I('histInv')}</h2>
-    ${J.hist.map((h, i) => `<div class="hist-l"><input data-c="invest.hist.${i}.d" value="${esc(h.d)}" placeholder="quando" aria-label="Quando"><input data-c="invest.hist.${i}.t" value="${esc(h.t)}" placeholder="o que aconteceu" aria-label="O que aconteceu"><button class="rem" data-hx="${i}" aria-label="Excluir">🗑</button></div>`).join('')}
+    ${J.hist.map((h, i) => `<div class="hist-l"><input data-c="invest.hist.${i}.d" value="${esc(h.d)}" placeholder="quando" aria-label="Quando">${umaLinha(h.t, `data-c="invest.hist.${i}.t" placeholder="o que aconteceu" aria-label="O que aconteceu"`)}<button class="rem" data-hx="${i}" aria-label="Excluir">🗑</button></div>`).join('')}
     <button class="btn sec" id="hmais">+ Acrescentar acontecimento</button>
     ${ex ? `<h2>Unidades visitadas ${I('unidInv')}</h2><div class="linha2">${linhaT('Unidades existentes', 'invest.unTot', '', 'inputmode="numeric"')}${linhaT('Unidades visitadas', 'invest.unVis', '', 'inputmode="numeric"')}</div><p class="mini" id="unpct">${txtUn()}</p>` : ''}`);
   ligarCampos(de); const { app } = C; indice(partesDosTitulos());
@@ -528,7 +530,7 @@ function telaEnsaio(e) {
     ${texto('Condição do ensaio ou limitação', `${base}.lim`, 'ex.: feito dois dias depois da última chuva')}
     ${fichas.length ? varias('Fichas ligadas a este ensaio', `${base}.ncs`, fichas.map(x => [x.n.id, `${x.num} · ${x.n.titulo || 'sem título'}`])) : ''}
     <h2>Fotos <small>${e.fotos.length}</small> ${I('fotos')}</h2>
-    <div class="fotos">${e.fotos.map((f, k) => C.figFoto(f, k, 'Legenda (opcional)', `Foto ${k + 1}`, 'e')).join('')}</div>
+    <div class="fotos">${e.fotos.map((f, k) => C.figFoto(f, k, 'Legenda (opcional)', `Foto ${k + 1}`, 'e')).join('')}</div>${botaoArrumar(C, `ens-${e.id}`, e.fotos.length)}
     <div class="linha2"><label class="btn prim">Tirar foto<input type="file" accept="image/*" capture="environment" id="ecam" hidden></label><label class="btn sec">Da galeria<input type="file" accept="image/*" multiple id="egal" hidden></label></div>
     <button class="btn perigo" id="edel">Excluir este registro</button>`, '/ensaios');
   ligarCampos(de); const { app, $ } = C;
@@ -543,7 +545,7 @@ function telaEnsaio(e) {
   if ($('#eusar')) $('#eusar').onclick = () => { const c = lerConjunto(e.tp, e.pts), mai = s => s.charAt(0).toUpperCase() + s.slice(1), l = e.pts.map(r => { const x = lerLinha(e.tp, r); return x ? mai(cheio(r.p) ? `${r.p.trim()}: ${minuscula(x.t)}` : x.t) : ''; }).filter(Boolean); e.res = [c?.t, l.length ? `${l.join('. ')}.` : ''].filter(Boolean).join(' '); C.salvar(); de(); };
   app.querySelectorAll('[data-foto]').forEach(im => C.urlFoto(im.dataset.foto).then(u => { im.src = u; }));
   app.querySelectorAll('[data-eleg]').forEach(el => el.oninput = () => { e.fotos[el.dataset.eleg].leg = el.value; C.salvar(); });
-  app.querySelectorAll('[data-exf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto?', 'Excluir', () => { const [f] = e.fotos.splice(+b.dataset.exf, 1); C.excluirFotoAnot(f); C.salvar(); de(); }));
+  app.querySelectorAll('[data-exf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto?', 'Excluir', () => excluirFotos(C, x => x.invest?.ens.find(y => y.id === e.id)?.fotos, [e.fotos[+b.dataset.exf].id], de)));
   C.ligarFotos(e.fotos, de, 'e');
   const poe = (files, cam) => receberFotos(files, x => x.invest?.ens.find(y => y.id === e.id)?.fotos, de, 2000, cam);
   $('#ecam').onchange = x => poe(x.target.files, true); $('#egal').onchange = x => poe(x.target.files);

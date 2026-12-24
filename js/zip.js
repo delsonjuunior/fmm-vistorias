@@ -5,12 +5,12 @@ export function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++
 
 const bytesDe = async d => (d instanceof Uint8Array ? d : d instanceof Blob ? new Uint8Array(await d.arrayBuffer()) : new TextEncoder().encode(String(d)));
 
-// arquivos: [{ nome, dados }], com dados em texto, Uint8Array ou Blob. Devolve um Blob.
+// arquivos: [{ nome, dados }] ou um gerador deles, com dados em texto, Uint8Array ou Blob. Devolve um Blob.
 export async function criarZip(arquivos, tipo = 'application/zip', quando = new Date(), aoAndar = null) {
   const hora = (quando.getHours() << 11) | (quando.getMinutes() << 5) | (quando.getSeconds() >> 1);
   const dia = ((quando.getFullYear() - 1980) << 9) | ((quando.getMonth() + 1) << 5) | quando.getDate();
   const partes = [], indice = [];
-  let pos = 0, tamIndice = 0;
+  let pos = 0, tamIndice = 0, n = 0;
   for (const a of arquivos) {
     const bruto = typeof a.dados === 'function' ? await a.dados() : a.dados;   // função: o arquivo só é lido na vez dele
     const nome = new TextEncoder().encode(a.nome), dados = await bytesDe(bruto), crc = crc32(dados); aoAndar?.(a);
@@ -18,10 +18,10 @@ export async function criarZip(arquivos, tipo = 'application/zip', quando = new 
     const loc = new Uint8Array(30), vl = new DataView(loc.buffer); vl.setUint32(0, 0x04034b50, true); comum(new DataView(loc.buffer, 4));
     const cen = new Uint8Array(46), vc = new DataView(cen.buffer); vc.setUint32(0, 0x02014b50, true); vc.setUint16(4, 20, true); comum(new DataView(cen.buffer, 6)); vc.setUint32(42, pos, true);
     partes.push(loc, nome, bruto instanceof Blob ? bruto : dados); indice.push(cen, nome);   // foto entra como referência, sem ocupar a memória
-    pos += 30 + nome.length + dados.length; tamIndice += 46 + nome.length;
+    pos += 30 + nome.length + dados.length; tamIndice += 46 + nome.length; n++;
   }
   const fim = new Uint8Array(22), vf = new DataView(fim.buffer);
-  vf.setUint32(0, 0x06054b50, true); vf.setUint16(8, arquivos.length, true); vf.setUint16(10, arquivos.length, true); vf.setUint32(12, tamIndice, true); vf.setUint32(16, pos, true);
+  vf.setUint32(0, 0x06054b50, true); vf.setUint16(8, n, true); vf.setUint16(10, n, true); vf.setUint32(12, tamIndice, true); vf.setUint32(16, pos, true);
   return new Blob([...partes, ...indice, fim], { type: tipo });
 }
 

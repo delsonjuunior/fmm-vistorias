@@ -25,7 +25,7 @@ function resumo(o) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 // controle do app, ligação com o cadastro e mensagem ao cliente não saem no PDF
-const SO_DO_APP = ['id', 'criadoEm', 'atualizadoEm', 'vez', 'por', 'versao', 'lixo', 'emitidoEm', 'emitidos', 'mudou', 'mudaOk', 'padOk', 'eqOk', 'servicoId', 'clienteId', 'edId', 'origem'];
+const SO_DO_APP = ['id', 'criadoEm', 'atualizadoEm', 'vez', 'por', 'versao', 'lixo', 'emitidoEm', 'emitidos', 'mudou', 'mudaOk', 'padOk', 'eqOk', 'arq', 'servicoId', 'clienteId', 'edId', 'origem'];
 export function marca(v) { const c = { ...v }; SO_DO_APP.forEach(k => delete c[k]); if (c.ia) c.ia = { ...c.ia, msg: undefined }; if (c.ambientes) c.ambientes = c.ambientes.map(comoAntes); return resumo(c); }
 export function marcaEmpresa(E = cfg.ler()) { return resumo(Object.fromEntries(['nome', 'razao', 'cnpj', 'site', 'email', 'telefone', 'endereco', 'cidade', 'apresentacao', 'resp', 'cor', 'cor2', 'logoId', 'assinaturaId', 'layouts', 'layoutPadrao', 'grades', 'engenheiros', 'rtId', 'equipamentos'].map(k => [k, E[k]]))); }
 

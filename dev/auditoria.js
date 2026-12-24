@@ -30,11 +30,20 @@ export function olhar(raiz = document) {
       const nome = e.getAttribute('aria-label') || e.title || (e.matches('input,select,textarea') ? lab?.innerText.trim() || (e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`)?.innerText) || (e.getAttribute('aria-labelledby') ? 'ok' : '') : e.innerText.trim() || e.querySelector('img[alt]:not([alt=""])')?.alt);
       if (!nome) por('sem nome', `${nomeEl(e)} "${e.placeholder || ''}"`);
       if (e.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),select,textarea') && parseFloat(s.fontSize) < 16) por('campo com letra menor que 16', `${nomeEl(e)} ${s.fontSize}`);
+      if (e.matches('input,select,textarea')) { const c = naoCabe(e); if (c) por('campo cortado', `${nomeEl(e)}[${e.dataset.f || e.dataset.c || e.name || e.closest('label')?.innerText.slice(0, 24).replace(/\n/g, ' ') || ''}] ${c}`); }
     }
     if (e.tagName === 'IMG' && !e.hasAttribute('alt')) por('imagem sem descrição', nomeEl(e));
   });
   const ids = new Map(); document.querySelectorAll('[id]').forEach(e => ids.set(e.id, (ids.get(e.id) || 0) + 1)); ids.forEach((q, i) => { if (q > 1) por('id repetido', `${i} ×${q}`); });
   return Object.fromEntries(Object.entries(out).map(([k, m]) => [k, [...m].map(([t, q]) => (q > 1 ? `${t} (×${q})` : t))]));
+}
+// o que está escrito no campo (ou o exemplo, se vazio) cabe nele? Lista de escolha: a opção escolhida, com a folga da seta
+const regua = document.createElement('canvas').getContext('2d');
+function naoCabe(e) {
+  if (e.matches('textarea')) return e.scrollHeight > e.clientHeight + 3 ? `texto de ${e.scrollHeight} em ${e.clientHeight} de altura` : '';
+  if (!e.matches('select') && !/^(text|search|tel|email|url|)$/.test(e.getAttribute('type') || '')) return '';
+  const s = getComputedStyle(e), t = e.matches('select') ? e.selectedOptions[0]?.textContent.trim() : e.value || e.placeholder, livre = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (e.matches('select') && s.appearance !== 'none' ? 18 : 0); if (!t) return '';
+  regua.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; const w = regua.measureText(t).width; return w > livre + 1 ? `"${t.slice(0, 60)}" ${Math.round(w)} em ${Math.round(livre)}` : '';
 }
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 export async function varrer(telas, { espera = 450, so = null, max = 6 } = {}) {

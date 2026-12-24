@@ -49,11 +49,11 @@ window.zip = async () => { const T = conta(), f = new Blob([new Uint8Array([1, 2
 window.copia = async () => {
   const T = conta(), c = { id: 't30-cli', nome: 'Cliente da cópia', perfil: 'pessoa', edifs: [], contatos: [] }, v = laudo('cp', { clienteId: 't30-cli' });
   await db.gravar('clientes', c); await db.salvarFoto('t30-foto', new Blob(['imagem'], { type: 'image/png' })); await db.salvarVistoria(v, true);
-  const { blob, n } = await Copia.fazer(); await db.excluir('clientes', c.id); await db.excluirFoto('t30-foto'); await db.salvarVistoria({ ...v, numero: 'mudou aqui', atualizadoEm: '2026-12-01T00:00:00.000Z' }, true);
+  const copiar = async m => (await Copia.partes(m).next()).value, { blob, ids } = await copiar('tudo'), n = ids.length; await db.excluir('clientes', c.id); await db.excluirFoto('t30-foto'); await db.salvarVistoria({ ...v, numero: 'mudou aqui', atualizadoEm: '2026-12-01T00:00:00.000Z' }, true);
   let r = await Copia.abrir(new File([blob], 'copia.zip')); T.ok('cliente novo', r.plano.clientes.novos.map(x => x.id), ['t30-cli']); T.ok('laudo mais recente aqui', r.plano.vistorias.velhos, 1); T.ok('empresa igual', r.igualEmpresa); await Copia.aplicar(r, false);
   T.ok('voltou', (await db.ler('clientes', c.id)).nome, 'Cliente da cópia'); T.ok('foto', [await (await db.lerFoto('t30-foto')).text(), (await db.lerFoto('t30-foto')).type], ['imagem', 'image/png']); T.ok('não troca o mais novo', (await db.lerVistoria(v.id)).numero, 'mudou aqui');
   await db.salvarVistoria({ ...v, numero: 'velho', atualizadoEm: '2026-01-01T00:00:00.000Z' }, true); r = await Copia.abrir(new File([blob], 'copia.zip')); await Copia.aplicar(r, false); T.ok('traz o mais novo', (await db.lerVistoria(v.id)).numero, '900/2026');
-  r = await Copia.abrir(new File([(await Copia.fazer(true)).blob], 'e.zip')); T.ok('só empresa', [r.d.soEmpresa, Object.values(r.plano).every(p => !p.novos.length)], [true, true]);
+  r = await Copia.abrir(new File([(await copiar('empresa')).blob], 'e.zip')); T.ok('só empresa', [r.d.soEmpresa, Object.values(r.plano).every(p => !p.novos.length)], [true, true]);
   await db.excluirVistoria(v.id); await db.excluir('clientes', c.id); await db.excluirFoto('t30-foto'); return `${T.fim()} · ${n} fotos na cópia, ${Math.round(blob.size / 1048576)} MB`;
 };
 // contas da gestão: números, datas, parcelas, mês, avisos, preço e planilhas

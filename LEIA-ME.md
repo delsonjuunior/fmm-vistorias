@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.6
+# FMM Vistorias — versão 3.7
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -187,7 +187,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - letras, botões e contraste maiores, para ler ao sol e para o leitor de tela.
 28. Celular, tablet, iPhone e uso sem internet (3.3):
    - **o app abre da cópia guardada no aparelho**, na hora, mesmo com sinal fraco. A versão nova é baixada por trás, e o aviso **Atualizar** aparece no início quando ela está pronta;
-   - **Este aparelho** (no menu): o app testa sozinho gravação, uso sem internet, fotos, PDF, compartilhamento e trena. Depois, você confere caneta, câmera e envio do arquivo. O resultado vira um texto para enviar, sem dado de cliente;
+   - **Este aparelho** (no menu): o app testa sozinho gravação, uso sem internet, fotos, PDF, compartilhamento, cópia em pasta e trena. Depois, você confere caneta, câmera e envio do arquivo. O resultado vira um texto para enviar, sem dado de cliente;
    - **iPhone e iPad**: aviso para instalar antes de usar, com o passo a passo. Aberto só no Safari, o sistema pode apagar os trabalhos depois de 7 dias sem uso;
    - **arquivos no iPhone**: PDF, planilha, fotos e cópia de segurança saem pela janela de compartilhar, que tem "Salvar em Arquivos";
    - **gravação que se recupera**: se o aparelho derruba a ligação com o banco de dados, o app liga de novo. A última mudança que não gravou volta na próxima abertura;
@@ -224,8 +224,22 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **painel do laudo**: quando passa de duas telas, ganha atalhos no topo (dados, locais, fichas, análise e finalizar);
    - **várias fotos gerais por ambiente**, com legenda, marcação e enquadramento. Na cautelar, o app diz o que fotografar (piso, paredes, teto, portas e janelas), e a legenda já sai escrita;
    - **assinatura digital**: passo a passo para assinar o PDF com a conta gov.br ou com certificado, e lugar para guardar o PDF assinado, que passa a ser o enviado ao cliente. O app confere se o arquivo tem assinatura e se é aquele laudo. Se a assinatura vale, quem diz é o validador oficial (validar.iti.gov.br).
+32. Escritório e cópia de segurança (3.7):
+   - **Hoje**, no topo da tela inicial: vistorias, entregas e tarefas do dia, com hora, endereço, **Rota** e **Ligar**. A lista de trabalhos ganhou filtro por tipo e separação por mês, e o laudo só entra nela depois do primeiro dado;
+   - **trocar o tipo do laudo** enquanto o checklist está vazio: o que serve para o outro tipo continua;
+   - **arrumar as fotos**: mudar a ordem, passar para outra ficha ou outro local e excluir com **Desfazer**;
+   - **cômodo por medidas**, no croqui: digite ou meça a largura e o comprimento por dentro, e o app desenha as paredes encostadas no que já existe;
+   - **resumo do cliente**, no topo da ficha: serviços em aberto, a receber, laudos e próxima inspeção. A lista de clientes pode ficar em ordem de A a Z;
+   - **Cobrar**: mensagem pronta com valor, vencimento e chave PIX, para WhatsApp ou e-mail, e o código "copia e cola" com o valor. A chave é digitada em **Empresa › Dados** e fica só no aparelho. O app não movimenta dinheiro;
+   - **nota fiscal**: marca a emitir e emitida, com número e data, e lista as que faltam. A planilha leva essas colunas;
+   - **agenda no calendário** com dois lembretes, um dia e uma hora antes;
+   - **Empresa › Modelos de ficha**: ver, corrigir e apagar os textos guardados;
+   - **copiar só o que mudou**: depois de uma cópia completa, leva só as fotos novas. A cópia grande sai em partes, em vez de ser recusada, e vários arquivos podem ser abertos de uma vez;
+   - **arquivar laudos antigos**: guarda laudos emitidos em um arquivo, compara cada foto com a do aparelho e só então libera o espaço. Os dados, os croquis e o PDF continuam no app, e as fotos podem voltar;
+   - **cópia automática em uma pasta**, onde o navegador permite (Chrome e Edge no computador; Chrome 132 ou mais novo no Android). No iPhone e no iPad, não;
+   - campos do celular que cortavam o texto agora crescem.
 
-## Ainda não tem (próximos protótipos)
+## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
 - Ligação direta com a IA, sem copiar e colar (depende do servidor).
 
@@ -268,7 +282,15 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/menu.js`: menu lateral;
   - `js/clientes.js` e `js/telaclientes.js`: regras e telas do cadastro de clientes;
   - `js/pedirdocs.js`: lista de documentos recolhida e pedido por mensagem;
-  - `js/copia.js` e `js/zip.js`: cópia de segurança;
+  - `js/copia.js`, `js/telacopia.js` e `js/zip.js`: cópia de segurança, em partes ou só do que mudou;
+  - `js/arquivar.js`: laudos antigos guardados em arquivo, com as fotos fora do aparelho;
+  - `js/pasta.js` e `js/local.js`: cópia automática em uma pasta e o que o app já copiou;
+  - `js/inicio.js`: bloco "Hoje" e lista de trabalhos por mês;
+  - `js/trocartipo.js`: troca do tipo do laudo;
+  - `js/arrumarfotos.js`: ordem e lugar das fotos;
+  - `js/comodo.js`: cômodo por medidas no croqui;
+  - `js/cobrar.js` e `js/pix.js`: mensagem de cobrança e código PIX;
+  - `js/telamodelos.js`: modelos de ficha guardados;
   - `js/gestao.js`: regras da gestão (etapas, prazos, parcelas, avisos, cálculo do preço, leitura de planilhas);
   - `js/telagestao.js`, `js/telaservico.js` e `js/telaprecos.js`: telas da gestão;
   - `js/propostas.js` e `js/pdfproposta.js`: textos padrão, proposta e recibo em PDF;
@@ -307,8 +329,10 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v34.html`: gera cada tipo de laudo com nada, um item, parte e tudo verificado e procura conclusão sem base e frase quebrada (`regras()`, `falhas(tipo)`, `rev(tipo, resultados)`).
 - `dev/teste_v35.js`: cria laudos fictícios de todos os tipos e confere se cada ponto de "Antes de sair do local" e do que falta chega ao campo certo (`semear()`, `percorrer(tipo)`, `limpar()`).
 - `dev/teste_v36.html`: confere as fotos gerais, os documentos da inspeção e a leitura do PDF assinado (`regras()`) e gera laudos com 1 a 7 fotos por ambiente (`pdfs()`).
+- `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`) e cópia em pasta (`pastas()`). Esvazia e restaura os dados: só roda no endereço local.
+- `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
-- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.6.
+- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.7.
 - `dev/croqui_cotas.html` e `dev/croqui_tela.js`: conferem as cotas e a imagem do croqui.
 - `dev/fotos_teste.html`: abre a marcação da foto com uma imagem de teste.
 - `dev/ajuda.js`: atalhos para testar as telas pelo console.

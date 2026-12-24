@@ -6,17 +6,21 @@ import { TIPOS_LAUDO, CONDICOES, condDe } from './roteiro.js';
 import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { plural } from './analise.js';
 import { rotuloNum } from './laudo.js';
-import { campo, area, chips, ligarCampos, telaArquivo } from './campos.js';
+import { campo, area, chips, umaLinha, ligarCampos, telaArquivo } from './campos.js';
 import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
 import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
+import * as G from './gestao.js';
+import * as TG from './telagestao.js';
+import { emAberto } from './cobrar.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-let C = null, c = null, vs = [], servs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos e os serviços dele
+let C = null, c = null, vs = [], servs = [], lancs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos, os serviços e os recebimentos dele
 const esc = s => C.esc(s), guardar = () => db.adiar('clientes', c);
 const ICO = { tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5C10.600 20 4 13.400 3.500 5.600A1.500 1.500 0 0 1 5 4z', zap: 'M4 20l1.300-4A8 8 0 1 1 8.500 19zM9 9.500c.3 2.700 2.600 5 5.500 5.500', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', mapa: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z' };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
 const rapidos = (x, mapa) => { const l = [cheio(x.telefone) && [`tel:${x.telefone.replace(/\D/g, '')}`, 'tel', 'Ligar'], R.linkZap(x.telefone) && [R.linkZap(x.telefone), 'zap', 'WhatsApp'], cheio(x.email) && [`mailto:${encodeURIComponent(x.email.trim())}`, 'mail', 'E-mail'], mapa && R.linkMapa(mapa) && [R.linkMapa(mapa), 'mapa', 'Mapa']].filter(Boolean); return l.length ? `<div class="rapidos">${l.map(([h, i, t]) => `<a href="${esc(h)}" ${/^http/.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ico(i)}${t}</a>`).join('')}</div>` : ''; };
-const iniciais = s => (String(s || '?').replace(/^(condom[ií]nio|edif[ií]cio|residencial|ed\.?)\s+/i, '').match(/\p{L}+/gu) || ['?']).filter((x, i, l) => i === 0 || i === l.length - 1).map(x => x[0].toUpperCase()).join('');
+const PREFIXO = /^((condom[ií]nio|edif[ií]cio|residencial|ed\.?)\s+)+/i;
+const iniciais = s => (String(s || '?').replace(PREFIXO, '').match(/\p{L}+/gu) || ['?']).filter((x, i, l) => i === 0 || i === l.length - 1).map(x => x[0].toUpperCase()).join('');
 const fotoDe = x => x.fotoId || x.edifs?.find(e => e.fotoId)?.fotoId || '';
 const avatar = (x, g = '') => `<span class="av ${g}">${fotoDe(x) ? `<img data-foto="${fotoDe(x)}" alt="">` : esc(iniciais(R.nomeCli(x)))}</span>`;
 const fotos = () => C.app.querySelectorAll('[data-foto]').forEach(i => C.urlFoto(i.dataset.foto).then(u => { if (u) i.src = u; }));
@@ -48,7 +52,9 @@ export async function telaClientes(ctx) {
   const [lista, brutos] = await Promise.all([db.listar('clientes'), db.listarVistorias()]), trabs = brutos.map(C.normalizar), hoje = hojeISO();
   const dele = new Map(lista.map(x => [x.id, trabs.filter(v => v.clienteId === x.id)])), soltos = trabs.filter(R.podeCadastrar);
   const uso = x => [x.atualizadoEm || '', ...dele.get(x.id).map(v => v.atualizadoEm || '')].sort().at(-1);
-  lista.sort((a, b) => uso(b).localeCompare(uso(a)));
+  // de A a Z vale o nome sem "Condomínio", "Edifício": é a mesma letra que aparece no círculo
+  const usos = new Map(lista.map(x => [x.id, uso(x)])), letra = new Map(lista.map(x => [x.id, R.simples(R.nomeCli(x).replace(PREFIXO, '')) || R.simples(R.nomeCli(x))])), ORD = { uso: (a, b) => usos.get(b.id).localeCompare(usos.get(a.id)), az: (a, b) => letra.get(a.id).localeCompare(letra.get(b.id)) };
+  let ordem = localStorage.getItem('fmm-ordem-cli') === 'az' ? 'az' : 'uso'; lista.sort(ORD[ordem]);
   const arq = lista.filter(x => x.arquivado).length, GR = [['todos', 'Todos', lista.length - arq], ...R.PERFIS.map(([k, t]) => [k, { cond: 'Condomínios', pessoa: 'Pessoas', empresa: 'Empresas' }[k] || t, lista.filter(x => x.perfil === k && !x.arquivado).length]), ['arq', 'Arquivados', arq]].filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro-cli') || 'todos', busca = ''; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
   const cartao = (x, i) => { const l = dele.get(x.id), and = l.filter(v => !v.emitidoEm).length, av = x.arquivado ? [] : R.vencimentos(x, l, hoje);
@@ -57,8 +63,9 @@ export async function telaClientes(ctx) {
   <main class="pad">
     <button class="btn prim grande" id="cnovo">+ Novo cliente</button>
     ${soltos.length ? `<div class="aviso acao"><span>${plural(soltos.length, 'trabalho tem contratante', 'trabalhos têm contratante')} fora do cadastro. O app pode criar as fichas com os dados que já estão nos laudos.</span><button class="btn sec" id="ctodos">Criar as fichas</button></div>` : ''}
-    ${lista.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Procurar por nome, endereço, contato ou documento" aria-label="Procurar cliente">' : ''}
+    ${lista.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Nome, endereço ou contato" aria-label="Procurar cliente por nome, endereço, contato ou documento">' : ''}
     ${GR.length > 2 ? `<div class="chips filtros">${GR.map(([k, t, n]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}
+    ${lista.length > 1 ? `<div class="ordena"><span id="rot-or">Ordem</span><div class="seg" role="group" aria-labelledby="rot-or">${[['uso', 'Últimos usados'], ['az', 'De A a Z']].map(([k, t]) => `<button type="button" data-or="${k}" class="${ordem === k ? 'on' : ''}" aria-pressed="${ordem === k}">${t}</button>`).join('')}</div></div>${lista.some(x => PREFIXO.test(R.nomeCli(x))) ? `<p class="mini" id="orn" ${ordem === 'az' ? '' : 'hidden'}>Sem contar "Condomínio", "Edifício" e "Residencial" no começo do nome.</p>` : ''}` : ''}
     <div class="lista grade" id="clis">${lista.map(cartao).join('')}</div>
     <p class="vazio" id="nadaf" hidden></p>
   </main>`;
@@ -67,6 +74,7 @@ export async function telaClientes(ctx) {
     $('#nadaf').hidden = !!n; $('#nadaf').textContent = lista.length ? 'Nenhum cliente encontrado.' : soltos.length ? 'Nenhum cliente ainda. Cadastre o primeiro ou crie as fichas a partir dos laudos.' : 'Nenhum cliente ainda. A ficha guarda imóveis, documentos, contatos e laudos, e preenche o próximo laudo do cliente.'; };
   app.querySelectorAll('[data-gr]').forEach(b => { b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro-cli', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); }; });
   if ($('#busca')) $('#busca').oninput = e => { busca = e.target.value; filtrar(); };
+  app.querySelectorAll('[data-or]').forEach(b => { b.onclick = () => { ordem = b.dataset.or; localStorage.setItem('fmm-ordem-cli', ordem); if ($('#orn')) $('#orn').hidden = ordem !== 'az'; app.querySelectorAll('[data-or]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); const el = [...app.querySelectorAll('#clis [data-i]')]; $('#clis').append(...el.sort((a, b2) => ORD[ordem](lista[+a.dataset.i], lista[+b2.dataset.i]))); }; });
   filtrar(); fotos();
   $('#cnovo').onclick = () => novoCliente(lista);
   if ($('#ctodos')) $('#ctodos').onclick = async () => { const r = await cadastrarTodos(soltos, lista); C.toast(`${plural(r.novos, 'ficha criada', 'fichas criadas')} · ${plural(r.n, 'laudo ligado', 'laudos ligados')} ao cadastro.`, 4500); telaClientes(C); };
@@ -96,6 +104,7 @@ export async function telaCliente(ctx, id, aba = '', sub = '') {
   c = { ...R.clienteNovo(c.perfil), ...c }; c.edifs = c.edifs.map(e => ({ ...R.edNova(), ...e }));
   vs = (await db.listarVistorias()).filter(v => v.clienteId === id).map(C.normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
   servs = (await db.listar('servicos')).filter(s => s.clienteId === id).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+  lancs = doCliente(await db.listar('lancamentos'), servs, id);
   const f = { imoveis: sub ? abaImovel : abaImoveis, docs: abaDocs, laudos: abaLaudos, servicos: abaServicos, contatos: abaContatos }[aba] || abaDados;
   f(sub);
 }
@@ -107,12 +116,28 @@ function pagina(aba, corpo, titulo = R.nomeCli(c), voltar = '#/clientes') {
   fotos();
 }
 const manter = f => () => { const y = scrollY; f(); scrollTo(0, y); };
+// recebimentos do cliente. Do serviço que não fechou, só vale o que já foi pago
+const doCliente = (l, servs, id) => l.filter(x => { const s = servs.find(y => y.id === x.servicoId); return x.tipo === 'rec' && (x.clienteId || s?.clienteId) === id && (x.pago || s?.etapa !== 'perdido'); });
+// situação do cliente em quatro números, cada um com o caminho para o detalhe
+function situacaoCli(h) {
+  const lk = a => `#/c/${c.id}/${a}`, ab = servs.filter(G.aberto), fim = servs.filter(s => s.etapa === 'fim').length, rec = lancs.filter(emAberto), atraso = G.soma(rec.filter(l => l.venc < h)), prox = rec.map(l => l.venc).sort()[0], and = vs.filter(v => !v.emitidoEm).length, ult = vs.map(v => v.emitidoEm || '').sort().at(-1);
+  const px = R.vencimentos({ edifs: c.edifs.map(e => ({ ...e, docs: {} })) }, vs, h, 36500).find(a => a.tipo === 'insp'), pred = c.edifs.some(R.ehPredio), mes = d => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  const quando = d => { const m = Math.round(d / 30.44); return d < 0 ? 'passou da data' : m < 1 ? 'neste mês' : m < 24 ? `em ${plural(m, 'mês', 'meses')}` : `em ${plural(Math.round(m / 12), 'ano', 'anos')}`; };
+  // o próximo passo dos serviços abertos: a data mais próxima ou, sem data, o que falta no último mexido
+  const dia = d => (d === h ? 'hoje' : d === G.maisDias(h, 1) ? 'amanhã' : `em ${G.dataBR(d).slice(0, 5)}`), passos = ab.flatMap(s => [['contato', 'proposta', 'fechado'].includes(s.etapa) && s.vistoria && [s.vistoria, 'vistoria'], ['fechado', 'execucao'].includes(s.etapa) && s.entrega && [s.entrega, 'entrega']].filter(Boolean)).sort((a, b) => a[0].localeCompare(b[0]))[0];
+  const passo = passos ? (passos[0] < h ? `⚠ ${passos[1]} atrasada` : `${passos[1]} ${dia(passos[0])}`) : ab.length ? { contato: 'falta a proposta', proposta: 'esperando resposta', fechado: 'falta a vistoria', execucao: 'em execução', entregue: 'falta encerrar' }[ab[0].etapa] : '';
+  return { px, html: `<div class="tiles">${TG.tile('Serviços em aberto', String(ab.length), passo || (fim ? plural(fim, 'concluído', 'concluídos') : 'nenhum ainda'), passo[0] === '⚠' ? 'al' : '', lk('servicos'))}
+    ${TG.tile('A receber', TG.rs0(G.soma(rec)), atraso ? `⚠ ${TG.rs0(atraso)} em atraso` : prox ? (prox === h ? 'vence hoje' : `vence em ${G.dataBR(prox).slice(0, 5)}`) : 'nada em aberto', atraso ? 'al' : '', lk('servicos'))}
+    ${TG.tile('Laudos', String(vs.length), and ? `${and} em andamento` : ult ? `o último em ${G.dataBR(ult)}` : 'nenhum ainda', '', lk('laudos'))}
+    ${pred || px ? TG.tile('Próxima inspeção', px ? mes(px.data) : '–', px ? `${quando(px.dias)}${c.edifs.length > 1 ? ` · ${esc(R.nomeEd(px.ed))}` : ''}` : 'sem inspeção emitida', px && px.dias < 0 ? 'al' : '', px ? lk(`imoveis/${px.ed.id}`) : lk('imoveis')) : TG.tile('Já pagou', TG.rs0(G.soma(lancs.filter(l => l.pago))), 'no total', '', lk('servicos'))}</div>` };
+}
 
 function abaDados() {
-  const E = cfg.ler(), { $ } = C, re = manter(abaDados), cond = c.perfil === 'cond', av = R.vencimentos(c, vs, hojeISO());
+  const E = cfg.ler(), { $ } = C, re = manter(abaDados), cond = c.perfil === 'cond', sit = situacaoCli(hojeISO()), av = R.vencimentos(c, vs, hojeISO()).filter(a => !(sit.px && a.tipo === 'insp' && a.ed.id === sit.px.ed.id));   // a inspeção mais próxima já está no resumo
   const mais = ['origem', 'indicadoPor', 'cuida', 'vistoria', 'obs'], nm = mais.filter(k => cheio(c[k])).length, eq = E.engenheiros.filter(e => cheio(e.nome)).map(e => [e.id, e.nome]), Rsp = R.responsavel(c);
   pagina('', `
     <div class="cli-cab"><label class="av-l" title="Trocar a foto">${avatar(c, 'g')}<input type="file" accept="image/*" id="cfoto" hidden><small>${fotoDe(c) ? 'trocar' : '+ foto'}</small></label><div><b>${esc(R.nomeCli(c))}</b><span>${esc([R.nomePerfil(c.perfil), cond && Rsp ? `${R.papelTxt(Rsp)}: ${Rsp.nome}` : ''].filter(Boolean).join(' · '))}</span>${rapidos(cheio(c.telefone) || cheio(c.email) || !Rsp ? c : Rsp, cond ? c.edifs[0] || c : c)}</div></div>
+    ${sit.html}
     ${av.length ? `<div class="aviso">${av.slice(0, 4).map(a => `<div><b class="t">${esc(textoAviso(a))}</b>${c.edifs.length > 1 ? ` · ${esc(R.nomeEd(a.ed))}` : ''}</div>`).join('')}${av.length > 4 ? `<div>e mais ${av.length - 4}</div>` : ''}</div>` : ''}
     <button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>
     <div id="fcli" class="form"><h2>Dados do cliente</h2>
@@ -120,7 +145,7 @@ function abaDados() {
       ${c.perfil === 'pessoa' ? chips(c, 'trat', `Tratamento ${sai}`, [['Sr.', 'Sr.'], ['Sra.', 'Sra.']]) + (c.trat ? '' : '<p class="mini"><b class="t">Escolha o tratamento.</b> O laudo usa para escrever "o Sr." ou "a Sra.". Enquanto faltar, sai só o nome.</p>') : ''}
       ${campo(c, 'nome', `${{ cond: 'Nome do condomínio', empresa: 'Razão social' }[c.perfil] || 'Nome completo'} ${sai}`)}
       ${doc(c, c.perfil === 'pessoa' ? 'CPF' : 'CNPJ', c.perfil !== 'pessoa')}
-      <div class="linha2">${tel(c)}${campo(c, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>
+      <div class="linha2 solta">${tel(c)}${campo(c, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>
       ${cond ? '' : chips(c, 'condicao', `Relação com o imóvel ${sai}`, CONDICOES.map(o => [o.id, condDe(o.id, c.trat)]))}
       ${cond ? `<p class="mini">O endereço e os dados técnicos do prédio ficam em <a class="t" href="#/c/${c.id}/imoveis${c.edifs[0] ? `/${c.edifs[0].id}` : ''}">Imóveis</a>. Síndico, zelador e administradora ficam em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a>.</p>` : `<h2>Endereço para contrato e nota fiscal</h2>${cep(c)}${campo(c, 'endereco', 'Endereço')}${campo(c, 'cidade', 'Cidade/UF')}`}
       <details class="mais" ${nm ? 'open' : ''}><summary>Mais detalhes <small>${nm} de ${mais.length} preenchidos · não saem no laudo</small></summary><div class="form">
@@ -206,7 +231,7 @@ function abaDocs(edId) {
       <div class="sts peq">${Object.entries(R.SIT_DOC).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ds="${d.k}" data-s="${k}">${t}</button>`).join('')}</div>
       ${r.s === 'p' && r.ped ? `<p class="mini">Pedido em ${C.dataBR(r.ped)}</p>` : ''}
       ${r.s === 'r' ? `<div class="linha2">${d.val || d.per ? `<label class="fld"><span>Feito em</span><input type="date" data-dc="${d.k}" data-c2="em" value="${esc(r.em || '')}"></label><label class="fld"><span>Válido até</span><input type="date" data-dc="${d.k}" data-c2="val" value="${esc(r.val || '')}"></label>` : ''}</div>` : ''}
-      ${r.s && r.s !== 'a' ? `<label class="fld"><span>Número ou observação</span><input data-dc="${d.k}" data-c2="obs" value="${esc(r.obs || '')}"></label>` : ''}
+      ${r.s && r.s !== 'a' ? `<label class="fld"><span>Número ou observação</span>${umaLinha(r.obs || '', `data-dc="${d.k}" data-c2="obs"`)}</label>` : ''}
       ${(r.arq || []).length ? `<ul class="arqs">${r.arq.map((a, i) => `<li><button data-av="${d.k}" data-i="${i}">${esc(a.nome)}<small>${tam(a.tam)}</small></button><button class="rem" data-ax="${d.k}" data-i="${i}" aria-label="Excluir ${esc(a.nome)}">🗑</button></li>`).join('')}</ul>` : ''}
       ${r.s === 'r' || r.s === 'p' ? `<label class="btn sec mini-btn">+ Anexar PDF ou foto<input type="file" accept="application/pdf,image/*" multiple data-aa="${d.k}" hidden></label>` : ''}
       ${s.c === 'al' && s.t === 'Vencido' ? `<b class="t mini">Vencido em ${C.dataBR(r.val)}</b>` : ''}</div>`;
@@ -253,10 +278,11 @@ function abaLaudos() {
 
 // ---------- serviços: propostas, pagamentos e o que já foi feito para o cliente ----------
 async function abaServicos() {
-  const TG = await import('./telagestao.js'), G = await import('./gestao.js'), D = await TG.lerGestao(C), av = G.avisos(D), ab = servs.filter(G.aberto), ou = servs.filter(s => !G.aberto(s)), pago = G.soma(D.lancamentos.filter(l => l.clienteId === c.id && l.tipo === 'rec' && l.pago)), falta = G.soma(D.lancamentos.filter(l => l.clienteId === c.id && l.tipo === 'rec' && !l.pago && !l.semData));
+  const D = await TG.lerGestao(C), av = G.avisos(D), ab = servs.filter(G.aberto), ou = servs.filter(s => !G.aberto(s)), meus = doCliente(D.lancamentos, servs, c.id), pago = G.soma(meus.filter(l => l.pago)), rec = meus.filter(emAberto).sort((a, b) => a.venc.localeCompare(b.venc)), falta = G.soma(rec), re = manter(abaServicos);
   pagina('servicos', `<a class="btn prim grande" href="#/gestao/novo/${c.id}">+ Novo serviço para este cliente</a>${servs.length ? `<p class="res"><span>Já pagou <b>${TG.rs(pago)}</b></span>${falta ? `<span>A receber <b>${TG.rs(falta)}</b></span>` : ''}</p>${TG.olho()}` : ''}
+    ${rec.length ? `<h2>A receber <small>${rec.length}</small></h2><div class="lans">${rec.map(l => TG.linhaLanc(l, G.hojeISO(), true)).join('')}</div>` : ''}
     ${ab.length ? `<h2>Em aberto <small>${ab.length}</small></h2><div class="lista grade">${ab.map(s => TG.cartaoServ(s, av)).join('')}</div>` : ''}${ou.length ? `<h2>Encerrados <small>${ou.length}</small></h2><div class="lista grade">${ou.map(s => TG.cartaoServ(s, av)).join('')}</div>` : ''}${servs.length ? '' : '<p class="vazio">Nenhum serviço ainda. Aqui ficam as propostas, os pagamentos e o andamento de cada trabalho.</p>'}`);
-  TG.ligarOlho(manter(abaServicos));
+  TG.ligarOlho(re); TG.ligarLancs(re);
 }
 
 // ---------- contatos e acesso ----------
@@ -265,7 +291,7 @@ function abaContatos() {
   const { $, app } = C, re = manter(abaContatos), pp = c.perfil === 'pessoa';
   pagina('contatos', `<p class="mini">Quem fala em nome do cliente e o que cada pessoa faz: recebe o laudo, abre o imóvel, aprova a proposta ou recebe a cobrança.</p>
     <div class="lista">${c.contatos.map(x => `<details class="cartao ctt" data-ct="${x.id}" ${aberto === x.id ? 'open' : ''}><summary><span class="av p">${esc(iniciais(x.nome))}</span><span class="cli-t"><b>${esc(x.nome || 'Sem nome')}</b><span>${esc([x.papel && R.papelTxt(x).replace(/^./, y => y.toUpperCase()), x.telefone].filter(Boolean).join(' · ') || 'toque para preencher')}</span>${x.faz.length ? `<span class="fz">${R.FUNCOES.filter(f => x.faz.includes(f[0])).map(f => `<i>${f[1].split(' e ')[0]}</i>`).join('')}</span>` : ''}</span></summary>
-      ${rapidos(x)}<div class="form">${campo(x, 'nome', 'Nome')}${chips(x, 'papel', 'Função', R.PAPEIS.map(p => [p, p]))}${chips(x, 'trat', 'Tratamento', [['Sr.', 'Sr.'], ['Sra.', 'Sra.']])}<div class="linha2">${tel(x)}${campo(x, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>${/^síndico|^proprietário|^administradora/i.test(x.papel) ? doc(x, 'CPF ou CNPJ (entra como responsável legal na inspeção predial)') : ''}
+      ${rapidos(x)}<div class="form">${campo(x, 'nome', 'Nome')}${chips(x, 'papel', 'Função', R.PAPEIS.map(p => [p, p]))}${chips(x, 'trat', 'Tratamento', [['Sr.', 'Sr.'], ['Sra.', 'Sra.']])}<div class="linha2 solta">${tel(x)}${campo(x, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>${/^síndico|^proprietário|^administradora/i.test(x.papel) ? doc(x, 'CPF ou CNPJ (entra como responsável legal na inspeção predial)') : ''}
       <div class="chaves">${R.FUNCOES.map(([k, t]) => `<label class="chave"><span><b>${t}</b></span><input type="checkbox" role="switch" data-fz="${k}" ${x.faz.includes(k) ? 'checked' : ''}><i></i></label>`).join('')}</div>
       ${campo(x, 'obs', 'Observação', 'placeholder="ex.: atende só à tarde"')}<button class="btn link" data-cx="${x.id}">Remover este contato</button></div></details>`).join('') || `<p class="vazio">Nenhum contato. ${pp ? 'Inclua quem abre o imóvel ou responde no lugar do cliente.' : 'Inclua o síndico, o zelador e a administradora.'}</p>`}</div>
     <button class="btn sec" id="ctadd">+ Adicionar contato</button>

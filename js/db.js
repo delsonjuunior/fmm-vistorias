@@ -4,7 +4,7 @@ const DB_NAME = 'fmm-vistorias', DB_V = 2;
 export const CADASTROS = ['clientes', 'servicos', 'lancamentos', 'atividades'];
 const GAVETAS = ['vistorias', 'fotos', ...CADASTROS];
 // Safari do computador e todos os navegadores do iPhone e do iPad (o Chrome de lá também usa o WebKit)
-const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
+export const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 let dbp;
 
 function abrir() {
@@ -19,11 +19,15 @@ function abrir() {
   return dbp;
 }
 
+// marca de que algo mudou neste aparelho: a cópia automática (pasta.js) olha para ela antes de gravar
+export const MUDOU = 'fmm-mudou';
+const anotar = () => { try { if (!localStorage.getItem(MUDOU)) localStorage.setItem(MUDOU, '1'); } catch { /* sem espaço */ } };
+
 // No iPhone, a ligação com o banco pode cair enquanto o app está em segundo plano: abre outra e tenta de novo
 export const ligacaoCaiu = e => /InvalidStateError|UnknownError/.test(e?.name || '') || /server lost|connection/i.test(e?.message || '');
 async function tx(store, mode, fn) {
   for (let i = 1; ; i++) {
-    try { return await umaVez(store, mode, fn); }
+    try { const r = await umaVez(store, mode, fn); if (mode === 'readwrite') anotar(); return r; }
     catch (e) { if (i > 2 || !ligacaoCaiu(e)) throw e; dbp = null; await new Promise(r => setTimeout(r, 200 * i)); }
   }
 }
@@ -75,6 +79,15 @@ export async function mudarVistoria(id, f) {
     const v = await lerVistoria(id); if (!v || v.lixo) return null;
     f(v); try { await salvarVistoria(v, true); return v; } catch (e) { if (i > 2 || !ehConflito(e)) throw e; }
   }
+}
+// arquivar um laudo (arquivar.js): marca o laudo e solta as fotos na mesma gravação. Ou acontece tudo, ou nada. vez: se outra janela gravou depois, não mexe
+export async function arquivarVistoria(id, arq, fotos, vez) {
+  const b = await abrir(), foi = await new Promise((ok, erro) => {
+    const t = b.transaction(['vistorias', 'fotos'], 'readwrite'), s = t.objectStore('vistorias'), f = t.objectStore('fotos'), g = s.get(id); let sim = false;
+    g.onsuccess = () => { const v = g.result; if (!v || v.lixo || (v.vez || 0) !== (vez || 0)) return; v.arq = arq; v.vez = (v.vez || 0) + 1; v.por = JANELA; s.put(v); fotos.forEach(x => f.delete(x)); sim = true; };
+    t.oncomplete = () => ok(sim); t.onerror = t.onabort = () => erro(t.error || new Error('a gravação foi interrompida'));
+  });
+  anotar(); if (foi) avisarJanelas({ t: 'gravou', id }); return foi;
 }
 // cadastros: clientes, serviços, lançamentos e atividades
 export const listar = g => tx(g, 'readonly', s => s.getAll());

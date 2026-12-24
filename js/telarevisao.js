@@ -5,6 +5,7 @@ import { nomeAmb, numerarNCs, porNum, todasFotos, fotoLaudo, ambientesOrdenados,
 import { gruposDoAmbiente } from './roteiro.js';
 import { plural, prazoDe, ehInsp, ehInv, resumoDocs, resumoManut } from './analise.js';
 import * as R from './revisao.js';
+import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -103,7 +104,7 @@ export function blocoFicha(C, n, op = {}) {
     <p class="mini">Ficha do laudo ${esc(dono)}${u?.s ? `. Na ${esc(u.rev)}: <b>${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}</b>${cheio(u.obs) ? ` (${esc(u.obs)})` : ''}` : `, vistoria de ${C.dataBR(base.vistoria)}`}.</p>
     ${n.fotos.length ? `<div class="tira">${n.fotos.slice(0, 6).map((f, i) => `<img data-foto="${fotoLaudo(f)}" alt="Foto anterior ${i + 1}">`).join('')}</div><p class="mini">Fotos anteriores: repita o mesmo ponto e o mesmo ângulo.</p>` : ''}
     <div class="linha2"><label class="btn prim">Tirar foto<input type="file" accept="image/*" capture="environment" id="rcam" hidden></label><label class="btn sec">Da galeria<input type="file" accept="image/*" multiple id="rgal" hidden></label></div>
-    ${n.rev?.fotos?.length ? `<div class="fotos">${n.rev.fotos.map((f, i) => C.figFoto(f, i, 'Legenda (opcional)', `Foto nova ${i + 1}`, 'r')).join('')}</div>` : ''}
+    ${n.rev?.fotos?.length ? `<div class="fotos">${n.rev.fotos.map((f, i) => C.figFoto(f, i, 'Legenda (opcional)', `Foto nova ${i + 1}`, 'r')).join('')}</div>${botaoArrumar(C, `rev-${n.id}`, n.rev.fotos.length)}` : ''}
     ${botoes(v, n, k => `data-rvs="${k}"`)}
     ${ms.length ? `<div class="linha2">${ms.map(m => `<label class="fld"><span>${esc(m.rot)} agora${m.un ? ` (${esc(m.un)})` : ''}<small class="ant">antes: ${esc(String((n.revs || []).filter(r => cheio(r[m.r])).at(-1)?.[m.r] || n[m.k] || 'não medida').replace('.', ','))}</small></span><input data-rm="${m.r}" ${m.un === 'm' || m.un === 'cm' ? 'data-trena' : ''} value="${esc(n.rev?.[m.r] || '')}" inputmode="decimal"></label>`).join('')}</div>
     <p class="mini" id="rvmsg">${mensagem(v, n, op)}</p>${ms.some(m => m.un === 'm' || m.un === 'cm') ? C.trena.barra() : ''}` : ''}
@@ -129,7 +130,7 @@ export function ligarBloco(C, n, op, redesenhar, addFotos) {
   app.querySelectorAll('[data-medx]').forEach(b => b.remove());
   $('#rvobs').oninput = e => { n.rev.obs = e.target.value; salvar(); };
   app.querySelectorAll('[data-rleg]').forEach(el => el.oninput = () => { n.rev.fotos[el.dataset.rleg].leg = el.value; salvar(); });
-  app.querySelectorAll('[data-rxf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto da revistoria?', 'Excluir', () => { const [f] = n.rev.fotos.splice(+b.dataset.rxf, 1); C.excluirFotoAnot(f); salvar(); redesenhar(); }));
+  app.querySelectorAll('[data-rxf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto da revistoria?', 'Excluir', () => excluirFotos(C, w => w.ncs.find(x => x.id === n.id)?.rev?.fotos, [n.rev.fotos[+b.dataset.rxf].id], redesenhar)));
   C.ligarFotos(n.rev.fotos, redesenhar, 'r');
   $('#rcam').onchange = e => addFotos(e.target.files, x => x.rev?.fotos, true);
   $('#rgal').onchange = e => addFotos(e.target.files, x => x.rev?.fotos);

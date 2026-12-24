@@ -1,92 +1,106 @@
-// Cópia de segurança completa: laudos, fotos, clientes, gestão e dados da empresa em um arquivo .zip.
-// Dentro dele: dados.json (tudo o que é texto) e arquivos/ (fotos e PDFs). Serve para guardar e para passar tudo a outro aparelho.
+// Cópia de segurança: laudos, fotos, clientes, gestão e dados da empresa em arquivos .zip. Aqui ficam os dados; as telas estão em telacopia.js.
+// Dentro de cada arquivo: dados.json (tudo o que é texto) e arquivos/ (fotos e PDFs). Serve para guardar e para passar tudo a outro aparelho.
+// Todo arquivo é uma cópia válida: a cópia grande sai em partes, e a do que mudou leva só as fotos ainda não copiadas. Os textos vão inteiros em todos.
 import * as db from './db.js';
 import * as cfg from './config.js';
+import * as loc from './local.js';
 import { criarZip, lerZip } from './zip.js';
-import { todasFotos } from './laudo.js';
-import { plural } from './analise.js';
+import { idsPlanta, todasFotos } from './laudo.js';
 
-
-const FORMATO = 'fmm-copia-1', ULTIMA = 'fmm-copia', GAVETAS = ['vistorias', ...db.CADASTROS];
-const NOMES = { vistorias: ['laudo ou croqui', 'laudos e croquis'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'] };
-const lerTudo = async () => Object.fromEntries(await Promise.all(GAVETAS.map(async g => [g, await (g === 'vistorias' ? db.listarVistorias() : db.listar(g))])));
+export const FORMATO = 'fmm-copia-1', GAVETAS = ['vistorias', ...db.CADASTROS];
+export const LIMITE = db.WEBKIT ? 3e8 : 15e8;   // tamanho de cada parte. No iPhone, um arquivo grande derruba o app
+const ULTIMA = 'fmm-copia';
+export const lerTudo = async () => Object.fromEntries(await Promise.all(GAVETAS.map(async g => [g, await (g === 'vistorias' ? db.listarVistorias() : db.listar(g))])));
+// a última cópia feita (em, tam) e a última completa. Até a versão 3.6, todas eram completas
 export const ultima = () => { try { return JSON.parse(localStorage.getItem(ULTIMA) || 'null'); } catch { return null; } };
-const dias = iso => Math.floor((Date.now() - new Date(iso)) / 864e5), dataH = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const mb = n => (n > 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n > 1048576 ? `${Math.round(n / 1048576)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`).replace('.', ',');
+export const completa = (u = ultima()) => (!u ? null : u.parcial ? u.cheia || null : u);
 
-// aviso na tela inicial: mudou algo há mais de 7 dias da última cópia (ou nunca houve cópia)
-export function lembrete(lista) {
-  const u = ultima(), l = lista.filter(v => !u || (v.atualizadoEm || '') > u.em), velho = l.map(v => v.criadoEm || v.atualizadoEm || '').sort()[0];
-  if (!l.length || (u ? dias(u.em) < 7 : !velho || dias(velho) < 7)) return '';
-  return `<div class="aviso acao"><span>${u ? `Última cópia de segurança há ${dias(u.em)} dias` : 'Ainda não há cópia de segurança'}. ${plural(l.length, 'trabalho está só neste aparelho', 'trabalhos estão só neste aparelho')}.</span><a class="btn sec" href="#/copia">Fazer a cópia</a></div>`;
+// no laudo arquivado (arquivar.js), só as fotos saem do aparelho. Os PDFs e os croquis ficam: são leves, e o croqui ainda serve para copiar em outra unidade
+const ficam = v => new Set([...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]), ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta))].filter(Boolean));
+export const fotosDe = v => { const p = ficam(v); return todasFotos(v).filter(id => !p.has(id)); };
+
+// fotos e PDFs que entram na cópia: todos, menos os rascunhos e os de trabalhos excluídos
+export async function idsDaCopia() { const fora = new Set((await db.listarLixo()).flatMap(todasFotos)); return (await db.chavesFotos()).filter(k => !String(k).startsWith('rasc-') && !fora.has(k)); }
+// as que ainda não foram para nenhuma cópia. null: este aparelho ainda não fez a completa nesta versão do app, e não dá para saber
+export async function idsNovos() { const c = await loc.ler('copiadas'); if (!c) return null; const ja = new Set(c.ids); return (await idsDaCopia()).filter(k => !ja.has(k)); }
+// tudo o que parece código de foto dentro de um dado
+export const citados = o => new Set((JSON.stringify(o).match(/"[^"\\]{6,60}"/g) || []).map(s => s.slice(1, -1)));
+
+// modo: 'tudo', 'mudou', 'empresa' ou 'arquivo' (so: os laudos a arquivar). Entrega uma parte por vez, e a seguinte só é feita depois que esta foi guardada
+export async function* partes(modo, { aviso = () => {}, limite = LIMITE, so = null } = {}) {
+  const E = cfg.bruto() || cfg.ler(), em = new Date().toISOString(); let T = {}, ids;
+  if (modo === 'empresa') ids = cfg.imagens(E);
+  else if (modo === 'arquivo') { const cs = new Set(so.map(v => v.clienteId).filter(Boolean)); T = { vistorias: so, clientes: (await db.listar('clientes')).filter(c => cs.has(c.id)) }; const c = citados(T); ids = (await db.chavesFotos()).filter(k => c.has(k)); }
+  else { T = await lerTudo(); ids = (modo === 'mudou' && await idsNovos()) || await idsDaCopia(); }
+  const n = ids.length; let i = 0, parte = 0;
+  do {
+    const tipos = {}, meus = []; let tam = 0; parte++;
+    const fila = function* () {
+      while (i < n && tam < limite && meus.length < 60000) { const id = ids[i++]; meus.push(id); yield { nome: `arquivos/${id}`, dados: async () => { const b = await db.lerFoto(id); tipos[id] = b?.type || ''; tam += b?.size || 0; if (i % 10 === 0 || i === n) aviso(i, n); return b || ''; } }; }
+      yield { nome: 'dados.json', dados: () => JSON.stringify({ formato: FORMATO, em, empresa: E, soEmpresa: modo === 'empresa', ...(modo === 'arquivo' ? { arquivo: true } : {}), ...(modo === 'mudou' ? { mudou: true } : {}), ...(parte > 1 || i < n ? { parte, ultima: i >= n } : {}), ...T, tipos }) };   // por último: os tipos já foram lidos
+    };
+    const blob = await criarZip(fila()); if (blob.size > 4294967000) throw new Error('um dos arquivos passou de 4 GB');
+    yield { blob, parte, ultima: i >= n, ids: meus, todos: ids.slice(0, i), em, T };
+  } while (i < n);
+}
+// depois que a pessoa guardou o arquivo: o app sabe que essas fotos já têm cópia. total: soma das partes
+export async function anotarCopia(modo, p, total) {
+  // a completa só substitui a lista quando termina: parada no meio, as cópias de antes continuam valendo
+  const ids = modo === 'tudo' && p.ultima ? p.todos : [...new Set([...(await loc.ler('copiadas'))?.ids || [], ...p.ids])]; await loc.gravar({ id: 'copiadas', ids });
+  if (p.ultima) localStorage.setItem(ULTIMA, JSON.stringify(modo === 'tudo' ? { em: p.em, tam: total, partes: p.parte } : { em: p.em, tam: total, parcial: true, cheia: completa() || { em: p.em, tam: total } }));   // sem uma completa antes, é a que parou no meio: com esta, os arquivos guardados têm tudo
 }
 
-export async function fazer(soEmpresa = false, aviso = () => {}) {
-  const fora = new Set((await db.listarLixo()).flatMap(todasFotos));   // fotos de trabalhos excluídos não entram na cópia
-  const E = cfg.bruto() || cfg.ler(), T = soEmpresa ? {} : await lerTudo(), ids = soEmpresa ? cfg.imagens(E) : (await db.chavesFotos()).filter(k => !String(k).startsWith('rasc-') && !fora.has(k)), tipos = {};
-  const n = ids.length, arquivos = ids.map(id => ({ nome: `arquivos/${id}`, dados: async () => { const b = await db.lerFoto(id); tipos[id] = b?.type || ''; return b || ''; } }));
-  arquivos.push({ nome: 'dados.json', dados: () => JSON.stringify({ formato: FORMATO, em: new Date().toISOString(), empresa: E, soEmpresa, ...T, tipos }) });   // por último: os tipos já foram lidos
-  let i = 0; const blob = await criarZip(arquivos, 'application/zip', new Date(), () => { if (++i % 10 === 0 || i === n) aviso(i, n); });
-  if (blob.size > 4294967000 || arquivos.length > 65000) throw new Error('a cópia passou de 4 GB. Exclua trabalhos antigos já guardados e tente de novo');
-  return { blob, n, T };
+// ---------- abrir ----------
+// vários arquivos (a completa, as partes, as do que mudou) valem como um só: o registro mais recente de cada trabalho e todas as fotos
+export function juntar(zs) {
+  zs.sort((a, b) => String(b.d.em || '').localeCompare(a.d.em || '')); const emp = zs.find(x => !x.d.arquivo)?.d, z = new Map(), d = { em: zs[0].d.em, empresa: emp?.empresa || null, arquivo: !emp, soEmpresa: zs.every(x => x.d.soEmpresa), tipos: {} };
+  for (const g of GAVETAS) { const m = new Map(); for (const x of zs) for (const o of x.d[g] || []) { const a = m.get(o.id); if (!a || (o.atualizadoEm || '') > (a.atualizadoEm || '')) m.set(o.id, o); } d[g] = [...m.values()]; }
+  for (const x of zs) for (const [k, e] of x.z) if (k.startsWith('arquivos/') && e.tam && !z.has(k)) { z.set(k, e); d.tipos[k.slice(9)] = x.d.tipos?.[k.slice(9)] || ''; }
+  return { z, d };
 }
-// abre a cópia e compara com o que há no aparelho
-export async function abrir(arq) {
-  if (/\.json$/i.test(arq.name) || arq.type === 'application/json') return { umLaudo: await db.importarVistoria(await arq.text()) };
-  const z = await lerZip(arq), d = z.get('dados.json') && JSON.parse(await z.get('dados.json').texto()); if (d?.formato !== FORMATO) throw new Error('Este arquivo não é uma cópia de segurança do app.');
-  const aqui = await lerTudo(), r = { z, d, plano: {}, igualEmpresa: JSON.stringify({ ...d.empresa, atualizadoEm: 0 }) === JSON.stringify({ ...(cfg.bruto() || {}), atualizadoEm: 0 }) };
+export async function lerArquivos(arqs) {
+  const zs = [];
+  for (const a of [arqs].flat()) { const z = await lerZip(a), t = z.get('dados.json'), d = t && JSON.parse(await t.texto()); if (d?.formato !== FORMATO) throw new Error(`O arquivo "${a.name}" não é uma cópia de segurança do app.`); zs.push({ z, d }); }
+  return juntar(zs);
+}
+// compara a cópia com o que há no aparelho
+export async function planejar(r) {
+  const aqui = await lerTudo(), semData = e => JSON.stringify({ ...cfg.padrao(), ...e, atualizadoEm: 0 }), tem = new Set(await db.chavesFotos()); r.plano = {};
+  r.igualEmpresa = !r.d.empresa || semData(r.d.empresa) === semData(cfg.bruto() || cfg.ler());
   for (const g of GAVETAS) { const m = new Map(aqui[g].map(o => [o.id, o])), p = r.plano[g] = { novos: [], trocar: [], iguais: 0, velhos: 0 };
-    for (const o of d[g] || []) { const a = m.get(o.id), da = a?.atualizadoEm || '', dn = o.atualizadoEm || ''; if (!a) p.novos.push(o); else if (dn > da) p.trocar.push(o); else if (dn < da) p.velhos++; else if (o.clienteId && !a.clienteId) p.trocar.push(o); else p.iguais++; } }
+    for (const o of r.d[g]) { const a = m.get(o.id), da = a?.atualizadoEm || '', dn = o.atualizadoEm || ''; if (!a) p.novos.push(o); else if (dn > da) p.trocar.push(o); else if (dn < da) p.velhos++; else if (o.clienteId && !a.clienteId) p.trocar.push(o); else p.iguais++; } }
+  // o laudo arquivado aqui continua arquivado: as fotos dele só voltam pela tela do laudo ou por um arquivo de laudos arquivados
+  const troca = new Set(r.plano.vistorias.trocar.map(o => o.id)); r.pula = new Set(r.d.arquivo ? [] : aqui.vistorias.filter(v => v.arq && !troca.has(v.id)).flatMap(fotosDe).filter(id => !tem.has(id)));
+  const vem = [...r.z.keys()].map(k => k.slice(9)).filter(id => !tem.has(id)); r.fotos = vem.filter(id => !r.pula.has(id)).length; r.arqs = vem.length - r.fotos;
   return r;
 }
+export async function abrir(arqs) {
+  const l = [arqs].flat(), um = l.length === 1 && (/\.json$/i.test(l[0].name) || l[0].type === 'application/json');
+  return um ? { umLaudo: await db.importarVistoria(await l[0].text()) } : planejar(await lerArquivos(l));
+}
+// traz as fotos que faltam, na lista de ids. Devolve quantas vieram
+export async function trazerFotos(r, ids, aviso = () => {}) {
+  let i = 0, n = 0;
+  for (const id of ids) {
+    const e = r.z.get(`arquivos/${id}`), b = e?.tam ? await Promise.resolve(e.blob()).catch(x => { if (x.name !== 'NotFoundError') throw x; }) : null;
+    if (b) { await db.salvarFoto(id, new Blob([await b.arrayBuffer()], { type: r.d.tipos?.[id] || 'image/jpeg' })); n++; } if (++i % 10 === 0 || i === ids.length) aviso(i, ids.length);
+  }
+  return n;
+}
 export async function aplicar(r, comEmpresa, aviso = () => {}) {
-  const tem = new Set(await db.chavesFotos()), l = [...r.z.keys()].filter(k => k.startsWith('arquivos/')).map(k => k.slice(9)), so = r.d.soEmpresa || comEmpresa ? new Set(cfg.imagens(r.d.empresa)) : new Set(), quer = new Set(so);
-  if (!r.d.soEmpresa) l.forEach(k => quer.add(k));
-  let i = 0; for (const id of l) { i++; if (quer.has(id) && !tem.has(id)) { const e = r.z.get(`arquivos/${id}`); if (e.tam) await db.salvarFoto(id, new Blob([await (await e.blob()).arrayBuffer()], { type: r.d.tipos?.[id] || 'image/jpeg' })); } if (i % 10 === 0) aviso(i, l.length); }
+  const tem = new Set(await db.chavesFotos()), so = r.d.soEmpresa ? new Set(comEmpresa ? cfg.imagens(r.d.empresa) : []) : null;
+  await trazerFotos(r, [...r.z.keys()].map(k => k.slice(9)).filter(id => !tem.has(id) && !r.pula.has(id) && (!so || so.has(id))), aviso);
   for (const g of GAVETAS) for (const o of [...r.plano[g].novos, ...r.plano[g].trocar]) await (g === 'vistorias' ? db.salvarVistoria(o, true, true) : db.gravar(g, o, true));
   if (comEmpresa) cfg.trocar(r.d.empresa);
+  await conferirArquivados(); return faltando();
 }
-
-export async function telaCopia(C) {
-  const { app, $, esc, topo, modal, toast } = C, T = await lerTudo(), ids = await db.chavesFotos(), est = await navigator.storage?.estimate?.().catch(() => null), fixo = await navigator.storage?.persisted?.().catch(() => null), u = ultima();
-  const cont = t => GAVETAS.filter(g => t[g]?.length).map(g => plural(t[g].length, ...NOMES[g])).join(' · ');
-
-  app.innerHTML = `${topo('Cópia de segurança')}
-  <main class="pad form ficha">
-    <p class="mini">Tudo o que você faz no app fica só neste aparelho. A cópia protege contra perda, troca de celular e limpeza do navegador, e também passa os trabalhos para outro aparelho.</p>
-    <h2>Guardar</h2>
-    <div class="cartao"><b>${cont(T) || 'Nada para guardar ainda'}</b><span>${plural(ids.length, 'foto ou arquivo', 'fotos e arquivos')}${est?.usage ? ` · cerca de ${mb(est.usage)}` : ''}</span><span class="mini">${u ? `Última cópia completa: ${dataH(u.em)}${dias(u.em) ? ` (há ${plural(dias(u.em), 'dia', 'dias')})` : ''}` : 'Nenhuma cópia completa feita neste aparelho'}</span></div>
-    <button class="btn prim grande" id="tudo">Fazer a cópia completa</button>
-    <p class="mini">Guarde o arquivo fora do aparelho: Google Drive, e-mail ou computador. Ele contém dados de clientes: não deixe em pasta compartilhada.</p>
-    <button class="btn sec" id="emp">Copiar só os dados da empresa</button>
-    <p class="mini">Logo, equipe, assinaturas, equipamentos, layouts e modelos de texto, para deixar outro aparelho igual a este. Para enviar um laudo só, use "Cópia de segurança" dentro dele.</p>
-    <h2>Abrir uma cópia</h2>
-    <label class="btn sec">Escolher o arquivo (.zip ou .json)<input type="file" accept=".zip,.json,application/zip,application/json" id="abrir" hidden></label>
-    <p class="mini">Nada é apagado. O app junta os dados: traz o que falta aqui e, quando o mesmo trabalho existe nos dois, fica com a versão mais recente.</p>
-    <h2>Armazenamento</h2>
-    <div class="cartao"><b>${est ? `${mb(est.usage || 0)} em uso` : 'Este navegador não informa o espaço usado'}</b><span>${est?.quota ? `O navegador deixa o app usar até ${mb(est.quota)}, se o aparelho tiver esse espaço livre. ` : ''}${fixo ? 'O navegador está avisado para não apagar os dados do app.' : 'Quando falta espaço, o navegador pode apagar os dados de sites pouco usados.'}</span></div>
-    ${fixo || !navigator.storage?.persist ? '' : '<button class="btn sec" id="fixar">Pedir ao navegador para não apagar</button>'}
-    <div id="cp-anda" class="gerando" hidden><div class="spin"></div><p></p></div>
-  </main>`;
-  const anda = t => { const e = $('#cp-anda'); if (!e) return; e.hidden = !t; if (t) { e.querySelector('p').textContent = t; e.scrollIntoView({ block: 'center' }); } app.querySelectorAll('main .btn').forEach(b => { b.toggleAttribute('aria-disabled', !!t); b.style.pointerEvents = t ? 'none' : ''; }); };
-  const guardar = async so => {
-    try { anda('Preparando a cópia…'); const h = new Date(), { blob } = await fazer(so, (i, n) => anda(`Lendo as fotos: ${i} de ${n}`)); anda('');
-      const nome = `FMM Vistorias - ${so ? 'dados da empresa' : 'cópia completa'} ${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}.zip`;
-      // o arquivo é entregue em um toque: no iPhone, a janela de compartilhar só abre logo depois do toque
-      modal(`<h2>Cópia pronta</h2><p>${esc(nome)}<br><span class="mini">${mb(blob.size)}</span></p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Guardar o arquivo', prim: true, f: async () => { if (await C.entregar(blob, nome) && !so) { localStorage.setItem(ULTIMA, JSON.stringify({ em: h.toISOString(), tam: blob.size })); telaCopia(C); } } }]);
-    } catch (e) { console.error(e); anda(''); toast(`Não foi possível fazer a cópia: ${e.message}.`, 6000); }
-  };
-  $('#tudo').onclick = () => guardar(false); $('#emp').onclick = () => guardar(true);
-  if ($('#fixar')) $('#fixar').onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Pronto: o navegador não vai apagar os dados sozinho.' : 'O navegador não aceitou agora. Instale o app na tela inicial e tente de novo.', 5000); if (ok) telaCopia(C); };
-  $('#abrir').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try {
-      anda('Lendo o arquivo…'); const r = await abrir(f); anda('');
-      if (r.umLaudo) { toast('Trabalho importado.'); location.hash = `#/v/${r.umLaudo.id}`; return; }
-      if (r.igualEmpresa && !GAVETAS.some(g => r.plano[g].novos.length || r.plano[g].trocar.length)) return void modal('<h2>Nada novo nesta cópia</h2><p>Tudo o que está no arquivo já está neste aparelho, na mesma versão ou mais recente.</p>', [{ t: 'Fechar', prim: true, f: () => {} }]);
-      const lin = GAVETAS.map(g => { const p = r.plano[g], x = [p.novos.length && plural(p.novos.length, 'novo', 'novos'), p.trocar.length && `${p.trocar.length} mais ${p.trocar.length > 1 ? 'recentes' : 'recente'} na cópia`, p.velhos && `${p.velhos} mais ${p.velhos > 1 ? 'recentes' : 'recente'} aqui`, p.iguais && plural(p.iguais, 'igual', 'iguais')].filter(Boolean); return x.length ? `<li><b>${NOMES[g][1][0].toUpperCase()}${NOMES[g][1].slice(1)}</b>: ${x.join(', ')}</li>` : ''; }).join('');
-      const m = modal(`<h2>Juntar esta cópia?</h2><p class="mini">Feita em ${dataH(r.d.em)}</p>${lin ? `<ul class="lista-s">${lin}</ul>` : '<p>Esta cópia traz só os dados da empresa.</p>'}${r.igualEmpresa ? '' : `<label class="chk"><input type="checkbox" id="cemp" ${r.d.soEmpresa || !cfg.bruto() ? 'checked' : ''}> <span>Trocar os dados da empresa deste aparelho pelos da cópia<small class="mini"> (logo, equipe, layouts e modelos)</small></span></label>`}`,
-        [{ t: 'Cancelar', f: () => {} }, { t: 'Juntar', prim: true, f: async () => { const emp = !!m.querySelector('#cemp')?.checked; try { anda('Trazendo os dados…'); await aplicar(r, emp, (i, n) => anda(`Trazendo as fotos: ${i} de ${n}`)); toast('Cópia juntada aos dados deste aparelho.', 4000); telaCopia(C); } catch (er) { console.error(er); anda(''); toast(/quota/i.test(er.name + er.message) ? 'Falta espaço neste aparelho para as fotos da cópia.' : `Não foi possível juntar: ${er.message}`, 6000); } } }]);
-    } catch (er) { console.error(er); anda(''); modal(`<p>${esc(er.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); }
-  };
+// fotos citadas nos trabalhos que não estão neste aparelho: { n, em: quantos trabalhos }. As que saíram com o laudo arquivado não contam
+export async function faltando() {
+  const tem = new Set(await db.chavesFotos()), l = (await db.listarVistorias()).map(v => { const sairam = new Set(v.arq ? fotosDe(v) : []); return todasFotos(v).filter(id => !tem.has(id) && !sairam.has(id)).length; }).filter(Boolean);
+  return { n: l.reduce((a, b) => a + b, 0), em: l.length };
+}
+// o laudo arquivado que recebeu todas as fotos de volta deixa de ser arquivado
+export async function conferirArquivados() {
+  const tem = new Set(await db.chavesFotos()), l = (await db.listarVistorias()).filter(v => v.arq && todasFotos(v).every(id => tem.has(id)));
+  for (const v of l) await db.mudarVistoria(v.id, x => { delete x.arq; }); return l.length;
 }

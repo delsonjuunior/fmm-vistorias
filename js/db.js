@@ -149,13 +149,14 @@ export async function importarVistoria(texto) {
 }
 
 // Gravação dos cadastros com uma pequena espera, para não gravar a cada letra. gravarAdiados() grava na hora (ao trocar de tela ou fechar o app).
-const fila = new Map(); let relogio = null, aviso = () => {}, falhou = () => {};
+const fila = new Map(), indo = new Map(); let relogio = null, aviso = () => {}, falhou = () => {};   // indo: o que está sendo gravado agora
 export const aoGravar = (f, erro) => { aviso = f; falhou = erro; };
 export function adiar(g, o) { fila.set(o.id, [g, o]); aviso(false); clearTimeout(relogio); relogio = setTimeout(() => gravarAdiados().catch(e => falhou(e)), 300); }
 export async function gravarAdiados() {
   clearTimeout(relogio); const l = [...fila.values()]; fila.clear(); if (!l.length) return;
-  try { while (l.length) { await gravar(...l[0]); l.shift(); } aviso(true); }
-  catch (e) { l.forEach(x => { if (!fila.has(x[1].id)) fila.set(x[1].id, x); }); throw e; }   // o que não gravou volta para a fila
+  const saiu = x => { if (indo.get(x[1].id) === x) indo.delete(x[1].id); }; l.forEach(x => indo.set(x[1].id, x));
+  try { while (l.length) { await gravar(...l[0]); saiu(l.shift()); } aviso(true); }
+  catch (e) { l.forEach(x => { saiu(x); if (!fila.has(x[1].id)) fila.set(x[1].id, x); }); throw e; }   // o que não gravou volta para a fila
 }
-export const naFila = () => [...fila.values()];
-export const esquecer = id => fila.delete(id);
+export const naFila = () => [...new Map([...indo, ...fila]).values()];   // o que está no meio da gravação ainda conta: se o app fechar agora, volta na próxima abertura
+export const esquecer = id => { indo.delete(id); fila.delete(id); };

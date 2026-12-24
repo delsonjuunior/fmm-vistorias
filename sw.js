@@ -8,11 +8,14 @@ const ARQ = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/inicio.js', 'js
   'assets/Montserrat_400Regular.ttf', 'assets/Montserrat_600SemiBold.ttf', 'assets/Montserrat_700Bold.ttf',
   'assets/Carlito-Regular.ttf', 'assets/Carlito-Bold.ttf', 'assets/Carlito-Italic.ttf', 'assets/Carlito-BoldItalic.ttf'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(ARQ.map(a => new Request(a, { cache: 'reload' }))))));   // reload: não aproveita arquivo velho da memória do navegador
+let pediu = '';   // a janela em que a pessoa tocou em "Atualizar": ela se recarrega sozinha
 self.addEventListener('message', e => {
-  if (e.data === 'atualizar') self.skipWaiting();
+  if (e.data === 'atualizar') { pediu = e.source?.id || ''; self.skipWaiting(); }
   if (e.data === 'conferir') e.waitUntil(caches.open(V).then(c => Promise.all(ARQ.map(a => c.match(a)))).then(l => e.ports[0]?.postMessage({ versao: V, tem: l.filter(Boolean).length, total: ARQ.length })));   // para a tela "Este aparelho"
 });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// As outras janelas do app também passam para a versão nova: na antiga, já não daria para gravar. Não se espera a recarga aqui, porque ela depende de esta versão estar ativa
+const recarregarOutras = l => { if (pediu) l.forEach(c => { if (c.id !== pediu) c.navigate?.(c.url.split('#')[0]).catch(() => 0); }); };
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(() => self.clients.matchAll({ type: 'window' })).then(recarregarOutras)));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;   // consulta de CEP e CNPJ: não passa pela cópia guardada
   e.respondWith(caches.open(V).then(c => c.match(e.request, { ignoreSearch: true })).then(g => g || fetch(e.request)));

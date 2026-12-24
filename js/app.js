@@ -109,9 +109,13 @@ async function gravarJa() {
   clearTimeout(timer); const v = pendente; pendente = null;
   // laudo emitido que muda: antes da primeira gravação, a pessoa escolhe entre corrigir este ou criar a revisão
   if (v && Em.conferirMudanca(v, base.id === v.id ? base.marca : '')) { pendente = v; resgatar([...db.naFila(), ['vistorias', { ...v, mudou: true, mudaOk: true }]]); sinal('falta responder'); return perguntarMudanca(v); }
-  try { await db.gravarAdiados(); if (v) { await db.salvarVistoria(v); esquecerNovo(v.id); sinal('salvo ✓'); } soltarResgate(); aposGravar.splice(0).forEach(f => f()); }
-  catch (e) { if (v && !pendente) pendente = v; if (db.ehConflito(e)) noutraJanela(e, v); else falhou(e); }   // fica na fila para tentar de novo
+  const vez = { v }; if (v) indo.add(vez);
+  try { await db.gravarAdiados(); if (v) { await db.salvarVistoria(v); indo.delete(vez); esquecerNovo(v.id); sinal('salvo ✓'); } tudoGravado(); }
+  catch (e) { indo.delete(vez); if (v && !pendente) pendente = v; if (db.ehConflito(e)) noutraJanela(e, v); else falhou(e); }   // fica na fila para tentar de novo
 }
+// indo: os trabalhos sendo gravados agora. Ao fechar o app, o navegador avisa duas vezes seguidas, e a segunda não pode soltar o resgate da primeira:
+// o resgate e os arquivos antigos só são soltos quando não há mais nada por gravar nem no meio do caminho
+const indo = new Set(), tudoGravado = () => { if (indo.size || pendente || db.naFila().length) return; soltarResgate(); aposGravar.splice(0).forEach(f => f()); };
 const gravarAgora = () => { pendente = V; if (V) mexidos.add(V); return gravarJa(); };
 // Foto que sai do trabalho: o arquivo só é apagado depois que a mudança foi gravada. Se a pessoa desistir da mudança, nada se perde
 const aposGravar = [], soltarFoto = id => { if (id) aposGravar.push(() => db.excluirFoto(id)); };
@@ -148,11 +152,13 @@ db.ouvirJanelas(m => {
 // sem o aviso entre janelas (navegador antigo), confere ao voltar para esta
 const conferirFora = async () => { const v = V; if (!v?.vez || pendente || document.hidden) return; const a = await db.lerVistoria(v.id).catch(() => v); if (V === v && !pendente && (!a || ((a.vez || 0) > v.vez && a.por !== db.JANELA))) deFora(v.id); };
 addEventListener('focus', conferirFora); document.addEventListener('visibilitychange', conferirFora);
-const porGravar = () => [...db.naFila(), ...(pendente ? [['vistorias', pendente]] : [])];
+const porGravar = () => [...db.naFila(), ...new Map([...[...indo].map(x => x.v), pendente].filter(Boolean).map(v => [v.id, ['vistorias', v]])).values()];
 const falhou = e => { resgatar(porGravar()); sinal('não gravou'); naoGravou(e, 'O que você mudou', gravarJa); };
-db.aoGravar(ok => sinal(ok ? 'salvo ✓' : 'salvando…'), falhou);   // cadastro de clientes e gestão
+db.aoGravar(ok => { sinal(ok ? 'salvo ✓' : 'salvando…'); if (ok) tudoGravado(); }, falhou);   // cadastro de clientes e gestão
 function salvar() {
-  clearTimeout(timer); if (pendente && pendente !== V) { const p = pendente; db.salvarVistoria(p).catch(e => (db.ehConflito(e) ? noutraJanela(e, p) : naoGravou(e))); } pendente = V; if (V) mexidos.add(V);
+  clearTimeout(timer);
+  if (pendente && pendente !== V) { const p = { v: pendente }; indo.add(p); db.salvarVistoria(p.v).then(() => { indo.delete(p); tudoGravado(); }, e => { if (db.ehConflito(e)) noutraJanela(e, p.v); else { resgatar(porGravar()); naoGravou(e); } indo.delete(p); }); }
+  pendente = V; if (V) mexidos.add(V);
   sinal('salvando…');
   timer = setTimeout(gravarJa, 300);
 }

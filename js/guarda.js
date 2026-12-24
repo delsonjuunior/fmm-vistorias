@@ -44,15 +44,17 @@ export function escolherVersao(e, { outra, esta }) {
 const RESG = 'fmm-resgate'; let haResgate = false;
 export function resgatar(l) {
   if (!l.length) return; const em = new Date().toISOString();
-  try { localStorage.setItem(RESG, JSON.stringify(l.map(([g, o]) => [g, { ...o, atualizadoEm: em }]))); haResgate = true; } catch { /* não coube: fica só a gravação normal */ }
+  try { localStorage.setItem(RESG, JSON.stringify(l.map(([g, o]) => [g, { ...o, atualizadoEm: em }, db.JANELA]))); haResgate = true; } catch { /* não coube: fica só a gravação normal */ }
 }
 export function soltarResgate() { if (haResgate) { localStorage.removeItem(RESG); haResgate = false; } }
+const semVez = o => JSON.stringify({ ...o, atualizadoEm: '', vez: 0, por: '' });
 export async function voltarResgate() {
   let l = null, n = 0, fora = 0; try { l = JSON.parse(localStorage.getItem(RESG)); } catch { /* cópia incompleta */ }
-  for (const [g, o] of l || []) {
-    const a = await db.ler(g, o.id); if (a && (a.atualizadoEm || '') >= o.atualizadoEm) continue;
+  for (const [g, o, jan] of l || []) {
+    const a = await db.ler(g, o.id); if (a && ((a.atualizadoEm || '') >= o.atualizadoEm || semVez(a) === semVez(o))) continue;   // há algo mais novo, ou a gravação terminou a tempo
     if (g !== 'vistorias') { await db.gravar(g, o, true); n++; continue; }
-    try { await db.salvarVistoria(o, true); n++; } catch (e) { if (!db.ehConflito(e)) throw e; fora++; }   // outra janela gravou o mesmo laudo: vale o que está gravado
+    const daqui = !!jan && a?.por === jan;   // a última gravação foi da mesma janela que deixou o resgate: não é conflito
+    try { await db.salvarVistoria(o, true, daqui); n++; } catch (e) { if (!db.ehConflito(e)) throw e; fora++; }   // outra janela gravou o mesmo laudo: vale o que está gravado
   }
   if (fora) setTimeout(() => C?.toast('A última mudança desta janela não voltou, porque o trabalho já tinha mudado em outra.', 7000), 900);
   localStorage.removeItem(RESG); return n;

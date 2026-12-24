@@ -249,7 +249,9 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **relatórios enviados**: o app guarda o PDF de cada um. A partir do segundo para o mesmo leitor, o relatório aponta o que é novo e o que mudou, e põe numa tabela curta o que continua igual. O que tem risco (agir primeiro) sai sempre por extenso. Quem preferir tudo por extenso desliga **Resumir o que não mudou**. Excluir um relatório registrado por engano faz o seguinte voltar a comparar com o anterior;
    - anotações internas, nota fiscal, preços da empresa e dados de outros clientes nunca saem no relatório. Antes de enviar, o app avisa quando encontra algo parecido com telefone, CPF, e-mail ou número de unidade;
    - as demandas ficam só neste aparelho. Para outra pessoa da equipe ver, ela precisa abrir a cópia de segurança;
-   - a 4.0 cria as gavetas das demandas e das visitas no aparelho, sem mexer no resto. Depois disso, a versão 3.7.1 não abre mais neste aparelho: faça uma cópia completa antes de atualizar.
+   - a 4.0 cria as gavetas das demandas e das visitas no aparelho, sem mexer no resto. Depois disso, a versão 3.7.1 não abre mais neste aparelho: faça uma cópia completa antes de atualizar;
+   - correção de um defeito das versões anteriores: o que era digitado logo antes de fechar ou recarregar o app, ou enquanto a gravação falhava, podia se perder. Agora volta na próxima abertura;
+   - ao tocar em **Atualizar**, as outras janelas abertas do app também passam para a versão nova.
 
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -346,7 +348,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v35.js`: cria laudos fictícios de todos os tipos e confere se cada ponto de "Antes de sair do local" e do que falta chega ao campo certo (`semear()`, `percorrer(tipo)`, `limpar()`).
 - `dev/teste_v36.html`: confere as fotos gerais, os documentos da inspeção e a leitura do PDF assinado (`regras()`) e gera laudos com 1 a 7 fotos por ambiente (`pdfs()`).
 - `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`), cópia em pasta (`pastas()`) e a área do croqui no laudo (`areaNoLaudo()`). Esvazia e restaura os dados: só roda no endereço local.
-- `dev/teste_v40.js`: cria um prédio fictício com assessoria (`semear()`, `limpar()`) e confere as regras (`regras()`), o relatório, em que nenhum texto interno pode aparecer (`sigilo()`, `casos()`), a cópia e o banco (`copia()`, `banco()`), as telas (`telaDemandas()`, `telaVisitas()`, `telaEnvio()`, `portas()`, `larguras()`) e o que costuma quebrar: falta de espaço, toque duplo, código dentro do texto e 400 demandas (`extremos()`).
+- `dev/teste_v40.js`: cria um prédio fictício com assessoria (`semear()`, `limpar()`) e confere as regras (`regras()`), o relatório, em que nenhum texto interno pode aparecer (`sigilo()`, `casos()`), a cópia e o banco (`copia()`, `banco()`), as telas (`telaDemandas()`, `telaVisitas()`, `telaEnvio()`, `portas()`, `larguras()`), a saída do app no meio da gravação (`saida()`) e o que costuma quebrar: falta de espaço, toque duplo, código dentro do texto e 400 demandas (`extremos()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
 - `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.7.

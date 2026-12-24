@@ -304,3 +304,13 @@ export async function pastas() {
   }
   return Q;
 }
+// área do croqui diferente de largura × comprimento: o laudo explica, só nos ambientes em que isso acontece
+export async function areaNoLaudo() {
+  const L = await import('./ler_pdf.js'), { gerarPDF } = await import('../js/pdf.js'), Q = [], ok = (n, c, x) => Q.push(`${c ? 'ok' : 'FALHA'} ${n}${c ? '' : ` ${JSON.stringify(x)}`}`);
+  const faz = async (tipo, ...med) => { const v = montar(tipo, 'parte'); v.opcionais.areas = true; v.ambientes.forEach((a, i) => { if (med[i]) a.med = med[i]; else delete a.med; }); return (await L.trecho(await gerarPDF(v, { lerFoto: db.lerFoto }), /4\.1 Medição de áreas/, /5\. Diretrizes/)).join(' '); };
+  const igual = { l: '3,00', c: '2,00', ar: '6' }, torto = { l: '6,15', c: '2,00', ar: '11,95' }; let t = await faz('recebimento', igual, torto); ok('um ambiente', /No ambiente banheiro social, a área foi calculada/.test(t) && /6,15 × 2,00 11,95/.test(t), t);
+  t = await faz('recebimento', { ...igual, ar: '5,7' }, torto); ok('dois ambientes', /Nos ambientes sala e banheiro social, a área foi calculada/.test(t), t);
+  t = await faz('recebimento', igual, { l: '2,00', c: '1,50' }); ok('sem diferença, sem frase', /4\.1/.test(t) && !/contorno das paredes/.test(t), t);
+  t = await faz('areas', { l: '4,00', c: '3,00', extra: [{ l: '2,00', c: '1,50' }], ar: '15' }, { ar: '9,87' }); ok('em L e só pelo croqui, sem frase', /15,00/.test(t) && /9,87/.test(t) && !/contorno das paredes/.test(t), t);
+  return Q;
+}

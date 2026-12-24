@@ -556,7 +556,7 @@ function telaDados() {
       ${chave('Dia e hora nas fotos', 'opcionais.fotoHora', 'Saem na legenda, como a câmera gravou')}
       ${chave('Local nas fotos', 'opcionais.fotoLocal', 'Coordenadas na legenda. O aparelho pede a sua permissão')}
       ${tecn ? chave('Passo a passo dos serviços', 'opcionais.passos', 'Etapas, materiais e cuidados de cada serviço indicado. Desligue para um laudo mais curto: fica só a lista dos serviços') : ''}
-      ${caut || tecn ? '' : chave('Medição de áreas', 'opcionais.areas', 'Medidas de cada ambiente (trena), conferência com o projeto e comparação com o memorial; item 4.2')}
+      ${caut || tecn ? '' : chave('Medição de áreas', 'opcionais.areas', 'Medidas de cada ambiente (trena), conferência com o projeto e comparação com o memorial; item 4.1')}
       ${chave('Exibir o CPF ou CNPJ no laudo', 'cliente.exibirCpf', 'O documento é sempre pedido no cadastro')}
       </div>
       ${V.opcionais.areas && !caut && !tecn ? `<label class="fld"><span class="rot">Tolerância das dimensões em relação ao projeto (%) ${btnI('tolDim')}</span><input data-c="opcionais.tolDim" value="${esc(V.opcionais.tolDim)}" inputmode="decimal"></label>` : ''}`)}

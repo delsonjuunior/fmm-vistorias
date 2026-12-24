@@ -869,14 +869,16 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
           { text: f2(areaDe(m)), alignment: 'center' }, { text: pd ? f2(pd) : '—', alignment: 'center' }];
       });
       const mem = lerPos(im.areaMemorial, true);
-      const faltam = ambsU.filter(a => COM_MEDIDA.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => a.nome.toLowerCase());
+      const faltam = ambsU.filter(a => COM_MEDIDA.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => inicialMin(a.nome));
       const difTxt = faltam.length ? ` Não ${faltam.length > 1 ? 'foram medidos os ambientes' : 'foi medido o ambiente'} ${lista(faltam)}; por isso, a soma das áreas não é comparada com a área ${v.tipoLaudo === 'recebimento' && areaDoc ? 'do memorial descritivo' : 'informada'}.` : mem ? (() => {
         const d = (areaTot - mem) / mem * 100;
         return ` A soma das áreas medidas é ${Math.abs(d) < 0.05 ? 'igual à' : `${Math.abs(d).toFixed(1).replace('.', ',')}% ${d < 0 ? 'menor que a' : 'maior que a'}`} área ${v.tipoLaudo === 'obra' ? `informada${areaDoc ? ' no projeto' : ''}` : v.tipoLaudo === 'areas' ? 'construída informada' : `privativa informada${areaDoc ? ' no memorial descritivo' : ''}`} (${f2(mem)} m²)${v.tipoLaudo === 'recebimento' ? '. A área privativa inclui as paredes e, por isso, a soma das áreas internas tende a ser menor' : ''}.`;
       })() : '';
       const projTxt = comProj ? ` As dimensões foram comparadas com as do projeto arquitetônico, com a tolerância adotada de ±${String(tol).replace('.', ',')}%; as diferenças acima dela aparecem em destaque e constam como não conformidade no ambiente.` : '';
+      const porMed = m => (m.l && m.c ? m.l * m.c + m.ex.reduce((t, q) => t + q.l * q.c, 0) : 0), doCq = medidos.filter(m => m.ar && porMed(m) && Math.abs(m.ar - porMed(m)) > Math.max(0.05, porMed(m) * 0.02));   // a área do croqui não é largura × comprimento: explica, para a conta não parecer errada
+      const cqTxt = doCq.length ? ` ${doCq.length > 1 ? 'Nos ambientes' : 'No ambiente'} ${lista(doCq.map(m => inicialMin(m.a.nome)))}, a área foi calculada pelo contorno das paredes no croqui e, por isso, não é o produto exato das dimensões.` : '';
       ct.push(h3('4.1 Medição de áreas', 's4-2'),
-        p(`As dimensões internas dos ambientes foram medidas com trena laser, de face a face das paredes acabadas, na data da vistoria. As medidas servem à constatação e não constituem levantamento cadastral.${projTxt}${difTxt}`),
+        p(`As dimensões internas dos ambientes foram medidas com trena laser, de face a face das paredes acabadas, na data da vistoria. As medidas servem à constatação e não constituem levantamento cadastral.${cqTxt}${projTxt}${difTxt}`),
         tabela(comProj ? ['*', 60, 60, 52, 42, 54] : ['*', 90, 70, 70], [[th('Ambiente'), th(comProj ? 'Medido (m)' : 'Dimensões (m)', { alignment: 'center' }), ...(comProj ? [th('Projeto (m)', { alignment: 'center' }), th('Diferença', { alignment: 'center' })] : []), th('Área (m²)', { alignment: 'center' }), th('Pé-direito (m)', { alignment: 'center' })],
           ...linhas, [{ text: 'Total medido', bold: true }, '', ...(comProj ? ['', ''] : []), { text: f2(areaTot), alignment: 'center', bold: true }, '']]));
     }

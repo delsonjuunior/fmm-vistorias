@@ -43,7 +43,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    A assinatura pode ficar salva como padrão.
 9. PDF gerado no aparelho:
    - capa, apresentação, sumário com pontilhado e folha de controle;
-   - itens 1 a 11, com fotos e legendas centralizadas e, se ligado, o quadro de medição de áreas (item 4.2);
+   - itens 1 a 11, com fotos e legendas centralizadas e, se ligado, o quadro de medição de áreas (item 4.1);
    - anexos com letras em sequência: ART, croqui de medidas, termo de acesso (cautelar) e os que você juntar. Na ART, cada página do PDF ocupa uma folha inteira.
 
    O PDF pode ser aberto ou compartilhado em qualquer aplicativo instalado (leitor de PDF, notas, mensagens, e-mail, nuvem) ou salvo no aparelho.
@@ -228,7 +228,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **Hoje**, no topo da tela inicial: vistorias, entregas e tarefas do dia, com hora, endereço, **Rota** e **Ligar**. A lista de trabalhos ganhou filtro por tipo e separação por mês, e o laudo só entra nela depois do primeiro dado;
    - **trocar o tipo do laudo** enquanto o checklist está vazio: o que serve para o outro tipo continua;
    - **arrumar as fotos**: mudar a ordem, passar para outra ficha ou outro local e excluir com **Desfazer**;
-   - **cômodo por medidas**, no croqui: digite ou meça a largura e o comprimento por dentro, e o app desenha as paredes encostadas no que já existe;
+   - **cômodo por medidas**, no croqui: digite ou meça a largura e o comprimento por dentro, e o app desenha as paredes encostadas no que já existe. Se a área do desenho não der largura × comprimento (parede do vizinho fora da linha, medida que não fecha), o croqui avisa e o laudo explica;
    - **resumo do cliente**, no topo da ficha: serviços em aberto, a receber, laudos e próxima inspeção. A lista de clientes pode ficar em ordem de A a Z;
    - **Cobrar**: mensagem pronta com valor, vencimento e chave PIX, para WhatsApp ou e-mail, e o código "copia e cola" com o valor. A chave é digitada em **Empresa › Dados** e fica só no aparelho. O app não movimenta dinheiro;
    - **nota fiscal**: marca a emitir e emitida, com número e data, e lista as que faltam. A planilha leva essas colunas;
@@ -329,7 +329,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v34.html`: gera cada tipo de laudo com nada, um item, parte e tudo verificado e procura conclusão sem base e frase quebrada (`regras()`, `falhas(tipo)`, `rev(tipo, resultados)`).
 - `dev/teste_v35.js`: cria laudos fictícios de todos os tipos e confere se cada ponto de "Antes de sair do local" e do que falta chega ao campo certo (`semear()`, `percorrer(tipo)`, `limpar()`).
 - `dev/teste_v36.html`: confere as fotos gerais, os documentos da inspeção e a leitura do PDF assinado (`regras()`) e gera laudos com 1 a 7 fotos por ambiente (`pdfs()`).
-- `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`) e cópia em pasta (`pastas()`). Esvazia e restaura os dados: só roda no endereço local.
+- `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`), cópia em pasta (`pastas()`) e a área do croqui no laudo (`areaNoLaudo()`). Esvazia e restaura os dados: só roda no endereço local.
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
 - `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.7.

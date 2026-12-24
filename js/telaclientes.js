@@ -225,7 +225,7 @@ function abaDocs(edId) {
   if (!e) { pagina('docs', '<p class="vazio">Cadastre primeiro um imóvel: os documentos ficam ligados a ele.</p>'); return; }
   const D = R.resumoDocsEd(e, hoje), pred = R.ehPredio(e), gs = pred ? [...Object.entries(GRUPOS_DOC), ['', 'Outros']] : [['', 'Documentos']], cl = { r: 'C', p: 'NA', x: 'NC', a: 'IN' };
   if (!D.sem) soFalta = false;
-  const resumo = ({ d, r, s }) => [s.t === 'Vencido' ? `vencido em ${C.dataBR(r.val)}` : r.s === 'r' && r.val ? `até ${C.dataBR(r.val)}` : r.s === 'p' ? `pedido em ${C.dataBR(r.ped || hoje)}` : R.SIT_DOC[r.s].toLowerCase(), r.arq?.length && plural(r.arq.length, 'arquivo', 'arquivos'), r.obs].filter(Boolean).join(' · ');
+  const resumo = ({ d, r, s }) => [s.t === 'Vencido' ? `vencido em ${C.dataBR(r.val)}` : r.s === 'r' && r.val ? `até ${C.dataBR(r.val)}` : r.s === 'p' ? `pedido em ${C.dataBR(r.ped || hoje)}` : (R.SIT_DOC[r.s] || 'conferir a situação').toLowerCase(), r.arq?.length && plural(r.arq.length, 'arquivo', 'arquivos'), r.obs].filter(Boolean).join(' · ');
   const linha = x => (x.r.s && docAberto !== x.d.k ? linhaDoc(x.d.k, x.d.t, esc(resumo(x)), x.s.t === 'Vencido' ? 'v' : x.r.s) : aberta(x));
   const aberta = ({ d, r, s }) => `<div class="item ${r.s ? 'feito' : ''}" data-doc="${d.k}"><div class="it-t"><span>${esc(d.t)}${d.per ? `<small class="sub-it">a cada ${textoMeses(d.per)}</small>` : ''}</span>${d.meu ? `<button class="i" data-dx="${d.k}" aria-label="Excluir este documento">×</button>` : `<button class="i" data-dq="${d.k}" aria-label="Para que serve">i</button>`}</div>
       <div class="sts peq">${Object.entries(R.SIT_DOC).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ds="${d.k}" data-s="${k}">${t}</button>`).join('')}</div>

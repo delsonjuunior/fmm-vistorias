@@ -900,6 +900,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const medida1 = o => !!(o.fx && (o.t === 'linha' || (o.t === 'cota' && o.b)));
     const medO = o => (o.t === 'cota' ? medCota(o) : medLin(o)) / upm();
     const vmDe = o => o.vm ?? Math.round(medO(o) * 1000) / 1000;
+    const outraArea = (ar, lc) => Math.abs(ar - lc) > Math.max(0.05, lc * 0.02);   // área do desenho diferente de largura × comprimento
     const diverge = o => !!(esc && medida1(o) && o.vm && Math.abs(medO(o) - o.vm) > tolM(o.vm));
     const selar = () => { if (esc) pilha.forEach(o => { if (medida1(o) && o.vm == null) o.vm = vmDe(o); }); };   // croquis de versões anteriores não guardavam o valor
     const esquecer = o => { delete o.fx; delete o.vm; };
@@ -1309,7 +1310,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       if (am) feitos.add(am.id); const pr = ambs.find(a => !feitos.has(a.id)); usar('sel'); proximo = ambs.length && !pr ? null : { id: pr?.id, rot: pr ? `▭ Próximo: ${pr.nome}` : '▭ Outro cômodo' };
       ultCom = [e.centro[0] - desl[0], e.centro[1] - desl[1]]; caberNoPapel(80); grava(); if (!$('#aba-amb').hidden) abaAmb(); if (vista === 'desenho' || celular()) verDesenho(); else ajustarVista();
       const pint = pilha.filter(o => o.t === 'area').at(-1), m2 = !mesmo && pint && (am ? pint.amb === am.id : pint.nome === r.nome) ? regiaoDe(pint)?.area : 0;
-      dica(`${am?.nome || r.nome || 'Cômodo'}: ${fmt(r.l)} × ${fmt(r.c)} m, ${fmt(m2 || r.l * r.c)} m². ${proximo ? 'Siga para o próximo ou use as outras ferramentas.' : 'Todos os ambientes já estão no croqui.'}`, true);
+      const quem = am?.nome || r.nome || 'Cômodo', lc = r.l * r.c, torto = m2 && !r.aberto && outraArea(m2, lc);   // o cômodo não ficou um retângulo com essas medidas
+      dica(torto ? `${quem}: no desenho a área deu ${fmt(m2)} m², e ${fmt(r.l)} × ${fmt(r.c)} m dá ${fmt(lc)} m². A parede de um vizinho está fora da linha ou uma medida não fecha: confira no local.` : `${quem}: ${fmt(r.l)} × ${fmt(r.c)} m, ${fmt(m2 || lc)} m². ${proximo ? 'Siga para o próximo ou use as outras ferramentas.' : 'Todos os ambientes já estão no croqui.'}`, true);
     }
     // calcula (sem mexer no desenho) como a parede inteira andaria e quais medidas já tiradas deixariam de fechar
     function planoInteira(c, al, v, so = null) {
@@ -1704,21 +1706,22 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     function abaAmb() {
       const box = $('#aba-amb');
       sincAreas();
-      const area = a => { if (num(a.med?.ar)) return num(a.med.ar); const l = num(a.med?.l), c = num(a.med?.c); let s = l && c ? l * c : 0; (a.med?.extra || []).forEach(p => { const pl = num(p.l), pc = num(p.c); if (pl && pc) s += pl * pc; }); return s; };
+      const porMedida = a => { const l = num(a.med?.l), c = num(a.med?.c); let s = l && c ? l * c : 0; (a.med?.extra || []).forEach(p => { const pl = num(p.l), pc = num(p.c); if (pl && pc) s += pl * pc; }); return s; }, area = a => num(a.med?.ar) || porMedida(a);
       const tot = () => ambs.reduce((s, a) => s + area(a), 0);
       const mem = lerNum(areaMemorial, true);
       box.innerHTML = `<p class="mini">Medidas internas de cada ambiente (face a face das paredes). ${trena?.conectada?.() ? '<b>Trena conectada:</b> toque num campo e meça.' : 'Com a trena conectada, toque num campo e meça.'} Ambiente em L ou de outro formato: pinte-o com a ferramenta <b>▦ Área</b> no croqui (a área marcada com ▦ vem do desenho) ou use <b>+ parte</b> e some retângulos.</p>
         <table class="amb-t"><tr><th>Ambiente</th><th>L (m)</th><th>C (m)</th><th>Área</th><th>P.D.</th></tr>
         ${ambs.map((a, i) => `<tr><td class="nm" title="${escHtml(a.nome)}">${escHtml(a.sigla || a.nome)}</td>
-          ${['l', 'c'].map(k => `<td><input data-am="${i}" data-k="${k}" value="${escHtml(a.med?.[k] || '')}" inputmode="decimal"></td>`).join('')}
-          <td data-ar="${i}"></td><td><input data-am="${i}" data-k="pd" value="${escHtml(a.med?.pd || '')}" inputmode="decimal"></td></tr>
-          ${(a.med?.extra || []).map((p, j) => `<tr class="ext"><td class="nm">↳ parte ${j + 2}</td>${['l', 'c'].map(k => `<td><input data-ex="${i}.${j}" data-k="${k}" value="${escHtml(p[k] || '')}" inputmode="decimal"></td>`).join('')}<td data-ap="${i}.${j}"></td><td><button class="btn link" data-rex="${i}.${j}" title="Remover parte">✕</button></td></tr>`).join('')}
-          <tr class="ext"><td colspan="5"><button class="btn link" data-aex="${i}">+ parte (ambiente em L ou irregular)</button><button class="btn link" data-des="${i}" hidden>▭ Desenhar no croqui</button></td></tr>`).join('')}</table>
+          ${['l', 'c'].map(k => `<td><input data-am="${i}" data-k="${k}" aria-label="${k === 'l' ? 'Largura' : 'Comprimento'} em metros, ${escHtml(a.nome)}" value="${escHtml(a.med?.[k] || '')}" inputmode="decimal"></td>`).join('')}
+          <td data-ar="${i}"></td><td><input data-am="${i}" data-k="pd" aria-label="Pé-direito em metros, ${escHtml(a.nome)}" value="${escHtml(a.med?.pd || '')}" inputmode="decimal"></td></tr>
+          ${(a.med?.extra || []).map((p, j) => `<tr class="ext"><td class="nm">↳ parte ${j + 2}</td>${['l', 'c'].map(k => `<td><input data-ex="${i}.${j}" data-k="${k}" aria-label="${k === 'l' ? 'Largura' : 'Comprimento'} da parte ${j + 2}, ${escHtml(a.nome)}" value="${escHtml(p[k] || '')}" inputmode="decimal"></td>`).join('')}<td data-ap="${i}.${j}"></td><td><button class="btn link" data-rex="${i}.${j}" title="Remover parte" aria-label="Remover a parte ${j + 2} de ${escHtml(a.nome)}">✕</button></td></tr>`).join('')}
+          <tr class="ext"><td colspan="5"><small class="mini" data-dif="${i}" hidden></small><button class="btn link" data-aex="${i}">+ parte (ambiente em L ou irregular)</button><button class="btn link" data-des="${i}" hidden>▭ Desenhar no croqui</button></td></tr>`).join('')}</table>
         ${trena?.barra?.() || ''}<div class="amb-tot" id="atot"></div>`;
       const atual = () => {
         ambs.forEach((a, i) => {
           box.querySelector(`[data-des="${i}"]`).hidden = !(num(a.med?.l) > 0 && num(a.med?.c) > 0) || pilha.some(o => o.t === 'area' && o.amb === a.id);
           const t = area(a); box.querySelector(`[data-ar="${i}"]`).textContent = t ? fmt(t) + (a.med?.ar ? ' ▦' : '') : '—'; box.querySelector(`[data-ar="${i}"]`).title = a.med?.ar ? 'Área calculada pelo croqui (ferramenta Área)' : '';
+          const lc = porMedida(a), x = box.querySelector(`[data-dif="${i}"]`); x.hidden = !(num(a.med?.ar) && lc && outraArea(num(a.med.ar), lc)); if (!x.hidden) x.textContent = `Largura × comprimento: ${fmt(lc)} m². No croqui: ${fmt(num(a.med.ar))} m² (é a que sai no laudo).`;
           (a.med?.extra || []).forEach((p, j) => { const pl = num(p.l), pc = num(p.c); box.querySelector(`[data-ap="${i}.${j}"]`).textContent = pl && pc ? fmt(pl * pc) : '—'; });
         });
         const t = tot();

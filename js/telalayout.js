@@ -5,6 +5,7 @@ import * as db from './db.js';
 import * as LAY from './layout.js';
 import { usaFoto } from './pdfcapa.js';
 import { fotoLaudo, rotuloNum } from './laudo.js';
+import { fotosGerais } from './fotosgerais.js';
 import { TIPOS_LAUDO, gruposDoAmbiente } from './roteiro.js';
 
 const LAUDOS = TIPOS_LAUDO.filter(t => t.id !== 'croqui');
@@ -294,7 +295,7 @@ export function ligarGrade(C, aplicar) {
 }
 
 // ---------- em "Para emitir": modelo e foto da capa deste laudo ----------
-const candidatas = v => { const vistos = new Set(); return [...(v.fotosImovel || []).map(f => [f.id, fotoLaudo(f), f.leg]), ...(v.fotosObra || []).map(f => [f.id, fotoLaudo(f), f.leg || 'Obra vizinha']), ...(v.ambientes || []).filter(a => a.fotoGeral).map(a => [a.fotoGeral, a.fotoGeral, a.nome])].filter(([id]) => !vistos.has(id) && vistos.add(id)); };
+const candidatas = v => { const vistos = new Set(); return [...(v.fotosImovel || []).map(f => [f.id, fotoLaudo(f), f.leg]), ...(v.fotosObra || []).map(f => [f.id, fotoLaudo(f), f.leg || 'Obra vizinha']), ...(v.ambientes || []).flatMap(a => fotosGerais(a).map(f => [f.id, fotoLaudo(f), f.leg ? `${a.nome}: ${f.leg}` : a.nome]))].filter(([id]) => !vistos.has(id) && vistos.add(id)); };
 const capaDe = v => { const l = candidatas(v); return l.find(c => c[0] === v.fotoCapa) || l[0] || null; };
 export function cartaoLaudo(C) {
   const { esc } = C, v = C.v(), E = cfg.ler(), m = (v.layoutId && LAY.acharModelo(v.layoutId, E)) || LAY.padraoDaEmpresa(E), c = usaFoto(LAY.completo(m)) ? capaDe(v) : null;

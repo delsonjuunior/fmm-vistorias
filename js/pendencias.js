@@ -10,6 +10,7 @@ import { verificando, soTexto, resolvida, resultados, contradiz } from './revisa
 import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
 import { classeFissura, acharAnom } from './roteiro-cautelar.js';
 import { abertosDaFicha, temAberto, semConferir } from './ia.js';
+import { fotosGerais, semFotoDe, nomesPartes } from './fotosgerais.js';
 
 export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 
@@ -83,7 +84,8 @@ function coletar(v, x = {}) {
     if (!I.expo) por('dados', 'a', 'Ambiente em volta da edificação', 'edif/expo', 'litoral, urbana, industrial ou rural');
     if (!tp) por('dados', 'r', 'Descrição dos sistemas da edificação', 'edif/tip', 'marque o que existe em cada sistema', UMA); else if (tp < 6) por('dados', 'a', 'Descrição dos sistemas da edificação', 'edif/tip', `${tp} de 12 preenchidos`, UMA);
     if (!an) por('dados', 'a', 'Histórico informado', 'edif/inspecao.anam.queixas', 'reclamações, reparos e obras', UMA);
-    if (D.sem.length) por('dados', D.resp.length ? 'a' : 'r', 'Documentos', 'docs', D.resp.length ? `${D.sem.length} sem resposta` : 'nenhum documento respondido');
+    const jaPed = D.sem.filter(x => x.r.ped).length;
+    if (D.sem.length) por('dados', D.resp.length ? 'a' : 'r', 'Documentos', 'docs', `${D.resp.length ? `${D.sem.length} sem resposta` : 'nenhum documento respondido'}${jaPed ? `, ${jaPed} já ${jaPed > 1 ? 'pedidos' : 'pedido'}` : ''}`);
     if (M.sem.length) por('tec', 'r', 'Avaliação da manutenção', `manut/${M.sem[0].m.k}`, `${plural(M.sem.length, 'aspecto', 'aspectos')} sem resposta`);
     if (!I.usoEd.s) por('tec', 'r', 'Avaliação do uso', 'manut/uso', 'regular ou irregular');
     if (!I.prox.meses) por('tec', 'r', 'Data da próxima inspeção', 'conc/prox', 'a norma pede que ela conste na conclusão'); else if (vazio(I.prox.just)) por('tec', 'a', 'Justificativa da próxima inspeção', 'conc/inspecao.prox.just');
@@ -132,7 +134,11 @@ function coletar(v, x = {}) {
     const naoAv = Object.values(a.itens || {}).filter(i => i?.s === 'NA'), semMot = naoAv.filter(i => vazio(i.motivo)).length, contra = naoAv.filter(i => motivoContra(v, i.motivo));
     if (semMot) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(semMot, 'item não avaliado', 'itens não avaliados')} sem o motivo`, AQUI);
     if (contra.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(contra.length, 'item está', 'itens estão')} como "${contra[0].motivo}", mas em Dados consta que havia`, AQUI);
-    if (a.tipo !== 'G' && a.tipo !== 'P' && !a.fotoGeral) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, 'sem foto geral', UMA);
+    if (a.tipo !== 'G' && a.tipo !== 'P') {   // ambiente em que nada pôde ser verificado (sem acesso) também não tem o que fotografar
+      const visto = !!falta || Object.values(a.itens || {}).some(i => ['C', 'NC'].includes(i?.s)), sf = v.emitidoEm ? [] : semFotoDe(v, a);
+      if (visto && !fotosGerais(a).length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, 'sem foto geral', UMA);
+      else if (visto && sf.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, `confira se as fotos mostram ${nomesPartes(sf)}`, UMA);
+    }
     if (op.areas && !caut && COM_MEDIDA.includes(a.tipo) && !a.med?.ar && !(a.med?.l && a.med?.c)) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/medidas`, 'medição de áreas ligada, sem as medidas', UMA);
   }
   const am = v.amostra, nUn = (v.pavs || []).filter(p => p.tipo === 'unidade').length;

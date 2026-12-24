@@ -37,9 +37,10 @@ export async function percorrer(t, cs = Object.keys(CASOS), qual = 'sair') {
   return { tipo: t, abertos: q, erros: er, js: window.erros };
 }
 // telas de um laudo de teste, para a varredura de dev/auditoria.js
+const TECNICAS = { inspecao: ['edif', 'docs', 'manut', 'plano', 'conc'], patologia: ['relato', 'ensaios', 'causas', 'terapia', 'conc'] };
 export function telasDe(v) {
-  const b = `#/v/${v.id}`, n = v.ncs.at(-1);
-  return [b, ...['dados', 'sair', 'pend', 'laudo', 'rev', 'ia', 'anexos', 'art', 'planta', 'fotos', 'pavs'].map(x => `${b}/${x}`), ...v.ambientes.map(a => `${b}/a/${a.id}`), ...(n ? [`${b}/nc/${n.id}`] : []), ...(v.tipoLaudo === 'cautelar' ? [`${b}/fotosobra`] : [])];
+  const b = `#/v/${v.id}`, n = v.ncs.at(-1), a1 = v.ambientes.find(a => a.tipo !== 'G' && a.tipo !== 'P');
+  return [b, ...['dados', 'sair', 'pend', 'laudo', 'rev', 'ia', 'anexos', 'art', 'planta', 'fotos', 'pavs', 'assinar', ...(TECNICAS[v.tipoLaudo] || [])].map(x => `${b}/${x}`), ...(a1 ? [`${b}/a/${a1.id}/gerais`] : []), ...v.ambientes.map(a => `${b}/a/${a.id}`), ...(n ? [`${b}/nc/${n.id}`] : []), ...(v.tipoLaudo === 'cautelar' ? [`${b}/fotosobra`] : [])];
 }
 export const GERAIS = ['#/', '#/nova', '#/empresa', '#/empresa/layout', '#/empresa/normas', '#/clientes', '#/gestao', '#/gestao/servicos', '#/gestao/agenda', '#/gestao/financeiro', '#/gestao/precos', '#/copia', '#/excluidos', '#/aparelho'];
 export async function telas(cs = ['cheio', 'rev'], ts = TIPOS) { const l = [...GERAIS]; for (const t of ts) for (const c of cs) l.push(...telasDe(await db.lerVistoria(idDe(t, c)))); return l; }

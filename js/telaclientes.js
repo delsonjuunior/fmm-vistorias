@@ -8,6 +8,7 @@ import { plural } from './analise.js';
 import { rotuloNum } from './laudo.js';
 import { campo, area, chips, ligarCampos, telaArquivo } from './campos.js';
 import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
+import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let C = null, c = null, vs = [], servs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos e os serviços dele
@@ -200,7 +201,7 @@ function abaDocs(edId) {
   const D = R.resumoDocsEd(e, hoje), pred = R.ehPredio(e), gs = pred ? [...Object.entries(GRUPOS_DOC), ['', 'Outros']] : [['', 'Documentos']], cl = { r: 'C', p: 'NA', x: 'NC', a: 'IN' };
   if (!D.sem) soFalta = false;
   const resumo = ({ d, r, s }) => [s.t === 'Vencido' ? `vencido em ${C.dataBR(r.val)}` : r.s === 'r' && r.val ? `até ${C.dataBR(r.val)}` : r.s === 'p' ? `pedido em ${C.dataBR(r.ped || hoje)}` : R.SIT_DOC[r.s].toLowerCase(), r.arq?.length && plural(r.arq.length, 'arquivo', 'arquivos'), r.obs].filter(Boolean).join(' · ');
-  const linha = x => (x.r.s && docAberto !== x.d.k ? `<button class="doc-l ${x.s.t === 'Vencido' ? 'v' : x.r.s}" data-do="${x.d.k}"><i></i><span><b>${esc(x.d.t)}</b><small>${esc(resumo(x))}</small></span></button>` : aberta(x));
+  const linha = x => (x.r.s && docAberto !== x.d.k ? linhaDoc(x.d.k, x.d.t, esc(resumo(x)), x.s.t === 'Vencido' ? 'v' : x.r.s) : aberta(x));
   const aberta = ({ d, r, s }) => `<div class="item ${r.s ? 'feito' : ''}" data-doc="${d.k}"><div class="it-t"><span>${esc(d.t)}${d.per ? `<small class="sub-it">a cada ${textoMeses(d.per)}</small>` : ''}</span>${d.meu ? `<button class="i" data-dx="${d.k}" aria-label="Excluir este documento">×</button>` : `<button class="i" data-dq="${d.k}" aria-label="Para que serve">i</button>`}</div>
       <div class="sts peq">${Object.entries(R.SIT_DOC).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ds="${d.k}" data-s="${k}">${t}</button>`).join('')}</div>
       ${r.s === 'p' && r.ped ? `<p class="mini">Pedido em ${C.dataBR(r.ped)}</p>` : ''}
@@ -211,15 +212,15 @@ function abaDocs(edId) {
       ${s.c === 'al' && s.t === 'Vencido' ? `<b class="t mini">Vencido em ${C.dataBR(r.val)}</b>` : ''}</div>`;
   pagina('docs', `${c.edifs.length > 1 ? `<div class="chips">${c.edifs.map(x => `<a class="chip ${x === e ? 'on' : ''}" href="#/c/${c.id}/docs/${x.id}">${esc(R.nomeEd(x))}</a>`).join('')}</div>` : ''}
     <div class="como-marcar"><span>${plural(D.tem, 'recebido', 'recebidos')} de ${D.l.length}${D.pedidos ? ` · ${plural(D.pedidos, 'pedido', 'pedidos')}` : ''}${D.venc.length ? ` · <b class="t">${plural(D.venc.length, 'vencido', 'vencidos')}</b>` : ''}</span>${C.btnI('docsCli')}</div>
-    <button class="btn sec" id="dpedir">Pedir documentos por mensagem</button>
+    <button class="btn sec" id="dpedir">Pedir os que faltam por mensagem</button>
     ${D.sem && D.sem < D.l.length ? `<div class="chips"><button class="chip ${soFalta ? '' : 'on'}" data-so="0">Todos</button><button class="chip ${soFalta ? 'on' : ''}" data-so="1">Sem resposta <small>${D.sem}</small></button></div>` : ''}
     ${gs.map(([g, t]) => { const l = D.l.filter(x => (x.d.g || '') === g && (!soFalta || !x.r.s)); return l.length ? `<section class="grupo"><h2>${t}</h2>${l.map(linha).join('')}</section>` : ''; }).join('')}
     <button class="btn sec" id="dmais">+ Outro documento</button>`, undefined, c.edifs.length > 1 && edId ? `#/c/${c.id}/imoveis/${e.id}` : '#/clientes');
   const doc = k => (e.docs[k] ||= {});
   app.querySelectorAll('[data-so]').forEach(b => { b.onclick = () => { soFalta = b.dataset.so === '1'; re(); }; });
   app.querySelectorAll('[data-dq]').forEach(b => { b.onclick = () => { const d = D.l.find(x => x.d.k === b.dataset.dq).d; C.modal(`<h2>${esc(d.t)}</h2><p>${esc(d.q.charAt(0).toUpperCase() + d.q.slice(1))}.</p>${d.per ? `<p class="mini">Periodicidade de referência: ${textoMeses(d.per)}. Confirme na lei do município e no contrato.</p>` : ''}`, [{ t: 'Entendi', prim: true, f: () => {} }]); }; });
-  app.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { docAberto = b.dataset.do; re(); }; });
-  app.querySelectorAll('[data-ds]').forEach(b => { b.onclick = () => { const r = doc(b.dataset.ds); r.s = r.s === b.dataset.s ? '' : b.dataset.s; docAberto = ['r', 'p'].includes(r.s) ? b.dataset.ds : ''; if (r.s === 'p' && !r.ped) r.ped = hoje; guardar(); re(); }; });
+  app.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { docAberto = b.dataset.do; noLugar(docAberto, re); }; });
+  app.querySelectorAll('[data-ds]').forEach(b => { b.onclick = () => { const r = doc(b.dataset.ds); r.s = r.s === b.dataset.s ? '' : b.dataset.s; docAberto = ['r', 'p'].includes(r.s) ? b.dataset.ds : ''; if (r.s === 'p' && !r.ped) r.ped = hoje; guardar(); noLugar(b.dataset.ds, re); }; });
   app.querySelectorAll('[data-dc]').forEach(el => { const muda = () => { doc(el.dataset.dc)[el.dataset.c2] = el.value; guardar(); }; el.oninput = muda; if (el.type === 'date') el.onchange = () => { muda(); const d = D.l.find(x => x.d.k === el.dataset.dc).d, r = doc(d.k); if (el.dataset.c2 === 'em' && d.per && r.em && !r.val) { const x = new Date(`${r.em}T12:00`); x.setMonth(x.getMonth() + d.per); r.val = x.toISOString().slice(0, 10); guardar(); } re(); }; });
   app.querySelectorAll('[data-aa]').forEach(el => { el.onchange = async x => {
     const r = doc(el.dataset.aa), fs = [...x.target.files], volta = naTela(re), av = andamento('Guardando o arquivo…'); r.arq ||= []; let n = 0;
@@ -231,25 +232,15 @@ function abaDocs(edId) {
   app.querySelectorAll('[data-ax]').forEach(b => { b.onclick = () => { const l = e.docs[b.dataset.ax].arq, a = l[+b.dataset.i]; C.confirmar(`Excluir o arquivo "${a.nome}"?`, 'Excluir', async () => { l.splice(l.indexOf(a), 1); await db.excluirFoto(a.id); guardar(); re(); }); }; });
   app.querySelectorAll('[data-dx]').forEach(b => { b.onclick = () => { const k = b.dataset.dx, m = e.mais.find(x => x.k === k); C.confirmar(`Excluir "${m.t}" da lista${e.docs[k]?.arq?.length ? ', com os arquivos' : ''}?`, 'Excluir', async () => { for (const a of e.docs[k]?.arq || []) await db.excluirFoto(a.id); e.mais = e.mais.filter(x => x !== m); delete e.docs[k]; guardar(); re(); }); }; });
   $('#dmais').onclick = () => { const m = C.modal('<h2>Outro documento</h2><label class="fld"><span>Nome do documento</span><input id="dnome"></label>', [{ t: 'Cancelar', f: () => {} }, { t: 'Incluir', prim: true, f: () => { const t = m.querySelector('#dnome').value.trim(); if (!t) return; const k = `m-${db.uid()}`; e.mais.push({ k, t }); e.docs[k] = { s: 'r' }; docAberto = k; guardar(); re(); } }]); setTimeout(() => m.querySelector('#dnome').focus(), 60); };
-  $('#dpedir').onclick = () => pedirDocs(e, D, re);
+  $('#dpedir').onclick = () => {
+    const falta = D.l.filter(x => !['r', 'a', 'x'].includes(x.r.s)).concat(D.venc), Rsp = R.responsavel(c) || c, venc = x => x.s.t === 'Vencido';
+    pedirDocs(C, { lista: falta.map(x => ({ k: x.d.k, t: x.d.t, obs: venc(x) ? `o que temos venceu em ${C.dataBR(x.r.val)}` : '', nota: venc(x) ? '<b class="t">vencido</b>' : x.r.s === 'p' ? '<small class="mini">já pedido</small>' : '', on: venc(x) || x.r.s === 'p' || x.d.grave || falta.length < 14 })),
+      texto: l => R.textoPedido(R.quemResponde(c), `o trabalho em ${R.nomeEd(e)}`, l, cfg.ler().nome), tel: cheio(Rsp.telefone) ? Rsp.telefone : c.telefone, email: cheio(Rsp.email) ? Rsp.email : c.email, assunto: `Documentos: ${R.nomeEd(e)}`,
+      semContato: `Cadastre o telefone ou o e-mail em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a> para enviar direto.`,
+      depois: l => { l.forEach(x => { e.docs[x.k] = { ...(e.docs[x.k] || {}), s: 'p', ped: hoje }; }); guardar(); re(); } });
+  };
 }
 const tam = n => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
-function pedirDocs(e, D, re) {
-  const falta = D.l.filter(x => x.r.s !== 'r' && x.r.s !== 'a' && x.r.s !== 'x').concat(D.venc), marc = x => x.s.t === 'Vencido' || x.r.s === 'p' || x.d.grave || falta.length < 14, Rsp = R.responsavel(c) || c, tl = cheio(Rsp.telefone) ? Rsp.telefone : c.telefone, em = cheio(Rsp.email) ? Rsp.email : c.email;
-  if (!falta.length) return C.toast('Não há documento em falta.');
-  const m = C.modal(`<h2>Pedir documentos</h2><p class="mini">Marque o que deve ser pedido. A mensagem abre no seu aplicativo, pronta para você conferir e enviar.</p>
-    <div class="esc-docs">${falta.map((x, i) => `<label class="chk"><input type="checkbox" data-pd="${i}" ${marc(x) ? 'checked' : ''}> <span>${esc(x.d.t)}${x.s.t === 'Vencido' ? ' <b class="t">vencido</b>' : x.r.s === 'p' ? ' <small class="mini">já pedido</small>' : ''}</span></label>`).join('')}</div>
-    <label class="fld"><span>Mensagem</span><textarea id="pmsg" rows="6"></textarea></label>
-    <div class="linha3 bts"><button class="btn sec" data-env="copia">Copiar</button><button class="btn sec" data-env="zap" ${R.linkZap(tl) ? '' : 'disabled'}>WhatsApp</button><button class="btn sec" data-env="mail" ${cheio(em) ? '' : 'disabled'}>E-mail</button></div>
-    ${R.linkZap(tl) || cheio(em) ? '' : `<p class="mini">Cadastre o telefone ou o e-mail em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a> para enviar direto.</p>`}`, [{ t: 'Fechar', f: () => {} }]);
-  const esc2 = () => [...m.querySelectorAll('[data-pd]:checked')].map(i => falta[+i.dataset.pd]), txt = m.querySelector('#pmsg'), faz = () => { txt.value = R.pedidoDocs(c, e, esc2().map(x => x.d), cfg.ler().nome); };
-  faz(); m.querySelectorAll('[data-pd]').forEach(i => { i.onchange = faz; });
-  m.querySelectorAll('[data-env]').forEach(b => { b.onclick = async () => {
-    const l = esc2(); if (!l.length) return C.toast('Marque pelo menos um documento.'); const t = txt.value;
-    if (b.dataset.env === 'copia') { try { await navigator.clipboard.writeText(t); C.toast('Mensagem copiada.'); } catch { txt.select(); document.execCommand('copy'); C.toast('Mensagem copiada.'); } }
-    else window.open(b.dataset.env === 'zap' ? R.linkZap(tl, t) : `mailto:${encodeURIComponent(em.trim())}?subject=${encodeURIComponent(`Documentos: ${R.nomeEd(e)}`)}&body=${encodeURIComponent(t)}`, b.dataset.env === 'zap' ? '_blank' : '_self');
-    l.forEach(x => { e.docs[x.d.k] = { ...(e.docs[x.d.k] || {}), s: 'p', ped: hojeISO() }; }); guardar(); m.remove(); re(); }; });
-}
 async function verArquivo(a) { const b = await db.lerFoto(a.id); if (!b) return C.toast('O arquivo não está neste aparelho.'); telaArquivo(C, b, a.nome, b.type || a.tipo); }
 
 // ---------- laudos do cliente ----------

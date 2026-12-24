@@ -20,6 +20,7 @@ export async function abrirPdf(arquivo) {
   catch (e) { throw new Error(e?.name === 'PasswordException' ? 'o PDF tem senha; salve uma cópia sem senha' : 'o arquivo não é um PDF válido'); }
   return {
     n: doc.numPages, fechar: () => doc.destroy(),
+    async texto(i) { return (await (await doc.getPage(i)).getTextContent()).items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim(); },
     async proporcao(i) { const v = (await doc.getPage(i)).getViewport({ scale: 1 }); return v.width / v.height; },
     async pagina(i, larg) {
       const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), alt = larg * 2339 / 1654;   // cabe numa folha A4, em pé ou deitada

@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { todasFotos, idsPlanta, idsFoto } from './laudo.js';
 import { noTrabalho } from './guarda.js';
+import { fotosGerais } from './fotosgerais.js';
 
 export const TEMPO = 10000;
 const CH = 'fmm-saiu', FOLGA = 3000;
@@ -30,7 +31,7 @@ export async function limpar() {
 const fotosDaFicha = n => [...n.fotos, ...(n.rev?.fotos || [])].flatMap(idsFoto);
 // ficha em que ninguém escreveu nem fotografou: sai sem pergunta
 export const fichaVazia = n => !n.fotos.length && !n.croqui && !n.descManual && !n.titManual && !['local', 'medida', 'medida2', 'abertura', 'area'].some(k => String(n[k] || '').trim());
-export const ambVazio = a => !a.fotoGeral && !Object.keys(a.itens || {}).length && !['l', 'c', 'pd', 'ar', 'lp', 'cp'].some(k => a.med?.[k]);
+export const ambVazio = a => !fotosGerais(a).length && !Object.keys(a.itens || {}).length && !['l', 'c', 'pd', 'ar', 'lp', 'cp'].some(k => a.med?.[k]);
 
 // Tira do trabalho aberto e mostra o aviso com "Desfazer". x: { ambs, ncs, pav, pac: código do pacote, resp: [[ambiente, item]] que perdem a resposta }
 export function retirar(x, msg) {
@@ -44,7 +45,7 @@ export function retirar(x, msg) {
   if (g.pac) v.pacotes = v.pacotes.filter(k => k !== g.pac);
   liga.forEach(o => { o.ncs = (o.ncs || []).filter(k => !ic.has(k)); }); if (J) J.ens.forEach(e => { if (ia.has(e.ambId)) e.ambId = ''; });
   (x.resp || []).forEach(([a, k]) => { delete a.itens[k]; });
-  const k = sairam(id0, [...ambs.map(a => a.fotoGeral), ...ncs.flatMap(fotosDaFicha), ...idsPlanta(x.pav?.planta)]);
+  const k = sairam(id0, [...ambs.flatMap(a => fotosGerais(a).flatMap(idsFoto)), ...ncs.flatMap(fotosDaFicha), ...idsPlanta(x.pav?.planta)]);
   C.salvar();
   C.toast(msg, TEMPO, { t: 'Desfazer', f: async () => {
     voltaram(k);

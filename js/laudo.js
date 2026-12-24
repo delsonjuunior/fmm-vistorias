@@ -1,6 +1,7 @@
 // Funções comuns do laudo (ordem dos ambientes, pavimentos, numeração das NCs e progresso). O PDF é gerado em pdf.js.
 import { TODOS_GRUPOS, gruposDoAmbiente, docsDe } from './roteiro.js';
 import { acessoDe } from './cautelar.js';
+import { fotosGerais } from './fotosgerais.js';
 import { semResultado } from './revisao.js';
 
 export function progressoAmbiente(a, v) {
@@ -108,13 +109,13 @@ export const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId, ...(p.his
 // Todas as fotos da vistoria (para excluir, copiar ou exportar)
 export function todasFotos(v) {
   return [...new Set([
-    ...v.ambientes.map(a => a.fotoGeral),
+    ...v.ambientes.flatMap(a => fotosGerais(a).flatMap(idsFoto)),
     ...v.ncs.flatMap(n => [...n.fotos.flatMap(idsFoto), ...(n.rev?.fotos || []).flatMap(idsFoto)]),
     ...(v.fotosImovel || []).flatMap(idsFoto), ...(v.artFotos || []).map(f => f.id),
     ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta)),
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
     ...(v.invest?.ens || []).flatMap(e => (e.fotos || []).flatMap(idsFoto)),
     ...(v.anexos || []).flatMap(a => a.pags.map(p => p.id)), ...(v.fotosObra || []).flatMap(idsFoto), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
-    v.assinatura?.id, v.cautelar?.assOcupante?.id, ...(v.emitidos || []).map(e => e.id),   // e os PDFs já gerados, que ficam guardados
+    v.assinatura?.id, v.cautelar?.assOcupante?.id, ...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]),   // e os PDFs já gerados, que ficam guardados, com o assinado digitalmente
   ].filter(Boolean))];
 }

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 3.6 (dados fictícios)</title><base href="../"></head><body><p id="st">Fotos gerais, documentos da inspeção e PDF assinado: regras(), fotos(tipo) e pdfs() no console. Nada é gravado no aparelho.</p>
+<script type="module">
+import * as db from './js/db.js';
+import * as F from './js/fotosgerais.js';
+import * as R from './js/clientes.js';
+import * as Em from './js/emissao.js';
+import { assinaturas } from './js/pdfassinado.js';
+import { gerarPDF } from './js/pdf.js';
+import { todasFotos } from './js/laudo.js';
+import { pendencias } from './js/pendencias.js';
+import { gruposDoAmbiente } from './js/roteiro.js';
+import { linhas } from './dev/ler_pdf.js';
+import { fotoTeste } from './dev/ajuda.js';
+import { TIPOS, montar, revisar } from './dev/laudos_teste.js';
+import { assinarDeMentira } from './dev/pdf_assinado.js';
+const J = JSON.stringify, conta = () => { const er = []; let n = 0; return { ok: (t, a, b = true) => { n++; if (J(a) !== J(b)) er.push(`${t}: deu ${J(a)}, esperado ${J(b)}`); }, fim: () => `${n} verificações, ${er.length} falhas${er.length ? `: ${er.join(' | ')}` : ''}` }; };
+const nomes = l => l.map(p => p.t), GPS = [-23.96083, -46.33361, 6];
+
+window.regras = async () => {
+  const T = conta(), v = montar('cautelar', 'tudo1', true), [fach, sala, geral] = v.ambientes, falta = a => nomes(F.faltaFotografar(v, a)); v.cautelar.nivel = '2'; sala.itens = {};
+  // ---------- fotos gerais ----------
+  T.ok('sem foto', [F.fotosGerais(sala), falta(sala)], [[], ['Vista geral', 'Piso', 'Paredes', 'Teto', 'Portas e janelas']]); T.ok('sem foto: não repete o aviso', F.semFotoDe(v, sala), []);
+  sala.fotoGeral = 'f1'; sala.fotoDados = { em: '2026-12-10T09:15', gps: GPS };
+  T.ok('formato antigo', F.fotosGerais(sala), [{ id: 'f1', leg: '', em: '2026-12-10T09:15', gps: GPS }]); T.ok('foto sem legenda vale como vista geral', falta(sala), ['Piso', 'Paredes', 'Teto', 'Portas e janelas']);
+  const antes = Em.marca(v), copia = J(sala); F.listaGerais(sala); T.ok('converte', [sala.fotoGeral, sala.fotoDados, sala.fotos.length], [undefined, undefined, 1]); T.ok('converter não conta como mudança', Em.marca(v) === antes); T.ok('volta ao formato antigo', J(Object.fromEntries(Object.entries(F.comoAntes(sala)).sort())) === J(Object.fromEntries(Object.entries(JSON.parse(copia)).sort())));
+  sala.fotos.push({ id: 'f2', leg: 'Piso de porcelanato' }); T.ok('mais uma foto muda o laudo', Em.marca(v) !== antes); T.ok('piso visto', falta(sala), ['Paredes', 'Teto', 'Portas e janelas']); T.ok('nível 2 pede por dentro', nomes(F.semFotoDe(v, sala)), ['Paredes', 'Teto', 'Portas e janelas']);
+  v.cautelar.nivel = '1'; T.ok('nível 1 não pede por dentro', F.semFotoDe(v, sala), []); v.cautelar.nivel = '2';
+  gruposDoAmbiente(sala, v).find(g => g.id === 'cI-esq').itens.forEach(i => { sala.itens[i.id] = { s: 'IN' }; }); T.ok('o que não existe não se pede', falta(sala), ['Paredes', 'Teto']); sala.itens = {};
+  F.dizerNaPrimeira(v, sala); T.ok('já aparecem na primeira', [sala.fotos[0].leg, falta(sala)], ['Vista geral, com paredes, teto, portas e janelas', []]);
+  sala.fotos = [{ id: 'f1', leg: 'Sala vista da porta.' }]; F.dizerNaPrimeira(v, sala); T.ok('completa a legenda escrita', [sala.fotos[0].leg, falta(sala)], ['Sala vista da porta, com piso, paredes e teto', ['Vista geral']]);
+  T.ok('fachada', falta(fach), ['Fachada inteira', 'Revestimento e pintura', 'Janelas e portas']); T.ok('geral da edificação não pede foto', falta(geral), []);
+  const ext = { ...fach, nome: 'Quintal', itens: {} }; T.ok('externo nível 2', falta(ext), ['Vista geral', 'Muros e portão', 'Piso externo']); v.cautelar.nivel = '3'; T.ok('externo nível 3', falta(ext), ['Vista geral', 'Muros e portão', 'Piso externo', 'Ralos e canaletas', 'Vegetação']);
+  for (const t of TIPOS.filter(x => !['cautelar', 'via'].includes(x))) T.ok(`${t}: sem sugestões`, montar(t, 'zero').ambientes.flatMap(a => F.partesDaFoto(montar(t, 'zero'), a)), []);
+  sala.fotos = [{ id: 'f1', leg: '', vis: 'f1v', enqId: 'f1e' }, { id: 'f2', leg: '' }]; v.emitidos = [{ id: 'p1', dig: { id: 'p1d' } }, { id: 'p2' }]; T.ok('todas as fotos', ['f1', 'f1v', 'f1e', 'f2', 'p1', 'p1d', 'p2'].every(i => todasFotos(v).includes(i)));
+  const pend = (l, em = '') => { sala.fotos = l; v.cautelar.nivel = '2'; v.emitidoEm = em; return pendencias(v).filter(p => p.link?.includes(sala.id) && /foto/.test(p.det)).map(p => p.det); };
+  T.ok('pendência', [pend([]), pend([{ id: 'f', leg: 'Piso e paredes' }]), pend([{ id: 'f', leg: 'Vista geral, com piso, paredes, teto, portas e janelas' }]), pend([{ id: 'f', leg: '' }], '2026-12-20')], [['sem foto geral'], ['confira se as fotos mostram teto, portas e janelas'], [], []]);
+  // ---------- documentos da inspeção: laudo e cadastro ----------
+  const w = montar('inspecao', 'zero'), D = w.inspecao.docs, ed = { docs: { avcb: { s: 'r', val: '2027-02-01', num: '123' }, atas: { s: 'p', ped: '2026-12-01' }, reg: { s: 'x' } } };
+  Object.keys(D).forEach(k => delete D[k]); T.ok('o que o cadastro tem', R.docsDiferentes(w, ed), { trazer: ['avcb', 'reg'].filter(k => R.docsDiferentes(w, ed).trazer.includes(k)), levar: [] }); R.docsParaLaudo(w, ed); T.ok('trouxe', [D.avcb?.s, D.avcb?.val, R.docsDiferentes(w, ed).trazer], ['r', '2027-02-01', []]);
+  D.avcb.val = '2028-02-01'; T.ok('validade nova volta para o cadastro', R.docsDiferentes(w, ed).levar, ['avcb']); R.docsParaCadastro(w, ed); T.ok('levou', [ed.docs.avcb.val, R.docsDiferentes(w, ed).levar], ['2028-02-01', []]);
+  T.ok('pedido', R.textoPedido('Marta Exemplo', 'a inspeção do Edifício Exemplo', [{ t: 'AVCB', obs: 'o que temos venceu em 01/05/2026' }, { t: 'Atas' }], 'FMM').split('\n').slice(2, 4), ['• AVCB: o que temos venceu em 01/05/2026', '• Atas']);
+  // ---------- assinaturas no arquivo ----------
+  const pdf = await gerarPDF(montar('recebimento', 'um'), { lerFoto: db.lerFoto }), a1 = await assinarDeMentira(pdf), a2 = await assinarDeMentira(a1, { em: '20261224150000Z', dicAntes: false }), a3 = await assinarDeMentira(a2, { tempo: true }), sem = await assinarDeMentira(pdf, { em: '20261224' });
+  T.ok('conta as assinaturas', [(await assinaturas(pdf)).length, (await assinaturas(a1)).length, (await assinaturas(a2)).length, (await assinaturas(a3)).length], [0, 1, 2, 2]);
+  T.ok('datas', [(await assinaturas(a2)).map(x => x.em), (await assinaturas(sem))[0].em], [['2026-12-24T13:32:00.000Z', '2026-12-24T15:00:00.000Z'], '']); T.ok('cobre o arquivo até o fim', [(await assinaturas(a2)).at(-1).fim === a2.size, (await assinaturas(a1.slice(0, a1.size - 9)))[0].fim > a1.size - 9], [true, true]);
+  const grande = new Blob([new Uint8Array(4 * 1048576 - pdf.size - 700).fill(32), a1]); T.ok('marca na emenda de dois pedaços', (await assinaturas(grande)).length, 1);
+  return T.fim();
+};
+
+// ---------- fotos gerais no PDF: de 1 a 7 por ambiente, em pé e deitadas, em cada tipo de laudo ----------
+const fts = new Map(), foto = async (k, pe) => { if (!fts.has(k + pe)) fts.set(k + pe, await fotoTeste({ t: k, cor: ['#7a8b99', '#8a6f55', '#9aa77c', '#c9a77d', '#6f7fa0'][fts.size % 5], w: pe ? 900 : 1200, h: pe ? 1200 : 900 })); return `${k}|${pe ? 1 : 0}`; }, lerFoto = async id => { const [k, pe] = String(id).split('|'); return fts.get(k + (pe === '1')) || null; };
+// curto: nomes de local que deixam a legenda em uma linha só, para a conferência achar o texto
+const LEG = ['Vista geral', 'Piso', 'Paredes', 'Teto', 'Portas e janelas', 'Bancada', 'Rodapé'];
+window.fotos = async (t, qs = [1, 2, 3, 4, 5, 6, 7], rev = false, curto = true) => {
+  const out = []; for (const q of qs) {
+    const v = rev ? revisar(t, 'x-c') : montar(t, 'tudo3', true), locais = v.ambientes.filter(a => a.tipo !== 'G');   // o local "Geral" não tem foto
+    for (const [j, a] of locais.entries()) { a.fotos = []; if (curto) a.nome = `Local ${j + 1}`; for (let i = 0; i < q; i++) a.fotos.push({ id: await foto(LEG[i], (i + j) % 3 === 2), leg: q === 1 ? '' : `${LEG[i]} ${j + 1}`, em: '2026-12-10T09:15' }); }
+    try { const l = await linhas(window.pdfBlob = await gerarPDF(v, { lerFoto })), tx = l.map(x => x.t).join(' '); const perdidas = q === 1 ? [] : locais.flatMap((a, j) => LEG.slice(0, q).map(x => `${x} ${j + 1}`)).filter(x => !tx.includes(x)); out.push([q, l.at(-1).p, perdidas.length ? `faltam ${perdidas.join(', ')}` : 'ok', /undefined|NaN|\[object/.test(tx) ? 'código no texto' : ''].filter(Boolean).join(' ')); } catch (e) { out.push(`${q} ERRO ${e.message}`); }
+  } return out;
+};
+window.pdfs = async () => { const r = {}; for (const t of TIPOS) r[t] = [await fotos(t), await fotos(t, [3], true)]; return r; };
+</script></body></html>

@@ -89,14 +89,23 @@ export function paraLaudo(v, c, ed, tudo = false) {
   if (ed && v.tipoLaudo !== 'cautelar' && ed.tipo !== 'obra') {
     v.imovel.tipo = ed.tipo;
     if (v.inspecao) for (const g of ['tip', 'anam']) for (const [k, x] of Object.entries(ed[g] || {})) if ((Array.isArray(x) ? x.length : cheio(x)) && (tudo || !(v.inspecao[g][k]?.length))) v.inspecao[g][k] = copia(x);
-    docsParaLaudo(v, ed);
+    docsParaLaudo(v, ed, tudo);
   }
   return n;
 }
-function docsParaLaudo(v, ed) {
-  if (v.inspecao) { for (const [k, r] of Object.entries(ed.docs || {})) if (['r', 'x', 'a'].includes(r.s) && !v.inspecao.docs[k]?.s && DOCS_INSP.some(d => d.k === k)) v.inspecao.docs[k] = { s: r.s, em: r.em || '', val: r.val || '', obs: r.obs || '' }; }
-  else docsDe(v).forEach(d => { if (ed.docs?.[d.k]?.s === 'r') v.documentos[d.k] = true; });
+// documentos da inspeção: o que tem resposta de um lado e falta do outro, ou está com validade mais nova. Devolve os códigos
+export function docsDiferentes(v, ed) {
+  const L = v.inspecao?.docs || {}, E = ed?.docs || {}, sim = r => ['r', 'x', 'a'].includes(r?.s), nova = (a, b) => a.s === 'r' && b.s === 'r' && (a.val || '') > (b.val || ''), ks = DOCS_INSP.map(d => d.k);
+  const mesmo = (a, b) => a.s === 'r' && b?.s === 'p' && !!b.val && (a.val || '') <= b.val;   // vencido, e o novo já foi pedido
+  return { trazer: ks.filter(k => sim(E[k]) && (!L[k]?.s || nova(E[k], L[k]))), levar: ks.filter(k => sim(L[k]) && (sim(E[k]) ? nova(L[k], E[k]) : !mesmo(L[k], E[k]))) };
 }
+const docCopia = (r, a) => ({ ...a, s: r.s, em: r.em || a?.em || '', val: r.val || a?.val || '', obs: r.obs || a?.obs || '' });
+export function docsParaLaudo(v, ed, tudo = true) {
+  if (!v.inspecao) return docsDe(v).forEach(d => { if (ed.docs?.[d.k]?.s === 'r') v.documentos[d.k] = true; });
+  const L = v.inspecao.docs; docsDiferentes(v, ed).trazer.filter(k => tudo || !L[k]?.s).forEach(k => { L[k] = docCopia(ed.docs[k], L[k]); });
+  DOCS_INSP.forEach(({ k }) => { const r = ed.docs?.[k]; if (r?.s === 'p' && r.ped && !L[k]?.s) L[k] = { ...L[k], ped: r.ped }; });
+}
+export function docsParaCadastro(v, ed) { docsDiferentes(v, ed).levar.forEach(k => { ed.docs[k] = docCopia(v.inspecao.docs[k], ed.docs[k]); }); }
 // o que está diferente entre o laudo e o cadastro
 export const diferencas = (v, c, ed) => pares(v, c, ed).map(([r, p, o, k]) => ({ r, laudo: String(ler(v, p) ?? '').trim(), cad: String(o[k] ?? '').trim(), p, o, k })).filter(d => d.laudo !== d.cad && !(d.k === 'nEd' && d.laudo === '1' && !d.cad) && !(d.k === 'uso' && d.laudo === 'Residencial' && !d.cad) && digsIguais(d));
 const digsIguais = d => !(/CPF|Telefone|Documento/.test(d.r) && digs(d.laudo) && digs(d.laudo) === digs(d.cad));
@@ -108,7 +117,7 @@ export function paraCadastro(v, c, ed, tudo = false) {
   if (ed && v.inspecao) {
     for (const k of ['uso', 'nEd']) if (!cheio(ed[k]) && cheio(v.inspecao[k])) ed[k] = v.inspecao[k];   // vêm preenchidos no laudo e não contam como diferença
     for (const g of ['tip', 'anam']) for (const [k, x] of Object.entries(v.inspecao[g] || {})) if ((Array.isArray(x) ? x.length : cheio(x)) && (tudo || !(ed[g][k]?.length))) ed[g][k] = copia(x);
-    for (const [k, r] of Object.entries(v.inspecao.docs || {})) { const a = ed.docs[k]; if (r.s && r.s !== 'n' && (!a?.s || a.s === 'p' || (r.val || '') > (a.val || ''))) ed.docs[k] = { ...a, s: r.s, em: r.em || a?.em || '', val: r.val || a?.val || '', obs: r.obs || a?.obs || '' }; }
+    docsParaCadastro(v, ed);
   } else if (ed) docsDe(v).forEach(d => { if (v.documentos?.[d.k] && docsDoEd(ed).some(x => x.k === d.k) && !ed.docs[d.k]?.s) ed.docs[d.k] = { s: 'r' }; });
   return n;
 }
@@ -197,7 +206,6 @@ export async function buscarCnpj(cnpj) {
 export const linkZap = (tel, txt = '') => { const d = digs(tel); return d.length >= 10 ? `https://wa.me/${d.length > 11 ? d : `55${d}`}${txt ? `?text=${encodeURIComponent(txt)}` : ''}` : ''; };
 export const linkMapa = x => { const q = [x.endereco, x.cidade].filter(cheio).join(', '); return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : ''; };
 export const mascaraCep = s => digs(s).slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2');
-export function pedidoDocs(c, ed, lista, empresa) {
-  const R = responsavel(c), n = (R?.nome || (c.perfil === 'pessoa' ? c.nome : '')).trim().split(' ')[0];
-  return `Olá${n ? `, ${n}` : ''}! Para o trabalho em ${nomeEd(ed)}, precisamos dos documentos abaixo:\n\n${lista.map(d => `• ${d.t}`).join('\n')}\n\nPode enviar por aqui, em PDF ou em foto legível. Se algum não existir, é só avisar.\n\n${empresa}`;
-}
+// pedido de documentos. quem: nome da pessoa; para: "o trabalho em Edifício X"; lista: [{ t, obs }]
+export const textoPedido = (quem, para, lista, empresa) => `Olá${cheio(quem) ? `, ${quem.trim().split(' ')[0]}` : ''}! Para ${para}, precisamos ${lista.length > 1 ? 'dos documentos abaixo' : 'deste documento'}:\n\n${lista.map(d => `• ${d.t}${d.obs ? `: ${d.obs}` : ''}`).join('\n')}\n\nPode enviar por aqui, em PDF ou em foto legível. Se algum não existir, é só avisar.\n\n${empresa}`;
+export const quemResponde = c => responsavel(c)?.nome || (c.perfil === 'pessoa' ? c.nome : '');

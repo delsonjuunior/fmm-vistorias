@@ -6,10 +6,13 @@ import { esc } from './campos.js';
 import { proximoNumero } from './gestao.js';
 import { numeroRepetido, pedeForn, preMarcadas, semNumero } from './laudo.js';
 import { proxRev } from './revisao.js';
+import { comoAntes } from './fotosgerais.js';
+import { plural } from './analise.js';
 
 const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
 export const dataHora = iso => { const d = new Date(iso), n = x => String(x).padStart(2, '0'); return `${n(d.getDate())}/${n(d.getMonth() + 1)}/${d.getFullYear()} às ${n(d.getHours())}:${n(d.getMinutes())}`; };
-const mb = n => `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+export const mb = n => `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+export const nDig = d => plural(d.n, 'assinatura digital', 'assinaturas digitais');
 
 // ---------- o laudo mudou depois do PDF? ----------
 // Resumo do conteúdo: dois laudos iguais dão o mesmo código. Campo vazio não conta, para um campo novo do app não parecer mudança
@@ -23,7 +26,7 @@ function resumo(o) {
 }
 // controle do app, ligação com o cadastro e mensagem ao cliente não saem no PDF
 const SO_DO_APP = ['id', 'criadoEm', 'atualizadoEm', 'vez', 'por', 'versao', 'lixo', 'emitidoEm', 'emitidos', 'mudou', 'mudaOk', 'padOk', 'eqOk', 'servicoId', 'clienteId', 'edId', 'origem'];
-export function marca(v) { const c = { ...v }; SO_DO_APP.forEach(k => delete c[k]); if (c.ia) c.ia = { ...c.ia, msg: undefined }; return resumo(c); }
+export function marca(v) { const c = { ...v }; SO_DO_APP.forEach(k => delete c[k]); if (c.ia) c.ia = { ...c.ia, msg: undefined }; if (c.ambientes) c.ambientes = c.ambientes.map(comoAntes); return resumo(c); }
 export function marcaEmpresa(E = cfg.ler()) { return resumo(Object.fromEntries(['nome', 'razao', 'cnpj', 'site', 'email', 'telefone', 'endereco', 'cidade', 'apresentacao', 'resp', 'cor', 'cor2', 'logoId', 'assinaturaId', 'layouts', 'layoutPadrao', 'grades', 'engenheiros', 'rtId', 'equipamentos'].map(k => [k, E[k]]))); }
 
 export const ultimoPdf = v => v.emitidos?.at(-1) || null;
@@ -38,7 +41,7 @@ export function conferirMudanca(v, ref) {
 export function perguntarMudanca(C, v, { corrigir, revisar }) {
   const u = ultimoPdf(v), prox = proxRev(v.revisao);
   const m = C.modal(`<h2>Este laudo já foi emitido</h2><p>${u ? `O PDF de ${dataHora(u.em)} já saiu do app.` : `O PDF foi gerado em ${dataBR(v.emitidoEm)}.`} O cliente já recebeu?</p>
-    <ul class="lista-s"><li><b>Sim:</b> crie a ${prox}. O ${esc(v.revisao)} fica como foi entregue, e o laudo novo diz o que mudou. O que você acabou de mudar aqui precisa ser refeito na revisão.</li><li><b>Ainda não:</b> corrija este laudo e gere o PDF outra vez.</li></ul>`, [{ t: 'Corrigir este laudo', f: corrigir }, { t: `Criar a ${prox}`, prim: true, f: revisar }]);
+    <ul class="lista-s"><li><b>Sim:</b> crie a ${prox}. O ${esc(v.revisao)} fica como foi entregue, e o laudo novo diz o que mudou. O que você acabou de mudar aqui precisa ser refeito na revisão.</li><li><b>Ainda não:</b> corrija este laudo e gere o PDF outra vez.${u?.dig ? ' Ele vai precisar de outra assinatura digital.' : ''}</li></ul>`, [{ t: 'Corrigir este laudo', f: corrigir }, { t: `Criar a ${prox}`, prim: true, f: revisar }]);
   m.onclick = null; return m;   // só sai com uma resposta
 }
 // o que muda o laudo por um botão (assinar de novo, por exemplo) pergunta antes de fazer
@@ -52,9 +55,11 @@ export async function guardarPdf(C, v, blob, nome) {
   v.emitidos = [...(v.emitidos || []).filter(x => x !== rasc), e]; v.mudou = v.mudaOk = false;
   return { e, limpar: () => (rasc ? db.excluirFoto(rasc.id) : null) };   // o rascunho só é apagado depois que o laudo foi gravado
 }
-export const linhasPdf = v => [...(v.emitidos || [])].reverse().map(e => `<button type="button" class="pend" data-pdfg="${e.id}"><i class="p-${e.entregue ? 'v' : 'a'}"></i><span><b>${esc(e.rev)} · ${dataHora(e.em)}</b><small>${[e.entregue ? `enviado ou salvo em ${dataHora(e.entregue)}` : 'não saiu do app', e.ass ? 'assinado' : 'sem assinatura', mb(e.tam)].join(' · ')}</small></span><em>›</em></button>`).join('');
-export function ligarPdfs(C, v, ver) {
-  C.app.querySelectorAll('[data-pdfg]').forEach(b => { b.onclick = async () => { const e = v.emitidos.find(x => x.id === b.dataset.pdfg), f = e && await db.lerFoto(e.id); if (f) ver(f, e); else C.toast('Este PDF não está neste aparelho.', 4000); }; });
+// Cada um pode ter também o arquivo assinado digitalmente (dig), que é o que vale para o cliente
+export async function arquivoDe(e) { const d = e.dig && await db.lerFoto(e.dig.id); return d ? { b: d, nome: e.dig.nome, dig: true } : { b: await db.lerFoto(e.id), nome: e.nome, dig: false }; }
+export const linhasPdf = v => [...(v.emitidos || [])].reverse().map(e => { const x = e.dig || e; return `<button type="button" class="pend" data-pdfg="${e.id}"><i class="p-${x.entregue ? 'v' : 'a'}"></i><span><b>${esc(e.rev)} · ${dataHora(e.em)}</b><small>${[x.entregue ? `enviado ou salvo em ${dataHora(x.entregue)}` : `${e.dig ? 'o assinado ' : ''}não saiu do app`, e.dig ? nDig(e.dig) : e.ass ? 'assinado' : 'sem assinatura', mb(x.tam)].join(' · ')}</small></span><em>›</em></button>`; }).join('');
+export function ligarPdfs(C, v) {
+  C.app.querySelectorAll('[data-pdfg]').forEach(b => { b.onclick = async () => { const e = v.emitidos.find(x => x.id === b.dataset.pdfg), a = e && await arquivoDe(e); if (a?.b) C.verArquivo(a.b, a.nome, e.id, a.dig); else C.toast('Este PDF não está neste aparelho.', 4000); }; });
 }
 
 // ---------- confirmações antes de emitir ----------

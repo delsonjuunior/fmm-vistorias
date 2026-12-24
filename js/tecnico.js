@@ -10,10 +10,13 @@ import { LOCAIS_INSP, AMBIENTES_INSP, gruposInspecao, ROTULOS_INSP, MOTIVOS_INSP
   GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
 import { ehInsp, ehInv, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
-  evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt } from './analise.js';
+  evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt, artNome } from './analise.js';
 import { nomeAmb } from './laudo.js';
 import { resolvida } from './revisao.js';
-import { indice, partesDosTitulos } from './indice.js';
+import { indice, partesDosTitulos, irAoProximo } from './indice.js';
+import { responsavel, textoPedido, docsDiferentes, docsParaLaudo, docsParaCadastro } from './clientes.js';
+import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
+import { hojeISO } from './gestao.js';
 import { receberFotos } from './guarda.js';
 export { ehInsp, ehInv, ehTec, tecVazio, aplicarManif, medidas };
 export { descricaoTec } from './analise.js';
@@ -48,7 +51,7 @@ export const INFO_TEC = {
   tipologia: ['Como é a edificação', 'Marque o que existe em cada sistema. Pode marcar mais de um.\nEssa descrição é exigida no laudo e mostra quais sistemas deveriam ser inspecionados. O que não foi possível saber fica em branco: registre nas observações.'],
   anamneseInsp: ['Histórico', 'É a conversa com quem conhece o prédio: síndico, zelador, moradores antigos.\n- Pergunte antes de começar a vistoria.\n- Anote o que a pessoa disse, com a data aproximada.\n- No laudo, sai como informação recebida, e não como constatação.'],
   // documentos, manutenção e uso
-  docsInsp: ['Documentos', 'A inspeção predial inclui a análise dos documentos, e a falta deles também é registrada.\n- Recebido: a cópia foi entregue. Informe a validade, quando houver.\n- Não apresentado: foi pedido e não veio.\n- Não existe: o responsável disse que não há.\n- Não se aplica: o prédio não tem o sistema.\nDocumento vencido ou ausente que afeta a segurança pode virar uma ficha, com um toque.'],
+  docsInsp: ['Documentos', 'A inspeção predial inclui a análise dos documentos, e a falta deles também é registrada. Comece por "Pedir os que faltam": o app monta a mensagem e anota a data do pedido.\n- Recebido: a cópia foi entregue. Informe a validade, quando houver.\n- Não apresentado: foi pedido e não veio.\n- Não existe: o responsável disse que não há.\n- Não se aplica: o prédio não tem o sistema.\nO que já tem resposta fica em uma linha: toque nela para mudar ou anotar.\nDocumento vencido ou ausente que afeta a segurança pode virar uma ficha, com um toque.\nSe o laudo estiver ligado a um cliente, as respostas podem ir para o cadastro dele, que avisa quando a validade estiver perto.'],
   manutInsp: ['Avaliação da manutenção', 'A norma pede para dizer se a manutenção atende ou não atende em cada aspecto.\n- Baseie-se nos documentos recebidos e no que foi visto.\n- Em "Não atende", escreva o motivo em uma frase.\n- Sem programa de manutenção, os quatro primeiros itens não atendem.'],
   usoInsp: ['Avaliação do uso', 'O uso é regular quando está de acordo com o projeto e com as orientações do manual.\nÉ irregular quando há, por exemplo, sobrecarga, reforma sem responsável técnico ou rota de fuga ocupada. Marque os pontos encontrados.'],
   // prioridade
@@ -157,7 +160,7 @@ export function cartoesAntes() {
   if (ehInsp(v)) {
     const E = v.inspecao, id = idadeEd(v), D = resumoDocs(v), M = resumoManut(v), d = [E.nPav && `${esc(E.nPav)} pavimentos`, E.nUn && `${esc(E.nUn)} unidades`, id !== null && plural(id, 'ano', 'anos')].filter(Boolean);
     return cartao('edif', 'Edificação e histórico', d.length ? `${d.join(' · ')}${cheio(E.resp.nome) ? '' : ` · ${falta('responsável legal')}`}` : falta('preencher'))
-      + cartao('docs', 'Documentos', `${D.resp.length} de ${D.todos.length} respondidos${D.pend.length ? ` · ${falta(plural(D.pend.length, 'pendente', 'pendentes'))}` : ''}`)
+      + cartao('docs', 'Documentos', `${D.resp.length} de ${D.todos.length} respondidos${D.pend.length ? ` · ${falta(plural(D.pend.length, 'pendente', 'pendentes'))}` : ''}${D.sem.some(x => x.r.ped) ? ` · ${plural(D.sem.filter(x => x.r.ped).length, 'já pedido', 'já pedidos')}` : ''}`)
       + cartao('manut', 'Manutenção e uso', M.sem.length === M.todos.length ? falta('avaliar') : `atende ${M.A.length} · não atende ${M.N.length}${M.sem.length ? ` · ${falta(`${M.sem.length} sem resposta`)}` : ''}${E.usoEd.s ? ` · uso ${E.usoEd.s === 'R' ? 'regular' : 'irregular'}` : ''}`);
   }
   const J = v.invest;
@@ -330,28 +333,59 @@ function fichaDoc(d, s, varios) {
   else { n.doc = d.k; const r = v.inspecao.docs[d.k]; n.titulo = `${d.t}: ${s.t.toLowerCase()}`; n.descricao = `${s.t === 'Vencido' ? `O documento "${d.t}" está vencido desde ${C.dataBR(r.val)}` : s.t === 'Não existe' ? `O documento "${d.t}" não existe, segundo o responsável pela edificação` : `O documento "${d.t}" foi solicitado e não foi apresentado`}. Importância: ${d.q}.`; }
   g.itens[it.id] = { ...(g.itens[it.id] || {}), s: 'NC' }; C.salvar(); location.hash = `#/v/${v.id}/nc/${n.id}`;
 }
-let docsSo = false;
-function telaDocs() {
-  const v = V(), R = v.inspecao.docs, D = resumoDocs(v), de = manter(telaDocs), pendSem = D.pend.filter(x => !v.ncs.some(n => n.doc === x.d.k)), geral = v.ncs.find(n => n.doc === '*');
-  if (!D.sem.length) docsSo = false;
+let docsDe = '', docsVer = '', docAberto = '', docsCad = null;   // laudo da tela, filtro ('sem' resposta ou 'pend'entes), documento aberto e a ficha do cliente ligada ao laudo
+const DOC_CURTO = { adm: 'Administrativos', tec: 'Projetos', man: 'Manutenção' };
+function telaDocs(alvo = '') {
+  const v = V(), R = v.inspecao.docs, D = resumoDocs(v), de = manter(() => telaDocs()), BR = C.dataBR, ficha = k => v.ncs.find(n => n.doc === k), pendSem = D.pend.filter(x => !ficha(x.d.k)), geral = ficha('*'), venc = x => x.s.t === 'Vencido';
+  if (docsDe !== v.id) { docsDe = v.id; docsVer = docAberto = ''; docsCad = null; }
+  if (alvo) { docAberto = alvo; docsVer = ''; }
+  const filtros = [['', 'Todos', 1], ['sem', 'Sem resposta', D.sem.length], ['pend', 'Pendentes', D.pend.length]].filter(f => f[2] && f[2] < D.todos.length); if (!filtros.some(f => f[0] === docsVer)) docsVer = '';
+  const ed = docsCad?.edifs?.find(e => e.id === v.edId), dif = ed ? docsDiferentes(v, ed) : { trazer: [], levar: [] }, trazer = v.emitidoEm ? [] : dif.trazer, pedir = D.todos.filter(x => !x.r.s || x.r.s === 'n' || venc(x)), jaPed = D.sem.filter(x => x.r.ped).length;
   const link = n => `<a class="btn mini-btn" href="#/v/${v.id}/nc/${n.id}">Abrir a ficha ›</a>`;
   const cl = { r: 'C', n: 'NC', x: 'NA', a: 'IN' };
+  // o que já tem resposta, ou já foi pedido, ocupa uma linha; o que está sendo preenchido fica aberto
+  const sub = x => [venc(x) ? `vencido em ${BR(x.r.val)}` : x.r.s === 'r' && x.r.val ? `recebido, válido até ${BR(x.r.val)}` : x.r.s ? STATUS_DOC[x.r.s].toLowerCase() : '', x.r.ped && (!x.r.s || x.r.s === 'n' || venc(x)) && `pedido em ${BR(x.r.ped)}`, cheio(x.r.obs) && esc(x.r.obs), x.s.c === 'al' && (ficha(x.d.k) ? 'com ficha' : x.d.grave && !geral && 'pode virar anomalia')].filter(Boolean).join(' · ');
+  const linha = x => ((x.r.s || x.r.ped) && docAberto !== x.d.k ? linhaDoc(x.d.k, x.d.t, sub(x), venc(x) ? 'v' : x.r.s === 'n' ? 'x' : x.r.s || 'p', `data-alvo="${x.d.k}"${x.r.s ? '' : ' data-falta'}`) : doc(x));
   const doc = ({ d, r, s }) => {
-    const n = v.ncs.find(x => x.doc === d.k), per = [d.per ? `referência: ${textoMeses(d.per)}` : '', d.pt || ''].filter(Boolean).join('; ');
-    return `<div class="item ${r.s ? 'feito' : ''}" data-alvo="${d.k}"><div class="it-t"><span>${esc(d.t)}${per ? `<small class="sub-it">${esc(per)}</small>` : ''}</span><button class="i" data-dq="${d.k}" aria-label="Por que pedir este documento">i</button></div>
+    const n = ficha(d.k), per = [d.per ? `referência: ${textoMeses(d.per)}` : '', d.pt || ''].filter(Boolean).join('; ');
+    return `<div class="item ${r.s ? 'feito' : ''}" data-doc="${d.k}" data-alvo="${d.k}" ${r.s ? '' : 'data-falta'}><div class="it-t"><span>${esc(d.t)}${per ? `<small class="sub-it">${esc(per)}</small>` : ''}</span><button class="i" data-dq="${d.k}" aria-label="Por que pedir este documento">i</button></div>
       <div class="sts peq">${Object.entries(STATUS_DOC).map(([k, t]) => `<button class="st st-${cl[k]} ${r.s === k ? 'on' : ''}" data-ds="${d.k}" data-s="${k}">${t}</button>`).join('')}</div>
+      ${r.ped && (!r.s || r.s === 'n') ? `<p class="mini">Pedido em ${BR(r.ped)}</p>` : ''}
       ${r.s === 'r' ? `<div class="linha2">${d.per && d.val ? `<label class="fld">Feito em<input type="date" data-dc="${d.k}" data-k="em" value="${esc(r.em || '')}"></label>` : ''}${d.val ? `<label class="fld">Válido até<input type="date" data-dc="${d.k}" data-k="val" value="${esc(r.val || '')}"></label>` : ''}</div>` : ''}
       ${r.s && r.s !== 'a' ? `<label class="fld">Número ou observação<input data-dc="${d.k}" data-k="obs" value="${esc(r.obs || '')}"></label>` : ''}
       ${s.c === 'al' ? `<div class="doc-al"><b class="t">${s.t}</b>${n ? link(n) : d.grave ? `<button class="btn mini-btn" data-df="${d.k}">Registrar como anomalia</button>` : ''}</div>` : ''}</div>`;
   };
-  pagina('Documentos', `<div class="como-marcar"><span>${D.resp.length} de ${D.todos.length} respondidos${D.pend.length ? ` · ${plural(D.pend.length, 'pendente', 'pendentes')}` : ''}</span>${I('docsInsp')}</div>
-    ${D.sem.length && D.resp.length ? `<div class="chips"><button class="chip ${docsSo ? '' : 'on'}" data-so="0">Todos</button><button class="chip ${docsSo ? 'on' : ''}" data-so="1">Sem resposta <small>${D.sem.length}</small></button></div>` : ''}
-    ${Object.entries(GRUPOS_DOC).map(([g, t]) => { const l = D.todos.filter(x => x.d.g === g && (!docsSo || !x.r.s)); if (!l.length) return ''; const sem = l.filter(x => !x.r.s).length; return `<section class="grupo"><h2>${t}</h2>${l.map(doc).join('')}${sem ? `<button class="btn link" data-dg="${g}">Marcar ${sem > 1 ? `os ${sem} sem resposta` : 'o que está sem resposta'} como não ${sem > 1 ? 'apresentados' : 'apresentado'}</button>` : ''}</section>`; }).join('')}
-    ${geral ? `<div class="aviso">Já existe uma ficha com os documentos pendentes. ${link(geral)}</div>` : pendSem.length > 1 ? `<button class="btn sec" id="dtodos">Reunir os ${pendSem.length} pendentes em uma ficha</button>` : ''}`);
+  const passa = x => !docsVer || (docsVer === 'sem' ? !x.r.s : x.s.c === 'al') || docAberto === x.d.k;
+  pagina('Documentos', `<div class="como-marcar"><span>${D.resp.length} de ${D.todos.length} respondidos${D.pend.length ? ` · ${plural(D.pend.length, 'pendente', 'pendentes')}` : ''}${jaPed ? ` · ${jaPed} já ${jaPed > 1 ? 'pedidos' : 'pedido'}` : ''}</span>${I('docsInsp')}</div>
+    ${trazer.length ? `<div class="aviso">O cadastro do cliente já tem a resposta de ${plural(trazer.length, 'documento', 'documentos')}. <button class="btn mini-btn" id="dtraz">Trazer para o laudo</button></div>` : ''}
+    ${pedir.length ? '<button class="btn sec" id="dpedir">Pedir os que faltam por mensagem</button>' : ''}
+    ${filtros.length > 1 ? `<div class="chips">${filtros.map(([k, t, n]) => `<button class="chip ${docsVer === k ? 'on' : ''}" data-so="${k}">${t}${k ? ` <small>${n}</small>` : ''}</button>`).join('')}</div>` : ''}
+    ${Object.entries(GRUPOS_DOC).map(([g, t]) => { const l = D.todos.filter(x => x.d.g === g && passa(x)); if (!l.length) return ''; const sem = l.filter(x => !x.r.s).length; return `<section class="grupo" data-gd="${g}"><h2>${t}</h2>${l.map(linha).join('')}${sem ? `<button class="btn link" data-dg="${g}">Marcar ${sem > 1 ? `os ${sem} sem resposta` : 'o que está sem resposta'} como não ${sem > 1 ? 'apresentados' : 'apresentado'}</button>` : ''}</section>`; }).join('')}
+    ${geral ? `<div class="aviso">Já existe uma ficha com os documentos pendentes. ${link(geral)}</div>` : pendSem.length > 1 ? `<button class="btn sec" id="dtodos">Reunir os ${pendSem.length} pendentes em uma ficha</button>` : ''}
+    ${dif.levar.length ? `<button class="btn sec" id="dleva">Levar ${plural(dif.levar.length, 'resposta', 'respostas')} para o cadastro do cliente</button>` : ''}`);
   const { app } = C;
-  app.querySelectorAll('[data-so]').forEach(b => b.onclick = () => { docsSo = b.dataset.so === '1'; telaDocs(); });
+  indice(Object.keys(GRUPOS_DOC).map(g => { const l = D.todos.filter(x => x.d.g === g), f = l.filter(x => x.r.s).length; return { el: app.querySelector(`[data-gd="${g}"]`), t: DOC_CURTO[g], n: `${f}/${l.length}`, ok: f === l.length }; }).filter(p => p.el),
+    D.sem.length ? { t: `Faltam ${D.sem.length}`, f: () => irAoProximo(app.querySelectorAll('[data-falta]'), x => x.dataset.alvo) } : { t: 'Completo', ok: true }, 1);
+  if (v.clienteId && !docsCad) db.ler('clientes', v.clienteId).then(c => { if (!c || C.v() !== v || !app.querySelector('[data-gd]')) return; docsCad = c; de(); });
+  if (C.$('#dtraz')) C.$('#dtraz').onclick = () => { docsParaLaudo(v, ed); C.salvar(); de(); C.toast(`${plural(trazer.length, 'resposta veio', 'respostas vieram')} do cadastro.`); };
+  if (C.$('#dleva')) C.$('#dleva').onclick = async () => { const c = await db.ler('clientes', v.clienteId), e = c?.edifs?.find(x => x.id === v.edId); if (!e) return C.toast('A ficha do cliente não foi encontrada.'); docsParaCadastro(v, e); await db.gravar('clientes', c); docsCad = c; de(); C.toast('Cadastro atualizado: ele avisa quando a validade estiver perto.', 4000); };
+  if (C.$('#dpedir')) C.$('#dpedir').onclick = () => {
+    const I2 = v.inspecao, K = v.cliente, Rsp = docsCad && responsavel(docsCad), hoje = hojeISO(), achar = k => [Rsp?.[k], docsCad?.[k], K[k]].find(cheio) || '';
+    pedirDocs(C, { lista: pedir.map(x => ({ k: x.d.k, t: x.d.t, obs: venc(x) ? `o que temos venceu em ${BR(x.r.val)}` : '', nota: venc(x) ? '<b class="t">vencido</b>' : x.r.ped ? `<small class="mini">pedido em ${BR(x.r.ped)}</small>` : '', on: venc(x) || !!x.r.ped || x.r.s === 'n' || x.d.grave || pedir.length < 14 })),
+      texto: l => textoPedido([Rsp?.nome, I2.resp.nome, ['Sr.', 'Sra.'].includes(K.tratamento) ? K.nome : K.repr].find(cheio), `a inspeção predial d${artNome(v.imovel.empreendimento)}`, l, cfg.ler().nome), tel: achar('telefone'), email: achar('email'), assunto: `Documentos para a inspeção predial${cheio(v.imovel.empreendimento) ? `: ${v.imovel.empreendimento.trim()}` : ''}`,
+      semContato: `Preencha o telefone ou o e-mail em <a class="t" href="#/v/${v.id}/dados/cliente.telefone">Dados da vistoria</a> para enviar direto.`,
+      depois: async l => {
+        if (!v.emitidoEm) { l.forEach(({ k }) => { R[k] = { ...R[k], ped: hoje }; }); C.salvar(); }   // no laudo já emitido, um pedido novo não conta como mudança
+        const c = v.clienteId && await db.ler('clientes', v.clienteId), e = c?.edifs?.find(x => x.id === v.edId);   // o pedido aparece também no cadastro
+        if (e) { l.forEach(({ k }) => { const a = e.docs[k] || {}; if (!a.s || a.s === 'p' || (a.s === 'r' && a.val && a.val < hoje)) e.docs[k] = { ...a, s: 'p', ped: hoje }; }); await db.gravar('clientes', c); docsCad = c; }
+        if (C.v() === v && app.querySelector('[data-gd]')) de();
+      } });
+  };
+  app.querySelectorAll('[data-so]').forEach(b => b.onclick = () => { docsVer = b.dataset.so; docAberto = ''; telaDocs(); });
+  app.querySelectorAll('[data-do]').forEach(b => b.onclick = () => { docAberto = b.dataset.do; noLugar(docAberto, de); });
   app.querySelectorAll('[data-dq]').forEach(b => b.onclick = () => { const d = D.todos.find(x => x.d.k === b.dataset.dq).d; C.modal(`<h2>${esc(d.t)}</h2><p>${esc(d.q.charAt(0).toUpperCase() + d.q.slice(1))}.</p>${d.per ? `<p class="mini">Periodicidade de referência: ${textoMeses(d.per)}. Confirme na lei do município e no contrato.</p>` : ''}`, [{ t: 'Entendi', prim: true, f: () => {} }]); });
-  app.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { const k = b.dataset.ds, o = R[k] || {}; R[k] = { ...o, s: o.s === b.dataset.s ? '' : b.dataset.s }; C.salvar(); de(); });
+  // recebido continua aberto para a validade, e o que afeta a segurança, para virar anomalia; o resto recolhe
+  app.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { const k = b.dataset.ds, o = R[k] || {}, s = o.s === b.dataset.s ? '' : b.dataset.s; R[k] = { ...o, s }; docAberto = s === 'r' || ('nx'.includes(s || '-') && D.todos.find(x => x.d.k === k).d.grave) ? k : ''; C.salvar(); noLugar(k, de); });
   app.querySelectorAll('[data-dc]').forEach(el => { const muda = () => { R[el.dataset.dc] = { ...R[el.dataset.dc], [el.dataset.k]: el.value }; C.salvar(); }; el.oninput = muda; if (el.type === 'date') el.onchange = () => { muda(); const d = D.todos.find(x => x.d.k === el.dataset.dc).d, r = R[d.k]; if (el.dataset.k === 'em' && d.per && r.em && !r.val) { const x = new Date(`${r.em}T12:00`); x.setMonth(x.getMonth() + d.per); r.val = x.toISOString().slice(0, 10); C.salvar(); } de(); }; });
   app.querySelectorAll('[data-dg]').forEach(b => b.onclick = () => { D.sem.filter(x => x.d.g === b.dataset.dg).forEach(x => { R[x.d.k] = { ...(R[x.d.k] || {}), s: 'n' }; }); C.salvar(); de(); });
   app.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { const x = D.todos.find(y => y.d.k === b.dataset.df); fichaDoc(x.d, x.s); });

@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.5
+# FMM Vistorias — protótipo 3.6
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -219,6 +219,11 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **mais espaço no celular**: no croqui e na marcação da foto, o painel fica recolhido em uma barra e abre com um toque. No tablet em pé, o app lembra a sua escolha;
    - **croqui legível sem ampliar**: medidas e nomes têm um tamanho mínimo na tela. O croqui do laudo não muda;
    - **instrumento da medida**: o laudo só cita o que está marcado em "Equipamentos usados", com o modelo cadastrado pela empresa. Se há medida e o instrumento não foi marcado, o app avisa em "Para emitir".
+31. Inspeção, cautelar e assinatura (3.6):
+   - **documentos da inspeção**: o que já tem resposta ocupa uma linha, e há atalhos para cada grupo e para o que falta. **Pedir os que faltam por mensagem** monta o texto para o WhatsApp ou o e-mail e guarda a data do pedido. As respostas passam do cadastro do cliente para o laudo, e do laudo para o cadastro;
+   - **painel do laudo**: quando passa de duas telas, ganha atalhos no topo (dados, locais, fichas, análise e finalizar);
+   - **várias fotos gerais por ambiente**, com legenda, marcação e enquadramento. Na cautelar, o app diz o que fotografar (piso, paredes, teto, portas e janelas), e a legenda já sai escrita;
+   - **assinatura digital**: passo a passo para assinar o PDF com a conta gov.br ou com certificado, e lugar para guardar o PDF assinado, que passa a ser o enviado ao cliente. O app confere se o arquivo tem assinatura e se é aquele laudo. Se a assinatura vale, quem diz é o validador oficial (validar.iti.gov.br).
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -255,11 +260,14 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/aproveitar.js`: cópia de outra unidade ou de outro laudo;
   - `js/telaambientes.js`: janela que adiciona vários ambientes;
   - `js/fotodados.js`: dia, hora e local da foto;
+  - `js/fotosgerais.js`: fotos gerais de cada ambiente e o que falta fotografar na cautelar;
   - `js/emissao.js`: confirmações antes de emitir, PDFs guardados e aviso de laudo emitido que mudou;
+  - `js/pdfassinado.js`: passo a passo da assinatura digital e leitura do PDF assinado;
   - `js/aparelho.js` e `js/telaaparelho.js`: instalação, atualização, entrega de arquivos e a tela de teste do aparelho;
   - `js/numero.js`: leitura dos números digitados;
   - `js/menu.js`: menu lateral;
   - `js/clientes.js` e `js/telaclientes.js`: regras e telas do cadastro de clientes;
+  - `js/pedirdocs.js`: lista de documentos recolhida e pedido por mensagem;
   - `js/copia.js` e `js/zip.js`: cópia de segurança;
   - `js/gestao.js`: regras da gestão (etapas, prazos, parcelas, avisos, cálculo do preço, leitura de planilhas);
   - `js/telagestao.js`, `js/telaservico.js` e `js/telaprecos.js`: telas da gestão;
@@ -298,7 +306,9 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_guarda.html`: simula falta de espaço, foto demorada e tela trocada no meio da gravação (`guarda()`) e as falhas conhecidas do iPhone (`iphone()`).
 - `dev/teste_v34.html`: gera cada tipo de laudo com nada, um item, parte e tudo verificado e procura conclusão sem base e frase quebrada (`regras()`, `falhas(tipo)`, `rev(tipo, resultados)`).
 - `dev/teste_v35.js`: cria laudos fictícios de todos os tipos e confere se cada ponto de "Antes de sair do local" e do que falta chega ao campo certo (`semear()`, `percorrer(tipo)`, `limpar()`).
-- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 e 3.5.
+- `dev/teste_v36.html`: confere as fotos gerais, os documentos da inspeção e a leitura do PDF assinado (`regras()`) e gera laudos com 1 a 7 fotos por ambiente (`pdfs()`).
+- `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
+- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.6.
 - `dev/croqui_cotas.html` e `dev/croqui_tela.js`: conferem as cotas e a imagem do croqui.
 - `dev/fotos_teste.html`: abre a marcação da foto com uma imagem de teste.
 - `dev/ajuda.js`: atalhos para testar as telas pelo console.

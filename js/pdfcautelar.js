@@ -167,10 +167,10 @@ export function corpo(X) {
   }
 
   // ===== 5. METODOLOGIA =====
-  const comFis = temFissurometro(X.eqs) ? ' com fissurômetro' : '';
+  const comFis = temFissurometro(X.eqs) ? ' com fissurômetro' : '', comGeral = new Set(X.fotosAmb.map(x => x.a));
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Procedimentos', 's5-1'),
     ...(textoNivel(v) ? [p([B('Nível da vistoria. '), `Foi adotado o ${textoNivel(v).replace(/^Nível/, 'nível').replace(': ', ', que abrange a ').replace('que abrange a o mesmo', 'que abrange o mesmo')}, conforme a norma do IBAPE/SP.`])] : []),
-    p(!X.nVer && semEntrar(v) ? `A visita ao local foi feita em ${dataBR(vi.data)}, sem acesso ao imóvel. Os itens do roteiro não foram verificados.` : `A vistoria foi realizada em ${dataBR(vi.data)}, com percurso ${semNome.length || vi.naoAcessados || semAcesso(v) ? `pelos ${P.ambs} acessados` : `por todos os ${P.ambs}`} ${P.objDe} relacionados no item 7. Em cada ${P.amb}, os elementos foram verificados visualmente e registrados em fotografia geral e, quando havia anomalia, em fotografia de detalhe.`),
+    p(!X.nVer && semEntrar(v) ? `A visita ao local foi feita em ${dataBR(vi.data)}, sem acesso ao imóvel. Os itens do roteiro não foram verificados.` : `A vistoria foi realizada em ${dataBR(vi.data)}, com percurso ${semNome.length || vi.naoAcessados || semAcesso(v) ? `pelos ${P.ambs} acessados` : `por todos os ${P.ambs}`} ${P.objDe} relacionados no item 7. Em cada ${P.amb}, os elementos foram verificados visualmente${!comGeral.size ? ' e, quando havia anomalia, registrados em fotografia de detalhe' : X.vistos.every(a => a.tipo === 'G' || comGeral.has(a)) ? ` e registrados em ${X.fotosAmb.length > comGeral.size ? 'fotografias gerais' : 'fotografia geral'} e, quando havia anomalia, em fotografia de detalhe` : `. As fotografias gerais estão no quadro de cada ${P.amb} (item 7), e as de detalhe, nas fichas das anomalias (item 8)`}.`),
     p(`Cada anomalia foi identificada por número sequencial (AN-01, AN-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, o tipo, a abertura medida${comFis} e a extensão aproximada, quando mensuráveis.${X.temCq ? ` A localização ${X.ncsOrd.every(X.naPlanta) ? 'de cada anomalia' : `das anomalias dos ${P.ambs} com planta`} consta também do croqui do item 7.1.` : ''}`),
     ...(rev ? [p(`Na nova vistoria, em ${dN}, cada anomalia do laudo anterior foi procurada no mesmo ponto, com nova medida e nova fotografia sempre que possível, e manteve o seu número. A que apareceu depois recebeu número na sequência.`)] : []),
     h3('5.2 Classificação das anomalias', 's5-2'));
@@ -208,7 +208,6 @@ export function corpo(X) {
   out.push(...X.croquiNoQuadro());
 
   for (const a of X.ordem) {
-    const fg = X.img[a.fotoGeral];   // foto geral do ambiente: ao lado da tabela dele
     const WC = [40 * MM, 32 * MM, 24 * MM, X.LARG - 96 * MM];
     const grupos = X.gruposDoAmbiente(a, v), nAmb = X.ncsOrd.filter(n => n.ambId === a.id), linhas = [], sem = [];
     for (const g of grupos) {
@@ -222,9 +221,9 @@ export function corpo(X) {
     }
     if (sem.length) linhas.push(rowV(WC, [sem.length > 1 ? lista(sem.map((x, i) => (i ? x.toLowerCase() : x))) : sem[0], centro([tag('c')]), T('—', { alignment: 'center' }), '']));
     if (!linhas.length) continue;
-    out.push({ stack: [...X.titulo72(),
+    out.push(...X.quadroAmb(a, [...X.titulo72(),
       { columns: [{ width: '*', text: X.nomeA(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: nAmb.length ? pl(nAmb.length, 'anomalia', 'anomalias') : X.naoVistos.includes(a) ? 'não verificado' : 'sem anomalias', font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
-      ...(fg ? [{ ...centro([X.figura(fg, X.cxGeral, X.legGeral(a))]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
+      ], tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas]), linhas.length));
   }
 
   // ===== 8. FICHAS =====

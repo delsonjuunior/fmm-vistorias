@@ -1,6 +1,7 @@
 // Arquivos que acompanham o laudo: planilha de acompanhamento das não conformidades (.xlsx) e fotos numeradas (.zip).
 import { criarZip } from './zip.js';
 import { numerarNCs, nomeAmb, fotoLaudo, plantas, prefixo, ambientesOrdenados } from './laudo.js';
+import { fotosGerais } from './fotosgerais.js';
 import { acharItem, grupoDoItem } from './roteiro.js';
 import { acharAnom } from './roteiro-cautelar.js';
 import { ehInsp, ehInv, planoDeAcao, limiteDe, nomeSis, nomeOrigem, nomeNatureza, codTratamentos, codEnsaio } from './analise.js';
@@ -103,7 +104,10 @@ export async function zipFotos(v, lerFoto) {
   for (const n of ncs) for (const x of nomesFotos(n, nums[n.id])) await por(`${pasta}/${x.nome}`, fotoLaudo(x.f));
   for (const [i, e] of (v.invest?.ens || []).entries()) for (const [k, f] of e.fotos.entries()) await por(`Ensaios/${codEnsaio(i)}_foto${k + 1}.jpg`, fotoLaudo(f));
   let k = 0;
-  for (const a of ambientesOrdenados(v)) if (a.fotoGeral) await por(`Ambientes/${String(++k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}.jpg`, a.fotoGeral);
+  for (const a of ambientesOrdenados(v)) {
+    const l = fotosGerais(a); if (l.length) k++;
+    for (const [i, f] of l.entries()) await por(`Ambientes/${String(k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}${l.length > 1 ? `_${i + 1}` : ''}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
+  }
   for (const [i, f] of (v.fotosImovel || []).entries()) await por(`Imovel/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
   for (const [i, f] of (v.fotosObra || []).entries()) await por(`Obra_vizinha/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
   for (const p of plantas(v)) { const b = await lerFoto(p.planta.id); if (b) await por(`Croqui/${nomeArq(p.nome) || 'planta_geral'}.${/png/.test(b.type) ? 'png' : 'jpg'}`, p.planta.id); }

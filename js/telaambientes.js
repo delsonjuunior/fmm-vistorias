@@ -41,7 +41,7 @@ export function adicionarAmbientes(C, x, depois) {
   const ver = () => {
     const tem = nomesDe(pav); ops().forEach(a => { if (tem.has(limpo(a.nome))) marcados.delete(a.nome); });
     q('#avl').innerHTML = ops().map((a, i) => { const ja = tem.has(limpo(a.nome)), on = marcados.has(a.nome); return `<button type="button" class="chip ${on ? 'on' : ''}" data-av="${i}" aria-pressed="${on}" ${ja ? 'disabled' : ''}>${ja ? '✓ ' : ''}${esc(a.nome)}</button>`; }).join('');
-    q('#avm').textContent = tem.size ? `${tem.size > 1 ? `Já existem ${tem.size}` : 'Já existe um'} ${x.pavs.length ? 'neste pavimento' : 'no laudo'}: ${tem.size > 1 ? 'aparecem' : 'aparece'} com ✓.` : '';
+    q('#avm').textContent = ops().some(a => tem.has(limpo(a.nome))) ? `O que já está ${x.pavs.length ? 'neste pavimento' : 'no laudo'} aparece com ✓.` : '';
     ok.disabled = !marcados.size; ok.textContent = marcados.size ? `Adicionar ${plural(marcados.size, um, varios)}` : 'Adicionar';
     q('#avl').querySelectorAll('[data-av]').forEach(b => { b.onclick = () => { const n = ops()[+b.dataset.av].nome; if (marcados.has(n)) marcados.delete(n); else marcados.add(n); ver(); }; });
   };

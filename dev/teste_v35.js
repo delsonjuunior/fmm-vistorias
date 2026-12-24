@@ -58,3 +58,18 @@ export async function comFotos(t, op = {}, rev = false) {
 }
 export async function legendas(v, x = {}) { const L = await import('./ler_pdf.js'), { gerarPDF } = await import('../js/pdf.js'); window.pdfBlob = await gerarPDF(v, { lerFoto: db.lerFoto, ...x }); return (await L.linhas(window.pdfBlob)).filter(l => /Foto|\d{2}h\d{2}|-23\.9|\d\d\/12\/2026$/.test(l.t) && l.p > 3).map(l => `p${l.p} ${l.t}`); }
 export async function apagarFotos() { for (const k of Object.keys(fts)) { await db.excluirFoto(fts[k]); delete fts[k]; } }
+
+// instrumento da medida: o laudo só cita o que está marcado, com o nome cadastrado pela empresa; e o aviso em "Para emitir"
+export async function instrumentos() {
+  const R = await import('../js/roteiro.js'), { pendencias } = await import('../js/pendencias.js'), L = await import('./ler_pdf.js'), { gerarPDF } = await import('../js/pdf.js');
+  const it = R.acharItem, EQ = R.EQUIPAMENTOS, err = [], ig = (n, a, b) => { if (a !== b) err.push(`${n}: veio "${a}", esperado "${b}"`); }, eq = id => { const e = EQ.find(x => x.id === id); return `${e.nome.toLowerCase()} ${e.modelo}`; };
+  ig('marcado', R.instrumento(it('par-fissura'), EQ), eq('fiss')); ig('não marcado', R.instrumento(it('par-fissura'), []), ''); ig('sem código', R.instrumento(it('piso-dente'), EQ), ''); ig('trena do guarda-corpo', R.instrumento(it('jan-gc'), EQ), eq('trena'));
+  ig('cadastrado pela empresa', R.instrumento(it('ger-pedireito'), [{ id: 'x1', nome: 'Trena a laser', modelo: 'M1' }]), 'trena a laser M1');
+  R.TODOS_GRUPOS.flatMap(g => g.itens).filter(i => i.ins).forEach(i => { const e = EQ.find(x => x.id === i.ins); if (!e || !e.nome.toLowerCase().startsWith(i.instr.split(' ')[0])) err.push(`${i.id}: ${i.ins} não confere com a lista`); });
+  for (const [t, campo] of [['recebimento', 'medida'], ['cautelar', 'abertura']]) for (const marcado of [true, false]) {
+    const v = montar(t, 'tudo3', true); v.ncs.forEach(n => { n.medida = ''; n.abertura = ''; }); Object.assign(v.ncs[0], { [campo]: '0,4', unidade: 'mm' }); if (t === 'recebimento') v.ncs[0].itemId = 'par-fissura';
+    v.eqOk = false; v.equipamentos = marcado ? ['cel', 'fiss'] : ['cel']; const tx = (await L.linhas(await gerarPDF(v, { lerFoto: db.lerFoto }))).filter(l => l.p > 2).map(l => l.t).join(' ');
+    ig(`${t}, fissurômetro no laudo`, /fissur[oô]metro/i.test(tx), marcado); ig(`${t}, aviso`, /costuma pedir/.test(pendencias(v, { eqs: EQ }).find(p => p.acao === 'eq').det), !marcado);
+  }
+  return err.length ? err : 'tudo certo';
+}

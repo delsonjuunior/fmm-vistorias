@@ -217,7 +217,8 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **Antes de sair do local**: lista só o que depende de estar lá, com link para cada ponto;
    - **anotação nas fotos**: a cor padrão é vermelha, e as formas têm contorno branco;
    - **mais espaço no celular**: no croqui e na marcação da foto, o painel fica recolhido em uma barra e abre com um toque. No tablet em pé, o app lembra a sua escolha;
-   - **croqui legível sem ampliar**: medidas e nomes têm um tamanho mínimo na tela. O croqui do laudo não muda.
+   - **croqui legível sem ampliar**: medidas e nomes têm um tamanho mínimo na tela. O croqui do laudo não muda;
+   - **instrumento da medida**: o laudo só cita o que está marcado em "Equipamentos usados", com o modelo cadastrado pela empresa. Se há medida e o instrumento não foi marcado, o app avisa em "Para emitir".
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.

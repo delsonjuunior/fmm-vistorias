@@ -44,7 +44,7 @@ export const PACOTES = [
         { id: 'pB-caixas', o: 'Caixas de passagem e inspeção (tampas, nível, identificação)', c: 'Visual', nc: 'Tampa de caixa danificada / fora de nível' },
       ]},
       { id: 'pB-apoio', nome: 'Vagas e abrigos', itens: [
-        { id: 'pB-vagas', o: 'Vagas de garagem (quantidade, numeração, demarcação, dimensões, manobra)', c: 'Visual + trena', nc: 'Vaga com dimensão ou demarcação divergente', medida: 'm', mlabel: 'Dimensão da vaga', instr: 'trena laser Bosch GLM 50-27 C' },
+        { id: 'pB-vagas', o: 'Vagas de garagem (quantidade, numeração, demarcação, dimensões, manobra)', c: 'Visual + trena', nc: 'Vaga com dimensão ou demarcação divergente', medida: 'm', mlabel: 'Dimensão da vaga', instr: 'trena laser', ins: 'trena' },
         { id: 'pB-lixo', o: 'Abrigo de resíduos (revestimento lavável, ralo, ponto de água)', c: 'Visual', nc: 'Abrigo de resíduos sem ralo / ponto de água' },
         { id: 'pB-medid', o: 'Abrigos de medidores (gás, água, energia): ventilação, porta, identificação', c: 'Visual', nc: 'Abrigo de medidor sem ventilação', d: 'seg' },
       ]},
@@ -74,7 +74,7 @@ export const PACOTES = [
       { id: 'pD-circ', nome: 'Circulações e escadas', itens: [
         { id: 'pD-escadas', o: 'Escadas: degraus (piso, espelho, uniformidade), corrimão nos dois lados, guarda-corpo, antiderrapante', c: 'Trena + visual', nc: 'Degraus com dimensões irregulares / corrimão ausente', d: 'seg', ref: 'ABNT NBR 9050:2020 e Instrução Técnica nº 11 do CBPMESP (saídas de emergência)' },
         { id: 'pD-pcf', o: 'Portas corta-fogo: fechamento automático, barra antipânico, selo, sinalização', c: 'Abrir e soltar', nc: 'Porta corta-fogo não fecha sozinha', d: 'seg' },
-        { id: 'pD-acess', o: 'Acessibilidade das áreas comuns (rampas, vagas PcD, banheiro acessível, rota acessível)', c: 'Trena + inclinômetro', nc: 'Rota acessível com desnível / sem piso tátil', ref: 'ABNT NBR 9050:2020 (rampas até 8,33%) e NBR 16537', medida: '%', mlabel: 'Inclinação medida', instr: 'inclinômetro digital Huepar DL141' },
+        { id: 'pD-acess', o: 'Acessibilidade das áreas comuns (rampas, vagas PcD, banheiro acessível, rota acessível)', c: 'Trena + inclinômetro', nc: 'Rota acessível com desnível / sem piso tátil', ref: 'ABNT NBR 9050:2020 (rampas até 8,33%) e NBR 16537', medida: '%', mlabel: 'Inclinação medida', instr: 'inclinômetro', ins: 'incl' },
         { id: 'pD-juntas', o: 'Juntas de dilatação (vedação, cobrejunta)', c: 'Visual', nc: 'Junta de dilatação sem vedação' },
       ]},
       { id: 'pD-elev', nome: 'Elevadores', itens: [
@@ -91,7 +91,7 @@ export const PACOTES = [
         { id: 'pD-antena', o: 'Antena coletiva e infraestrutura de telecomunicações', c: 'Visual', nc: 'Ponto de TV sem sinal' },
       ]},
       { id: 'pD-gar', nome: 'Garagem', itens: [
-        { id: 'pD-garagem', o: 'Garagem: sinalização, ventilação, ralos, faixas, rampas (inclinação), pé-direito livre, proteção de pilares', c: 'Visual + trena / inclinômetro', nc: 'Rampa de garagem com inclinação acima do projeto', medida: '%', mlabel: 'Inclinação da rampa', instr: 'inclinômetro digital Huepar DL141' },
+        { id: 'pD-garagem', o: 'Garagem: sinalização, ventilação, ralos, faixas, rampas (inclinação), pé-direito livre, proteção de pilares', c: 'Visual + trena / inclinômetro', nc: 'Rampa de garagem com inclinação acima do projeto', medida: '%', mlabel: 'Inclinação da rampa', instr: 'inclinômetro', ins: 'incl' },
         { id: 'pD-recarga', o: 'Carregadores de veículo elétrico / infraestrutura prevista', c: 'Visual', nc: 'Infraestrutura de recarga não executada' },
       ]},
     ]},
@@ -144,7 +144,7 @@ export const PACOTES = [
         { id: 'pG-cob', o: 'Cobertura metálica e telhas termoacústicas (fixação, vedação dos parafusos, lanternins, translúcidas)', c: `Visual de ponto seguro. ${NR35}`, nc: 'Infiltração pela cobertura metálica' },
         { id: 'pG-estrut', o: 'Estrutura metálica (pintura, corrosão, ligações aparentes)', c: 'Visual', nc: 'Corrosão em elemento metálico' },
         { id: 'pG-docas', o: 'Portões industriais e docas (motor, niveladora, batentes)', c: 'Acionar', nc: 'Portão de doca sem funcionamento', d: 'uso' },
-        { id: 'pG-pedir', o: 'Pé-direito livre e vãos (conforme o projeto ou contrato)', c: 'Trena laser', nc: 'Pé-direito livre inferior ao contratado', medida: 'm', mlabel: 'Pé-direito livre medido', instr: 'trena laser Bosch GLM 50-27 C' },
+        { id: 'pG-pedir', o: 'Pé-direito livre e vãos (conforme o projeto ou contrato)', c: 'Trena laser', nc: 'Pé-direito livre inferior ao contratado', medida: 'm', mlabel: 'Pé-direito livre medido', instr: 'trena laser', ins: 'trena' },
         { id: 'pG-ilum', o: 'Iluminação industrial (acionamento por setor)', c: 'Acionar', nc: 'Setor de iluminação sem funcionamento' },
         { id: 'pG-patio', o: 'Pátio de manobra (pavimento, drenagem, demarcação)', c: 'Visual', nc: 'Pavimento do pátio com afundamento' },
         { id: 'pG-mezan', o: 'Mezaninos (guarda-corpo, placa de capacidade de carga)', c: 'Visual + placa', nc: 'Mezanino sem placa de carga', d: 'seg' },
@@ -195,8 +195,8 @@ export const PACOTES = [
     normas: ['ABNT NBR 9050:2020 – Acessibilidade a edificações, mobiliário, espaços e equipamentos urbanos;'],
     grupos: [
       { id: 'pU-circ', nome: 'Acessos e circulação', itens: [
-        { id: 'pU-portas', o: 'Vão livre das portas (mínimo 0,80 m) e maçanetas tipo alavanca', c: 'Trena laser entre batentes com a porta aberta a 90°', nc: 'Porta com vão livre inferior ao mínimo para acessibilidade', ref: 'Vão livre mínimo de 0,80 m (ABNT NBR 9050:2020)', medida: 'm', mlabel: 'Vão livre medido', instr: 'trena laser Bosch GLM 50-27 C' },
-        { id: 'pU-circula', o: 'Largura de circulação interna (mínimo 0,90 m) e área de giro de 1,50 m', c: 'Trena laser', nc: 'Circulação com largura inferior ao mínimo para acessibilidade', ref: 'Largura mínima de 0,90 m; giro de 360° com diâmetro de 1,50 m (ABNT NBR 9050:2020)', medida: 'm', mlabel: 'Largura medida', instr: 'trena laser Bosch GLM 50-27 C' },
+        { id: 'pU-portas', o: 'Vão livre das portas (mínimo 0,80 m) e maçanetas tipo alavanca', c: 'Trena laser entre batentes com a porta aberta a 90°', nc: 'Porta com vão livre inferior ao mínimo para acessibilidade', ref: 'Vão livre mínimo de 0,80 m (ABNT NBR 9050:2020)', medida: 'm', mlabel: 'Vão livre medido', instr: 'trena laser', ins: 'trena' },
+        { id: 'pU-circula', o: 'Largura de circulação interna (mínimo 0,90 m) e área de giro de 1,50 m', c: 'Trena laser', nc: 'Circulação com largura inferior ao mínimo para acessibilidade', ref: 'Largura mínima de 0,90 m; giro de 360° com diâmetro de 1,50 m (ABNT NBR 9050:2020)', medida: 'm', mlabel: 'Largura medida', instr: 'trena laser', ins: 'trena' },
         { id: 'pU-desnivel', o: 'Desníveis e soleiras (até 5 mm sem tratamento; até 20 mm com chanfro)', c: 'Paquímetro / régua', nc: 'Desnível de piso acima do admitido para rota acessível', ref: 'ABNT NBR 9050:2020: desnível até 5 mm sem tratamento; de 5 mm a 20 mm em chanfro 1:2', medida: 'mm', mlabel: 'Desnível medido' },
         { id: 'pU-comandos', o: 'Altura de interruptores (0,60 m a 1,00 m) e tomadas (0,40 m a 1,00 m)', c: 'Trena', nc: 'Comando elétrico fora da faixa de alcance acessível', ref: 'Interruptores entre 0,60 m e 1,00 m; tomadas entre 0,40 m e 1,00 m do piso (ABNT NBR 9050:2020)', medida: 'm', mlabel: 'Altura medida' },
       ]},

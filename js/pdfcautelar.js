@@ -3,6 +3,7 @@
 // não indica causa, não avalia estabilidade e não indica reparo. Cada edificação ou trecho de rua é um laudo.
 // As peças de layout (p, tabela, fichas, encerramento…) vêm do pdf.js no objeto X.
 import { ANOM_EDIF, ANOM_VIA, acharAnom, classeFissura } from './roteiro-cautelar.js';
+import { temFissurometro } from './roteiro.js';
 import { nomeNorma } from './normas.js';
 import { listaClara } from './laudo.js';
 import { comVisita, dataRef, nenhumaVista, resolvida, resultado, revisaoBase } from './revisao.js';
@@ -130,7 +131,7 @@ export function corpo(X) {
     ul([
       ['A vistoria cautelar ', B('constata e documenta o estado de conservação aparente'), rev ? ` ${P.objDe} em cada data. Este laudo compara as duas vistorias.` : ` ${P.objDe} na data da vistoria${quandoObra(v, ', ')}, para servir de referência em comparação futura.`],
       ...(jaComecou(v) && !rev ? [['Na data da vistoria, a obra vizinha já estava ', B(faseObra(v)), '. Por isso, este laudo ', B('não informa como estava'), ` ${P.obj} antes do início da obra.`]] : []),
-      ['A vistoria foi realizada por inspeção visual e com o auxílio de instrumentos não destrutivos, e se limitou aos elementos ', B('aparentes e acessíveis'), ' na data da vistoria.'],
+      [`A vistoria foi realizada por inspeção visual${X.eqs.length ? ' e com o auxílio de instrumentos não destrutivos' : ''}, e se limitou aos elementos `, B('aparentes e acessíveis'), ' na data da vistoria.'],
       ['Este laudo ', B('não analisa as causas'), ' das anomalias, não avalia a estabilidade ou a segurança estrutural e não indica soluções de reparo.'],
       ...(rev ? [['A comparação mostra ', B('o que mudou'), ' entre as datas, mas não prova o motivo da mudança. Para saber se há relação com a obra, é preciso investigação ou perícia específica (ABNT NBR 13752).']] : []),
       'Não foram realizados ensaios, aberturas, desmontagens ou sondagens.',
@@ -166,10 +167,11 @@ export function corpo(X) {
   }
 
   // ===== 5. METODOLOGIA =====
+  const comFis = temFissurometro(X.eqs) ? ' com fissurômetro' : '';
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Procedimentos', 's5-1'),
     ...(textoNivel(v) ? [p([B('Nível da vistoria. '), `Foi adotado o ${textoNivel(v).replace(/^Nível/, 'nível').replace(': ', ', que abrange a ').replace('que abrange a o mesmo', 'que abrange o mesmo')}, conforme a norma do IBAPE/SP.`])] : []),
     p(!X.nVer && semEntrar(v) ? `A visita ao local foi feita em ${dataBR(vi.data)}, sem acesso ao imóvel. Os itens do roteiro não foram verificados.` : `A vistoria foi realizada em ${dataBR(vi.data)}, com percurso ${semNome.length || vi.naoAcessados || semAcesso(v) ? `pelos ${P.ambs} acessados` : `por todos os ${P.ambs}`} ${P.objDe} relacionados no item 7. Em cada ${P.amb}, os elementos foram verificados visualmente e registrados em fotografia geral e, quando havia anomalia, em fotografia de detalhe.`),
-    p(`Cada anomalia foi identificada por número sequencial (AN-01, AN-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, o tipo, a abertura medida com fissurômetro e a extensão aproximada, quando mensuráveis.${X.temCq ? ` A localização ${X.ncsOrd.every(X.naPlanta) ? 'de cada anomalia' : `das anomalias dos ${P.ambs} com planta`} consta também do croqui do item 7.1.` : ''}`),
+    p(`Cada anomalia foi identificada por número sequencial (AN-01, AN-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, o tipo, a abertura medida${comFis} e a extensão aproximada, quando mensuráveis.${X.temCq ? ` A localização ${X.ncsOrd.every(X.naPlanta) ? 'de cada anomalia' : `das anomalias dos ${P.ambs} com planta`} consta também do croqui do item 7.1.` : ''}`),
     ...(rev ? [p(`Na nova vistoria, em ${dN}, cada anomalia do laudo anterior foi procurada no mesmo ponto, com nova medida e nova fotografia sempre que possível, e manteve o seu número. A que apareceu depois recebeu número na sequência.`)] : []),
     h3('5.2 Classificação das anomalias', 's5-2'));
   const usados = new Set(X.ncsOrd.map(n => anomaliaDe(v, n)?.k));
@@ -179,13 +181,13 @@ export function corpo(X) {
     if (us.length) out.push(p('Códigos usados neste laudo:'), tabela([16 * MM, '*'], [[th('Código', { alignment: 'center' }), th('Anomalia')], ...us.map(a => [T(a.k, { alignment: 'center', bold: true }), a.t])]));
   } else {
     const fis = ANOM_EDIF.filter(a => a.fis), outras = ANOM_EDIF.filter(a => !a.fis && usados.has(a.k));
-    out.push(p('As aberturas lineares em paredes, pisos e tetos foram classificadas pela abertura medida com fissurômetro, conforme o quadro abaixo, de uso corrente na literatura técnica. A classificação é só descritiva e não indica a causa nem a gravidade.'),
+    out.push(p(`As aberturas lineares em paredes, pisos e tetos foram classificadas pela abertura medida${comFis}, conforme o quadro abaixo, de uso corrente na literatura técnica. A classificação é só descritiva e não indica a causa nem a gravidade.`),
       tabela([16 * MM, 40 * MM, '*'], [[th('Código', { alignment: 'center' }), th('Classe'), th('Abertura')], ...fis.map(a => [T(String(a.k), { alignment: 'center', bold: true }), a.t, inicialMai(a.d)])]),
       ...(outras.length ? [p(`As demais anomalias foram registradas pelo tipo: ${listaClara(outras.map(a => `${a.k} – ${inicialMin(a.t)}`))}.`)] : []));
   }
   const eqs = X.eqs;
   out.push(h3('5.3 Equipamentos', 's5-3'),
-    p(eqs.length ? `Foram utilizados durante a vistoria os seguintes equipamentos de auxílio à inspeção: ${eqs.map(e => `${e.nome.toLowerCase()} ${e.modelo}${e.uso ? `, para ${e.uso}` : ''}`).join('; ')}.` : 'A vistoria foi realizada por inspeção visual, com fissurômetro, trena e registro fotográfico.'),
+    p(eqs.length ? `Foram utilizados durante a vistoria os seguintes equipamentos de auxílio à inspeção: ${eqs.map(e => `${e.nome.toLowerCase()} ${e.modelo}${e.uso ? `, para ${e.uso}` : ''}`).join('; ')}.` : 'A vistoria foi realizada por inspeção visual, com registro fotográfico.'),
     h3('5.4 Normas e referências', 's5-4'),
     ul([`${nomeNorma(13752)};`, `${NORMA_CAUTELAR};`,
       ...(via ? ['DNIT 005/2003-TER – Defeitos nos pavimentos flexíveis e semirrígidos – Terminologia;'] : [`${nomeNorma(16747)};`, `${nomeNorma(15575)} (terminologia dos sistemas);`]),

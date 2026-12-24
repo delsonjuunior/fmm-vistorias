@@ -1,7 +1,7 @@
 // Gera o PDF do laudo direto no aparelho (pdfmake). O padrão é o layout do Modelo v0.8; as variações vêm de layout.js.
 // Tipos: recebimento de imóvel, de obra e de áreas comuns. Fontes embutidas: Carlito (texto) e Montserrat (títulos).
 // Gera em duas passadas: a primeira descobre o total de folhas e as páginas da ART; a segunda sai com os números certos.
-import { TIPOS_IMOVEL, condDe, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq, COM_MEDIDA } from './roteiro.js';
+import { TIPOS_IMOVEL, condDe, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq, instrumento, temFissurometro, COM_MEDIDA } from './roteiro.js';
 import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo, letrasAnexos, contarItens, situacaoAmb, motivoNA, docsRespondidos, listaClara } from './laudo.js';
 import { comVisita, proxRev, resolvida, resultado, fraseResultado, revisaoBase, dataRef } from './revisao.js';
 import * as REV from './pdfrevisao.js';
@@ -421,7 +421,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   etapa('Preparando as fotos…');
   const img = {};
   const ncsFotos = so ? ncsOrd.filter(n => n.id === so) : ncsOrd;
-  const eqs = so ? [] : ordenarEq((v.equipamentos || []).map(id => cfg.equipamento(id)).filter(Boolean));
+  const usados = (v.equipamentos || []).map(id => cfg.equipamento(id)).filter(Boolean), eqs = so ? [] : ordenarEq([...usados]);
   const idsArt = so ? [] : [...(op.art ? v.artFotos || [] : []), ...(v.anexos || []).flatMap(a => a.pags)].map(f => f.id);   // páginas da ART e dos outros anexos
   const ids = [...ncsFotos.flatMap(n => [...n.fotos.map(fid), ...(rev ? (n.rev?.fotos || []).map(fid) : [])]),
     ...(so ? [] : [...ambs.map(a => a.fotoGeral).filter(Boolean), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : []), ...(caut ? [...(v.fotosObra || []), v.cautelar.situacao?.img].filter(Boolean).map(fid) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => (e.fotos || []).map(fid)) : [])])];
@@ -642,7 +642,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       else if (caut) {
         const an = CAUT.anomaliaDe(v, n);
         const cls = an?.fis ? CAUT.classe(n.abertura) : null;
-        const lin = [an && ['Tipo', `${an.k} · ${an.t}`], cls && ['Classe pela abertura', `${cls.t} (${cls.d})`], nr(n.abertura) && ['Abertura', `${String(n.abertura).replace('.', ',')} mm (fissurômetro)`],
+        const lin = [an && ['Tipo', `${an.k} · ${an.t}`], cls && ['Classe pela abertura', `${cls.t} (${cls.d})`], nr(n.abertura) && ['Abertura', `${String(n.abertura).replace('.', ',')} mm${temFissurometro(usados) ? ' (fissurômetro)' : ''}`],
           n.medida2 && ['Extensão aproximada', `${String(n.medida2).replace('.', ',')} m`], n.medida && [it.mlabel || 'Medida', `${n.medida} ${n.unidade || ''}`.trim()]].filter(Boolean);
         if (lin.length) dados.push(dt('Caracterização'), { table: { widths: [30 * MM, '*'], body: lin.map(([k, x]) => [{ text: k, fontSize: 8.2, color: C.cinza }, { text: x, fontSize: 8.8 }]) }, layout: 'fmmkv', margin: [0, 0, 0, 2] });
       } else {
@@ -650,7 +650,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         if (n.medida) {
           const caixa = (rot, txt, md) => ({ width: '*', table: { widths: ['*'], body: [[{ stack: [{ text: rot.toUpperCase(), font: 'Mont', bold: true, fontSize: 6.6, characterSpacing: 0.6 }, { text: txt, fontSize: 8.7 }], fillColor: md ? C.terraClaro : null }]] },
             layout: { hLineWidth: () => 0.6, vLineWidth: i => (md && i === 0 ? 2.8 : 0.6), hLineColor: () => (md ? C.terraClaro : C.linha), vLineColor: i => (md ? (i === 0 ? C.terra : C.terraClaro) : C.linha), paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3.5, paddingBottom: () => 3.5 } });
-          dados.push(dt(n.requisito ? 'Requisito de referência × medido' : 'Valor medido'), { columns: [...(n.requisito ? [caixa('Requisito', n.requisito)] : []), caixa('Medido', `${n.medida} ${n.unidade || ''}${it.instr ? ` (${it.instr})` : ''}`.trim(), true)], columnGap: 2 * MM });
+          const comQue = instrumento(it, usados); dados.push(dt(n.requisito ? 'Requisito de referência × medido' : 'Valor medido'), { columns: [...(n.requisito ? [caixa('Requisito', n.requisito)] : []), caixa('Medido', `${n.medida} ${n.unidade || ''}${comQue ? ` (${comQue})` : ''}`.trim(), true)], columnGap: 2 * MM });
         } else if (n.requisito) dados.push(dt('Requisito de referência'), T(n.requisito));
         if (!rev) dados.push(espera());
       }
@@ -797,7 +797,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     const linhaForn = (nome, x, fem, id, sim, nao) => rowV(WS3, [nome, typeof x === 'boolean' ? sit(x, fem ? 'Ligada' : 'Ligado', fem ? 'Não ligada' : 'Não ligado') : T('Não informado', { alignment: 'center', color: C.cinza }), efeito(x, SIS.get(id), sim, nao)]);
     ct.push(h2('3. Pressupostos, ressalvas e condições limitantes', 's3'),
       ul([
-        ['A vistoria foi realizada por meio de inspeção sensorial e com o auxílio de instrumentos não destrutivos. Ela se limitou aos elementos, componentes e sistemas ', T('aparentes e acessíveis', { bold: true }), ' na data da vistoria.'],
+        [`A vistoria foi realizada por meio de inspeção sensorial${eqs.length ? ' e com o auxílio de instrumentos não destrutivos' : ''}. Ela se limitou aos elementos, componentes e sistemas `, T('aparentes e acessíveis', { bold: true }), ' na data da vistoria.'],
         ['Foram realizados apenas ', T('testes de simples funcionamento', { bold: true }), ' das instalações e dos equipamentos, que não se confundem com ensaios de desempenho ou comissionamento (NBR 13752, 7.3.3.6.5).'],
         'Não foram realizados ensaios destrutivos, aberturas, desmontagens ou sondagens.',
         ['Conforme a NBR 13752 (7.3.3.6.4), este laudo ', T('não indica soluções técnicas de reparo', { bold: true }), `, que cabem ${P.execA}. As correções devem ser executadas conforme as normas técnicas e as especificações ${P.baseDe}.`],

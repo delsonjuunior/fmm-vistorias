@@ -58,7 +58,7 @@ export function classeFissura(mm) {
   return ANOM_EDIF.find(a => a.fis && x > a.fis[0] - 1e-9 && x <= a.fis[1]) || ANOM_EDIF[0];
 }
 
-const FIS = 'Visual com lanterna rasante; abertura com o fissurômetro Trident FISS-03; extensão com a trena';
+const FIS = 'Visual com lanterna rasante; abertura com o fissurômetro; extensão com a trena';
 export const GRUPOS_CAUTELAR = [
   { id: 'cI-par', nome: 'Paredes', tipos: 'I', itens: [
     { id: 'cI-par-fis', o: 'Fissuras, trincas e rachaduras nas paredes', c: FIS, nc: 'Fissura em parede', an: 1 },
@@ -106,7 +106,7 @@ export const GRUPOS_CAUTELAR = [
     { id: 'cX-veg-agua', o: 'Córrego, canal, nascente ou lago no terreno ou na divisa (margens, muros de proteção)', c: 'Visual, sem descer na margem', nc: 'Margem com erosão', an: 21, n3: true },
   ]},
   { id: 'cX-prumo', nome: 'Prumo e nivelamento', tipos: 'X', itens: [
-    { id: 'cX-prumo-ed', o: 'Prumo de paredes e cantos externos; sinais de recalque (degraus, portas que arrastam)', c: 'Nível laser, prumo ou inclinômetro Huepar DL141 em cantos de referência', nc: 'Indício de desaprumo ou recalque', an: 19, medida: '%', mlabel: 'Desvio medido', instr: 'inclinômetro digital Huepar DL141' },
+    { id: 'cX-prumo-ed', o: 'Prumo de paredes e cantos externos; sinais de recalque (degraus, portas que arrastam)', c: 'Nível laser, prumo ou inclinômetro em cantos de referência', nc: 'Indício de desaprumo ou recalque', an: 19, medida: '%', mlabel: 'Desvio medido', instr: 'inclinômetro', ins: 'incl' },
   ]},
   { id: 'cT-tel', nome: 'Telhado', tipos: 'T', itens: [
     { id: 'cT-telhas', o: 'Telhas (quebras, deslocamentos)', c: 'Visual de ponto seguro, janela, drone ou binóculo (NR-35)', nc: 'Telha quebrada ou deslocada', an: 13, antes: { o: 'Telhas, cumeeiras e rufos (quebras, deslocamentos)', nc: 'Telha quebrada / deslocada' } },

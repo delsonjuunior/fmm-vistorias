@@ -8,7 +8,7 @@ import { anotarFoto } from './anotacao.js';
 import { enquadrarFoto } from './enquadrar.js';
 import { COMO_TESTAR } from './comotestar.js';
 import { COMO_MAIS, OQUE } from './comotestar2.js';
-import { TIPOS_AMBIENTE, AMBIENTES_SUGERIDOS, AMBIENTES_AREAS, MOTIVOS_NA, TIPOS_LAUDO, TIPOS_IMOVEL, CONDICOES, condDe, PACOTES, pacote, docsDe, gruposDoAmbiente, acharItem, ITENS_SEPARADOS, COM_MEDIDA } from './roteiro.js';
+import { TIPOS_AMBIENTE, AMBIENTES_SUGERIDOS, AMBIENTES_AREAS, MOTIVOS_NA, TIPOS_LAUDO, TIPOS_IMOVEL, CONDICOES, condDe, PACOTES, pacote, docsDe, gruposDoAmbiente, acharItem, instrumento, ITENS_SEPARADOS, COM_MEDIDA } from './roteiro.js';
 import { PACOTES_PADRAO } from './pacotes.js';
 import { TIPOS_AMB_CAUTELAR, AMBIENTES_CAUTELAR, ROTULOS_CAUTELAR, CONSERVACAO, anomalias, acharAnom, classeFissura } from './roteiro-cautelar.js';
 import { inspecaoVazia } from './roteiro-inspecao.js';
@@ -764,7 +764,7 @@ let repetido = { id: '', nome: '' };   // outro laudo deste aparelho com o mesmo
 async function conferirNumero(l) { const v = V, r = numeroRepetido(v, l || await db.listarVistorias()); repetido = { id: v.id, nome: r ? nomeTrab(normalizar(r)) || 'sem nome' : '' }; return repetido.nome; }
 function listaPend() {
   const E = cfg.ler(), eng = E.engenheiros.find(e => e.id === V.responsavel.engId) || E.engenheiros.find(e => e.nome === V.responsavel.nome), rt = rtDaEmpresa(E), d = digitos(V.cliente.cpf);
-  return pendencias(V, { docRuim: !!d.length && !docValido(d), rt: rt && precisaAssRT(E, eng) && !rt.assinaturaId ? rt.nome : '', numRep: repetido.id === V.id ? repetido.nome : '' });
+  return pendencias(V, { docRuim: !!d.length && !docValido(d), rt: rt && precisaAssRT(E, eng) && !rt.assinaturaId ? rt.nome : '', numRep: repetido.id === V.id ? repetido.nome : '', eqs: E.equipamentos });
 }
 // uma bolinha por parte do laudo: vermelha, amarela ou verde
 const corSec = (l, s) => { const x = l.filter(p => p.sec === s); return x.some(p => p.g === 'r') ? 'r' : x.length ? 'a' : 'v'; };
@@ -1615,7 +1615,7 @@ function telaNC(ncId) {
     ${n.descManual ? '<button class="btn link" id="refaz">Refazer a descrição automática</button>' : ''}
     ${rev ? '' : Ia.botaoFicha(V, n)}
     ${caut || tecn ? '' : `<label class="fld"><span class="rot">Requisito de referência (norma ou memorial) ${btnI('requisito')}</span><textarea data-n="requisito" rows="2" placeholder="ex.: ABNT NBR 13753, item 4.4.3; memorial descritivo, item 5.2">${esc(n.requisito)}</textarea></label>
-    ${temMedida ? `<div class="bloco"><span class="rot"><span>${esc(it.mlabel || 'Valor medido')}${it.instr ? `<br><small>com ${esc(it.instr)}</small>` : ''}</span> ${btnI('medida')}</span>
+    ${temMedida ? `<div class="bloco"><span class="rot"><span>${esc(it.mlabel || 'Valor medido')}${it.instr ? `<br><small>com ${esc(instrumento(it, cfg.ler().equipamentos) || it.instr)}</small>` : ''}</span> ${btnI('medida')}</span>
       <div class="linha2"><input data-n="medida" id="medida" ${un === 'mm' || un === '%' ? '' : 'data-trena'} value="${esc(n.medida)}" inputmode="decimal" placeholder="valor"><input data-n="unidade" value="${esc(un)}" placeholder="unidade (m, mm, %)"></div>
       ${it.extra ? `<label class="fld">${esc(it.extra)}<input data-n="medida2" data-trena value="${esc(n.medida2)}" inputmode="decimal"></label>` : ''}
       ${(un !== 'mm' && un !== '%') || it.extra ? botTrena('Medir com a trena') : ''}

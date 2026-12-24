@@ -40,12 +40,12 @@ export const GRUPOS = [
     { id: 'piso-pecas', o: 'Peças trincadas, lascadas ou manchadas', c: 'Visual, com lanterna rasante', nc: 'Peça de piso trincada / lascada / manchada' },
     { id: 'piso-dente', o: 'Desnível entre peças (dente) e planeza', c: 'Régua de 2 m + paquímetro', nc: 'Desnível entre peças de piso (ressalto)', ref: 'Ressalto ≤ 1 mm; planeza ≤ 3 mm em régua de 2 m (ABNT NBR 13753, 5.11.4)', medida: 'mm', mlabel: 'Desnível medido', instr: 'paquímetro ou régua' },
     { id: 'piso-rejunte', o: 'Rejunte (falhas, manchas, cor diferente)', c: 'Visual', nc: 'Rejunte com falhas ou irregular' },
-    { id: 'piso-caimento', o: 'Caimento para o ralo', c: 'Lâmina d\'água / bolinha / inclinômetro Huepar DL141 sobre o nível de 1,2 m', nc: 'Caimento de piso insuficiente ou invertido (empoçamento)', tipos: 'MCV', ref: 'Box 1,5% a 2,5%; molhável 0,5% (até 1,5%); varanda ≥ 1,5%; tolerância ±10% (ABNT NBR 13753, 4.4 e 5.11)', medida: '%', mlabel: 'Inclinação medida', instr: 'inclinômetro Huepar DL141' },
+    { id: 'piso-caimento', o: 'Caimento para o ralo', c: 'Lâmina d\'água / bolinha / inclinômetro sobre o nível de 1,2 m', nc: 'Caimento de piso insuficiente ou invertido (empoçamento)', tipos: 'MCV', ref: 'Box 1,5% a 2,5%; molhável 0,5% (até 1,5%); varanda ≥ 1,5%; tolerância ±10% (ABNT NBR 13753, 4.4 e 5.11)', medida: '%', mlabel: 'Inclinação medida', instr: 'inclinômetro', ins: 'incl' },
     { id: 'piso-rodape', o: 'Rodapé (descolado, desalinhado, faltando)', c: 'Visual + toque', nc: 'Rodapé descolado / desalinhado' },
     { id: 'piso-soleira', o: 'Soleiras e baguetes (fixação, desnível, acabamento)', c: 'Visual + toque', nc: 'Soleira com fixação ou acabamento irregular' },
   ]},
   { id: 'parede', nome: 'Paredes e teto', tipos: 'SMCV', itens: [
-    { id: 'par-fissura', o: 'Fissuras', c: 'Visual com lanterna rasante; fissurômetro Trident FISS-03. Registrar abertura (mm) e comprimento', nc: 'Fissura em parede / teto', medida: 'mm', mlabel: 'Abertura da fissura', instr: 'fissurômetro Trident FISS-03', extra: 'Comprimento aproximado (m)' },
+    { id: 'par-fissura', o: 'Fissuras', c: 'Visual com lanterna rasante; fissurômetro. Registrar abertura (mm) e comprimento', nc: 'Fissura em parede / teto', medida: 'mm', mlabel: 'Abertura da fissura', instr: 'fissurômetro', ins: 'fiss', extra: 'Comprimento aproximado (m)' },
     { id: 'par-pintura', o: 'Pintura (manchas, falhas, escorrimento, emendas, sujeira)', c: 'Visual a ~1 m, com luz rasante', nc: 'Pintura com falhas de acabamento' },
     { id: 'par-prumo', o: 'Planeza e prumo aparentes', c: 'Visual + régua / nível', nc: 'Parede com desaprumo ou ondulação aparente', ref: 'Planeza 3 mm em 2 m; prumo H/900 (ABNT NBR 13749)' },
     { id: 'par-ceram', o: 'Revestimento cerâmico de parede (oco, trincas, alinhamento)', c: 'Percussão + visual', nc: 'Revestimento de parede com som cavo / desalinhado', tipos: 'MC', ref: 'ABNT NBR 13754' },
@@ -66,7 +66,7 @@ export const GRUPOS = [
     { id: 'jan-borr', o: 'Borrachas e escovas de vedação', c: 'Visual', nc: 'Vedação da esquadria faltante ou solta' },
     { id: 'jan-selante', o: 'Vedação com a alvenaria (silicone / selante)', c: 'Visual', nc: 'Falha de vedação entre esquadria e alvenaria' },
     { id: 'jan-dreno', o: 'Drenos do trilho (desobstruídos)', c: 'Visual; jogar um pouco de água se possível', nc: 'Dreno de esquadria obstruído' },
-    { id: 'jan-gc', o: 'Guarda-corpo: fixação, altura, vãos, vidro', c: 'Visual + empurrar com a mão; trena', nc: 'Guarda-corpo com fixação deficiente', tipos: 'V', d: 'seg', ref: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)', medida: 'm', mlabel: 'Altura medida', instr: 'trena' },
+    { id: 'jan-gc', o: 'Guarda-corpo: fixação, altura, vãos, vidro', c: 'Visual + empurrar com a mão; trena', nc: 'Guarda-corpo com fixação deficiente', tipos: 'V', d: 'seg', ref: 'Altura ≥ 1,10 m (ABNT NBR 14718:2019)', medida: 'm', mlabel: 'Altura medida', instr: 'trena', ins: 'trena' },
   ]},
   { id: 'eletrica', nome: 'Instalações elétricas', tipos: 'SMCV', itens: [
     { id: 'ele-tomada', o: 'Tomadas: energizadas e polaridade', c: 'Testador de tomadas Habotest HT97 em todas', nc: 'Tomada sem energia / com polaridade invertida', d: 'uso', qtd: true, ref: 'ABNT NBR 5410 e NBR 14136' },
@@ -117,7 +117,7 @@ export const GRUPOS = [
     { id: 'ger-med-agua', o: 'Medidor de água (identificação, acesso)', c: 'Localizar e verificar acesso', nc: 'Medidor de água sem identificação ou sem acesso', como: 'ger-medidores', l2: true },
     { id: 'ger-med-gas', o: 'Medidor de gás (identificação, acesso)', c: 'Localizar e verificar acesso', nc: 'Medidor de gás sem identificação ou sem acesso', como: 'ger-medidores', l2: true },
     { id: 'ger-med-ener', o: 'Medidor de energia (identificação, acesso)', c: 'Localizar e verificar acesso', nc: 'Medidor de energia sem identificação ou sem acesso', como: 'ger-medidores', l2: true },
-    { id: 'ger-pedireito', o: 'Pé-direito (amostragem)', c: 'Trena laser Bosch GLM 50-27 C', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser Bosch GLM 50-27 C' },
+    { id: 'ger-pedireito', o: 'Pé-direito (amostragem)', c: 'Trena laser', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser', ins: 'trena' },
     { id: 'ger-limpeza', o: 'Limpeza final (resíduos de obra, respingos)', c: 'Visual em todos os ambientes', nc: 'Imóvel com resíduos de obra / respingos' },
     { id: 'ger-memorial', o: 'Conformidade com o memorial (acabamentos)', c: 'Comparar com o memorial', nc: 'Acabamento divergente do memorial descritivo' },
     { id: 'ger-vaga', o: 'Vaga de garagem (número, demarcação, dimensões)', c: 'Visual + trena', nc: 'Vaga com demarcação divergente', antes: { o: 'Vaga de garagem / depósito (número, demarcação)', nc: 'Vaga com demarcação divergente' } },
@@ -153,8 +153,8 @@ export function itensDoTipo(tipo) {
 
 // Conferência de dimensões (opcional "Medição de áreas"): projeto × medido × mínimo da norma
 export const GRUPO_DIM = { id: 'dim', nome: 'Dimensões', tipos: 'SMCV', itens: [
-  { id: 'dim-medidas', o: 'Dimensões internas conforme o projeto', c: 'Trena laser, de face a face das paredes acabadas', nc: 'Dimensão interna divergente do projeto', medida: 'm', mlabel: 'Dimensão medida', instr: 'trena laser Bosch GLM 50-27 C' },
-  { id: 'dim-pd', o: 'Pé-direito do ambiente', c: 'Trena laser, do piso acabado ao teto ou forro', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser Bosch GLM 50-27 C' },
+  { id: 'dim-medidas', o: 'Dimensões internas conforme o projeto', c: 'Trena laser, de face a face das paredes acabadas', nc: 'Dimensão interna divergente do projeto', medida: 'm', mlabel: 'Dimensão medida', instr: 'trena laser', ins: 'trena' },
+  { id: 'dim-pd', o: 'Pé-direito do ambiente', c: 'Trena laser, do piso acabado ao teto ou forro', nc: 'Pé-direito inferior ao mínimo normativo', ref: 'Mínimo 2,50 m; 2,30 m em vestíbulos, halls, corredores, sanitários e despensas (ABNT NBR 15575-1, 16.1.1)', medida: 'm', mlabel: 'Pé-direito medido', instr: 'trena laser', ins: 'trena' },
 ]};
 
 // Grupos de itens de um ambiente: roteiro da unidade, pacote (tipo P) ou cautelar
@@ -280,6 +280,12 @@ export const EQUIPAMENTOS = ordenarEq([
   { id: 'dtect', nome: 'Detector de materiais', modelo: 'Bosch D-tect 200 C', uso: 'localização de tubulações e armaduras', marcado: false },
   { id: 'regua', nome: 'Régua de alumínio', modelo: '2 m', uso: 'planeza de pisos e paredes', marcado: true },
 ]);
+
+// Instrumento da medida. it.ins: código na lista padrão de equipamentos; se a empresa cadastrou outro no lugar, vale o que começa com a mesma palavra.
+// eqs: os equipamentos a considerar. O laudo só cita o que foi marcado em "Equipamentos usados", com o nome e o modelo que a empresa cadastrou
+const raiz = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/)[0];
+export const instrumento = (it, eqs) => { if (!it.ins) return ''; const e = eqs.find(x => x.id === it.ins) || eqs.find(x => raiz(x.nome) === raiz(it.instr)); return e ? `${e.nome.toLowerCase()} ${e.modelo || ''}`.trim() : ''; };
+export const FISSUROMETRO = { ins: 'fiss', instr: 'fissurômetro' }, temFissurometro = eqs => !!instrumento(FISSUROMETRO, eqs);
 
 // Documentos do laudo: os do tipo e, com o pacote I, os da documentação do edifício (sem repetir os que ele já cobre)
 const COBERTOS_PELO_I = ['manual', 'avcb', 'equip'];

@@ -1,7 +1,7 @@
 // O que falta para emitir o laudo, com o endereço da tela e do campo que resolvem cada ponto.
 // g: 'r' = faz falta no laudo; 'a' = vale conferir. O app avisa, mas quem decide emitir é o profissional.
 import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra } from './laudo.js';
-import { docsDe, acharItem, COM_MEDIDA } from './roteiro.js';
+import { docsDe, acharItem, instrumento, FISSUROMETRO, COM_MEDIDA } from './roteiro.js';
 import { ehInsp, ehInv, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
 import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
@@ -13,7 +13,7 @@ import { abertosDaFicha, temAberto, semConferir } from './ia.js';
 
 export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 
-// x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva; numRep: outro laudo com o mesmo número }
+// x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva; numRep: outro laudo com o mesmo número; eqs: lista de equipamentos da empresa }
 export const pendencias = (v, x = {}) => coletar(v, x).filter(p => !p.so);
 // só o que depende de estar no local: é a lista da tela "Antes de sair do local"
 // cada ambiente vira uma linha só, com tudo o que falta nele
@@ -43,7 +43,11 @@ function coletar(v, x = {}) {
   const sf = semForn(v); if (sf.length) { const t = listaTxt(sf); por('dados', 'r', `${t.charAt(0).toUpperCase()}${t.slice(1)} no dia da vistoria`, 'dados/forn', `diga se ${sf.length > 1 ? 'estavam ligados' : 'havia ou não'}`, UMA); }
   if (!insp && docsDe(v).length && !docsRespondidos(v)) por('dados', 'a', 'Documentos recebidos', 'dados/docsrec', 'marque os recebidos ou "Nenhum documento"');
   if (preMarcadas(v).length) out.push({ sec: 'dados', g: 'a', t: 'Respostas que já vinham marcadas', det: 'este laudo começou numa versão que marcava algumas sozinha; confira', acao: 'conf' });
-  if (!v.emitidoEm && !v.eqOk) out.push({ sec: 'dados', g: 'a', t: 'Equipamentos usados', det: 'confirme a lista que sai no laudo', acao: 'eq' });
+  if (!v.emitidoEm && !v.eqOk) {   // o laudo só cita o instrumento da medida se ele estiver marcado
+    const eqs = x.eqs || [], usa = eqs.filter(e => v.equipamentos.includes(e.id)), med = v.ncs.flatMap(n => [!vazio(n.medida) && acharItem(n.itemId), caut && !vazio(n.abertura) && FISSUROMETRO]);
+    const falta = [...new Set(med.filter(it => it?.ins && instrumento(it, eqs) && !instrumento(it, usa)).map(it => it.instr))];
+    out.push({ sec: 'dados', g: 'a', t: 'Equipamentos usados', det: falta.length ? `há medida que costuma pedir ${listaTxt(falta)}; marque o que foi usado` : 'confirme a lista que sai no laudo', acao: 'eq' });
+  }
   if (caut) {   // o que a NBR 13752 (7.3.3.2) e a norma do IBAPE/SP pedem no laudo cautelar
     const K = v.cautelar, o = K.obra, n = nivelDe(v), am = new Set(v.ambientes.map(a => a.tipo)), junta = l => l.filter(Boolean).join(', ');
     if (vazio(o.desc)) por('dados', 'a', 'Obra vizinha: o que será executado', 'dados/cautelar.obra.desc');

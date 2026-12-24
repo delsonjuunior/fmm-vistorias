@@ -3,6 +3,7 @@
 import * as R from './revisao.js';
 import { fraseAgora, oQueVerificou, regularizados, mudancasInv, nomeEnsaio } from './analise.js';
 
+import { listaClara } from './laudo.js';
 import { acharItem } from './roteiro.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
@@ -96,7 +97,7 @@ export function bloco(X, n, fotos) {
 // ---------- capítulo do resultado ----------
 export function introResultado(X) {
   const { v, P, porQuem, semPonto } = X, J = v.revistoria || {}, r = R.resultado(v), q = r.agora.length, cmp = R.modo(v) === 'cmp', [um, varias] = TERMOS(v), b = R.revisaoBase(v);
-  const comp = `${cheio(J.acompanhantes) ? `, acompanhada ${porQuem(J.acompanhantes)}` : ''}${cheio(J.representante) ? `${cheio(J.acompanhantes) ? ' e' : ', com a presença de'} ${semPonto(J.representante)}, representante ${P.execDe}` : ''}`;
+  const comp = `${cheio(J.acompanhantes) ? `, acompanhada ${porQuem(J.acompanhantes)}` : ''}${cheio(J.representante) ? `${cheio(J.acompanhantes) ? ' e por' : ', com a presença de'} ${semPonto(J.representante)}, representante ${P.execDe}` : ''}`;
   return `A ${visita(v)} foi feita em ${dataBR(R.dataRef(v))}${comp}${q ? `, para ${cmp ? 'comparar' : 'verificar'} ${oQueVerificou(v, um, varias)} ${cmp ? 'com o' : q === r.ant.length ? 'do' : 'no'} laudo ${b.rev} (vistoria de ${dataBR(b.vistoria)})` : ''}.${q ? ` Resultado: ${fraseAgora(v)}.` : ''}`;
 }
 export function cartoes(X) {
@@ -125,7 +126,7 @@ export const capitulo = (X, onde) => [X.p(introResultado(X)), cartoes(X), ...tab
 // inspeção: documentos e manutenção que saíram da pendência
 export function regularizadosTxt(X) {
   const g = regularizados(X.v), { p, lista } = X;
-  return [...(g.docs.length ? [p(`Documentos regularizados desde a vistoria anterior: ${lista(g.docs.map(d => minuscula(d.t)))}.`)] : []), ...(g.manut.length ? [p(`Aspectos da manutenção que passaram a atender: ${lista(g.manut.map(m => m.c))}.`)] : [])];
+  return [...(g.docs.length ? [p(`Documentos regularizados desde a vistoria anterior: ${listaClara(g.docs.map(d => minuscula(d.t)))}.`)] : []), ...(g.manut.length ? [p(`Aspectos da manutenção que passaram a atender: ${listaClara(g.manut.map(m => m.c))}.`)] : [])];
 }
 // investigação: ensaios novos e causas que mudaram de situação
 export function mudancasTxt(X, cods) {

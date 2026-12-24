@@ -27,7 +27,9 @@ const pascoa = a => { const g = a % 19, c = Math.floor(a / 100), h = (c - Math.f
 export const feriado = d => FIXOS.includes(d.slice(5)) || d === maisDias(pascoa(+d.slice(0, 4)), -2);
 export const maisUteis = (d, n) => { let x = d; for (let i = 0; i < n;) { x = maisDias(x, 1); if (new Date(`${x}T12:00`).getDay() % 6 && !feriado(x)) i++; } return x; };
 export const entre = (a, b) => Math.round((new Date(`${b}T12:00`) - new Date(`${a}T12:00`)) / 864e5);
-export const dataBR = d => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
+// d: uma data (2026-12-23) ou um instante gravado (com hora). O instante vira o dia daqui: depois das 21 h, em Brasília, o horário universal já está no dia seguinte
+export const diaDe = d => (/T/.test(d || '') ? iso(new Date(d)) : (d || '').slice(0, 10));
+export const dataBR = d => diaDe(d).split('-').reverse().join('/');
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const nomeMes = m => `${MESES[+m.slice(5, 7) - 1]} de ${m.slice(0, 4)}`;
 export const mesMais = (m, n) => maisMeses(`${m}-01`, n).slice(0, 7);
@@ -120,7 +122,7 @@ export function avisos(D, h = hojeISO()) {
   for (const l of D.lancamentos) if (!l.pago && !l.semData && l.venc && n(l.venc) <= (l.tipo === 'rec' ? 3 : 7)) { const c = cli(l.clienteId), s = D.servicos.find(x => x.id === l.servicoId); if (s?.etapa === 'perdido') continue; por(l.tipo === 'rec' ? 'receber' : 'pagar', `${l.tipo === 'rec' ? 'Receber' : 'Pagar'} ${brl(l.valor)}`, [c && nomeCli(c), l.desc].filter(cheio).join(' · '), l.servicoId ? `#/s/${l.servicoId}` : `#/gestao/financeiro/${l.venc.slice(0, 7)}`, l.venc); }
   for (const s of D.servicos) {
     const c = cli(s.clienteId), quem = [c && nomeCli(c), tipoServ(s.tipo).t].filter(Boolean).join(' · '), lk = `#/s/${s.id}`, tem = D.atividades.some(a => a.servicoId === s.id && !a.feitoEm && a.data && a.data >= h), vs = D.vistorias.filter(v => v.servicoId === s.id), emit = vs.length && vs.every(v => v.emitidoEm);
-    const des = e => [...(s.hist || [])].reverse().find(x => x.e === e)?.em || (s.criadoEm || h).slice(0, 10);
+    const des = e => [...(s.hist || [])].reverse().find(x => x.e === e)?.em || diaDe(s.criadoEm || h);
     if (s.etapa === 'contato' && !tem && entre(des('contato'), h) >= 2) por('contato', 'Responder ao pedido', quem, lk, maisDias(des('contato'), 2));
     if (s.etapa === 'proposta') { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade); else if (!tem && entre(em, h) >= 5) por('proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5)); }
     if (s.etapa === 'fechado' && !s.vistoria) por('vistoria', tipoServ(s.tipo).laudo ? 'Marcar a vistoria' : 'Marcar a visita ou começar', quem, lk, des('fechado'));

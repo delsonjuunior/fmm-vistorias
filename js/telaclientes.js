@@ -2,9 +2,10 @@
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as R from './clientes.js';
-import { TIPOS_LAUDO, CONDICOES } from './roteiro.js';
+import { TIPOS_LAUDO, CONDICOES, condDe } from './roteiro.js';
 import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { plural } from './analise.js';
+import { rotuloNum } from './laudo.js';
 import { campo, area, chips, ligarCampos, telaArquivo } from './campos.js';
 import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
 
@@ -71,7 +72,7 @@ export async function telaClientes(ctx) {
 }
 async function cadastrarTodos(l, lista) {
   let novos = 0; const muda = new Set();
-  for (const v of [...l].sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''))) { const r = R.cadastrar(v, lista); novos += r.novo; muda.add(r.c); await db.salvarVistoria(v, true); }   // do mais novo para o mais antigo: vale o dado mais recente
+  for (const v of [...l].sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''))) await db.mudarVistoria(v.id, x => { const r = R.cadastrar(x, lista); novos += r.novo; muda.add(r.c); });   // do mais novo para o mais antigo: vale o dado mais recente
   for (const x of muda) await db.gravar('clientes', x);
   return { novos, n: l.length };
 }
@@ -107,7 +108,7 @@ function pagina(aba, corpo, titulo = R.nomeCli(c), voltar = '#/clientes') {
 const manter = f => () => { const y = scrollY; f(); scrollTo(0, y); };
 
 function abaDados() {
-  const E = cfg.ler(), { $ } = C, re = manter(abaDados), cond = c.perfil === 'cond', av = R.vencimentos(c, vs, hojeISO()), fem = c.trat !== 'Sr.' && !cond;
+  const E = cfg.ler(), { $ } = C, re = manter(abaDados), cond = c.perfil === 'cond', av = R.vencimentos(c, vs, hojeISO());
   const mais = ['origem', 'indicadoPor', 'cuida', 'vistoria', 'obs'], nm = mais.filter(k => cheio(c[k])).length, eq = E.engenheiros.filter(e => cheio(e.nome)).map(e => [e.id, e.nome]), Rsp = R.responsavel(c);
   pagina('', `
     <div class="cli-cab"><label class="av-l" title="Trocar a foto">${avatar(c, 'g')}<input type="file" accept="image/*" id="cfoto" hidden><small>${fotoDe(c) ? 'trocar' : '+ foto'}</small></label><div><b>${esc(R.nomeCli(c))}</b><span>${esc([R.nomePerfil(c.perfil), cond && Rsp ? `${R.papelTxt(Rsp)}: ${Rsp.nome}` : ''].filter(Boolean).join(' · '))}</span>${rapidos(cheio(c.telefone) || cheio(c.email) || !Rsp ? c : Rsp, cond ? c.edifs[0] || c : c)}</div></div>
@@ -115,11 +116,11 @@ function abaDados() {
     <button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>
     <div id="fcli" class="form"><h2>Dados do cliente</h2>
       ${chips(c, 'perfil', 'Tipo', R.PERFIS)}
-      ${c.perfil === 'pessoa' ? chips(c, 'trat', 'Tratamento', [['Sr.', 'Sr.'], ['Sra.', 'Sra.']]) : ''}
+      ${c.perfil === 'pessoa' ? chips(c, 'trat', `Tratamento ${sai}`, [['Sr.', 'Sr.'], ['Sra.', 'Sra.']]) + (c.trat ? '' : '<p class="mini"><b class="t">Escolha o tratamento.</b> O laudo usa para escrever "o Sr." ou "a Sra.". Enquanto faltar, sai só o nome.</p>') : ''}
       ${campo(c, 'nome', `${{ cond: 'Nome do condomínio', empresa: 'Razão social' }[c.perfil] || 'Nome completo'} ${sai}`)}
       ${doc(c, c.perfil === 'pessoa' ? 'CPF' : 'CNPJ', c.perfil !== 'pessoa')}
       <div class="linha2">${tel(c)}${campo(c, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>
-      ${cond ? '' : chips(c, 'condicao', `Relação com o imóvel ${sai}`, CONDICOES.map(o => [o.id, fem ? o.f : o.m]))}
+      ${cond ? '' : chips(c, 'condicao', `Relação com o imóvel ${sai}`, CONDICOES.map(o => [o.id, condDe(o.id, c.trat)]))}
       ${cond ? `<p class="mini">O endereço e os dados técnicos do prédio ficam em <a class="t" href="#/c/${c.id}/imoveis${c.edifs[0] ? `/${c.edifs[0].id}` : ''}">Imóveis</a>. Síndico, zelador e administradora ficam em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a>.</p>` : `<h2>Endereço para contrato e nota fiscal</h2>${cep(c)}${campo(c, 'endereco', 'Endereço')}${campo(c, 'cidade', 'Cidade/UF')}`}
       <details class="mais" ${nm ? 'open' : ''}><summary>Mais detalhes <small>${nm} de ${mais.length} preenchidos · não saem no laudo</small></summary><div class="form">
         ${chips(c, 'origem', 'Como chegou até a empresa', R.COMO_CHEGOU.map(x => [x, x]))}
@@ -300,7 +301,7 @@ function novoLaudo(cli, ed) {
 }
 function escolherTipo(cli, ed) {
   const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia'] : ['recebimento', 'patologia', 'inspecao'], ts = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
-  const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc(R.nomeCli(cli))}${ed ? ` · ${esc(R.nomeEd(ed))}` : ''}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
+  const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc([...new Set([R.nomeCli(cli), ed && R.nomeEd(ed)].filter(Boolean))].join(' · '))}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t); }; });
 }
 function comTipo(cli, ed, t) {
@@ -310,7 +311,7 @@ function comTipo(cli, ed, t) {
 function comBase(cli, ed, tipo, objeto) {
   const base = tipo === 'cautelar' || !ed ? null : vs.filter(v => v.edId === ed.id && v.tipoLaudo === tipo && R.resumoEstrutura(v))[0];
   if (!base) return criar(cli, ed, tipo, objeto);
-  C.modal(`<h2>Começar com os mesmos locais?</h2><p>O laudo ${esc(base.numero)} ${esc(base.revisao)} deste imóvel tem ${esc(R.resumoEstrutura(base))}. O app pode copiar a lista e a planta, sem respostas, fichas nem fotos.</p>`, [{ t: 'Começar em branco', f: () => criar(cli, ed, tipo, objeto) }, { t: 'Copiar os locais', prim: true, f: () => criar(cli, ed, tipo, objeto, base) }]);
+  C.modal(`<h2>Começar com os mesmos locais?</h2><p>O laudo ${esc(rotuloNum(base))} ${esc(base.revisao)} deste imóvel tem ${esc(R.resumoEstrutura(base))}. O app pode copiar a lista e a planta, sem respostas, fichas nem fotos.</p>`, [{ t: 'Começar em branco', f: () => criar(cli, ed, tipo, objeto) }, { t: 'Copiar os locais', prim: true, f: () => criar(cli, ed, tipo, objeto, base) }]);
 }
 async function criar(cli, ed, tipo, objeto, base) {
   const v = C.novaVistoria(tipo, objeto, ed && ed.tipo !== 'obra' ? ed.tipo : undefined), eng = cfg.ler().engenheiros.find(e => e.id === cli.vistoria);

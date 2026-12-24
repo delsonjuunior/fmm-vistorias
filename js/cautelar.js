@@ -30,8 +30,9 @@ const QUANDO = {
   'Já em andamento': ['com a obra vizinha já em andamento', 'em andamento'],
 };
 export const jaComecou = v => !!QUANDO[v.cautelar?.obra?.situacao];
-// momento da vistoria em relação à obra, para as frases do laudo
-export const quandoObra = v => QUANDO[v.cautelar?.obra?.situacao]?.[0] || 'antes do início da obra vizinha';
+export const naoComecou = v => { const o = v.cautelar?.obra || {}; return o.situacao === SITUACOES_OBRA[0] || (!o.situacao && !!o.inicio && o.inicio > (v.vistoria?.data || '')); };
+// momento da vistoria em relação à obra, para as frases do laudo. Se ninguém informou a situação, o laudo não diz que foi antes da obra. ini: o que vem antes, na frase
+export const quandoObra = (v, ini = '') => { const t = QUANDO[v.cautelar?.obra?.situacao]?.[0] || (naoComecou(v) ? 'antes do início da obra vizinha' : ''); return t && `${ini}${t}`; };
 export const faseObra = v => QUANDO[v.cautelar?.obra?.situacao]?.[1] || '';
 
 // ---------- posição em relação à obra (croqui de situação) ----------

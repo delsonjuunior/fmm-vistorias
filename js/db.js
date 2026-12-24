@@ -45,10 +45,36 @@ const todasVistorias = () => tx('vistorias', 'readonly', s => s.getAll());
 export const listarVistorias = async () => (await todasVistorias()).filter(v => !v.lixo);
 export const listarLixo = async () => (await todasVistorias()).filter(v => v.lixo);
 export const lerVistoria = id => tx('vistorias', 'readonly', s => s.get(id));
+// ---------- o mesmo trabalho em duas janelas ----------
+// Cada gravação soma 1 à "vez" do trabalho e guarda de que janela veio ("por"). Se outra janela gravou depois que esta leu o trabalho,
+// nada é gravado por cima: quem chamou recebe o erro MudouNoutraJanela, com o que está gravado. É também a base para a nuvem.
+export const JANELA = uid();
+export const ehConflito = e => e?.name === 'MudouNoutraJanela';
+const canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fmm-vistorias') : null;
+export const avisarJanelas = m => { try { canal?.postMessage({ ...m, de: JANELA }); } catch { /* canal fechado */ } };
+export const ouvirJanelas = f => { if (canal) canal.onmessage = e => { if (e.data?.de !== JANELA) f(e.data); }; };
 // mesmaData: grava sem contar como mudança no trabalho (ex.: ligar um laudo antigo ao cadastro do cliente)
-export function salvarVistoria(v, mesmaData = false) {
+// mesmoAssim: grava por cima do que outra janela tiver gravado (escolha da pessoa, cópia de segurança aberta)
+export async function salvarVistoria(v, mesmaData = false, mesmoAssim = false) {
   if (!mesmaData) v.atualizadoEm = new Date().toISOString();
-  return tx('vistorias', 'readwrite', s => s.put(structuredClone(v)));
+  const c = structuredClone(v); let outra;
+  await tx('vistorias', 'readwrite', s => {
+    const g = s.get(c.id); outra = undefined;
+    g.onsuccess = () => {
+      const a = g.result, li = v.vez || 0;   // li: a vez que esta janela conhece. Sem registro no banco e com vez, o trabalho foi excluído noutra janela
+      if (!mesmoAssim && (a ? a.por && a.por !== JANELA && (a.vez || 0) > li : li)) { outra = a || null; return; }
+      c.vez = Math.max(a?.vez || 0, li) + 1; c.por = JANELA; s.put(c);
+    };
+  });
+  if (outra !== undefined) throw Object.assign(new Error('este trabalho mudou em outra janela'), { name: 'MudouNoutraJanela', atual: outra });
+  v.vez = c.vez; v.por = JANELA; avisarJanelas({ t: 'gravou', id: v.id });
+}
+// pequena mudança num trabalho que não está na tela (ligar a um serviço ou ao cadastro): parte do que está gravado agora, sem brigar com outra janela
+export async function mudarVistoria(id, f) {
+  for (let i = 0; ; i++) {
+    const v = await lerVistoria(id); if (!v || v.lixo) return null;
+    f(v); try { await salvarVistoria(v, true); return v; } catch (e) { if (i > 2 || !ehConflito(e)) throw e; }
+  }
 }
 // cadastros: clientes, serviços, lançamentos e atividades
 export const listar = g => tx(g, 'readonly', s => s.getAll());
@@ -98,7 +124,7 @@ export async function importarVistoria(texto) {
   if (d.formato !== 'fmm-vistoria-1') throw new Error('Arquivo não é uma vistoria FMM.');
   for (const [id, url] of Object.entries(d.fotos || {})) await salvarFoto(id, await (await fetch(url)).blob());
   if (d.vistoria.clienteId && !(await ler('clientes', d.vistoria.clienteId))) d.vistoria.clienteId = d.vistoria.edId = '';   // cliente que não existe neste aparelho
-  await salvarVistoria(d.vistoria);
+  await salvarVistoria(d.vistoria, false, true);
   return d.vistoria;
 }
 

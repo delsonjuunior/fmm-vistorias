@@ -20,7 +20,7 @@ export const TIPOS_ED = [...TIPOS_IMOVEL.map(t => [t.id, t.id === 'edificio' ? '
 export const nomeTipoEd = k => (TIPOS_ED.find(t => t[0] === k) || ['', 'Imóvel'])[1];
 export const ehPredio = ed => ['edificio', 'galpao'].includes(ed?.tipo);
 
-export const clienteNovo = (perfil = 'cond', x = {}) => ({ id: db.uid(), perfil, trat: { pessoa: 'Sr.', empresa: 'Empresa', cond: 'Condomínio' }[perfil], condicao: { pessoa: 'proprietario', empresa: 'representante', cond: 'sindico' }[perfil],
+export const clienteNovo = (perfil = 'cond', x = {}) => ({ id: db.uid(), perfil, trat: { pessoa: '', empresa: 'Empresa', cond: 'Condomínio' }[perfil], condicao: { pessoa: 'proprietario', empresa: 'representante', cond: 'sindico' }[perfil],
   nome: '', doc: '', telefone: '', email: '', cep: '', endereco: '', cidade: '', origem: '', indicadoPor: '', obs: '', fotoId: null, arquivado: false, cuida: '', vistoria: '', contatos: [], edifs: [], ...x });
 export const edNova = (x = {}) => ({ id: db.uid(), tipo: 'apartamento', nome: '', unidade: '', construtora: '', cep: '', endereco: '', cidade: '', area: '', ocup: '', habite: '', uso: '', nEd: '', nPav: '', nTipo: '', nSub: '', nUn: '', nElev: '', vagas: '', expo: '', tip: {}, tipObs: '', anam: {}, docs: {}, mais: [], inicio: '', fotoId: null, obs: '', ...x });
 export const contatoNovo = (x = {}) => ({ id: db.uid(), nome: '', papel: '', trat: '', telefone: '', email: '', doc: '', obs: '', faz: [], ...x });
@@ -28,7 +28,7 @@ export const contatoNovo = (x = {}) => ({ id: db.uid(), nome: '', papel: '', tra
 export const nomeEd = ed => [ed.nome, ed.unidade].filter(cheio).join(' · ') || ed.endereco || nomeTipoEd(ed.tipo);
 export const nomeCli = c => c.nome || c.edifs?.map(nomeEd)[0] || 'Cliente sem nome';
 // "Síndico(a)" vira "síndica" ou "síndico"
-export const papelTxt = ct => String(ct.papel || '').replace(/o\(a\)/, ct.trat === 'Sra.' ? 'a' : 'o').replace(/r\(a\)/, ct.trat === 'Sra.' ? 'ra' : 'r').toLowerCase();
+export const papelTxt = ct => (ct.trat ? String(ct.papel || '').replace(/o\(a\)/, ct.trat === 'Sra.' ? 'a' : 'o').replace(/r\(a\)/, ct.trat === 'Sra.' ? 'ra' : 'r') : String(ct.papel || '')).toLowerCase();   // sem o tratamento, fica "síndico(a)": o app não adivinha
 // quem responde pelo cliente: no condomínio, o síndico
 export const responsavel = c => (c.contatos || []).find(x => /^síndico/i.test(x.papel)) || (c.contatos || []).find(x => x.faz?.includes('aprova')) || (c.perfil === 'pessoa' ? null : c.contatos?.[0]) || null;
 
@@ -79,7 +79,9 @@ function pares(v, c, ed) {
 export function paraLaudo(v, c, ed, tudo = false) {
   let n = 0; v.clienteId = c.id; v.edId = ed?.id || '';
   const novo = !cheio(v.cliente.nome) || tudo;
-  if (novo) { v.cliente.tratamento = c.trat; if (v.tipoLaudo !== 'cautelar') v.cliente.condicao = c.condicao; }
+  // cadastro ainda sem o tratamento: o que já foi escolhido no laudo para a mesma pessoa continua
+  const fica = ['Sr.', 'Sra.'].includes(v.cliente.tratamento) && (!cheio(v.cliente.nome) || simples(v.cliente.nome) === simples(c.nome)) ? v.cliente.tratamento : '';
+  if (novo) { v.cliente.tratamento = c.trat || fica; if (v.tipoLaudo !== 'cautelar') v.cliente.condicao = c.condicao; }
   for (const [, p, o, k] of pares(v, c, ed)) { const a = ler(v, p), b = o[k]; if (cheio(b) && String(a ?? '').trim() !== String(b).trim() && (tudo || !cheio(a) || (p === 'inspecao.uso' && novo) || (p === 'inspecao.nEd' && a === '1'))) { por(v, p, b); n++; } }
   const R = responsavel(c);
   if (R && c.perfil !== 'pessoa' && cheio(R.nome) && (tudo || !cheio(v.cliente.repr))) v.cliente.repr = [R.nome, papelTxt(R)].filter(Boolean).join(', ');
@@ -102,6 +104,7 @@ const digsIguais = d => !(/CPF|Telefone|Documento/.test(d.r) && digs(d.laudo) &&
 export function paraCadastro(v, c, ed, tudo = false) {
   let n = 0;
   diferencas(v, c, ed).forEach(d => { if (cheio(d.laudo) && (tudo || !cheio(d.cad))) { d.o[d.k] = d.laudo; n++; } });
+  if (c.perfil === 'pessoa' && ['Sr.', 'Sra.'].includes(v.cliente.tratamento) && (tudo || !c.trat)) c.trat = v.cliente.tratamento;
   if (ed && v.inspecao) {
     for (const k of ['uso', 'nEd']) if (!cheio(ed[k]) && cheio(v.inspecao[k])) ed[k] = v.inspecao[k];   // vêm preenchidos no laudo e não contam como diferença
     for (const g of ['tip', 'anam']) for (const [k, x] of Object.entries(v.inspecao[g] || {})) if ((Array.isArray(x) ? x.length : cheio(x)) && (tudo || !(ed[g][k]?.length))) ed[g][k] = copia(x);
@@ -112,11 +115,12 @@ export function paraCadastro(v, c, ed, tudo = false) {
 
 // cliente e imóvel que um laudo descreve
 function doLaudo(v) {
-  const c = v.cliente || {}, im = v.imovel || {}, O = v.cautelar?.obra, trat = c.tratamento || 'Sr.', pred = v.tipoLaudo === 'inspecao' || v.tipoLaudo === 'areas';
+  // sem o tratamento escolhido, o nome e o documento dizem se é condomínio ou empresa; senão, é uma pessoa e o tratamento fica por escolher
+  const c = v.cliente || {}, im = v.imovel || {}, O = v.cautelar?.obra, trat = c.tratamento || (/^(condom[ií]nio|edif[ií]cio|residencial)\s/i.test((c.nome || '').trim()) ? 'Condomínio' : digs(c.cpf).length === 14 ? 'Empresa' : ''), pred = v.tipoLaudo === 'inspecao' || v.tipoLaudo === 'areas';
   const contato = { telefone: c.telefone || '', email: c.email || '' };
   let cli;
   // laudo do prédio pedido pelo síndico em nome próprio: o cliente é o condomínio, e o síndico entra como contato
-  if (pred && ['Sr.', 'Sra.'].includes(trat) && c.condicao === 'sindico' && cheio(im.empreendimento)) cli = { perfil: 'cond', trat: 'Condomínio', condicao: 'sindico', nome: im.empreendimento.trim(), contatos: cheio(c.nome) ? [{ nome: c.nome.trim(), papel: 'Síndico(a)', trat, doc: c.cpf || '', ...contato, faz: ['laudo', 'aprova'] }] : [] };
+  if (pred && ['Sr.', 'Sra.', ''].includes(trat) && c.condicao === 'sindico' && cheio(im.empreendimento)) cli = { perfil: 'cond', trat: 'Condomínio', condicao: 'sindico', nome: im.empreendimento.trim(), contatos: cheio(c.nome) ? [{ nome: c.nome.trim(), papel: 'Síndico(a)', trat, doc: c.cpf || '', ...contato, faz: ['laudo', 'aprova'] }] : [] };
   else cli = { perfil: trat === 'Empresa' ? 'empresa' : trat === 'Condomínio' ? 'cond' : 'pessoa', trat, condicao: c.condicao, nome: (c.nome || '').trim(), doc: c.cpf || '', ...contato };
   const ed = O ? (cheio(O.desc) || cheio(O.endereco) ? { tipo: 'obra', nome: O.desc?.trim() || '', construtora: O.executora || '', endereco: O.endereco || '', inicio: O.inicio || '', cidade: im.cidade || '' } : null)
     : cheio(im.endereco) || cheio(im.empreendimento) ? { tipo: im.tipo || 'apartamento', nome: im.empreendimento || '', unidade: pred ? '' : im.unidade || '', construtora: im.construtora || '', endereco: im.endereco || '', cidade: im.cidade || '', area: im.areaMemorial || '' } : null;

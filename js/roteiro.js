@@ -180,27 +180,27 @@ export const TIPOS_LAUDO = [
 // Documentos pedidos ao contratante, por tipo de laudo. g: gênero/número para a concordância (ms, fs, mp, fp)
 export const DOCUMENTOS = {
   recebimento: [
-    { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
-    { k: 'planta', t: 'Planta da unidade', g: 'fs', obs: 'Base do croqui e da nomenclatura dos ambientes', pad: true },
+    { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade' },
+    { k: 'planta', t: 'Planta da unidade', g: 'fs', obs: 'Base do croqui e da nomenclatura dos ambientes' },
     { k: 'manual', t: 'Manual do proprietário (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e orientações de uso' },
     { k: 'projetos', t: 'Projetos executivos', g: 'mp', obs: 'Consulta de especificações' },
   ],
   obra: [
-    { k: 'contrato', t: 'Contrato de execução', g: 'ms', obs: 'Escopo e prazos contratados', pad: true },
-    { k: 'projetos', t: 'Projeto arquitetônico', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
-    { k: 'memorial', t: 'Memorial descritivo ou escopo', g: 'ms', obs: 'Especificação dos materiais e acabamentos', pad: true },
+    { k: 'contrato', t: 'Contrato de execução', g: 'ms', obs: 'Escopo e prazos contratados' },
+    { k: 'projetos', t: 'Projeto arquitetônico', g: 'ms', obs: 'Base da análise de conformidade' },
+    { k: 'memorial', t: 'Memorial descritivo ou escopo', g: 'ms', obs: 'Especificação dos materiais e acabamentos' },
     { k: 'complementares', t: 'Projetos complementares', g: 'mp', obs: 'Elétrico, hidráulico e estrutural' },
     { k: 'manual', t: 'Manual de uso e manutenção (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e orientações de uso' },
   ],
   cautelar: [
-    { k: 'obraDesc', t: 'Descrição ou projeto da obra vizinha', g: 'fs', frase: 'a descrição da obra vizinha', obs: 'Natureza e localização da obra', pad: true },
+    { k: 'obraDesc', t: 'Descrição ou projeto da obra vizinha', g: 'fs', frase: 'a descrição da obra vizinha', obs: 'Natureza e localização da obra' },
     { k: 'cronograma', t: 'Cronograma da obra vizinha', g: 'ms', obs: 'Início previsto das atividades' },
     { k: 'plantaImovel', t: 'Planta ou croqui do imóvel', g: 'fs', obs: 'Base do croqui de localização' },
     { k: 'docImovel', t: 'Documento do imóvel (IPTU ou matrícula)', g: 'ms', frase: 'o documento do imóvel', obs: 'Identificação do imóvel' },
     { k: 'estudoArea', t: 'Estudo da área de influência da obra (solo, fundação e escavação)', g: 'ms', frase: 'o estudo da área de influência da obra', obs: 'Base para escolher os imóveis a vistoriar', novo: true },
   ],
   cautelarVia: [
-    { k: 'obraDesc', t: 'Descrição ou projeto da obra vizinha', g: 'fs', frase: 'a descrição da obra vizinha', obs: 'Natureza e localização da obra', pad: true },
+    { k: 'obraDesc', t: 'Descrição ou projeto da obra vizinha', g: 'fs', frase: 'a descrição da obra vizinha', obs: 'Natureza e localização da obra' },
     { k: 'cronograma', t: 'Cronograma da obra vizinha', g: 'ms', obs: 'Início previsto das atividades' },
     { k: 'plantaVia', t: 'Planta ou cadastro da via', g: 'fs', frase: 'a planta da via', obs: 'Traçado e larguras' },
     { k: 'redes', t: 'Cadastro das redes enterradas (água, esgoto, gás, energia)', g: 'ms', frase: 'o cadastro das redes enterradas', obs: 'Redes que passam pelo trecho' },
@@ -209,22 +209,24 @@ export const DOCUMENTOS = {
   inspecao: [],   // tem tela própria, com validade e situação de cada documento
   patologia: DOCS_INV,
   areas: [
-    { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade', pad: true },
-    { k: 'projetos', t: 'Projetos executivos (as built)', g: 'mp', obs: 'Consulta de especificações', pad: true },
+    { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade' },
+    { k: 'projetos', t: 'Projetos executivos (as built)', g: 'mp', obs: 'Consulta de especificações' },
     { k: 'manual', t: 'Manual das áreas comuns (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e plano de manutenção' },
     { k: 'avcb', t: 'Habite-se e AVCB', g: 'mp', frase: 'o habite-se e o AVCB', obs: 'Regularidade junto aos órgãos públicos' },
     { k: 'equip', t: 'Manuais e garantias dos equipamentos', g: 'mp', frase: 'os manuais e as garantias dos equipamentos', obs: 'Elevadores, bombas, portões, gerador' },
   ],
 };
 
-// Condição do contratante: rótulo no masculino e no feminino
+// Condição do contratante: rótulo no masculino, no feminino e neutro (enquanto o tratamento não foi escolhido)
 export const CONDICOES = [
-  { id: 'proprietario', m: 'proprietário', f: 'proprietária' },
-  { id: 'sindico', m: 'síndico', f: 'síndica' },
-  { id: 'responsavel', m: 'responsável pelo imóvel', f: 'responsável pelo imóvel' },
-  { id: 'representante', m: 'representante legal', f: 'representante legal' },
-  { id: 'promitente', m: 'promitente comprador', f: 'promitente compradora' },
+  { id: 'proprietario', m: 'proprietário', f: 'proprietária', n: 'proprietário(a)' },
+  { id: 'sindico', m: 'síndico', f: 'síndica', n: 'síndico(a)' },
+  { id: 'responsavel', m: 'responsável pelo imóvel', f: 'responsável pelo imóvel', n: 'responsável pelo imóvel' },
+  { id: 'representante', m: 'representante legal', f: 'representante legal', n: 'representante legal' },
+  { id: 'promitente', m: 'promitente comprador', f: 'promitente compradora', n: 'promitente comprador(a)' },
 ];
+// Sr., Empresa e Condomínio: Empresa concorda no feminino. Sem tratamento escolhido, nada de adivinhar
+export const condDe = (id, trat) => { const c = CONDICOES.find(x => x.id === id) || CONDICOES[0]; return ['Sra.', 'Empresa'].includes(trat) ? c.f : trat ? c.m : c.n; };
 
 export const AMBIENTES_AREAS = [
   { nome: 'Hall social', sigla: 'HALL', tipo: 'S' }, { nome: 'Portaria', sigla: 'PORT.', tipo: 'S' },

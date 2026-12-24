@@ -51,7 +51,15 @@ export function resultado(v) {
   return { ant, novas: ord.filter(n => n.novaRev), c: g('c'), p: g('p'), n: g('n'), a: g('a'), x: g('x'), agora: ant.filter(n => !n.rev?.em) };   // agora: as que esta vistoria verificou (as demais já estavam resolvidas)
 }
 // "8 foram resolvidas, 1 foi resolvida só em parte e 2 não foram resolvidas"
-export const fraseResultado = (v, R = resultado(v)) => lista(Object.entries(resultados(v)).filter(([k]) => R[k].length).map(([k, t]) => pl(R[k].length, t[3], t[4])));
+export const fraseResultado = (v, R = resultado(v)) => {
+  const l = Object.entries(resultados(v)).filter(([k]) => R[k].length), [k, t] = l[0] || [];
+  if (l.length === 1 && R[k].length > 1) return k === 'x' || /^não /.test(t[3]) ? `nenhuma ${t[3].replace(/^não /, '')}` : `todas ${t[4]}`;   // "todas foram corrigidas", "nenhuma pôde ser verificada"
+  return lista(l.map(([c, x]) => pl(R[c].length, x[3], x[4])));
+};
+// nenhuma das fichas antigas pôde ser verificada (ou ainda não tem resposta)
+export const nenhumaVista = v => { const R = resultado(v); return !!R.agora.length && R.agora.every(n => (n.rev?.s || 'x') === 'x'); };
+// nova vistoria sem nenhuma resposta, ficha nova ou ensaio novo: ainda não há o que concluir
+export const semResultado = v => { if (!verificando(v)) return false; const R = resultado(v); return !!R.agora.length && !R.novas.length && R.agora.every(n => !n.rev?.s) && !(v.invest?.ens || []).some(e => !e.antes); };
 // a ficha não pede mais providência
 export const resolvida = (v, n) => comVisita(v) && !n.novaRev && n.rev?.s === 'c';
 // na ficha nova, o que se sabia do elemento na vistoria anterior: 'C', 'NC', 'IN', 'NA' (não verificado) ou '' (não fazia parte)
@@ -83,7 +91,8 @@ export const contradiz = (v, n, op) => !!resultados(v).a && ['n', 'p', 'c'].incl
 export function novaRevisao(V, tipo, { id, hoje, prazoDe }) {
   const n = JSON.parse(JSON.stringify(V)), nums = numerarNCs(V), R = V.revistoria || null, emissao = V.emitidoEm || hoje;
   n.historico = [...(V.historico || []), { rev: V.revisao, data: emissao, vistoria: dataRef(V), ...(ehRev(V) ? { tipo: R?.comp ? 'comp' : R?.tipo || 'rep', desc: R?.comp?.desc || '' } : {}) }];
-  Object.assign(n, { id, origem: V.id, revisao: proxRev(V.revisao), criadoEm: new Date().toISOString(), assinatura: null, emitidoEm: null });
+  Object.assign(n, { id, origem: V.id, revisao: proxRev(V.revisao), criadoEm: new Date().toISOString(), assinatura: null, emitidoEm: null, emitidos: [], mudou: false, mudaOk: false, eqOk: tipo === 'comp' && !!V.eqOk });   // os PDFs guardados são do laudo anterior; os equipamentos da nova visita são confirmados de novo
+  delete n.vez; delete n.por;
   n.ncs.forEach(x => { x.num = parseInt(nums[x.id].slice(3), 10); });   // daqui em diante o número da ficha não muda
   if (tipo === 'comp') { n.revistoria = { ...(R || { tipo: '', data: '' }), comp: { desc: '' } }; return n; }
   const revVis = R?.rev || V.revisao, em = R?.data || '';

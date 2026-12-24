@@ -3,7 +3,7 @@
 import { manif, constatou, minuscula, tituloDe, SISTEMAS } from './catalogo.js';
 import { terapia } from './terapias.js';
 import { ensaio } from './ensaios.js';
-import { numerarNCs, ambientesOrdenados } from './laudo.js';
+import { numerarNCs, ambientesOrdenados, contarItens, listaClara } from './laudo.js';
 import { comVisita, resolvida, resultado, resultados, fraseResultado, dataRef, revisaoBase, emissaoPrazo, modo } from './revisao.js';
 import { gruposDoAmbiente, grupoDoItem, acharItem } from './roteiro.js';
 import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INSP, situacaoDoc, MANUT, sistemasDoLaudo, leiLocal, textoMeses } from './roteiro-inspecao.js';
@@ -143,8 +143,9 @@ export function oQueVerificou(v, um, varias) {
 }
 // primeiro parágrafo das revisões: o resultado da volta ao local
 export function paragrafoRev(v, um, varias) {
-  const R = resultado(v), nums = numerarNCs(v), b = revisaoBase(v), q = R.agora.length, ja = R.ant.length - q, com = l => l.map(n => ({ n, num: nums[n.id] })), ens = v.revistoria?.tipo === 'ens', d = dataBR(dataRef(v)), vis = ens ? 'A nova medição' : 'A revistoria';
-  return [q ? `${vis} de ${d} ${ens ? 'comparou' : 'verificou'} ${oQueVerificou(v, um, varias)}${ens ? ' com o' : ', conforme o'} laudo ${b.rev}: ${fraseAgora(v)}.` : `${vis} foi feita em ${d}.`,
+  const R = resultado(v), nums = numerarNCs(v), b = revisaoBase(v), q = R.agora.length, ja = R.ant.length - q, com = l => l.map(n => ({ n, num: nums[n.id] })), ens = v.revistoria?.tipo === 'ens', d = dataBR(dataRef(v)), vis = ens ? 'a nova medição' : 'a revistoria';
+  const t = modo(v) === 'cmp' ? 'em acompanhamento' : q > 1 ? 'pendentes' : 'pendente', laudo = `${ja ? ` que continuava${q > 1 ? 'm' : ''} ${t} no` : ' do'} laudo ${b.rev}`;
+  return [!q ? `A${vis.slice(1)} foi feita em ${d}.` : `N${vis} de ${d}, ${q > 1 ? `das ${q} ${varias}${laudo}, ${fraseAgora(v)}` : `a ${ja ? 'única ' : ''}${um}${laudo} ${fraseAgora(v).replace(/^ela /, '')}`}.`,
     ja && `${ja > 1 ? `Outras ${ja} já estavam resolvidas` : 'Outra já estava resolvida'} na revisão anterior.`,
     R.a.length && modo(v) === 'tec' && `${R.a.length > 1 ? 'Agravaram-se' : 'Agravou-se'}: ${cita(com(R.a))}.`,
     R.novas.length ? `${R.novas.length > 1 ? `Foram constatadas ${R.novas.length} novas` : 'Foi constatada uma nova'}: ${cita(com(R.novas))}.` : modo(v) === 'cmp' ? '' : 'Não foi constatado nada novo.'].filter(Boolean).join(' ');
@@ -152,22 +153,25 @@ export function paragrafoRev(v, um, varias) {
 export function conclusaoInsp(v) {
   const I = v.inspecao, pl = planoDeAcao(v), por = p => pl.filter(x => x.p === p), sis = sistemas(v), insp = sis.filter(s => s.st === 'insp').length, out = [];
   const nome = `d${artNome(v.imovel.empreendimento)}${v.imovel.endereco ? ` (${semPonto(v.imovel.endereco)})` : ''}`;
-  const cont = [1, 2, 3].map(p => [p, por(p).length]).filter(x => x[1]).map(([p, q]) => `${q} de prioridade ${p}`), rv = comVisita(v), tot = v.ncs.length;
-  out.push(`A inspeção predial ${nome}, com vistoria em ${datasVistoria(v)}, abrangeu ${plural(insp, 'sistema', 'sistemas')}${tot && !rv ? ` e registrou ${plural(tot, 'anomalia ou falha', 'anomalias e falhas')}${cont.length ? `: ${listaTxt(cont)}` : ''}` : rv ? '' : ' e não registrou anomalias nem falhas nos itens inspecionados'}.`);
+  const rv = comVisita(v), tot = v.ncs.length, cont = q => { const l = [1, 2, 3].map(p => [p, por(p).length]).filter(x => x[1]); return !l.length ? '' : l.length === 1 && l[0][1] === q ? `, ${q > 1 ? 'todas ' : ''}de prioridade ${l[0][0]}` : `: ${listaTxt(l.map(([p, n]) => `${n} de prioridade ${p}`))}`; };
+  if (!insp) out.push('Nenhum sistema foi inspecionado até agora. A conclusão depende do que for verificado na vistoria.');
+  else out.push(`A inspeção predial ${nome}, com vistoria em ${datasVistoria(v)}, abrangeu ${plural(insp, 'sistema', 'sistemas')}${tot && !rv ? ` e registrou ${plural(tot, 'anomalia ou falha', 'anomalias e falhas')}${cont(tot)}` : rv ? '' : ' e não registrou anomalias nem falhas nos itens inspecionados'}.`);
   if (rv && tot) {
-    const vc = pl.filter(x => prazoDe(x.n) !== 0 && limiteDe(v, x.n)?.venc), jaI = pl.filter(x => prazoDe(x.n) === 0 && limiteDe(v, x.n)?.velho);
-    out.push(paragrafoRev(v, 'anomalia ou falha', 'anomalias e falhas'), pl.length ? `${pl.length > 1 ? `Restam ${pl.length} anomalias e falhas` : 'Resta uma anomalia ou falha'} a corrigir${cont.length ? `: ${listaTxt(cont)}` : ''}.${jaI.length ? ` ${jaI.length > 1 ? 'Continuam sem correção as que pediam ação imediata' : 'Continua sem correção a que pedia ação imediata'}: ${listaTxt(jaI.map(x => x.num))}.` : ''}${vc.length ? ` O prazo já venceu para ${listaTxt(vc.map(x => x.num))}.` : ''}` : 'Não resta anomalia nem falha a corrigir entre as registradas.');
+    const vc = pl.filter(x => prazoDe(x.n) !== 0 && limiteDe(v, x.n)?.venc), jaT = pl.filter(x => prazoDe(x.n) === 0 && limiteDe(v, x.n)?.velho);
+    const semVer = x => (x.n.rev?.s || 'x') === 'x', jaI = jaT.filter(x => !semVer(x)), jaX = jaT.filter(semVer), tb = jaI.length ? 'também ' : '';   // jaX: não puderam ser vistas de novo, e não se sabe se foram corrigidas
+    out.push(paragrafoRev(v, 'anomalia ou falha', 'anomalias e falhas'), pl.length ? `${pl.length > 1 ? `Há ${pl.length} anomalias e falhas pendentes` : 'Há uma anomalia ou falha pendente'}${cont(pl.length)}.${jaI.length ? ` ${jaI.length > 1 ? 'Continuam pendentes as que pediam ação imediata' : 'Continua pendente a que pedia ação imediata'}: ${listaTxt(jaI.map(x => x.num))}.` : ''}${jaX.length ? ` Não foi possível verificar se ${jaX.length > 1 ? `foram corrigidas as que ${tb}pediam` : `foi corrigida a que ${tb}pedia`} ação imediata: ${listaTxt(jaX.map(x => x.num))}.` : ''}${vc.length ? ` O prazo já venceu para ${listaTxt(vc.map(x => x.num))}.` : ''}` : 'Não resta anomalia nem falha a corrigir entre as registradas.');
   }
   const p1 = por(1), im = pl.filter(x => cheio(x.n.tec?.imed)).sort((a, b) => a.num.localeCompare(b.num, 'pt-BR', { numeric: true }));
-  if (p1.length) out.push(`Devem ser tratadas primeiro as de prioridade 1: ${cita(p1)}.${im.length ? ` Há medida imediata, a adotar antes do reparo, ${im.length > 1 ? 'nas fichas' : 'na ficha'} ${listaTxt(im.map(x => x.num))}.` : ''}`);
+  if (p1.length) out.push(`${p1.length > 1 ? 'Devem ser tratadas primeiro as' : 'Deve ser tratada primeiro a'} de prioridade 1: ${cita(p1)}.${im.length ? ` Há medida imediata, a adotar antes do reparo, ${im.length > 1 ? 'nas fichas' : 'na ficha'} ${listaTxt(im.map(x => x.num))}.` : ''}`);
   else if (im.length) out.push(`Há medida imediata, a adotar antes do reparo, ${im.length > 1 ? 'nas fichas' : 'na ficha'} ${listaTxt(im.map(x => x.num))}.`);
   const M = resumoManut(v), av = M.A.length + M.N.length, G = regularizados(v);
-  if (av) out.push(`A manutenção atende a ${M.A.length} dos ${av} aspectos avaliados.${M.N.length ? ` ${M.N.length > 1 ? 'Precisam' : 'Precisa'} de correção: ${listaTxt(M.N.map(x => x.m.c))}.` : ''}${G.manut.length ? ` ${G.manut.length > 1 ? 'Passaram' : 'Passou'} a atender desde a vistoria anterior: ${listaTxt(G.manut.map(m => m.c))}.` : ''}`);
-  if (I.usoEd?.s) out.push(I.usoEd.s === 'R' ? 'O uso da edificação é regular, compatível com o previsto.' : `O uso da edificação é irregular${(I.usoEd.tp || []).length ? ` nos seguintes pontos: ${listaTxt(I.usoEd.tp.map(minuscula))}` : ''}.`);
+  if (av) out.push(`A manutenção ${fraseManut(M.A.length, av)}.${M.N.length ? ` ${M.N.length > 1 ? 'Precisam' : 'Precisa'} de correção: ${listaClara(M.N.map(x => x.m.c))}.` : ''}${G.manut.length ? ` ${G.manut.length > 1 ? 'Passaram' : 'Passou'} a atender desde a vistoria anterior: ${listaClara(G.manut.map(m => m.c))}.` : ''}`);
+  if (I.usoEd?.s) out.push(I.usoEd.s === 'R' ? 'O uso da edificação é regular, compatível com o previsto.' : `O uso da edificação é irregular${(I.usoEd.tp || []).length ? ` nos seguintes pontos: ${listaClara(I.usoEd.tp.map(minuscula))}` : ''}.`);
   const D = resumoDocs(v), ped = D.resp.filter(x => x.r.s !== 'a').length;
-  if (ped) out.push(`${ped > 1 ? `Dos ${ped} documentos solicitados` : 'Do documento solicitado'}, ${plural(D.ok.length + D.venc.length, 'foi apresentado', 'foram apresentados')}${D.venc.length ? `, sendo ${plural(D.venc.length, 'vencido', 'vencidos')}` : ''}${D.falta.length ? `; ${plural(D.falta.length, 'não foi apresentado ou não existe', 'não foram apresentados ou não existem')}` : ''}.${G.docs.length ? ` ${G.docs.length > 1 ? 'Foram regularizados' : 'Foi regularizado'} desde a vistoria anterior: ${listaTxt(G.docs.map(d => minuscula(d.t)))}.` : ''}`);
-  const nao = sis.filter(s => s.st === 'nao');
-  if (nao.length) out.push(`${nao.length > 1 ? 'Sistemas não inspecionados' : 'Sistema não inspecionado'}: ${listaTxt(nao.map(s => minuscula(s.nome)))}. A situação ${nao.length > 1 ? 'deles' : 'dele'} é desconhecida até nova verificação.`);
+  if (ped) out.push(`${ped > 1 ? `Dos ${ped} documentos solicitados` : 'Do documento solicitado'}, ${plural(D.ok.length + D.venc.length, 'foi apresentado', 'foram apresentados')}${D.venc.length ? `, sendo ${plural(D.venc.length, 'vencido', 'vencidos')}` : ''}${D.falta.length ? `; ${plural(D.falta.length, 'não foi apresentado ou não existe', 'não foram apresentados ou não existem')}` : ''}.${G.docs.length ? ` ${G.docs.length > 1 ? 'Foram regularizados' : 'Foi regularizado'} desde a vistoria anterior: ${listaClara(G.docs.map(d => minuscula(d.t)))}.` : ''}`);
+  const nao = sis.filter(s => s.st === 'nao'), solto = sis.filter(s => s.st === 'insp').reduce((t, s) => t + s.NA + s.vazio, 0);   // solto: itens sem verificação dentro dos sistemas inspecionados
+  if (insp && nao.length) out.push(`${nao.length > 1 ? 'Sistemas não inspecionados' : 'Sistema não inspecionado'}: ${listaClara(nao.map(s => minuscula(s.nome)))}. A situação ${nao.length > 1 ? 'deles' : 'dele'} é desconhecida até nova verificação.`);
+  if (solto) out.push(`${nao.length ? 'Nos demais sistemas' : 'Nos sistemas inspecionados'}, ${plural(solto, 'item não foi verificado', 'itens não foram verificados')}, e a situação ${solto > 1 ? 'deles' : 'dele'}${nao.length ? ' também' : ''} é desconhecida (item 7).`);
   const lei = leiLocal(v.imovel.cidade);
   if (lei?.cert && I.cert) out.push(`Nos termos da ${lei.nome}, a condição da edificação é: ${I.cert.toLowerCase()}.`);
   if (I.prox?.meses) out.push(`Recomenda-se nova inspeção predial em até ${textoMeses(I.prox.meses)}, ${contado(I.prox.meses)} da ${rv ? `vistoria de ${dataBR(v.vistoria?.data)}` : 'data da vistoria'}.`);
@@ -180,14 +184,17 @@ export function conclusaoInv(v) {
   const conf = situHip(v, 'conf'), prov = situHip(v, 'prov'), ab = situHip(v, 'aberta'), desc = situHip(v, 'desc');
   const rv = comVisita(v), M = rv ? mudancasInv(v) : null, falta = v.ncs.some(x => !resolvida(v, x));
   if (rv && n) out.push(paragrafoRev(v, 'manifestação', 'manifestações'));
-  out.push(`${n ? `${rv ? 'Ao todo, a investigação' : 'A vistoria'} registrou ${plural(n, 'manifestação patológica', 'manifestações patológicas')} em ${plural(locais, 'local', 'locais')}` : 'A vistoria não registrou manifestações patológicas nos locais verificados'}${eh ? `, com ${plural(eh, 'ensaio ou medição', 'ensaios e medições')}` : ''}.${M?.ens.length ? ` ${M.ens.length > 1 ? `Destes, ${M.ens.length} são novos` : 'Um deles é novo'} (${listaTxt(M.ens.map(x => x.cod))}).` : ''}`);
-  if (M?.hip.length) out.push(`${M.hip.length > 1 ? 'Mudou a situação destas causas' : 'Mudou a situação de uma causa'} desde a revisão ${revisaoBase(v).rev}: ${listaTxt(M.hip.map(h => `${minuscula(semPonto(h.t))} (${h.antes ? `de ${SITUACAO_HIP[h.antes][0].toLowerCase()} para ` : 'nova, '}${SITUACAO_HIP[h.st || 'aberta'][0].toLowerCase()})`))}.`);
+  const Q = contarItens(v); if (!Q.ver && !n) return ['Nenhum item foi verificado até agora. A conclusão depende do que for verificado na vistoria.'];
+  out.push(`${n ? `${rv ? 'Ao todo, a investigação' : 'A vistoria'} registrou ${plural(n, 'manifestação patológica', 'manifestações patológicas')} em ${plural(locais, 'local', 'locais')}` : `A vistoria não registrou manifestações patológicas ${Q.nao ? `nos ${plural(Q.ver, 'item verificado', 'itens verificados')}`.replace('nos 1 item', 'no único item') : 'nos locais verificados'}`}${eh ? `, com ${plural(eh, 'ensaio ou medição', 'ensaios e medições')}` : ''}.${M?.ens.length ? ` ${M.ens.length > 1 ? `Destes, ${M.ens.length} são novos` : 'Um deles é novo'} (${listaTxt(M.ens.map(x => x.cod))}).` : ''}`);
+  if (M?.hip.length) out.push(`${M.hip.length > 1 ? 'Mudou a situação destas causas' : 'Mudou a situação de uma causa'} desde a revisão ${revisaoBase(v).rev}: ${listaClara(M.hip.map(h => `${minuscula(semPonto(h.t))} (${h.antes ? `de ${SITUACAO_HIP[h.antes][0].toLowerCase()} para ` : 'nova, '}${SITUACAO_HIP[h.st || 'aberta'][0].toLowerCase()})`))}.`);
   const classe = h => { const c = [nomeOrigem(h.o) && `Origem: ${minuscula(nomeOrigem(h.o))}.`, nomeNatureza(h.nt) && `Natureza: ${minuscula(nomeNatureza(h.nt))}.`].filter(Boolean); return c.length ? ` ${c.join(' ')}` : ''; };
   const apoio = h => { const e = evidencias(h); return e.length ? ` Evidências: ${ponto(e.map(minuscula).join('; '))}` : ''; };
   for (const h of conf) out.push(`Causa confirmada: ${ponto(minuscula(semPonto(h.t)))} ${ponto(h.m)}${apoio(h)}${classe(h)}`);
-  for (const h of prov) out.push(`Causa provável: ${ponto(minuscula(semPonto(h.t)))} ${ponto(h.m)}${apoio(h)}${classe(h)} A confirmação depende da investigação complementar indicada neste laudo.`);
-  if (!conf.length && !prov.length) out.push(`Com os dados disponíveis, não foi possível definir a causa.${ab.length ? ` Permanecem em aberto: ${listaTxt(ab.map(h => minuscula(semPonto(h.t))))}.` : ''} A definição depende da investigação complementar indicada neste laudo.`);
-  else if (ab.length) out.push(`Permanecem em aberto: ${listaTxt(ab.map(h => minuscula(semPonto(h.t))))}.`);
+  for (const h of prov) out.push(`Causa provável: ${ponto(minuscula(semPonto(h.t)))} ${ponto(h.m)}${apoio(h)}${classe(h)} A confirmação depende ${compl(v)}.`);
+  if (!n && Q.nao) out.push(`${plural(Q.nao, 'item não foi verificado', 'itens não foram verificados')}, e a situação ${Q.nao > 1 ? 'deles' : 'dele'} é desconhecida (item 7).`);
+  if (!n && !conf.length && !prov.length && !ab.length) out.push('Sem manifestação registrada, não há causa a definir.');
+  else if (!conf.length && !prov.length) out.push(`Com os dados disponíveis, não foi possível definir a causa.${ab.length ? ` ${ab.length > 1 ? 'Permanecem' : 'Permanece'} em aberto: ${listaClara(ab.map(h => minuscula(semPonto(h.t))))}.` : ''} A definição depende ${compl(v)}.`);
+  else if (ab.length) out.push(`${ab.length > 1 ? 'Permanecem' : 'Permanece'} em aberto: ${listaClara(ab.map(h => minuscula(semPonto(h.t))))}.`);
   if (desc.length) out.push(`${desc.length > 1 ? 'Foram descartadas as hipóteses de' : 'Foi descartada a hipótese de'} ${listaTxt(desc.map(h => minuscula(semPonto(h.t))))}.`);
   if (cheio(I.imed)) out.push(`Medida imediata: ${ponto(I.imed)}`);
   const T = tratamentos(v);
@@ -199,6 +206,11 @@ export function mudancasInv(v) {
   const J = v.invest, ens = (J.ens || []).map((e, i) => ({ e, cod: codEnsaio(i) })).filter(x => !x.e.antes), hip = (J.hip || []).filter(h => h.antes !== (h.st || 'aberta'));
   return { ens, hip };
 }
+// quantos aspectos da manutenção atendem, sem "1 dos 1" nem "0 dos 4"
+export const fraseManut = (ok, tot) => (tot === 1 ? `${ok ? 'atende' : 'não atende'} ao único aspecto avaliado` : !ok ? `não atende a nenhum dos ${tot} aspectos avaliados` : ok === tot ? `atende a todos os ${tot} aspectos avaliados` : `atende a ${ok} dos ${tot} aspectos avaliados`);
+// a conclusão só manda ler a investigação complementar quando ela está no laudo (item 11)
+export const temCompl = v => !!v.invest?.inv?.length || cheio(v.invest?.invExtra);
+const compl = v => (temCompl(v) ? 'da investigação complementar indicada neste laudo' : 'de investigação complementar');
 export const conclusaoAuto = v => (ehInsp(v) ? conclusaoInsp(v) : conclusaoInv(v));
 export const conclusaoDe = v => { const t = (ehInsp(v) ? v.inspecao?.conc : v.invest?.conc) || ''; return cheio(t) ? t.split(/\n+/).map(s => s.trim()).filter(Boolean) : conclusaoAuto(v); };
 

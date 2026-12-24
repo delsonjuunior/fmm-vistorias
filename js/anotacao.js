@@ -332,7 +332,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
 
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
       ferr = b.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
-      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as bolinhas brancas redimensionam e a azul gira.' : ferr === 'texto' ? 'Toque onde vai o texto.' : ferr === 'tarja' ? 'Arraste sobre o que não deve aparecer no laudo: rosto, placa, documento ou objeto pessoal. A área fica borrada na cópia do laudo; a foto original continua só no aparelho.' : ferr === 'apagar' ? 'Borracha: toque ou passe sobre uma forma para apagá-la. Se a caneta do aparelho tiver botão, ele também apaga.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
+      $('#ndica').textContent = ferr === 'sel' ? 'Toque numa forma para editá-la. Arraste para mover; as bolinhas brancas redimensionam e a azul gira.' : ferr === 'texto' ? 'Toque onde vai o texto.' : ferr === 'tarja' ? 'Arraste sobre o que não deve aparecer no laudo: rosto, placa, documento ou objeto pessoal. A área fica borrada na cópia do laudo; a foto sem o borrão continua só no aparelho.' : ferr === 'apagar' ? 'Borracha: toque ou passe sobre uma forma para apagá-la. Se a caneta do aparelho tiver botão, ele também apaga.' : 'Arraste sobre a foto para desenhar. Toque longo numa forma para editá-la.';
       if (ferr !== 'sel') selecionar(-1); else painel(pilha[sel] || padrao);
     });
     m.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => pintar(b.dataset.cor));

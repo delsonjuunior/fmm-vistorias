@@ -4,7 +4,7 @@ import * as cfg from './config.js';
 import * as db from './db.js';
 import * as LAY from './layout.js';
 import { usaFoto } from './pdfcapa.js';
-import { fotoLaudo } from './laudo.js';
+import { fotoLaudo, rotuloNum } from './laudo.js';
 import { TIPOS_LAUDO, gruposDoAmbiente } from './roteiro.js';
 
 const LAUDOS = TIPOS_LAUDO.filter(t => t.id !== 'croqui');
@@ -132,7 +132,7 @@ function criarPrevia(C, box, layout, alvo) {
   }
   db.listarVistorias().then(l => {
     if (!vivo()) return;
-    l.filter(v => v.tipoLaudo !== 'croqui').sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 30).forEach(v => { const o = document.createElement('option'); o.value = v.id; o.textContent = `${v.numero || 'sem número'} ${v.revisao || ''} · ${C.nomeTrab(v)}`; sel.appendChild(o); });
+    l.filter(v => v.tipoLaudo !== 'croqui').sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 30).forEach(v => { const o = document.createElement('option'); o.value = v.id; o.textContent = `${rotuloNum(v)} ${v.revisao || ''} · ${C.nomeTrab(v)}`; sel.appendChild(o); });
     sel.value = fonteAtual; if (sel.selectedIndex < 0) { fonteAtual = sel.value = ''; }
   });
   sel.onchange = () => { fonteAtual = sel.value; irAinda = true; fazer(); };

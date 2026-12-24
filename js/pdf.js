@@ -1,8 +1,8 @@
 // Gera o PDF do laudo direto no aparelho (pdfmake). O padrão é o layout do Modelo v0.8; as variações vêm de layout.js.
 // Tipos: recebimento de imóvel, de obra e de áreas comuns. Fontes embutidas: Carlito (texto) e Montserrat (títulos).
 // Gera em duas passadas: a primeira descobre o total de folhas e as páginas da ART; a segunda sai com os números certos.
-import { TIPOS_IMOVEL, CONDICOES, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq } from './roteiro.js';
-import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo, letrasAnexos } from './laudo.js';
+import { TIPOS_IMOVEL, condDe, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq } from './roteiro.js';
+import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo, letrasAnexos, contarItens, situacaoAmb, motivoNA, docsRespondidos, listaClara } from './laudo.js';
 import { comVisita, proxRev, resolvida, resultado, fraseResultado, revisaoBase, dataRef } from './revisao.js';
 import * as REV from './pdfrevisao.js';
 import * as CAUT from './pdfcautelar.js';
@@ -41,7 +41,7 @@ const inicialMin = s => (/^[A-ZÀ-Ú][a-zà-ú]/.test(s) ? s.charAt(0).toLowerCa
 const inicialMai = s => s.charAt(0).toUpperCase() + s.slice(1);
 // "o zelador" vira "pelo zelador"; nome próprio fica "por Fulano"
 const porQuem = s => { s = semPonto(s); const m = s.match(/^(o|a|os|as)\s+(.+)$/i); return m ? `pel${m[1].toLowerCase()} ${m[2]}` : `por ${s}`; };
-const MOTIVO_TXT = { 'sem energia': 'ausência de energia elétrica', 'sem água': 'ausência de abastecimento de água', 'sem gás': 'fornecimento de gás não ligado', 'sem acesso': 'falta de acesso', 'exige ensaio específico': 'necessidade de ensaio específico', 'outro': 'outros motivos', 'sem resposta': 'não terem sido verificados em campo' };
+const MOTIVO_TXT = { 'sem energia': 'ausência de energia elétrica', 'sem água': 'ausência de abastecimento de água', 'sem gás': 'fornecimento de gás não ligado', 'sem acesso': 'falta de acesso', 'exige ensaio específico': 'necessidade de ensaio específico', 'outro': 'outros motivos', 'sem resposta': 'falta de verificação em campo' };
 
 // CPF 000.000.000-00 · CNPJ 00.000.000/0000-00
 export function formatarDoc(s) {
@@ -460,6 +460,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const areaTot = medidos.reduce((s, x) => s + areaDe(x), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
   const temOc = caut && !!((v.cautelar?.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso)) || assOc);
+  const naPlanta = n => !!n.croqui && croquis.some(cq => cq.ncs.includes(n));   // a ficha está marcada em alguma planta do laudo
   const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed), temD = temOc;
   const outros = so ? [] : (v.anexos || []).map(a => ({ ...a, t: semPonto(a.t) || 'Documento', pags: a.pags.filter(p => img[p.id]) })).filter(a => a.pags.length);
   // [chave, nome no encerramento, título no sumário e na folha]
@@ -467,13 +468,13 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const LET = letrasAnexos(ANX.map(a => a[0])), anexos = ANX.map(a => `${LET.get(a[0])} – ${a[1]}`), titAnexo = k => `Anexo ${LET.get(k)} — ${ANX.find(a => a[0] === k)[2]}`;
   const nFotos = ids.filter(id => img[id]).length;
 
-  // contagens
-  let nItens = 0, nC = 0, nNA = 0, nIN = 0, nNCi = 0;   // nNCi: itens com ficha (um item pode ter mais de uma)
+  // contagens: previstos (o que existe no local), verificados e não avaliados. nNCi: itens com ficha (um item pode ter mais de uma)
+  const { ver: nVer, prev: nPrev, nao: nNA, c: nC, nc: nNCi, inex: nIN } = contarItens(v), naoVistos = ambsU.filter(a => situacaoAmb(a, v) === 'nao'), vistos = ambsU.filter(a => !naoVistos.includes(a));
+  const verTxt = !nVer ? 'nenhum item foi verificado' : nVer < nPrev ? `${nVer === 1 ? 'foi verificado 1' : `foram verificados ${nVer}`} dos ${nPrev} itens previstos` : nPrev === 1 ? 'foi verificado o único item previsto' : `foram verificados todos os ${nPrev} itens previstos`;
   const naMotivos = new Set(), ensaio = [];
   for (const a of v.ambientes) for (const g of gruposDoAmbiente(a, v)) for (const i of g.itens) {
-    nItens++; const s = a.itens[i.id] || {};
-    if (s.s === 'C') nC++; else if (s.s === 'IN') nIN++; else if (s.s === 'NC') nNCi++;
-    else if (s.s === 'NA' || !s.s) { nNA++; naMotivos.add(MOTIVO_TXT[(s.motivo || 'sem resposta').toLowerCase()] || s.motivo?.toLowerCase()); if (/ensaio/i.test(s.motivo || '')) ensaio.push(`${inicialMin(i.o.split(/[:(]/)[0].trim())} (${a.tipo === 'G' || a.tipo === 'P' ? a.nome.toLowerCase() : nomeA(a)})`); }
+    const s = a.itens[i.id] || {}, mot = motivoNA(s);
+    if (s.s === 'NA' || !s.s) { naMotivos.add(MOTIVO_TXT[mot] || mot); if (/ensaio/.test(mot)) ensaio.push(`${inicialMin(i.o.split(/[:(]/)[0].trim())} (${a.tipo === 'G' || a.tipo === 'P' ? a.nome.toLowerCase() : nomeA(a)})`); }
   }
   const nNC = v.ncs.length;
   const seg = ncsOrd.filter(n => n.destaque === 'seg').map(n => nums[n.id]);
@@ -482,7 +483,14 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   for (const n of v.ncs) { const g = grupoDoItem(n.itemId); if (g) porSistema[g.nome] = (porSistema[g.nome] || 0) + 1; }
   const top = Object.entries(porSistema).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, q]) => `${s.toLowerCase()} (${q})`);
   const docs = docsDe(v);
-  const sistemas = [...new Set(v.ambientes.filter(a => a.tipo !== 'P').flatMap(a => gruposDoAmbiente(a, v).filter(g => g.id !== 'geral' && (vi.gas || g.id !== 'gas')).map(g => g.nome.toLowerCase())))];
+  // o laudo só cita como base da conformidade o documento que foi recebido: sem o memorial, não há como dizer que o imóvel está de acordo com ele
+  const BASE_DOC = { recebimento: [['memorial', 'o memorial descritivo']], obra: [['contrato', 'o contrato'], ['projetos', 'o projeto'], ['memorial', 'o memorial descritivo']], areas: [['memorial', 'o memorial descritivo'], ['projetos', 'os projetos']] }[v.tipoLaudo] || [];
+  const bases = BASE_DOC.filter(([k]) => v.documentos[k]).map(x => x[1]), normasAp = 'as normas técnicas aplicáveis', areaDoc = !!v.documentos[v.tipoLaudo === 'obra' ? 'projetos' : 'memorial'];
+  const conforme = lista([...bases, normasAp]), contra = bases.length ? `${bases.join(', ')} ou ${normasAp}` : normasAp;
+  // situação de cada sistema da unidade, somando os ambientes: verificado, previsto sem verificação (com os motivos) ou inexistente
+  const SIS = new Map();
+  for (const a of v.ambientes) if (a.tipo !== 'P') for (const g of gruposDoAmbiente(a, v)) { if (g.id === 'geral') continue; const o = SIS.get(g.id) || { nome: g.nome.toLowerCase(), ver: 0, nao: 0, mot: new Set() }; SIS.set(g.id, o); for (const i of g.itens) { const s = a.itens[i.id] || {}; if (s.s === 'C' || s.s === 'NC') o.ver++; else if (s.s !== 'IN') { o.nao++; o.mot.add(motivoNA(s)); } } }
+  const sisVer = [...SIS.values()].filter(o => o.ver), sisNao = [...SIS.values()].filter(o => !o.ver && o.nao);
   const pacNomes = v.pacotes.map(pacote).filter(Boolean);
   const ncsPorAmb = ordem.map(a => ({ a, ncs: ncsOrd.filter(n => n.ambId === a.id) })).filter(x => x.ncs.length);
   const cidade = (im.cidade || E.cidade || '').split('/')[0].trim();
@@ -490,16 +498,16 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   // revistoria: resultado de cada ficha do laudo anterior e o que continua em aberto
   const RES = resultado(v), aberta = n => !resolvida(v, n), pend = ncsOrd.filter(aberta), revAnt = rev ? revisaoBase(v) : null;
 
-  // contratante: tratamento, gênero, documento
-  const trat = c.tratamento || 'Sr.';
+  // contratante: tratamento, gênero, documento. Sem tratamento escolhido, sai só o nome, sem adivinhar o gênero
+  const trat = c.tratamento || '';
   const cFem = trat === 'Sra.' || trat === 'Empresa';
   const nomeC = (c.nome || '').trim();
-  const quem = trat === 'Empresa' ? `A empresa ${nomeC || '__________'}` : trat === 'Condomínio' ? `O ${nomeC || 'condomínio __________'}` : `${cFem ? 'A' : 'O'} ${trat} ${nomeC || '__________'}`;
+  const quem = trat === 'Empresa' ? `A empresa ${nomeC || '__________'}` : trat === 'Condomínio' ? `O ${nomeC || 'condomínio __________'}` : trat ? `${cFem ? 'A' : 'O'} ${trat} ${nomeC || '__________'}` : nomeC || 'O contratante';
   const docC = formatarDoc(c.cpf), tipoDoc = docC.replace(/\D/g, '').length === 14 ? 'CNPJ' : 'CPF';
   const repr = ['Empresa', 'Condomínio'].includes(trat) && c.repr?.trim() ? `${cFem ? 'representada' : 'representado'} por ${semPonto(c.repr.trim())}, ` : '';   // "representado por Maria Souza, síndica, "
-  const cond = CONDICOES.find(x => x.id === c.condicao) || CONDICOES[0];
-  const condTxt = cFem ? cond.f : cond.m;
-  const local = [im.endereco, im.unidade, im.cidade].filter(Boolean).map(s => s.trim()).join(', ');
+  const inscDoc = c.exibirCpf && docC ? (trat ? `${cFem ? 'inscrita' : 'inscrito'} no ${tipoDoc} sob o nº ${docC}` : `${tipoDoc} nº ${docC}`) : '';
+  const condTxt = condDe(c.condicao, trat);
+  const local = [im.endereco, im.unidade, im.cidade].map(s => String(s || '').trim()).filter(Boolean).join(', ');
 
   // "Foto 3 — porta da sala · 12/12/2026" (a data só entra se o layout pedir)
   const legFoto = (num, f, d = vi.data, rot = 'Foto') => `${rot} ${num}${f.leg ? ` — ${f.leg}` : ''}${L.legData && d ? ` · ${dataBR(d)}` : ''}`;
@@ -509,7 +517,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     const ct = []; RASC = !info.total && !so;
     const folhas = info.total ? String(info.total) : '00';
     // dados e peças de layout para os módulos da cautelar, da inspeção e da investigação (o resto entra mais abaixo)
-    const X = { letraAnexo: k => LET.get(k), titAnexo, v, P, im, vi, ti, via, caut, local, fotosImovel, fotosObra, imgSit, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd, rev, hoje };
+    const X = { letraAnexo: k => LET.get(k), titAnexo, v, P, im, vi, ti, via, caut, local, fotosImovel, fotosObra, imgSit, temCq, ncsPorAmb, nomeA, nomeC, trat, condTxt, dataBR, semPonto, inicialMin, inicialMai, porQuem, lista, pl, C, MM, LARG, T, p, ul, h3, th, tabela, kv, tag, centro, rowV, card, nums, ncsOrd, rev, hoje, nVer, nPrev, nNA, nNC };
 
     // ===== CAPA ===== (o desenho de cada modelo está em pdfcapa.js)
     const mostra = k => L.capaMostra.includes(k), endC = [im.endereco, im.cidade].filter(Boolean).join(' – ');
@@ -715,7 +723,9 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     };
     const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
     X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
-    Object.assign(X, { iaNota, encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, temB, temD, anexos, eqs, docs, nItens, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, docC, tipoDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
+    const semDocs = !docsRespondidos(v);   // ninguém informou o que foi recebido: o laudo não afirma que faltou
+    X.celDoc = (d, nao) => (v.documentos[d.k] ? [T('Sim', { alignment: 'center' }), d.obs] : semDocs ? [T('Não informado', { alignment: 'center', color: C.cinza }), '—'] : [T('Não', { alignment: 'center', bold: true, color: C.terra }), nao]);
+    Object.assign(X, { iaNota, encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, naPlanta, temB, temD, anexos, eqs, docs, nVer, nPrev, verTxt, vistos, naoVistos, motivoNA, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, inscDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,
       p, ul, nota, th, T, tabela, kv, tag, centro, rowV, h2, h3, figura, grade, blocoFotos, comTitulo, fichas, dataBR, extenso, hoje, lista, pl, semPonto, inicialMin, inicialMai, nr, gruposDoAmbiente, acharItem, MOTIVO_TXT });
     // croqui de localização: logo no começo do item 7, para ver de uma vez onde está cada não conformidade
     const T71 = `7.1 Croqui de localização das ${TEC ? P.termos : caut ? 'anomalias' : 'não conformidades'}`, T72 = `7.2 Situação por ${via ? 'trecho' : 'ambiente'}`;
@@ -740,14 +750,14 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     else {
 
     // ===== 1. IDENTIFICAÇÃO =====
-    const insc = c.exibirCpf && docC ? `${cFem ? 'inscrita' : 'inscrito'} no ${tipoDoc} sob o nº ${docC}, ` : '';
-    const ondeC = [im.endereco, im.cidade].filter(Boolean).join(', '), ehCond = trat === 'Condomínio';
-    const condFrase = v.tipoLaudo === 'areas' ? (ehCond ? `situado na ${ondeC}` : `${c.condicao === 'responsavel' ? 'responsável pelo' : `${condTxt} do`} ${im.empreendimento ? semPonto(im.empreendimento) : 'condomínio'}, situado na ${ondeC}`) : `${ehCond && c.condicao === 'sindico' ? 'responsável pelo' : c.condicao === 'responsavel' ? condTxt.replace(/ imóvel$/, '') : `${condTxt} do`} imóvel situado na ${local}`;
+    const ondeC = [im.endereco, im.cidade].map(s => String(s || '').trim()).filter(Boolean).join(', '), ehCond = trat === 'Condomínio', na = (t, x) => (x ? `${t} na ${x}` : '');
+    const condFrase = v.tipoLaudo === 'areas' ? (ehCond ? na('situado', ondeC) : [`${c.condicao === 'responsavel' ? 'responsável pelo' : `${condTxt} do`} ${im.empreendimento ? semPonto(im.empreendimento) : 'condomínio'}`, na('situado', ondeC)].filter(Boolean).join(', ')) : `${ehCond && c.condicao === 'sindico' ? 'responsável pelo' : c.condicao === 'responsavel' ? condTxt.replace(/ imóvel$/, '') : `${condTxt} do`} imóvel${local ? ` situado na ${local}` : ''}`;
+    const quemPede = [inscDoc, condFrase, repr.replace(/, $/, '')].filter(Boolean).join(', ');
     ct.push(h2('1. Identificação', 's1'),
-      p(`${quem}, ${insc}${condFrase}, ${repr}solicitou a elaboração do presente ${P.nome}, ${P.fimIdent}.`),
+      p(`${quem}${quemPede ? `, ${quemPede},` : ''} solicitou a elaboração do presente ${P.nome}, ${P.fimIdent}.`),
       kv([['Contratante', nomeC || '—'], ...(v.tipoLaudo === 'areas' ? [] : [['Imóvel', im.unidade || '—']]),
         [v.tipoLaudo === 'obra' ? 'Local' : 'Empreendimento', [im.empreendimento, [im.endereco, im.cidade].filter(Boolean).join(' – ')].filter(Boolean).join(' · ') || '—'],
-        [P.execRot, execNome || '—'], ...(im.areaMemorial ? [[v.tipoLaudo === 'recebimento' ? 'Área privativa' : 'Área', `${im.areaMemorial} m² (${v.tipoLaudo === 'obra' ? 'projeto' : 'memorial descritivo'})`]] : []),
+        [P.execRot, execNome || '—'], ...(im.areaMemorial ? [[v.tipoLaudo === 'recebimento' ? 'Área privativa' : 'Área', `${im.areaMemorial} m² (${!areaDoc ? 'informada' : v.tipoLaudo === 'obra' ? 'projeto' : 'memorial descritivo'})`]] : []),
         ['Situação', P.situacao]]));
     if (fotosImovel.length) ct.push(...comTitulo(h3('1.1 Fotos gerais do imóvel', 's1-1'),
       blocoFotos(fotosImovel.map((f, i) => ({ im: img[fid(f)], leg: legFoto(i + 1, f) })), v.layFotosImovel || 'auto')));
@@ -758,20 +768,29 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       p(`A finalidade é subsidiar o contratante na assinatura do ${P.termo} e na solicitação, ${P.execA}, da correção das não conformidades constatadas, bem como documentar tecnicamente as condições ${P.objDe} na data da entrega.`));
 
     // ===== 3. PRESSUPOSTOS =====
-    const semSist = [!vi.energia && 'energia', !vi.agua && 'água', !vi.gas && 'gás'].filter(Boolean);
-    const vicio = semSist.length ? `Eventuais falhas ${semSist.length > 1 ? 'nesses sistemas' : 'nesse sistema'} que só se manifestem após a ligação ${semSist.length > 1 ? 'dos fornecimentos' : 'do fornecimento'} podem caracterizar vício oculto, cujo prazo de reclamação é contado a partir do momento em que se manifestam.` : '';
+    // só o que foi respondido "não" conta como desligado; sem resposta, o laudo não afirma nem que sim nem que não
+    const semSist = [vi.energia === false && 'nas instalações elétricas', vi.agua === false && 'nas instalações hidrossanitárias', vi.gas === false && SIS.get('gas') && (SIS.get('gas').ver || SIS.get('gas').nao) && 'na instalação de gás'].filter(Boolean);
+    const vicio = semSist.length ? `Eventuais falhas ${lista(semSist)} que só se manifestem após a ligação ${semSist.length > 1 ? 'dos fornecimentos' : 'do fornecimento'} podem caracterizar vício oculto, cujo prazo de reclamação é contado a partir do momento em que se manifestam.` : '';
     const condicoes = [];
-    if (!vi.energia) condicoes.push(`Na data da vistoria, ${P.obj} não dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de energia elétrica. Por isso, os testes de funcionamento das instalações e dos equipamentos elétricos não foram realizados e ficam indicados como não avaliados, a verificar na revistoria.`);
-    if (!vi.agua) condicoes.push(`Na data da vistoria, ${P.obj} não dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de abastecimento de água. Por isso, os testes das instalações hidrossanitárias, do escoamento dos ralos e do caimento dos pisos com lâmina d'água não foram realizados e ficam indicados como não avaliados.`);
-    if (!vi.gas) condicoes.push('O fornecimento de gás não estava ligado; por isso, o ponto de gás foi verificado apenas visualmente, sem teste de funcionamento.');
+    if (vi.energia === false) condicoes.push(`Na data da vistoria, ${P.obj} não dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de energia elétrica. Por isso, os testes de funcionamento das instalações e dos equipamentos elétricos não foram realizados e ficam indicados como não avaliados, a verificar na revistoria.`);
+    if (vi.agua === false) condicoes.push(`Na data da vistoria, ${P.obj} não dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de abastecimento de água. Por isso, os testes das instalações hidrossanitárias, do escoamento dos ralos e do caimento dos pisos com lâmina d'água não foram realizados e ficam indicados como não avaliados.`);
+    if (vi.gas === false && SIS.get('gas')?.ver) condicoes.push('O fornecimento de gás não estava ligado; por isso, o ponto de gás foi verificado apenas visualmente, sem teste de funcionamento.');
+    else if (vi.gas === false && SIS.get('gas')?.nao) condicoes.push('O fornecimento de gás não estava ligado; por isso, a instalação de gás não foi verificada.');
     if (vicio) condicoes.push(vicio);
     if (vi.naoAcessados) {
       const loc = inicialMin(semPonto(vi.naoAcessados)), varios = /,|;|\s+e\s+/.test(loc);
       condicoes.push(varios ? `Não houve acesso aos seguintes locais na data da vistoria: ${loc}. Esses locais não estão abrangidos pelas constatações deste laudo.` : `Não houve acesso ao seguinte local na data da vistoria: ${loc}. Esse local não está abrangido pelas constatações deste laudo.`);
     }
+    // ambiente da lista em que nada foi verificado e que não está no texto dos locais sem acesso
+    const semNome = naoVistos.map(a => inicialMin(nomeA(a))).filter(n => !String(vi.naoAcessados || '').toLowerCase().includes(n.toLowerCase()));
+    if (semNome.length) condicoes.push(`${semNome.length > 1 ? 'Os seguintes ambientes não foram verificados' : 'O seguinte ambiente não foi verificado'} e não ${semNome.length > 1 ? 'estão abrangidos' : 'está abrangido'} pelas constatações deste laudo: ${listaClara(semNome)}.`);
     if (vi.representante) condicoes.push(`A vistoria foi acompanhada ${porQuem(vi.representante)}, representante ${P.execDe}.`);
-    if (!condicoes.length) condicoes.push(`Na data da vistoria, ${P.obj} dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de energia elétrica, água e gás, e todos os ambientes foram acessados.`);
+    const tinha = [vi.energia && 'energia elétrica', vi.agua && 'água', vi.gas && 'gás'].filter(Boolean);
+    if (!condicoes.length) condicoes.push([tinha.length && `Na data da vistoria, ${P.obj} dispunha${v.tipoLaudo === 'areas' ? 'm' : ''} de ${lista(tinha)}.`, ambsU.length && 'Todos os ambientes foram acessados.'].filter(Boolean).join(' ') || 'As condições de acesso e de fornecimento de energia, água e gás na data da vistoria não foram registradas.');
     const sit = (ok, s, n) => ok ? T(s, { alignment: 'center' }) : T(n, { alignment: 'center', bold: true, color: C.terra });
+    // Energia, água e gás: ligado, não ligado ou não informado. O efeito depende do que foi mesmo verificado naquele sistema
+    const efeito = (x, g, sim, nao) => (!g ? '—' : !(g.ver || g.nao) ? 'Não existe no local' : x === false ? (g.ver && nao.includes('Itens') ? 'Testes de funcionamento não realizados; verificar na revistoria' : nao) : !g.ver ? 'Itens não verificados' : x ? sim : 'Itens verificados, sem o registro do fornecimento');
+    const linhaForn = (nome, x, fem, id, sim, nao) => rowV(WS3, [nome, typeof x === 'boolean' ? sit(x, fem ? 'Ligada' : 'Ligado', fem ? 'Não ligada' : 'Não ligado') : T('Não informado', { alignment: 'center', color: C.cinza }), efeito(x, SIS.get(id), sim, nao)]);
     ct.push(h2('3. Pressupostos, ressalvas e condições limitantes', 's3'),
       ul([
         ['A vistoria foi realizada por meio de inspeção sensorial e com o auxílio de instrumentos não destrutivos. Ela se limitou aos elementos, componentes e sistemas ', T('aparentes e acessíveis', { bold: true }), ' na data da vistoria.'],
@@ -784,36 +803,43 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         'Não integram o objeto deste laudo análises de natureza jurídica, documental, fiscal ou registral, nem a definição de responsabilidades pelo custeio das correções.', ...iaNota]),
       { stack: [h3('Condições desta vistoria', undefined, false), p(condicoes.join(' '))], unbreakable: true },
       tabela(['*', 34 * MM, '*'], [[th('Condição'), th('Situação', { alignment: 'center' }), th('Efeito no laudo')],
-        rowV(WS3, ['Energia elétrica', sit(vi.energia, 'Ligada', 'Não ligada'), vi.energia ? 'Testes elétricos realizados' : 'Itens elétricos não avaliados; verificar na revistoria']),
-        rowV(WS3, ['Água', sit(vi.agua, 'Ligada', 'Não ligada'), vi.agua ? 'Testes hidráulicos realizados' : 'Itens hidráulicos não avaliados; verificar na revistoria']),
-        rowV(WS3, ['Gás', sit(vi.gas, 'Ligado', 'Não ligado'), vi.gas ? 'Ponto de gás verificado' : 'Funcionamento do ponto de gás não avaliado; verificar na revistoria']),
-        rowV(WS3, ['Áreas não acessadas', sit(!vi.naoAcessados, 'Nenhuma', inicialMai(semPonto(vi.naoAcessados))), vi.naoAcessados ? 'Fora das constatações deste laudo' : '—'])]));
+        linhaForn('Energia elétrica', vi.energia, true, 'eletrica', 'Testes elétricos realizados', 'Itens elétricos não avaliados; verificar na revistoria'),
+        linhaForn('Água', vi.agua, true, 'hidro', 'Testes hidráulicos realizados', 'Itens hidráulicos não avaliados; verificar na revistoria'),
+        linhaForn('Gás', vi.gas, false, 'gas', 'Ponto de gás verificado', 'Funcionamento do ponto de gás não avaliado; verificar na revistoria'),
+        rowV(WS3, ['Áreas não acessadas', sit(!vi.naoAcessados, 'Nenhuma', inicialMai(semPonto(vi.naoAcessados))), vi.naoAcessados ? 'Fora das constatações deste laudo' : '—']),
+        ...(semNome.length ? [rowV(WS3, ['Ambientes não verificados', sit(false, '', inicialMai(lista(semNome))), 'Fora das constatações deste laudo'])] : [])]));
 
     // ===== 4. DESCRIÇÃO =====
-    const naoVist = [!vi.gas && 'Instalação de gás (não ligada)', !vi.energia && 'Testes elétricos (sem energia)', !vi.agua && 'Testes hidráulicos (sem água)',
+    const parcial = id => SIS.get(id)?.ver;   // sistema visto, mas sem o teste de funcionamento
+    const naoVist = [...sisNao.map(o => ({ ...o, nome: o.nome === 'gás' ? 'instalação de gás' : o.nome })).map(o => `${inicialMai(o.nome)} (${[...o.mot].join(', ')})`), vi.gas === false && parcial('gas') && 'Funcionamento da instalação de gás (não ligada)', vi.energia === false && parcial('eletrica') && 'Testes elétricos (sem energia)', vi.agua === false && parcial('hidro') && 'Testes hidráulicos (sem água)',
       vi.naoAcessados && `${inicialMai(semPonto(vi.naoAcessados))} (sem acesso)`, v.tipoLaudo === 'recebimento' && ['apartamento', 'comercial'].includes(ti.id) && 'Áreas comuns (fora do escopo contratado)'].filter(Boolean);
-    const ambTxt = lista(ambsU.filter(a => !a.pavId || !v.pavs.length).map(a => inicialMin(a.nome))) || (v.pavs.length ? 'os pavimentos relacionados abaixo' : '—');
+    const ambTxt = lista(ambsU.filter(a => !a.pavId || !v.pavs.length).map(a => inicialMin(a.nome))) || (v.pavs.length ? 'os pavimentos relacionados abaixo' : '');
+    const sitNa = (x, f) => (x ? ` ${f ? 'situada' : 'situado'} na ${x}` : '');
     // pavimentos e amostragem (edifícios)
     const pavTxt = v.pavs.length ? (() => {
-      const lin = v.pavs.map(pv => { const as = ambsU.filter(a => a.pavId === pv.id); return [pavNome(pv), as.length ? lista(as.map(a => inicialMin(a.nome))) : '—']; });
+      const lin = v.pavs.map(pv => { const as = vistos.filter(a => a.pavId === pv.id); return [pavNome(pv), as.length ? lista(as.map(a => inicialMin(a.nome))) : naoVistos.some(a => a.pavId === pv.id) ? 'nenhum (não verificado)' : '—']; });
       return [p(`A vistoria foi organizada por pavimento, na ordem abaixo, com os ambientes vistoriados em cada um.`), tabela([52 * MM, '*'], [[th('Pavimento'), th('Ambientes vistoriados')], ...lin])];
     })() : [];
     const am = v.amostra;
-    const amTxt = am?.unidades?.length && v.pavs.some(pv => pv.tipo === 'unidade') ? p(`Nas unidades privativas, a vistoria foi feita por amostragem: de um total de ${am.total} unidades, foram vistoriadas ${pl(v.pavs.filter(pv => pv.tipo === 'unidade').length, 'unidade', 'unidades')} (mínimo adotado de ${am.minimo}, correspondente ao maior valor entre 3 unidades, 10% do total e uma unidade de cada tipo de planta), escolhidas por sorteio em ${dataBR(am.data)}, com a inclusão do primeiro andar, de um andar intermediário e do último andar. As não conformidades constatadas nas unidades da amostra indicam a possibilidade de ocorrências semelhantes nas demais, que não foram vistoriadas.`) : null;
+    const pavUn = new Set(v.pavs.filter(pv => pv.tipo === 'unidade').map(pv => pv.id)), menosUn = pavUn.size < Number(am?.minimo), ncUn = v.ncs.some(n => pavUn.has(v.ambientes.find(a => a.id === n.ambId)?.pavId));
+    const amTxt = am?.unidades?.length && pavUn.size ? p([`Nas unidades privativas, a vistoria foi feita por amostragem: de um total de ${am.total} unidades, ${pavUn.size === 1 ? 'foi vistoriada' : 'foram vistoriadas'} ${pl(pavUn.size, 'unidade, escolhida', 'unidades, escolhidas')} por sorteio em ${dataBR(am.data)}${menosUn ? '' : ', com a inclusão do primeiro andar, de um andar intermediário e do último andar'}.`,
+      `O mínimo adotado, de ${am.minimo}, é o maior valor entre 3 unidades, 10% do total e uma unidade de cada tipo de planta.`, menosUn && 'A quantidade vistoriada ficou abaixo desse mínimo, e por isso o resultado não pode ser estendido às demais unidades.',
+      ncUn ? 'As não conformidades constatadas nas unidades da amostra indicam a possibilidade de ocorrências semelhantes nas demais, que não foram vistoriadas.' : 'As demais unidades não foram vistoriadas.'].filter(Boolean).join(' ')) : null;
     let desc1, desc2;
     if (v.tipoLaudo === 'areas') {
-      desc1 = `O objeto da presente vistoria são as áreas comuns ${im.empreendimento ? `do empreendimento ${semPonto(im.empreendimento)}` : 'da edificação'}, situado na ${[im.endereco, im.cidade].filter(Boolean).join(', ')}${execNome ? `, construído por ${execNome}` : ''}.`;
-      desc2 = `As áreas comuns vistoriadas compreendem ${ambTxt}.`;
+      const cond = !im.empreendimento;   // sem o nome do empreendimento, a concordância é com "edificação"
+      desc1 = `O objeto da presente vistoria são as áreas comuns ${cond ? 'da edificação' : `do empreendimento ${semPonto(im.empreendimento)}`}${ondeC ? `,${sitNa(ondeC, cond)}` : ''}${execNome ? `, ${cond ? 'construída' : 'construído'} por ${execNome}` : ''}.`;
+      desc2 = ambTxt && `As áreas comuns vistoriadas compreendem ${ambTxt}.`;
     } else if (v.tipoLaudo === 'obra') {
-      desc1 = `O objeto da presente vistoria é a obra executada em ${ti.tipologia} situad${/^uma /.test(ti.tipologia) ? 'a' : 'o'} na ${local}${execNome ? `, a cargo da empresa executora ${execNome}` : ''}.`;
-      desc2 = `${im.areaMemorial ? `Conforme o projeto, a área objeto da obra é de ${im.areaMemorial} m² e compreende` : 'A obra compreende'} ${ambTxt}.`;
+      desc1 = `O objeto da presente vistoria é a obra executada em ${ti.tipologia}${sitNa(local, /^uma /.test(ti.tipologia))}${execNome ? `, a cargo da empresa executora ${execNome}` : ''}.`;
+      desc2 = im.areaMemorial ? `${areaDoc ? 'Conforme o projeto, a área objeto da obra é' : 'A área informada da obra é'} de ${im.areaMemorial} m²${ambTxt ? ` e compreende ${ambTxt}` : ''}.` : ambTxt && `A obra compreende ${ambTxt}.`;
     } else {
-      desc1 = `O imóvel objeto da presente vistoria é ${ti.tipologia} situad${/^uma /.test(ti.tipologia) ? 'a' : 'o'} na ${local}${im.empreendimento ? `, integrante do empreendimento ${semPonto(im.empreendimento)}` : ''}${execNome ? `, construído por ${execNome}` : ''}.`;
-      desc2 = `${im.areaMemorial ? `Conforme o memorial descritivo, a unidade possui área privativa de ${im.areaMemorial} m² e é composta por` : 'A unidade é composta por'} ${ambTxt}.`;
+      desc1 = `O imóvel objeto da presente vistoria é ${ti.tipologia}${sitNa(local, /^uma /.test(ti.tipologia))}${im.empreendimento ? `, integrante do empreendimento ${semPonto(im.empreendimento)}` : ''}${execNome ? `, construído por ${execNome}` : ''}.`;
+      desc2 = im.areaMemorial ? `${areaDoc ? 'Conforme o memorial descritivo, a unidade possui área privativa' : 'A unidade possui área privativa informada'} de ${im.areaMemorial} m²${ambTxt ? ` e é composta por ${ambTxt}` : ''}.` : ambTxt && `A unidade é composta por ${ambTxt}.`;
     }
-    ct.push(h2('4. Descrição do imóvel', 's4'), p(desc1), p(desc2), ...pavTxt,
-      tabela(['*', '*'], [[th('Sistemas vistoriados'), th('Sistemas não vistoriados (motivo)')],
-        [`${inicialMai(lista(sistemas))}.${pacNomes.length ? ` Pacotes de itens aplicados: ${lista(pacNomes.map(x => `${x.id} (${inicialMin(x.nome)})`))}.` : ''}`, naoVist.join(' · ') || 'Nenhum']]));
+    const sisTxt = [sisVer.length && `${inicialMai(lista(sisVer.map(o => o.nome)))}.`, pacNomes.length && `Pacotes de itens aplicados: ${listaClara(pacNomes.map(x => `${x.id} (${inicialMin(x.nome)})`))}.`].filter(Boolean).join(' ') || 'Nenhum';
+    ct.push(h2('4. Descrição do imóvel', 's4'), p(desc1), ...(desc2 ? [p(desc2)] : []), ...pavTxt,
+      tabela(['*', '*'], [[th('Sistemas vistoriados'), th('Sistemas não vistoriados (motivo)')], [sisTxt, naoVist.join(' · ') || 'Nenhum']]));
     if (medidos.length) {
       const f2 = x => x.toFixed(2).replace('.', ',');
       const comProj = medidos.some(x => x.lp || x.cp), tol = nr(op.tolDim) ?? 1;
@@ -826,9 +852,9 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       });
       const mem = lerPos(im.areaMemorial, true);
       const faltam = ambsU.filter(a => 'SMCV'.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => a.nome.toLowerCase());
-      const difTxt = faltam.length ? ` Não ${faltam.length > 1 ? 'foram medidos os ambientes' : 'foi medido o ambiente'} ${lista(faltam)}; por isso, a soma das áreas não é comparada com a área ${v.tipoLaudo === 'recebimento' ? 'do memorial descritivo' : 'informada'}.` : mem ? (() => {
+      const difTxt = faltam.length ? ` Não ${faltam.length > 1 ? 'foram medidos os ambientes' : 'foi medido o ambiente'} ${lista(faltam)}; por isso, a soma das áreas não é comparada com a área ${v.tipoLaudo === 'recebimento' && areaDoc ? 'do memorial descritivo' : 'informada'}.` : mem ? (() => {
         const d = (areaTot - mem) / mem * 100;
-        return ` A soma das áreas medidas é ${Math.abs(d) < 0.05 ? 'igual à' : `${Math.abs(d).toFixed(1).replace('.', ',')}% ${d < 0 ? 'menor que a' : 'maior que a'}`} área ${v.tipoLaudo === 'obra' ? 'informada no projeto' : v.tipoLaudo === 'areas' ? 'construída informada' : 'privativa informada no memorial descritivo'} (${f2(mem)} m²)${v.tipoLaudo === 'recebimento' ? '. A área privativa inclui as paredes e, por isso, a soma das áreas internas tende a ser menor' : ''}.`;
+        return ` A soma das áreas medidas é ${Math.abs(d) < 0.05 ? 'igual à' : `${Math.abs(d).toFixed(1).replace('.', ',')}% ${d < 0 ? 'menor que a' : 'maior que a'}`} área ${v.tipoLaudo === 'obra' ? `informada${areaDoc ? ' no projeto' : ''}` : v.tipoLaudo === 'areas' ? 'construída informada' : `privativa informada${areaDoc ? ' no memorial descritivo' : ''}`} (${f2(mem)} m²)${v.tipoLaudo === 'recebimento' ? '. A área privativa inclui as paredes e, por isso, a soma das áreas internas tende a ser menor' : ''}.`;
       })() : '';
       const projTxt = comProj ? ` As dimensões foram comparadas com as do projeto arquitetônico, com a tolerância adotada de ±${String(tol).replace('.', ',')}%; as diferenças acima dela aparecem em destaque e constam como não conformidade no ambiente.` : '';
       ct.push(h3('4.1 Medição de áreas', 's4-2'),
@@ -838,14 +864,15 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     }
 
     // ===== 5. PROCEDIMENTOS =====
-    const temTipo = t => ambs.some(a => t.includes(a.tipo));
+    const temTipo = t => ambs.some(a => t.includes(a.tipo)), recebido = d => !!v.documentos[d.k];
+    const nomeDoc = d => d.frase || `${{ ms: 'o', fs: 'a', mp: 'os', fp: 'as' }[d.g]} ${inicialMin(d.t.replace(/ \(.*\)/, ''))}`;
     ct.push(h2('5. Diretrizes e procedimentos adotados', 's5'),
       h3('5.1 Fase inicial e documental', 's5-1'),
       ul([`Entrevista com o contratante para levantamento das informações sobre ${v.tipoLaudo === 'obra' ? 'a obra, o contrato de execução' : v.tipoLaudo === 'areas' ? 'a edificação, as áreas comuns' : 'a unidade, o empreendimento'} e o agendamento da entrega;`,
-        `Levantamento da documentação disponibilizada, como ${lista(docs.slice(0, 3).map(d => d.frase || `${{ ms: 'o', fs: 'a', mp: 'os', fp: 'as' }[d.g]} ${inicialMin(d.t.replace(/ \(.*\)/, ''))}`))}, conforme o item 6.`]),
+        docs.some(recebido) ? `Levantamento da documentação disponibilizada, como ${lista(docs.filter(recebido).slice(0, 3).map(nomeDoc))}, conforme o item 6.` : 'Pedido da documentação relacionada no item 6.']),
       h3('5.2 Vistoria', 's5-2'),
-      p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso por todos os ambientes ${P.objDe}${vi.acompanhantes ? `, acompanhada ${porQuem(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
-      p(`Cada não conformidade foi identificada por número sequencial (NC-01, NC-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, a extensão, quando mensurável, e o requisito não atendido.${temCq ? ' A localização de cada não conformidade consta também do croqui do item 7.1.' : ''}`),
+      p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso ${naoVistos.length || vi.naoAcessados ? 'pelos ambientes acessados' : 'por todos os ambientes'} ${P.objDe}${vi.acompanhantes ? `, acompanhada ${porQuem(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
+      p(`Cada não conformidade foi identificada por número sequencial (NC-01, NC-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, a extensão, quando mensurável, e o requisito não atendido.${temCq ? ` A localização ${ncsOrd.every(naPlanta) ? 'de cada não conformidade' : 'das não conformidades dos ambientes com planta'} consta também do croqui do item 7.1.` : ''}`),
       ...(amTxt ? [amTxt] : []),
       h3('5.3 Equipamentos', 's5-3'),
       p(eqs.length ? `Foram utilizados durante a vistoria os seguintes equipamentos de auxílio à inspeção: ${eqs.map(e => `${e.nome.toLowerCase()} ${e.modelo}${e.uso ? `, para ${e.uso}` : ''}`).join('; ')}.` : 'A vistoria foi realizada por inspeção sensorial, com registro fotográfico.'),
@@ -859,25 +886,21 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       })()));
 
     // ===== 6. DOCUMENTOS =====
-    const recebido = d => !!v.documentos[d.k];
     ct.push(h2('6. Documentos considerados', 's6'),
-      p('Para a elaboração deste laudo, foram solicitados ao contratante os documentos relacionados no quadro abaixo, com a indicação dos que foram disponibilizados.'),
+      p(`Para a elaboração deste laudo, foram solicitados ao contratante os documentos relacionados no quadro abaixo${semDocs ? '' : ', com a indicação dos que foram disponibilizados'}.`),
       tabela(['*', 22 * MM, 22 * MM, '*'], [[th('Documento'), th('Solicitado', { alignment: 'center' }), th('Recebido', { alignment: 'center' }), th('Observação')],
-        ...docs.map(d => rowV(WSD, [d.t, T('Sim', { alignment: 'center' }), recebido(d) ? T('Sim', { alignment: 'center' }) : T('Não', { alignment: 'center', bold: true, color: C.terra }), recebido(d) ? d.obs : 'Não disponibilizado até a emissão']))]));
-    const faltam = docs.filter(d => !recebido(d));
+        ...docs.map(d => rowV(WSD, [d.t, T('Sim', { alignment: 'center' }), ...X.celDoc(d, 'Não disponibilizado até a emissão')]))]));
+    const faltam = semDocs ? [] : docs.filter(d => !recebido(d));
     if (faltam.length) {
-      const ART = { ms: 'o', fs: 'a', mp: 'os', fp: 'as' };
-      const plural = faltam.length > 1 || faltam[0].g[1] === 'p';
-      const tudoFem = faltam.every(d => d.g[0] === 'f');
-      const nomes = faltam.map(d => d.frase || `${ART[d.g]} ${inicialMin(d.t.replace(/ \(.*\)/, ''))}`);
-      ct.push(p(`Não ${plural ? 'foram' : 'foi'} disponibilizad${tudoFem ? 'a' : 'o'}${plural ? 's' : ''} ${lista(nomes)}. Na ausência ${plural ? 'desses documentos' : 'desse documento'}, a verificação de conformidade dos itens correspondentes foi feita com base nos demais documentos e nas normas técnicas aplicáveis.`));
+      const plural = faltam.length > 1 || faltam[0].g[1] === 'p', tudoFem = faltam.every(d => d.g[0] === 'f');
+      ct.push(p(`Não ${plural ? 'foram' : 'foi'} disponibilizad${tudoFem ? 'a' : 'o'}${plural ? 's' : ''} ${lista(faltam.map(nomeDoc))}. Na ausência ${plural ? 'desses documentos' : 'desse documento'}, a verificação de conformidade dos itens correspondentes foi feita com base ${faltam.length < docs.length ? 'nos demais documentos e ' : ''}nas normas técnicas aplicáveis.`));
     }
-    if (docs.some(d => d.k === 'manual') && !v.documentos.manual) ct.push(p(`O manual de uso, operação e manutenção (ABNT NBR 14037) não foi disponibilizado. Recomenda-se que o contratante o solicite ${P.execA}, por conter as orientações de uso e manutenção e os prazos de garantia dos sistemas.`));
+    if (!semDocs && docs.some(d => d.k === 'manual') && !v.documentos.manual) ct.push(p(`O manual de uso, operação e manutenção (ABNT NBR 14037) não foi disponibilizado. Recomenda-se que o contratante o solicite ${P.execA}, por conter as orientações de uso e manutenção e os prazos de garantia dos sistemas.`));
 
     // ===== 7. QUADRO-RESUMO =====
     ct.push(...quebra(), h2('7. Quadro-resumo por ambiente', 's7'),
       p('Os quadros abaixo apresentam, para cada ambiente, a situação dos sistemas verificados. Os itens não conformes remetem às fichas do item 8.'),
-      { columns: [card(v.ambientes.filter(a => a.tipo !== 'P').length, 'ambientes vistoriados'), card(nItens, 'itens verificados'), card(nNC, nNC === 1 ? 'não conformidade' : 'não conformidades', true),
+      { columns: [card(vistos.length, vistos.length === 1 ? 'ambiente vistoriado' : 'ambientes vistoriados'), card(nVer, nVer < nPrev ? `de ${nPrev} itens verificados` : nVer === 1 ? 'item verificado' : 'itens verificados'), card(nNC, nNC === 1 ? 'não conformidade' : 'não conformidades', true),
         card(seg.length, seg.length === 1 ? 'afeta a segurança' : 'afetam a segurança'), card(nNA, nNA === 1 ? 'item não avaliado' : 'itens não avaliados')], columnGap: 3 * MM, margin: [0, 2, 0, 10] });
     ct.push(...croquiNoQuadro());
     for (const a of ordem) {
@@ -891,26 +914,27 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         const ncs = nAmb.filter(n => g.itens.some(i => i.id === n.itemId));
         const st = g.itens.map(i => a.itens[i.id] || {});
         const qtd = g.itens.filter(i => i.qtd && a.itens[i.id]?.qt).map(i => `${i.o.split(':')[0]} testadas: ${a.itens[i.id].qn || 0} de ${a.itens[i.id].qt}`);
-        const na = st.filter(x => x.s === 'NA' || !x.s);
-        const mot = arr => [...new Set(arr.map(x => (x.motivo || 'sem resposta').toLowerCase()))].join(', ');
+        const na = st.filter(x => x.s === 'NA' || !x.s), ver = st.filter(x => x.s === 'C' || x.s === 'NC').length;
+        const mot = arr => [...new Set(arr.map(motivoNA))].join(', ');
         if (ncs.length) linhas.push(rowV(W7, [g.nome, centro([tag(ncs.some(aberta) ? 'nc' : 'rc')]), T(ncs.map(n => nums[n.id]).join(' · '), { alignment: 'center' }), ncs.map(n => n.titulo).join('; ')]));
         else if (st.every(x => x.s === 'IN')) linhas.push(rowV(W7, [g.nome, centro([tag('in')]), T('—', { alignment: 'center' }), '']));
-        else if (na.length === st.length) linhas.push(rowV(W7, [g.nome, centro([tag('na')]), T('—', { alignment: 'center' }), `${inicialMai(mot(na))}; verificar ${rev ? 'em nova revistoria' : 'na revistoria'}`]));
+        else if (!ver) linhas.push(rowV(W7, [g.nome, centro([tag('na')]), T('—', { alignment: 'center' }), `${inicialMai(mot(na))}; verificar ${rev ? 'em nova revistoria' : 'na revistoria'}`]));
         else if (na.length || qtd.length) linhas.push(rowV(W7, [g.nome, centro([tag('c')]), T('—', { alignment: 'center' }), [na.length && `${pl(na.length, 'item não avaliado', 'itens não avaliados')} (${mot(na)})`, ...qtd].filter(Boolean).join('; ')]));
-        else { conformes.push(g.nome); nConf += g.itens.length; }
+        else { conformes.push(g.nome); nConf += ver; }
       }
-      if (conformes.length) linhas.push(rowV(W7, [conformes.length > 1 ? lista(conformes.map((x, i) => (i ? x.toLowerCase() : x))) : conformes[0], centro([tag('c')]), T('—', { alignment: 'center' }), conformes.length > 1 ? `${nConf} itens sem não conformidade` : '']));
-      const nIt = grupos.reduce((s, g) => s + g.itens.length, 0);
+      if (conformes.length) linhas.push(rowV(W7, [conformes.length > 1 ? lista(conformes.map((x, i) => (i ? x.toLowerCase() : x))) : conformes[0], centro([tag('c')]), T('—', { alignment: 'center' }), conformes.length > 1 ? `${pl(nConf, 'item', 'itens')} sem não conformidade` : '']));
+      const stA = grupos.flatMap(g => g.itens.map(i => a.itens[i.id]?.s || '')), verA = stA.filter(s => s === 'C' || s === 'NC').length, prevA = stA.filter(s => s !== 'IN').length;
+      const itA = !verA ? '' : ` · ${verA < prevA ? `${verA} de ${prevA} itens verificados` : pl(verA, 'item', 'itens')}`;
       const TABAMB = () => tabela([W7[0], W7[1], W7[2], '*'], [[th('Sistema'), th('Status', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas]);
       ct.push({ stack: [...titulo72(),
-        { columns: [{ width: '*', text: tituloAmb(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: `${nAmb.length ? pl(nAmb.length, 'não conformidade', 'não conformidades') : 'sem não conformidades'}${(q => (q ? `, ${pl(q, 'corrigida', 'corrigidas')}` : ''))(nAmb.filter(n => !aberta(n)).length)} · ${nIt} itens`, font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
+        { columns: [{ width: '*', text: tituloAmb(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: `${nAmb.length ? pl(nAmb.length, 'não conformidade', 'não conformidades') : verA ? 'sem não conformidades' : prevA ? 'não verificado' : 'não se aplica'}${(q => (q ? `, ${pl(q, 'corrigida', 'corrigidas')}` : ''))(nAmb.filter(n => !aberta(n)).length)}${itA}`, font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
         ...(fg ? [{ ...centro([figura(fg, cxGeral, 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), TABAMB(),
       ], unbreakable: linhas.length <= (fg ? 7 : 14) });
     }
 
     // ===== 8. FICHAS =====
     ct.push(...quebra(), h2('8. Constatações — fichas de não conformidade', 's8'));
-    if (!ncsOrd.length) ct.push(p('Não foram constatadas não conformidades na vistoria.'));
+    if (!ncsOrd.length) ct.push(p(!nVer ? 'Nenhum item foi verificado. Por isso, não há constatações a apresentar.' : nNA ? `Não foram constatadas não conformidades ${nVer === 1 ? 'no item verificado' : `nos ${nVer} itens verificados`}. ${pl(nNA, 'item não foi avaliado', 'itens não foram avaliados')} (item 7).` : 'Não foram constatadas não conformidades na vistoria.'));
     else ct.push(p(`As não conformidades constatadas são apresentadas a seguir, agrupadas por ambiente, na ordem do percurso da vistoria. Cada ficha contém a localização, a descrição, o requisito não atendido e o registro fotográfico correspondente. A correção deve ser executada ${P.execPor}, conforme as normas técnicas aplicáveis e ${P.base}.${rev ? ' O resultado da revistoria está logo abaixo de cada ficha.' : ''}`));
     fichas('8', tituloAmb);
 
@@ -918,45 +942,54 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     if (rev) ct.push(...quebra(), h2('9. Resultado da revistoria', 's9r'), ...REV.capitulo(X, 'Ambiente'));
 
     // ===== ANÁLISE =====
-    const destaques = pend.filter(n => n.destaque);
-    const nAmbs = v.ambientes.filter(a => a.tipo !== 'P').length;
+    const destaques = pend.filter(n => n.destaque), d1 = destaques.length === 1;
+    const onde = [vistos.length && pl(vistos.length, 'ambiente', 'ambientes'), pacs.length && `${pl(pacs.length, 'pacote de itens', 'pacotes de itens')} da edificação`].filter(Boolean);
+    const fichasTxt = `em ${pl(nNC, 'ficha', 'fichas')}`, resTxt = !nNCi ? (nVer === 1 ? 'Ele foi considerado conforme.' : 'Todos foram considerados conformes.') : !nC ? (nVer === 1 ? `Ele apresentou não conformidade, descrita ${fichasTxt}.` : `Todos apresentaram não conformidades, descritas ${fichasTxt}.`)
+      : `Desses, ${pl(nC, 'foi considerado conforme', 'foram considerados conformes')} e ${pl(nNCi, 'apresentou não conformidade, descrita', 'apresentaram não conformidades, descritas')} ${fichasTxt}.`;
     ct.push(h2(`${N.an}. Análise das observações`, 's9'),
-      p(`${rev ? 'Na vistoria e na revistoria' : 'Na vistoria'}, foram verificados ${nItens} itens em ${nAmbs} ambientes${pacs.length ? ` e ${pl(pacs.length, 'pacote de itens', 'pacotes de itens')} da edificação` : ''}. Desses, ${nC} foram considerados conformes e ${pl(nNCi, 'apresentou não conformidade, descrita', 'apresentaram não conformidades, descritas')} em ${pl(nNC, 'ficha', 'fichas')}.${nNA ? ` ${pl(nNA, 'item não foi avaliado', 'itens não foram avaliados')}${nIN ? ' e' : '.'}` : ''}${nIN ? ` ${pl(nIN, 'item não se aplica', 'itens não se aplicam')} ${P.obj.replace(/^a /, 'à ').replace(/^as /, 'às ')}.` : ''}`));
-    if (top.length) ct.push(p(`Os sistemas com maior número de não conformidades foram ${lista(top)}.${destaques.length ? ` Destacam-se, por afetarem a segurança dos usuários ou o uso normal ${P.objDe}, as não conformidades abaixo, cuja correção deve ser priorizada antes da ocupação:` : ''}`));
+      p([!nVer ? `Nenhum dos ${nPrev} itens previstos foi verificado. Por isso, não há constatações a analisar.` : `${rev ? 'Na vistoria e na revistoria' : 'Na vistoria'}, ${verTxt}${onde.length ? `, em ${lista(onde)}` : ''}. ${resTxt}`,
+        nVer && nNA && `${pl(nNA, 'item não foi avaliado', 'itens não foram avaliados')}.`, nIN && `Além dos previstos, ${pl(nIN, 'item da lista não se aplica', 'itens da lista não se aplicam')} ${P.obj.replace(/^a /, 'à ').replace(/^as /, 'às ')}.`].filter(Boolean).join(' ')));
+    const sis1 = top.length === 1 ? Object.entries(porSistema)[0] : null;
+    if (top.length) ct.push(p(`${sis1 ? `${sis1[1] === 1 ? 'A não conformidade está no sistema' : 'Todas as não conformidades estão no mesmo sistema'}: ${sis1[0].toLowerCase()}` : `Os sistemas com maior número de não conformidades foram ${lista(top)}`}.${destaques.length ? ` ${d1 ? 'Destaca-se, por afetar' : 'Destacam-se, por afetarem'} a segurança dos usuários ou o uso normal ${P.objDe}, ${d1 ? 'a não conformidade abaixo' : 'as não conformidades abaixo'}, cuja correção deve ser priorizada antes da ocupação:` : ''}`));
     if (destaques.length) ct.push(tabela([20 * MM, 40 * MM, '*', 28 * MM], [[th('Ficha', { alignment: 'center' }), th('Ambiente'), th('Não conformidade'), th('Destaque', { alignment: 'center' })],
       ...[...destaques].sort((a, b) => (a.destaque === 'seg' ? 0 : 1) - (b.destaque === 'seg' ? 0 : 1) || porNum(nums)(a, b))
         .map(n => rowV([20 * MM, 40 * MM, LARG - 88 * MM, 28 * MM], [T(nums[n.id], { alignment: 'center', bold: true }), tituloAmb(v.ambientes.find(a => a.id === n.ambId)), n.titulo, centro([tag(n.destaque)])]))]));
     if (nNA) ct.push(p(`${nNA === 1 ? 'O item não avaliado decorre' : `Os ${nNA} itens não avaliados decorrem`} de ${lista([...naMotivos])} e ${nNA === 1 ? 'deve ser verificado' : 'devem ser verificados'} ${rev ? 'em nova revistoria' : 'na revistoria'}.`));
-    if (ensaio.length) ct.push(p(`Alguns itens dependem de ensaio específico, que não integra a vistoria por inspeção sensorial e testes de simples funcionamento: ${lista(ensaio)}. Recomenda-se que o contratante solicite ${P.execA} os laudos ou relatórios desses ensaios ou que contrate a sua realização por profissional habilitado.`));
+    if (ensaio.length) ct.push(p(`Alguns itens dependem de ensaio específico, que não integra a vistoria por inspeção sensorial e testes de simples funcionamento: ${listaClara(ensaio)}. Recomenda-se que o contratante solicite ${P.execA} os laudos ou relatórios desses ensaios ou que contrate a sua realização por profissional habilitado.`));
 
     // ===== CONCLUSÃO =====
     const B = t => T(t, { bold: true });
-    const naTxt = nNA ? `${pl(nNA, 'item não pôde ser avaliado', 'itens não puderam ser avaliados')}, por ${lista([...naMotivos])}, e ${nNA === 1 ? 'deve ser verificado' : 'devem ser verificados'}` : '';
+    const naTxt = nNA ? `${pl(nNA, 'item não foi avaliado', 'itens não foram avaliados')}, por ${lista([...naMotivos])}, e ${nNA === 1 ? 'deve ser verificado' : 'devem ser verificados'}` : '';
+    const nosVer = nVer === 1 ? 'no item verificado' : `nos ${nVer} itens verificados`;   // a conclusão nunca passa do que foi verificado
     const sujeito = v.tipoLaudo === 'areas' ? 'as áreas comuns apresentam' : v.tipoLaudo === 'obra' ? 'a obra apresenta' : 'o imóvel apresenta';
-    if (rev) {
+    if (!nVer) ct.push(h2(`${N.co}. Conclusão`, 's10'), p('Nenhum item foi verificado até agora. A conclusão depende do que for verificado na vistoria e só sai depois disso.'));
+    else if (rev) {
       const novas = RES.novas, qAnt = RES.ant.length;
       ct.push(h2(`${N.co}. Conclusão`, 's10'), p(`Com base na revistoria realizada em ${dataBR(RV.data)} e no laudo anterior (revisão ${revAnt.rev}), conclui-se que:`));
       ct.push(
         p([B('a) Correções: '), qAnt > 1 ? `das ${qAnt} não conformidades constatadas antes, ${fraseResultado(v)};` : qAnt ? `a não conformidade constatada antes ${fraseResultado(v).replace(/^1 /, '')};` : 'não havia não conformidade pendente;']),
         p([B('b) Novas constatações: '), novas.length ? `${pl(novas.length, 'não conformidade foi constatada', 'não conformidades foram constatadas')} pela primeira vez na revistoria (${lista(novas.map(n => nums[n.id]))});` : 'não foram constatadas novas não conformidades;']),
-        p([B('c) Recebimento: '), ...(pend.length ? ['permanecem pendentes ', B(lista(pend.map(n => nums[n.id]))), `; recomenda-se que o contratante registre essas pendências no ${P.termo} e solicite ${P.execA} a sua correção, com nova revistoria ao final;`]
-          : [`todas as não conformidades foram corrigidas e, do ponto de vista técnico, não foram identificados impedimentos ao recebimento ${P.objDe};`])]),
+        p([B('c) Recebimento: '), ...(pend.length ? [pend.length > 1 ? 'permanecem pendentes ' : 'permanece pendente a ', B(lista(pend.map(n => nums[n.id]))), `; recomenda-se que o contratante registre ${pend.length > 1 ? 'essas pendências' : 'essa pendência'} no ${P.termo} e solicite ${P.execA} ${pend.length > 1 ? 'a correção de todas' : 'a correção dela'}, com nova revistoria ao final${nNA ? `. ${naTxt} nessa nova revistoria` : ''};`]
+          : [`${v.ncs.length > 1 ? 'todas as não conformidades foram corrigidas' : v.ncs.length ? 'a não conformidade foi corrigida' : 'não há não conformidade registrada'} e, do ponto de vista técnico, não foram identificados impedimentos ao recebimento ${P.objDe}${nNA ? ` ${nosVer}. ${naTxt} em nova visita ou registrad${nNA === 1 ? 'o' : 'os'} como ressalva no ${P.termo}` : ''};`])]),
         p([B('d) Uso e manutenção: '), 'recomenda-se seguir o manual de uso, operação e manutenção (ABNT NBR 14037) e realizar as manutenções previstas (ABNT NBR 5674), observando os prazos de garantia (ABNT NBR 17170).']));
     } else {
-      ct.push(h2(`${N.co}. Conclusão`, 's10'), p(`Com base na vistoria realizada em ${dataBR(vi.data)}, nos testes de simples funcionamento e na documentação disponibilizada, conclui-se, em resposta ao objetivo deste laudo (item 2), que:`));
+      ct.push(h2(`${N.co}. Conclusão`, 's10'), p(`Com base ${lista([`na vistoria realizada em ${dataBR(vi.data)}`, 'nos testes de simples funcionamento', docs.some(recebido) && 'na documentação disponibilizada'].filter(Boolean))}, conclui-se, em resposta ao objetivo deste laudo (item 2), que:`));
+      const semBase = !semDocs && bases.length < BASE_DOC.length ? ' e a falta dos documentos indicados no item 6' : '';
       if (nNC) {
-        const su = [seg.length && `${seg.length === 1 ? 'a não conformidade' : 'as não conformidades'} ${lista(seg)} ${seg.length === 1 ? 'afeta' : 'afetam'} a segurança dos usuários`, uso.length && `${seg.length ? '' : (uso.length === 1 ? 'a não conformidade ' : 'as não conformidades ')}${lista(uso)}, o uso normal ${P.objDe}`].filter(Boolean);
+        const su = [[seg, 'a segurança dos usuários'], [uso, `o uso normal ${P.objDe}`]].filter(([l]) => l.length).map(([l, o]) => `${l.length === 1 ? 'a não conformidade' : 'as não conformidades'} ${lista(l)} ${l.length === 1 ? 'afeta' : 'afetam'} ${o}`);
         ct.push(
-          p([B('a) Condição geral: '), `${sujeito} ${pl(nNC, 'não conformidade, descrita', 'não conformidades, descritas')} no item 8${temCq ? ` e ${nNC === 1 ? 'localizada' : 'localizadas'} no croqui do item 7.1` : ''}, em desacordo com ${P.base} e as normas técnicas aplicáveis;`]),
-          p([B('b) Segurança e uso: '), su.length ? `${su.join('; ')}; ${seg.length + uso.length === 1 ? 'ela deve ser corrigida' : 'elas devem ser corrigidas'} antes da ocupação;` : `não foram constatadas não conformidades que afetem a segurança dos usuários ou o uso normal ${P.objDe};`]),
+          p([B('a) Condição geral: '), `${sujeito} ${pl(nNC, 'não conformidade, descrita', 'não conformidades, descritas')} no item 8${!temCq || !ncsOrd.some(naPlanta) ? '' : ncsOrd.every(naPlanta) ? ` e ${nNC === 1 ? 'localizada' : 'localizadas'} no croqui do item 7.1` : ', com a localização de parte delas no croqui do item 7.1'}, em desacordo com ${contra};`]),
+          p([B('b) Segurança e uso: '), su.length ? `${su.join('; ')}; ${seg.length + uso.length === 1 ? 'ela deve ser corrigida' : 'elas devem ser corrigidas'} antes da ocupação;` : `não foram constatadas, ${nNA ? nosVer : 'na vistoria'}, não conformidades que afetem a segurança dos usuários ou o uso normal ${P.objDe};`]),
           p([B('c) Itens não avaliados: '), nNA ? `${naTxt} na revistoria;` : 'todos os itens previstos foram avaliados;']),
-          p([B('d) Recebimento: '), 'recomenda-se que o contratante ', B(`não assine o ${P.termo} sem ressalvas`), `, que registre nesse termo as não conformidades constatadas e que anexe a ele este laudo, solicitando ${P.execA} a correção ${nNC === 1 ? 'dela' : 'de todas elas'};`]),
-          p([B('e) Revistoria: '), `recomenda-se a revistoria ${P.objDe} após a conclusão das correções, para a verificação de cada não conformidade, com a emissão da revisão ${prox} deste laudo.`]));
+          p([B('d) Recebimento: '), 'recomenda-se que o contratante ', B(`não assine o ${P.termo} sem ressalvas`), `, que registre nesse termo ${nNC === 1 ? 'a não conformidade constatada' : 'as não conformidades constatadas'} e que anexe a ele este laudo, solicitando ${P.execA} a correção ${nNC === 1 ? 'dela' : 'de todas elas'};`]),
+          p([B('e) Revistoria: '), `recomenda-se a revistoria ${P.objDe} após ${nNC === 1 ? 'a correção, para verificar a não conformidade' : 'a conclusão das correções, para verificar cada não conformidade'}${nNA ? ` e ${nNA === 1 ? 'o item não avaliado' : 'os itens não avaliados'}` : ''}, com a emissão da revisão ${prox} deste laudo.`]));
       } else {
         ct.push(
-          p([B('a) Condição geral: '), `não foram constatadas não conformidades nos elementos e sistemas vistoriados, que se apresentaram, na data da vistoria, em conformidade com ${P.base} e as normas técnicas aplicáveis, observadas as condições limitantes do item 3;`]),
-          p([B('b) Itens não avaliados: '), nNA ? `${naTxt} antes da ocupação.${vicio ? ` ${vicio.replace(/\.$/, '')}` : ''};` : 'todos os itens previstos foram avaliados;']),
-          p([B('c) Recebimento: '), `do ponto de vista técnico, não foram identificados impedimentos ao recebimento ${P.objDe}.${nNA ? ` Recomenda-se registrar no ${P.termo} a ressalva quanto aos itens não avaliados;` : ';'}`]),
+          p([B('a) Condição geral: '), nNA ? `não foram constatadas não conformidades ${nosVer}, de ${nPrev} previstos. ${nVer === 1 ? 'Ele estava' : 'Eles estavam'}, na data da vistoria, em conformidade com ${conforme}, observadas as condições limitantes do item 3${semBase};`
+            : `não foram constatadas não conformidades nos elementos e sistemas vistoriados, que se apresentaram, na data da vistoria, em conformidade com ${conforme}, observadas as condições limitantes do item 3${semBase};`]),
+          p([B('b) Itens não avaliados: '), nNA ? `${naTxt} antes da ocupação. Esta conclusão não se estende a ${nNA === 1 ? 'ele' : 'eles'}${vicio ? `. ${vicio.replace(/\.$/, '')}` : ''};` : 'todos os itens previstos foram avaliados;']),
+          p([B('c) Recebimento: '), nNA ? `quanto ao que foi verificado, não foram identificados impedimentos técnicos ao recebimento ${P.objDe}. Recomenda-se verificar ${nNA === 1 ? 'o item não avaliado' : `os ${nNA} itens não avaliados`} antes da assinatura do ${P.termo} ou, se isso não for possível, ${nNA === 1 ? 'registrá-lo' : 'registrá-los'} nesse termo como ressalva;`
+            : `do ponto de vista técnico, não foram identificados impedimentos ao recebimento ${P.objDe};`]),
           p([B('d) Uso e manutenção: '), 'recomenda-se seguir o manual de uso, operação e manutenção (ABNT NBR 14037) e realizar as manutenções previstas (ABNT NBR 5674), observando os prazos de garantia (ABNT NBR 17170).']));
       }
     }

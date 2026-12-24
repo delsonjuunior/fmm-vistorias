@@ -43,7 +43,7 @@ export async function aplicar(r, comEmpresa, aviso = () => {}) {
   const tem = new Set(await db.chavesFotos()), l = [...r.z.keys()].filter(k => k.startsWith('arquivos/')).map(k => k.slice(9)), so = r.d.soEmpresa || comEmpresa ? new Set(cfg.imagens(r.d.empresa)) : new Set(), quer = new Set(so);
   if (!r.d.soEmpresa) l.forEach(k => quer.add(k));
   let i = 0; for (const id of l) { i++; if (quer.has(id) && !tem.has(id)) { const e = r.z.get(`arquivos/${id}`); if (e.tam) await db.salvarFoto(id, new Blob([await (await e.blob()).arrayBuffer()], { type: r.d.tipos?.[id] || 'image/jpeg' })); } if (i % 10 === 0) aviso(i, l.length); }
-  for (const g of GAVETAS) for (const o of [...r.plano[g].novos, ...r.plano[g].trocar]) await (g === 'vistorias' ? db.salvarVistoria(o, true) : db.gravar(g, o, true));
+  for (const g of GAVETAS) for (const o of [...r.plano[g].novos, ...r.plano[g].trocar]) await (g === 'vistorias' ? db.salvarVistoria(o, true, true) : db.gravar(g, o, true));
   if (comEmpresa) cfg.trocar(r.d.empresa);
 }
 

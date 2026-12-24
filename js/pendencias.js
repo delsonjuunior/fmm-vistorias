@@ -1,7 +1,8 @@
 // O que falta para emitir o laudo, com o endereço da tela e do campo que resolvem cada ponto.
 // g: 'r' = faz falta no laudo; 'a' = vale conferir. O app avisa, mas quem decide emitir é o profissional.
-import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo } from './laudo.js';
-import { ehInsp, ehInv, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural } from './analise.js';
+import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra } from './laudo.js';
+import { docsDe } from './roteiro.js';
+import { ehInsp, ehInv, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
 import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
@@ -21,11 +22,18 @@ export function pendencias(v, x = {}) {
   if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', 'Número do laudo', 'dados/numero', 'ainda está com o número provisório');
   else if (x.numRep) por('dados', 'a', 'Número do laudo', 'dados/numero', `o mesmo número está em outro laudo: ${x.numRep}`);
   if (vazio(v.cliente.nome)) por('dados', 'r', 'Nome do contratante', 'dados/cliente.nome');
+  if (/\((a|ra)\)/.test(v.cliente.repr || '') && ['Empresa', 'Condomínio'].includes(v.cliente.tratamento)) por('dados', 'a', 'Representante do contratante', 'dados/cliente.repr', 'escreva a função sem o "(a)"');
+  if (vazio(v.cliente.tratamento)) por('dados', 'a', 'Tratamento do contratante', 'dados/trat', 'Sr., Sra., Empresa ou Condomínio; enquanto faltar, o laudo usa só o nome');
   if (vazio(im.endereco)) por('dados', 'r', via ? 'Logradouro e trecho' : 'Endereço do imóvel', 'dados/imovel.endereco');
   if (vazio(vi.data)) por('dados', 'r', 'Data da vistoria', 'dados/vistoria.data');
   if (vazio(im.cidade)) por('dados', 'a', 'Cidade e estado', 'dados/imovel.cidade');
   if (x.docRuim) por('dados', 'a', 'CPF ou CNPJ', 'dados/cliente.cpf', 'os dígitos não conferem');
   if (!caut && v.tipoLaudo === 'recebimento' && vazio(im.unidade)) por('dados', 'a', 'Unidade', 'dados/imovel.unidade');
+  // respostas que só quem esteve no local pode dar: o app não marca nada sozinho
+  const sf = semForn(v); if (sf.length) { const t = listaTxt(sf); por('dados', 'r', `${t.charAt(0).toUpperCase()}${t.slice(1)} no dia da vistoria`, 'dados/forn', `diga se ${sf.length > 1 ? 'estavam ligados' : 'havia ou não'}`); }
+  if (!insp && docsDe(v).length && !docsRespondidos(v)) por('dados', 'a', 'Documentos recebidos', 'dados/docsrec', 'marque os recebidos ou "Nenhum documento"');
+  if (preMarcadas(v).length) out.push({ sec: 'dados', g: 'a', t: 'Respostas que já vinham marcadas', det: 'este laudo começou numa versão que marcava algumas sozinha; confira', acao: 'conf' });
+  if (!v.emitidoEm && !v.eqOk) out.push({ sec: 'dados', g: 'a', t: 'Equipamentos usados', det: 'confirme a lista que sai no laudo', acao: 'eq' });
   if (caut) {   // o que a NBR 13752 (7.3.3.2) e a norma do IBAPE/SP pedem no laudo cautelar
     const K = v.cautelar, o = K.obra, n = nivelDe(v), am = new Set(v.ambientes.map(a => a.tipo)), junta = l => l.filter(Boolean).join(', ');
     if (vazio(o.desc)) por('dados', 'a', 'Obra vizinha: o que será executado', 'dados/cautelar.obra.desc');
@@ -102,13 +110,19 @@ export function pendencias(v, x = {}) {
   if (cAb) por('tec', gAb, 'Conclusão', 'conc', `falta completar ${cAb}`);
   if (qIA) por('fichas', 'a', 'Textos com apoio de IA', 'ia', `${qIA} ainda não ${qIA > 1 ? 'conferidos' : 'conferido'}`);
   // checklist
+  if (nadaVerificado(v)) { const it = !contarItens(v).ver; por(it ? 'itens' : 'fichas', 'r', it ? 'Nenhum item verificado' : 'Resultado da nova vistoria', it ? '' : 'rev', 'sem isso não há conclusão, e o app gera só a prévia'); }
   if (!v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P')) por('itens', 'r', via ? 'Nenhum trecho cadastrado' : insp || inv ? 'Nenhum local cadastrado' : 'Nenhum ambiente cadastrado', '', 'adicione na lista da vistoria');
   for (const a of ambientesOrdenados(v)) {
     const p = progressoAmbiente(a, v), falta = p.total - p.feitos;
     if (falta) por('itens', 'r', nomeAmb(v, a), `a/${a.id}/itens`, `${falta} ${falta > 1 ? 'itens' : 'item'} sem resposta`);
+    const naoAv = Object.values(a.itens || {}).filter(i => i?.s === 'NA'), semMot = naoAv.filter(i => vazio(i.motivo)).length, contra = naoAv.filter(i => motivoContra(v, i.motivo));
+    if (semMot) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(semMot, 'item não avaliado', 'itens não avaliados')} sem o motivo`);
+    if (contra.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(contra.length, 'item está', 'itens estão')} como "${contra[0].motivo}", mas em Dados consta que havia`);
     if (a.tipo !== 'G' && a.tipo !== 'P' && !a.fotoGeral) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, 'sem foto geral');
     if (op.areas && !caut && 'SMCV'.includes(a.tipo) && !a.med?.ar && !(a.med?.l && a.med?.c)) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/medidas`, 'medição de áreas ligada, sem as medidas');
   }
+  const am = v.amostra, nUn = (v.pavs || []).filter(p => p.tipo === 'unidade').length;
+  if (am?.unidades?.length && nUn && nUn < Number(am.minimo)) por('itens', 'a', 'Amostra de unidades', 'pavs', `${nUn} de ${am.minimo}: abaixo do mínimo, e o laudo vai dizer isso`);
   // fichas
   const nums = numerarNCs(v), temPlanta = !!v.planta || (v.pavs || []).some(p => p.planta);
   for (const n of [...v.ncs].sort((a, b) => parseInt(nums[a.id].slice(3), 10) - parseInt(nums[b.id].slice(3), 10))) {
@@ -161,6 +175,6 @@ export function situacao(v, agora = Date.now()) {
   const aVer = rev ? v.ncs.filter(n => !n.novaRev && !n.rev?.s).length : 0;
   const itens = temAmb && tot[0] === tot[1] && !aVer, emit = !!v.emitidoEm;
   const dias = Math.floor((agora - new Date(v.atualizadoEm || v.criadoEm || agora).getTime()) / 864e5);
-  const prox = emit ? '' : !dados ? 'completar os dados' : !temAmb ? 'cadastrar os ambientes' : aVer ? `verificar ${aVer} ${prefixo(v)} na revistoria` : !itens ? `responder ${tot[1] - tot[0]} itens` : 'conferir e emitir';
+  const prox = emit ? '' : !dados ? 'completar os dados' : !temAmb ? 'cadastrar os ambientes' : aVer ? `verificar ${aVer} ${prefixo(v)} na revistoria` : !itens ? `responder ${plural(tot[1] - tot[0], 'item', 'itens')}` : 'conferir e emitir';
   return { grupo: emit ? 'emitido' : 'andamento', etapas: [dados ? 2 : 1, itens ? 2 : tot[0] ? 1 : 0, emit ? 2 : 0], abertos: tot[1] - tot[0], pct: tot[1] ? Math.round(100 * tot[0] / tot[1]) : 0, prox, dias: emit ? 0 : dias, tela: !dados ? '/dados' : prox === 'conferir e emitir' ? '/pend' : aVer ? '/rev' : '' };
 }

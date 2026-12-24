@@ -64,7 +64,7 @@ export function enquadrarFoto({ src, params = null, titulo = 'Enquadrar a foto' 
           <div class="an-rot">Contraste <span id="econv"></span></div>
           <input type="range" id="econ" min="-50" max="50" step="1">
           <div class="an-acoes"><button class="btn sec" id="ezer">Desfazer ajustes</button><button class="btn sec" id="eorig">Usar a original</button></div>
-          <p class="mini">Arraste o quadro para mover o recorte; puxe os cantos para mudar o tamanho. A foto original continua guardada.</p>
+          <p class="mini">Arraste o quadro para mover o recorte; puxe os cantos para mudar o tamanho. A foto sem o recorte continua guardada.</p>
         </div>
       </div>`;
     document.body.appendChild(m);

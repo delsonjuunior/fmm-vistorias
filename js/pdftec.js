@@ -7,6 +7,7 @@ import { listaNormas } from './normas.js';
 import { medidas, datasVistoria } from './analise.js';
 import { comVisita, resolvida, dataRef } from './revisao.js';
 import { visita } from './pdfrevisao.js';
+import { listaClara } from './laudo.js';
 export { listaNormas };
 
 export const cheio = s => String(s ?? '').trim() !== '';
@@ -64,7 +65,7 @@ export const textoEquip = X => (X.eqs.length ? 'Equipamentos usados na vistoria:
 // o contratante, com documento (se autorizado) e condição
 export function contratante(X, alvo) {
   const c = X.v.cliente, cond = ['Condomínio', 'Empresa'].includes(X.trat) || !X.condTxt ? '' : c.condicao === 'responsavel' ? `responsável ${alvo.replace(/^da /, 'pela ').replace(/^do /, 'pelo ')}` : `${X.condTxt} ${alvo}`;
-  const meio = [c.exibirCpf && X.docC && `${X.cFem ? 'inscrita' : 'inscrito'} no ${X.tipoDoc} sob o nº ${X.docC}`, cond, X.repr.replace(/, $/, '')].filter(Boolean).join(', ');
+  const meio = [X.inscDoc, cond, X.repr.replace(/, $/, '')].filter(Boolean).join(', ');
   return meio ? `${X.quem}, ${meio},` : X.quem;
 }
 // versão curta dos tratamentos, quando o laudo sai sem o passo a passo
@@ -91,7 +92,8 @@ export function tabelaEnsaios(X, lista, rot = 'Fichas') {
 // Situação por local: uma linha por local da vistoria
 // local em que tudo foi marcado como inexistente (o prédio não tem gerador, por exemplo) não conta como vistoriado
 export const existeLocal = (X, a) => { const l = X.gruposDoAmbiente(a, X.v).flatMap(g => g.itens); return !l.length || l.some(i => a.itens[i.id]?.s !== 'IN'); };
-export const locaisVistos = X => X.ambsU.filter(a => existeLocal(X, a));
+// e local em que nada foi verificado também não: aparece como não verificado, com o motivo
+export const locaisVistos = X => X.vistos.filter(a => existeLocal(X, a));
 export function tabelaLocais(X, rot) {
   const { tabela, th, T, MM, v } = X, c = t => T(String(t), { alignment: 'center' });
   return tabela(['*', 15 * MM, 20 * MM, 28 * MM, 35 * MM], [[th('Local'), th('Itens vistos', { alignment: 'center' }), th(rot[0], { alignment: 'center' }), th(rot[1], { alignment: 'center' }), th('Fichas')],
@@ -114,14 +116,15 @@ export const notaBox = (X, txt) => ({ table: { widths: ['*'], body: [[{ text: [X
 
 // Condições da vistoria, iguais nos dois laudos
 export function condicoes(X) {
-  const { vi, semPonto, inicialMin } = X, out = [];
+  const { vi, semPonto, inicialMin } = X, out = [], nao = X.naoVistos.map(a => inicialMin(X.nomeA(a))).filter(n => !String(vi.naoAcessados || '').toLowerCase().includes(n.toLowerCase()));
+  if (nao.length) out.push(`${nao.length > 1 ? 'Os seguintes locais não foram verificados, e a situação deles é' : 'O seguinte local não foi verificado, e a situação dele é'} desconhecida: ${listaClara(nao)}.`);
   if (vi.naoAcessados) out.push(`Não houve acesso a: ${inicialMin(semPonto(vi.naoAcessados))}. Este laudo não trata desses locais.`);
   if (vi.acompanhantes) out.push(`A vistoria foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
   if (comVisita(X.v)) out.push(`A ${visita(X.v)} de ${X.dataBR(dataRef(X.v))}${cheio(X.v.revistoria?.acompanhantes) ? ` foi acompanhada ${X.porQuem(X.v.revistoria.acompanhantes)} e` : ''} se limitou aos locais e aos itens indicados neste laudo.`);
-  if (!out.length) out.push('Na data da vistoria, todos os locais relacionados neste laudo foram acessados.');
+  if (!out.length) out.push(X.vistos.length ? 'Na data da vistoria, todos os locais relacionados neste laudo foram acessados.' : 'As condições de acesso na data da vistoria não foram registradas.');
   return out.join(' ');
 }
-export const amostraTxt = X => { const { v, pl, dataBR } = X, am = v.amostra, un = v.pavs.filter(p => p.tipo === 'unidade'); return am?.unidades?.length && un.length ? `As unidades privativas foram vistoriadas por amostragem: ${pl(un.length, 'unidade', 'unidades')} de um total de ${am.total}, escolhidas por sorteio em ${dataBR(am.data)}. O mínimo adotado, de ${am.minimo}, é o maior valor entre 3 unidades, 10% do total e uma unidade de cada tipo de planta. A amostra orienta a verificação das demais unidades, mas não substitui a vistoria delas.` : ''; };
+export const amostraTxt = X => { const { v, pl, dataBR } = X, am = v.amostra, un = v.pavs.filter(p => p.tipo === 'unidade'), menos = un.length < Number(am?.minimo); return am?.unidades?.length && un.length ? `As unidades privativas foram vistoriadas por amostragem: ${pl(un.length, 'unidade', 'unidades')} de um total de ${am.total}, ${un.length === 1 ? 'escolhida' : 'escolhidas'} por sorteio em ${dataBR(am.data)}. O mínimo adotado, de ${am.minimo}, é o maior valor entre 3 unidades, 10% do total e uma unidade de cada tipo de planta. ${menos ? 'A quantidade vistoriada ficou abaixo desse mínimo, e por isso o resultado não pode ser estendido às demais unidades.' : 'A amostra orienta a verificação das demais unidades, mas não substitui a vistoria delas.'}` : ''; };
 export const datasVist = X => datasVistoria(X.v);
 // Resumo na folha da apresentação: linhas "assunto: situação"; as vazias não entram
 export const quadroResumo = (X, l) => { l = l.filter(x => x && cheio(x[1])); return l.length ? [X.kv(l)] : []; };

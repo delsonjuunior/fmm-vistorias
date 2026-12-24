@@ -1,9 +1,50 @@
 // Funções comuns do laudo (ordem dos ambientes, pavimentos, numeração das NCs e progresso). O PDF é gerado em pdf.js.
-import { TODOS_GRUPOS, gruposDoAmbiente } from './roteiro.js';
+import { TODOS_GRUPOS, gruposDoAmbiente, docsDe } from './roteiro.js';
+import { acessoDe } from './cautelar.js';
+import { semResultado } from './revisao.js';
 
 export function progressoAmbiente(a, v) {
   const itens = gruposDoAmbiente(a, v).flatMap(g => g.itens);
   return { total: itens.length, feitos: itens.filter(i => a.itens[i.id]?.s).length };
+}
+
+// Contagem dos itens. Previsto: o que existe no local. Verificado: só o que foi olhado ou testado (conforme ou com ficha).
+// Item sem resposta ou marcado como não avaliado nunca conta como verificado, e a conclusão do laudo depende disso.
+export function contarItens(v) {
+  const n = { C: 0, NC: 0, IN: 0, NA: 0, '': 0 };
+  for (const a of v.ambientes) for (const g of gruposDoAmbiente(a, v)) for (const i of g.itens) n[a.itens[i.id]?.s || '']++;
+  const ver = n.C + n.NC, nao = n.NA + n[''];
+  return { ver, nao, prev: ver + nao, c: n.C, nc: n.NC, inex: n.IN, vazio: n[''] };
+}
+// 'visto': algo foi verificado ali; 'inex': tudo foi dado como inexistente; 'nao': nada foi verificado
+export function situacaoAmb(a, v) {
+  const l = gruposDoAmbiente(a, v).flatMap(g => g.itens).map(i => a.itens[i.id]?.s || '');
+  return !l.length || l.some(s => s === 'C' || s === 'NC') ? 'visto' : l.every(s => s === 'IN') ? 'inex' : 'nao';
+}
+// Sem nada verificado não há o que concluir: sai só a prévia. Vale também para a nova vistoria sem nenhum resultado marcado.
+// A cautelar em que a entrada foi recusada, ou em que não havia ninguém, registra justamente isso
+export const nadaVerificado = v => (!contarItens(v).ver || semResultado(v)) && !(v.tipoLaudo === 'cautelar' && ['nao', 'aus'].includes(acessoDe(v)));
+export const textoNada = v => (contarItens(v).ver ? 'Nenhuma ficha tem o resultado da nova vistoria' : 'Nenhum item foi verificado');
+// enumeração depois de dois-pontos: se algum nome já tem vírgula ou "e", separa com ponto e vírgula
+export const listaClara = l => (l.length > 1 && l.some(x => /,| e /.test(x)) ? l.join('; ') : l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);
+// documentos: vale como resposta marcar os recebidos ou dizer que nenhum foi recebido
+export const docsRespondidos = v => !!v.docsNenhum || docsDe(v).some(d => v.documentos?.[d.k]);
+// motivo de um item não ter sido avaliado, como sai no laudo
+export const motivoNA = r => { const t = String(r?.s === 'NA' ? r.motivo || 'motivo não informado' : 'sem resposta').trim(); return t.charAt(0).toLowerCase() + t.slice(1); };
+
+// Energia, água e gás no dia: null é sem resposta, e o laudo diz isso. Na cautelar, na inspeção e na investigação não se pergunta
+export const FORN = [['energia', 'Energia'], ['agua', 'Água'], ['gas', 'Gás']];
+export const pedeForn = v => ['recebimento', 'obra', 'areas'].includes(v.tipoLaudo || 'recebimento');
+export const semForn = v => (pedeForn(v) ? FORN.filter(([k]) => v.vistoria[k] !== true && v.vistoria[k] !== false).map(x => x[1].toLowerCase()) : []);
+// motivo que não bate com a resposta dada em Dados: "Sem energia" num dia em que havia energia
+export const motivoContra = (v, m) => pedeForn(v) && FORN.some(([k, t]) => String(m || '').toLowerCase() === `sem ${t.toLowerCase()}` && v.vistoria[k] === true);
+// Até a versão 3.3, tratamento, energia, água, gás e parte dos documentos já vinham marcados num laudo novo. Num laudo daqueles, ainda não emitido, vale conferir
+export const antesDe34 = v => { const [m, n] = String(v.versao || '0.0').split('.').map(Number); return m < 3 || (m === 3 && n < 4); };
+export function preMarcadas(v) {
+  if (v.emitidoEm || v.padOk || v.tipoLaudo === 'croqui' || !antesDe34(v)) return [];
+  const sn = x => (x === true ? 'sim' : x === false ? 'não' : 'sem resposta'), d = docsDe(v), rec = d.filter(x => v.documentos?.[x.k]).map(x => x.t);
+  return [v.cliente?.tratamento && ['Tratamento do contratante', v.cliente.tratamento], ...(pedeForn(v) ? FORN.map(([k, t]) => [`${t} no dia da vistoria`, sn(v.vistoria[k])]) : []),
+    d.length && v.tipoLaudo !== 'patologia' && ['Documentos recebidos', rec.join(', ') || 'nenhum']].filter(Boolean);
 }
 
 // Pavimentos, faixas de pavimentos-tipo e unidades da amostragem (edifícios)
@@ -55,6 +96,7 @@ export const letrasDoLaudo = v => letrasAnexos([v.opcionais?.art && 'art', v.opc
 // Número do laudo: "007/2026" e "7-2026" são o mesmo. As revisões de um laudo usam o mesmo número e se ligam por "origem"
 const chaveNumero = s => { const t = String(s || '').trim(), m = t.match(/^(\d{1,6})\s*[-/_.]\s*(\d{4})\b/); return m ? (Number(m[1]) ? `${Number(m[1])}/${m[2]}` : '') : t.toLowerCase(); };
 export const semNumero = v => !chaveNumero(v.numero);
+export const rotuloNum = v => (semNumero(v) ? 'sem número' : v.numero);   // nas telas: "000/2026" é só o número provisório
 export function numeroRepetido(v, todos) {
   const k = chaveNumero(v.numero), porId = new Map(todos.map(x => [x.id, x])); if (!k) return null; porId.set(v.id, v);
   const raiz = x => { const foi = new Set(); while (x.origem && porId.has(x.origem) && !foi.has(x.id)) { foi.add(x.id); x = porId.get(x.origem); } return x.origem || x.id; };
@@ -73,6 +115,6 @@ export function todasFotos(v) {
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
     ...(v.invest?.ens || []).flatMap(e => (e.fotos || []).flatMap(idsFoto)),
     ...(v.anexos || []).flatMap(a => a.pags.map(p => p.id)), ...(v.fotosObra || []).flatMap(idsFoto), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
-    v.assinatura?.id, v.cautelar?.assOcupante?.id,
+    v.assinatura?.id, v.cautelar?.assOcupante?.id, ...(v.emitidos || []).map(e => e.id),   // e os PDFs já gerados, que ficam guardados
   ].filter(Boolean))];
 }

@@ -45,7 +45,7 @@ async function trazer(itens, alvo = '') {
 async function girar(p) {
   const b = await db.lerFoto(p.id); if (!b) return; const im = await createImageBitmap(b), c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = im.height; c.height = im.width; g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(im, 0, 0); im.close?.();
-  const novo = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9)), id = db.uid(), ant = p.id; await db.salvarFoto(id, novo); p.id = id; C.salvar(); await db.excluirFoto(ant);
+  const novo = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9)), id = db.uid(), ant = p.id; await db.salvarFoto(id, novo); p.id = id; C.soltarFoto(ant); C.salvar();
 }
 // arquivos já guardados na ficha do cliente (documentos do imóvel do laudo)
 async function docsDoCliente(v) {
@@ -75,8 +75,8 @@ async function desenhar() {
     q('[data-mais]').onchange = e => trazer(arq(e), a.id);
     s.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { const j = i + Number(b.dataset.mv); [l[i], l[j]] = [l[j], l[i]]; C.salvar(); refaz(); }; });
     s.querySelectorAll('[data-gira]').forEach(b => { b.onclick = async () => { b.disabled = true; try { await girar(a.pags[+b.dataset.gira]); } catch (e) { naoGravou(e, 'A página girada'); } refaz(); }; });
-    s.querySelectorAll('[data-tira]').forEach(b => { b.onclick = () => { const j = +b.dataset.tira; C.confirmar(`Tirar a página ${j + 1} deste anexo?`, 'Tirar', () => { const [p] = a.pags.splice(j, 1); db.excluirFoto(p.id); C.salvar(); refaz(); }); }; });
-    q('[data-rem]').onclick = () => C.confirmar(`Remover ${a.t ? `o anexo "${a.t}"` : 'este anexo'} do laudo?`, 'Remover', () => { l.splice(i, 1); a.pags.forEach(p => db.excluirFoto(p.id)); C.salvar(); refaz(); });
+    s.querySelectorAll('[data-tira]').forEach(b => { b.onclick = () => { const j = +b.dataset.tira; C.confirmar(`Tirar a página ${j + 1} deste anexo?`, 'Tirar', () => { const [p] = a.pags.splice(j, 1); C.soltarFoto(p.id); C.salvar(); refaz(); }); }; });
+    q('[data-rem]').onclick = () => C.confirmar(`Remover ${a.t ? `o anexo "${a.t}"` : 'este anexo'} do laudo?`, 'Remover', () => { l.splice(i, 1); a.pags.forEach(p => C.soltarFoto(p.id)); C.salvar(); refaz(); });
   });
   if (C.$('#adoc')) C.$('#adoc').onclick = () => {
     const m = C.modal(`<h2>Documentos da ficha do cliente</h2><div class="anx-d">${doc.map((d, i) => `<label class="chk"><input type="checkbox" value="${i}"> <span>${esc(d.t)}<small>${esc(d.a.nome)}</small></span></label>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Anexar', prim: true, f: async () => {

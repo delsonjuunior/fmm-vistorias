@@ -3,6 +3,7 @@
 // As peças de layout vêm do pdf.js no objeto X; as que servem também à investigação estão em pdftec.js.
 import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { comVisita, fraseResultado, emissaoPrazo } from './revisao.js';
+import { listaClara } from './laudo.js';
 import * as A from './analise.js';
 import * as K from './pdftec.js';
 import * as REV from './pdfrevisao.js';
@@ -22,14 +23,16 @@ export const cabecalho = X => (nomeEd(X) === '—' ? '' : nomeEd(X));
 export const apresentacao = X => `O presente laudo apresenta o resultado da inspeção predial da edificação identificada no item 1, com vistoria em ${K.datasVist(X)}. A inspeção segue a ABNT NBR 16747 e a Norma de Inspeção Predial do IBAPE. Ela avalia a conservação, a manutenção e o uso da edificação, registra as anomalias e falhas constatadas e define a prioridade de cada uma. O que fazer, em ordem de execução, está no item 9. A conclusão está no item 11.`;
 // mês da próxima inspeção, contado da vistoria
 const proxima = v => { const m = Number(v.inspecao.prox?.meses), d = v.vistoria.data; if (!m || !d) return ''; const x = new Date(`${d}T12:00`); x.setMonth(x.getMonth() + m); return `${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; };
+// sem fichas: a frase se limita ao que foi inspecionado
+const semAnomalia = X => (!X.nVer ? 'Nenhum item foi inspecionado. Por isso, não há constatações a apresentar.' : `Não foram constatadas anomalias nem falhas ${X.nVer === 1 ? 'no único item inspecionado' : X.nNA ? `nos ${X.nVer} itens inspecionados` : 'nos itens inspecionados'}${X.nNA ? `. ${X.pl(X.nNA, 'item não foi inspecionado', 'itens não foram inspecionados')} (item 7)` : ''}.`);
 // folha da apresentação: quem administra a edificação vê de uma vez o que é mais urgente
 export function resumo(X) {
   const { v, MM } = X, D = partes(X), por = k => D.pl.filter(x => x.p === k), l = por(1).length ? por(1) : D.pl, top = l.slice(0, 7), I = v.inspecao, RD = A.resumoDocs(v), RM = A.resumoManut(v), av = RM.A.length + RM.N.length, ped = RD.resp.filter(x => x.r.s !== 'a').length, nao = A.naoInspecionados(v), px = proxima(v);
   return [X.h3('Resumo do laudo', undefined, false), { columns: [X.card(D.pl.length, D.rv ? 'a corrigir' : D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), ...[1, 2, 3].map(k => X.card(por(k).length, `prioridade ${k}`, k === 1))], columnGap: 3 * MM, margin: [0, 2, 0, 9] },
-    ...(top.length ? [K.tabelaV(X, [14, '*', 46, 22], [['Ficha', 1], [por(1).length ? 'O que resolver primeiro' : 'O que resolver'], ['Local'], ['Prazo', 1]], top.map(x => [K.codigo(X, x.num), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', K.cel(X, A.textoPrazoDe(v, x.n, X.hoje()))]))] : [X.p(D.rv && v.ncs.length ? 'Não resta anomalia nem falha a corrigir entre as registradas.' : 'Não foram constatadas anomalias nem falhas nos itens inspecionados.')]),
+    ...(top.length ? [K.tabelaV(X, [14, '*', 46, 22], [['Ficha', 1], [por(1).length ? 'O que resolver primeiro' : 'O que resolver'], ['Local'], ['Prazo', 1]], top.map(x => [K.codigo(X, x.num), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', K.cel(X, A.textoPrazoDe(v, x.n, X.hoje()))]))] : [X.p(D.rv && v.ncs.length ? 'Não resta anomalia nem falha a corrigir entre as registradas.' : semAnomalia(X))]),
     ...(l.length > top.length ? [X.p(`A lista continua no item ${D.item('s9-2')}, com ${X.pl(l.length - top.length, 'outro registro', 'outros registros')}${por(1).length ? ' de prioridade 1' : ''}.`)] : []),
-    ...K.quadroResumo(X, [D.rv && v.ncs.length && ['Revistoria', `${frase(fraseResultado(v)).replace(/\.$/, '')} (item ${D.item('s7-r')}).`], ped && ['Documentos', RD.pend.length ? `${RD.pend.length} de ${ped} vencidos ou não apresentados (item 6).` : 'Todos apresentados e na validade (item 6).'], av && ['Manutenção', `Atende a ${RM.A.length} de ${av} aspectos avaliados (item 10).`], I.usoEd?.s && ['Uso', `${I.usoEd.s === 'R' ? 'Regular' : 'Irregular'} (item 10).`],
-      nao.length && ['Não inspecionado', `${frase(X.lista(nao.map(s => minuscula(s.nome)))).replace(/\.$/, '')} (item ${D.item('s7-3')}).`], px && ['Próxima inspeção', `Até ${px} (item 11).`]])];
+    ...K.quadroResumo(X, [D.rv && v.ncs.length && ['Revistoria', `${frase(fraseResultado(v)).replace(/\.$/, '')} (item ${D.item('s7-r')}).`], ped && ['Documentos', RD.pend.length ? `${RD.pend.length} de ${ped} vencidos ou não apresentados (item 6).` : 'Todos apresentados e na validade (item 6).'], av && ['Manutenção', `${X.inicialMai(A.fraseManut(RM.A.length, av))} (item 10).`], I.usoEd?.s && ['Uso', `${I.usoEd.s === 'R' ? 'Regular' : 'Irregular'} (item 10).`],
+      nao.length && ['Não inspecionado', `${frase(listaClara(nao.map(s => minuscula(s.nome)))).replace(/\.$/, '')} (item ${D.item('s7-3')}).`], px && ['Próxima inspeção', `Até ${px} (item 11).`]])];
 }
 
 export const legenda = X => [
@@ -126,8 +129,8 @@ export function corpo(X) {
   // ===== 5. METODOLOGIA =====
   const amTxt = K.amostraTxt(X), nLoc = K.locaisVistos(X).length;
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Etapas da inspeção', 's5-1'), p('A inspeção seguiu as etapas indicadas nas normas de inspeção predial:'),
-    { ol: ['Entrevista com quem responde pela edificação e pedido dos documentos.', 'Análise dos documentos recebidos e do que falta (item 6).', 'Vistoria dos locais e dos sistemas, com fotos e medidas (itens 7 e 8).', 'Classificação da origem de cada anomalia ou falha (item 5.2).', 'Definição da prioridade e da ordem dos serviços (itens 5.3 e 5.4).', 'Orientação técnica para cada serviço (item 9).', 'Avaliação da manutenção e do uso (item 10).', 'Conclusão e prazo da próxima inspeção (item 11).'].map(t => ({ text: t, margin: [0, 0, 0, 2] })), markerColor: C.terra, margin: [5, 0, 0, 6] },
-    p(`A vistoria foi feita em ${K.datasVist(X)} e percorreu ${pl(nLoc, 'local', 'locais')}. Cada anomalia ou falha recebeu um número (AN-01, AN-02…), na ordem do percurso, e uma ficha própria.`), ...(amTxt ? [p(amTxt)] : []),
+    { ol: [`Entrevista com quem responde pela edificação${A.resumoDocs(v).resp.length ? ' e pedido dos documentos' : ''}.`, A.resumoDocs(v).resp.length && 'Análise dos documentos recebidos e do que falta (item 6).', 'Vistoria dos locais e dos sistemas, com fotos e medidas (itens 7 e 8).', 'Classificação da origem de cada anomalia ou falha (item 5.2).', 'Definição da prioridade e da ordem dos serviços (itens 5.3 e 5.4).', 'Orientação técnica para cada serviço (item 9).', (I.usoEd?.s || A.resumoManut(v).todos.some(x => x.r.s)) && 'Avaliação da manutenção e do uso (item 10).', `Conclusão${I.prox?.meses ? ' e prazo da próxima inspeção' : ''} (item 11).`].filter(Boolean).map(t => ({ text: t, margin: [0, 0, 0, 2] })), markerColor: C.terra, margin: [5, 0, 0, 6] },
+    p(`A vistoria foi feita em ${K.datasVist(X)}${nLoc ? ` e percorreu ${pl(nLoc, 'local', 'locais')}` : ''}. Cada anomalia ou falha recebeu um número (AN-01, AN-02…), na ordem do percurso, e uma ficha própria.`), ...(amTxt ? [p(amTxt)] : []),
     h3('5.2 Origem das anomalias e falhas', 's5-2'), p('A anomalia está ligada à construção, ao envelhecimento ou a um fator de fora. A falha está ligada à manutenção, ao uso ou à operação. Cada registro recebeu uma das classificações abaixo:'),
     tabela([56 * MM, '*'], [[th('Origem'), th('O que significa')], ...Object.values(ORIGENS).map(([t, d]) => [T(t, { bold: true }), d])]),
     p('A classificação é técnica e serve para orientar a correção. Ela não aponta culpados nem define quem paga o reparo.'),
@@ -150,14 +153,14 @@ export function corpo(X) {
     out.push(p(`Os documentos abaixo foram pedidos a quem responde pela edificação. A situação é a da data da ${D.rv ? 'revistoria' : 'vistoria'}.`),
       ...(pendD.length ? [K.tabelaV(X, [50, 31, 19, '*'], [['Documento pendente'], ['Situação', 1], ['Validade', 1], ['Por que é importante']], pendD.map(x => [x.d.t, centro([tag({ Vencido: 'dv', 'Não existe': 'dx' }[x.s.t] || 'dn')]), K.cel(X, x.r.val ? dataBR(x.r.val) : '—'), [frase(x.d.q), cheio(x.r.obs) && frase(x.r.obs)].filter(Boolean).join(' ')]))] : []),
       ...(linRec.length ? [tabela([40 * MM, '*'], [[th('Grupo'), th('Documentos recebidos')], ...linRec.map(([t, l]) => [B(t), frase(l.map(recTxt).join('; '))])])] : []),
-      p([B('Análise: '), `de ${pl(ped, 'documento pedido', 'documentos pedidos')}, ${pl(RD.ok.length + RD.venc.length, 'foi apresentado', 'foram apresentados')}${RD.venc.length ? `, ${pl(RD.venc.length, 'dele vencido', 'deles vencidos')}` : ''}${RD.falta.length ? `, e ${pl(RD.falta.length, 'não foi apresentado ou não existe', 'não foram apresentados ou não existem')}` : ''}. ${RD.pend.some(x => x.d.grave) ? `Merecem atenção, por envolverem segurança ou saúde: ${lista(RD.pend.filter(x => x.d.grave).map(x => minuscula(x.d.t)))}.` : RD.pend.length ? 'Os documentos pendentes devem ser providenciados e guardados com os registros da manutenção.' : 'Não há pendência de documentos.'}`]));
+      p([B('Análise: '), `de ${pl(ped, 'documento pedido', 'documentos pedidos')}, ${pl(RD.ok.length + RD.venc.length, 'foi apresentado', 'foram apresentados')}${RD.venc.length ? `, ${pl(RD.venc.length, 'dele vencido', 'deles vencidos')}` : ''}${RD.falta.length ? `, e ${pl(RD.falta.length, 'não foi apresentado ou não existe', 'não foram apresentados ou não existem')}` : ''}. ${RD.pend.some(x => x.d.grave) ? `Merecem atenção, por envolverem segurança ou saúde: ${listaClara(RD.pend.filter(x => x.d.grave).map(x => minuscula(x.d.t)))}.` : RD.pend.length ? 'Os documentos pendentes devem ser providenciados e guardados com os registros da manutenção.' : 'Não há pendência de documentos.'}`]));
   } else out.push(p('Não houve pedido de documentos para esta inspeção.'));
-  if (semAp.length) out.push(nota(`Não se aplicam a esta edificação: ${lista(semAp.map(x => minuscula(x.d.t)))}.`));
+  if (semAp.length) out.push(nota(`Não se aplicam a esta edificação: ${listaClara(semAp.map(x => minuscula(x.d.t)))}.`));
 
   // ===== 7. QUADRO-RESUMO =====
   const por = k => D.pl.filter(x => x.p === k).length;
   out.push(h2('7. Quadro-resumo', 's7'), p('Resumo do que foi verificado. Os detalhes de cada anomalia ou falha estão nas fichas do item 8.'),
-    { columns: [X.card(nLoc, nLoc === 1 ? 'local vistoriado' : 'locais vistoriados'), X.card(X.nItens - X.nIN - X.nNA, 'itens verificados'), ...[1, 2, 3].map(k => X.card(por(k), D.rv ? `a corrigir, prioridade ${k}` : `prioridade ${k}`, true))], columnGap: 3 * MM, margin: [0, 2, 0, 10] },
+    { columns: [X.card(nLoc, nLoc === 1 ? 'local vistoriado' : 'locais vistoriados'), X.card(X.nVer, X.nNA ? `de ${X.nPrev} itens verificados` : X.nVer === 1 ? 'item verificado' : 'itens verificados'), ...[1, 2, 3].map(k => X.card(por(k), D.rv ? `a corrigir, prioridade ${k}` : `prioridade ${k}`, true))], columnGap: 3 * MM, margin: [0, 2, 0, 10] },
     ...X.croquiNoQuadro(), ...(D.rv ? [h3(D.tit('s7-r'), 's7-r'), ...REV.capitulo(X), ...REV.regularizadosTxt(X)] : []), h3(D.tit('s7-2'), 's7-2'), K.tabelaLocais(X, ['Com anomalia', 'Não inspecionados']), ...K.fotosLocais(X));
   const sis = A.sistemas(v), porSis = k => X.ncsOrd.filter(n => A.sisDe(n) === k).map(n => X.nums[n.id]);
   const obsSis = s => { const m = [...s.motivos.map(x => x.toLowerCase()), cheio(I.sisObs?.[s.sis]) ? semPonto(I.sisObs[s.sis]) : ''].filter(Boolean).join('; '); return s.st === 'nao' ? frase(m || 'não verificado na vistoria') : s.st === 'inex' ? '—' : s.NA ? `${pl(s.NA, 'item não inspecionado', 'itens não inspecionados')}${m ? ` (${m})` : ''}.` : cheio(I.sisObs?.[s.sis]) ? frase(I.sisObs[s.sis]) : '—'; };
@@ -167,13 +170,13 @@ export function corpo(X) {
 
   // ===== 8. FICHAS =====
   out.push({ ...h2('8. Fichas das anomalias e falhas', 's8'), headlineLevel: 3 });
-  if (!X.ncsOrd.length) out.push(p('Não foram constatadas anomalias nem falhas nos itens inspecionados.'));
+  if (!X.ncsOrd.length) out.push(p(semAnomalia(X)));
   else out.push(p(`Cada ficha mostra o local, o que foi constatado, as causas prováveis, a prioridade, o prazo e o que fazer. ${D.rv ? 'O resultado da revistoria vem logo abaixo da ficha. A que foi resolvida não traz mais prazo nem serviço. ' : ''}${D.trs.length ? `Os códigos T-01, T-02… são explicados no item ${D.item('s9-3')}.` : ''}`));
   const fichas = []; X.fichas('8', a => X.nomeA(a), fichas); out.push(...fichas);
 
   // ===== 9. PLANO DE AÇÃO =====
   out.push({ ...h2('9. Plano de ação', 's9'), headlineLevel: 3 });
-  if (!D.pl.length) out.push(p(`${D.rv && v.ncs.length ? 'Os serviços indicados no laudo anterior foram concluídos.' : 'Não há serviços corretivos a indicar.'} Mantenha o programa de manutenção em dia.`));
+  if (!D.pl.length) out.push(p(`${D.rv && v.ncs.length ? 'Os serviços indicados no laudo anterior foram concluídos.' : !X.nVer ? 'Sem itens inspecionados, não há como indicar serviços.' : `Não há serviços corretivos a indicar${X.nNA ? ' para os itens inspecionados' : ''}.`} Mantenha o programa de manutenção em dia.`));
   const base = emissaoPrazo(v, ''), contaDe = D.rv ? `A data mostra até quando o serviço deve começar. Para o que já constava do laudo anterior, o prazo continua contando da emissão dele; para o que é novo ou mudou de prazo, conta da emissão ${base.rev ? `da revisão ${base.rev}` : 'desta revisão'}.` : `O prazo conta a partir da emissão ${base.rev ? `da revisão ${base.rev}, em ${dataBR(base.data)},` : 'deste laudo'} e indica até quando o serviço deve começar.`;
   if (D.imed.length) out.push(h3(D.tit('s9-1'), 's9-1'), p('Providências a tomar agora, antes do reparo definitivo, para proteger as pessoas e evitar que o dano aumente:'), tabela([14 * MM, 46 * MM, '*'], [[th('Ficha', ct), th('Local'), th('O que fazer agora')], ...D.imed.map(x => [T(x.num, { ...ct, bold: true, color: C.terra }), x.amb ? X.nomeA(x.amb) : '—', ponto(x.n.tec.imed)])]));
   if (D.pl.length) {
@@ -191,10 +194,10 @@ export function corpo(X) {
   out.push(h2('10. Avaliação da manutenção e do uso', 's10'));
   if (resp.length) out.push(p('A manutenção foi avaliada por aspecto, conforme as normas de inspeção predial e a ABNT NBR 5674:'),
     K.tabelaV(X, ['*', 27, 52], [['Aspecto'], ['Avaliação', 1], ['Motivo']], [...new Set(MANUT.map(m => m.g))].flatMap(g => { const l = resp.filter(x => x.m.g === g); return l.length ? [K.linhaGrupo(X, 3, K.tituloGrupo(X, g)), ...l.map(x => [x.m.t, centro([tag({ A: 'at', N: 'nat', X: 'nap' }[x.r.s])]), cheio(x.r.obs) ? frase(x.r.obs) : x.r.s === 'N' ? 'Não comprovado na vistoria nem nos documentos.' : '—'])] : []; })),
-    p([B('Resultado da manutenção: '), `${ROT_MANUT.A.toLowerCase()} a ${RM.A.length} dos ${RM.A.length + RM.N.length} aspectos avaliados.${RM.N.length ? ' Os aspectos que não atendem devem ser corrigidos junto com o plano de ação, porque sem manutenção registrada as anomalias voltam.' : ''}`]));
+    p([B('Resultado da manutenção: '), RM.A.length + RM.N.length ? `${A.fraseManut(RM.A.length, RM.A.length + RM.N.length)}.${RM.N.length ? ` ${RM.N.length > 1 ? 'Os aspectos que não atendem devem ser corrigidos' : 'O aspecto que não atende deve ser corrigido'} junto com o plano de ação, porque sem manutenção registrada as anomalias voltam.` : ''}` : 'nenhum dos aspectos listados se aplica à edificação.']));
   else out.push(p('A manutenção não foi avaliada por falta de informação sobre o programa e os registros dos serviços.'));
   if (U.s) out.push({ unbreakable: true, stack: [{ columns: [{ width: 'auto', text: 'Uso da edificação:', bold: true, margin: [0, 0.6, 0, 0] }, { width: 'auto', stack: [tag(U.s === 'R' ? 'reg' : 'irr')] }, { width: '*', text: '' }], columnGap: 6, margin: [0, 2, 0, 4] },
-    p(U.s === 'R' ? `O uso é compatível com o previsto para a edificação.${cheio(U.obs) ? ` ${frase(U.obs)}` : ''}` : `${(U.tp || []).length ? `Foi constatado: ${lista(U.tp.map(minuscula))}. ` : ''}${cheio(U.obs) ? `${frase(U.obs)} ` : ''}O uso irregular reduz a vida útil dos sistemas e pode trazer risco às pessoas. Ele deve ser corrigido, com orientação de profissional habilitado.`)] });
+    p(U.s === 'R' ? `O uso é compatível com o previsto para a edificação.${cheio(U.obs) ? ` ${frase(U.obs)}` : ''}` : `${(U.tp || []).length ? `Foi constatado: ${listaClara(U.tp.map(minuscula))}. ` : ''}${cheio(U.obs) ? `${frase(U.obs)} ` : ''}O uso irregular reduz a vida útil dos sistemas e pode trazer risco às pessoas. Ele deve ser corrigido, com orientação de profissional habilitado.`)] });
   else out.push(p('O uso da edificação não foi avaliado.'));
 
   // ===== 11. CONCLUSÃO =====

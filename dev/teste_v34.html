@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste 3.4 (dados fictícios)</title><base href="../"></head><body><p id="st">Conclusão conforme o que foi verificado: um(tipo, nivel, cheio), todos(tipo) e regras() no console. Nada é gravado no aparelho.</p>
+<script type="module">
+// Cada tipo de laudo com nada, um item, parte e tudo verificado, com os dados preenchidos ou em branco: gera o PDF e procura
+// conclusão que afirma mais do que foi visto, contagem errada e frase quebrada (campo vazio, plural, ponto solto).
+import * as db from './js/db.js';
+import { gerarPDF } from './js/pdf.js';
+import { gruposDoAmbiente, docsDe, AMBIENTES_AREAS } from './js/roteiro.js';
+import { AMBIENTES_CAUTELAR } from './js/roteiro-cautelar.js';
+import { AMBIENTES_INSP, DOCS_INSP, inspecaoVazia } from './js/roteiro-inspecao.js';
+import { AMBIENTES_INV, investVazia } from './js/roteiro-investigacao.js';
+import { cautelarNova, quandoObra } from './js/cautelar.js';
+import { contarItens, nadaVerificado, listaClara } from './js/laudo.js';
+import * as R from './js/revisao.js';
+import { novaRevisao } from './js/revisao.js';
+import * as A from './js/analise.js';
+import * as Em from './js/emissao.js';
+import { linhas } from './dev/ler_pdf.js';
+import { pendencias } from './js/pendencias.js';
+
+export const TIPOS = ['recebimento', 'obra', 'areas', 'cautelar', 'via', 'inspecao', 'patologia'], NIVEIS = ['zero', 'um', 'parte', 'parte1', 'tudo', 'tudo1', 'tudo3', 'na'];
+const G = (nome, sigla = 'GERAL') => ({ nome, sigla, tipo: 'G' });
+const LOCAIS = { recebimento: [{ nome: 'Sala', sigla: 'SALA', tipo: 'S' }, { nome: 'Banheiro social', sigla: 'WC', tipo: 'M' }, G('Geral do imóvel')], obra: [{ nome: 'Sala', sigla: 'SALA', tipo: 'S' }, G('Geral do imóvel')], areas: [...AMBIENTES_AREAS.slice(0, 2), G('Geral da edificação')],
+  cautelar: [AMBIENTES_CAUTELAR.edificacao[0], AMBIENTES_CAUTELAR.edificacao[4], G('Geral da edificação')], via: [AMBIENTES_CAUTELAR.viario[0], AMBIENTES_CAUTELAR.viario[1], G('Geral do logradouro')], inspecao: [...AMBIENTES_INSP.edificio.slice(0, 3), G('Geral da edificação')], patologia: AMBIENTES_INV.umi.slice(0, 3) };
+function base(t, cheio) {
+  const insp = t === 'inspecao', inv = t === 'patologia', via = t === 'via', caut = t === 'cautelar' || via, pr = t === 'areas' || insp, q = caut || insp || inv;
+  const v = { id: `t34-${t}`, criadoEm: '2026-12-10T10:00:00Z', versao: '3.4', lista: 2, tipoLaudo: via ? 'cautelar' : t, numero: '034/2026', revisao: 'R00', pacotes: [], pavs: [], historico: [], ncs: [], fotosImovel: [], fotosObra: [], artFotos: [], anexos: [], emitidos: [], planta: null, assinatura: null, equipamentos: [],
+    cliente: { tratamento: '', nome: '', cpf: '', exibirCpf: false, condicao: pr ? 'sindico' : caut ? 'representante' : 'proprietario', telefone: '', email: '', repr: '' },
+    imovel: { tipo: pr ? 'edificio' : t === 'obra' || caut ? 'casa' : 'apartamento', unidade: '', empreendimento: '', construtora: '', endereco: '', cidade: '', areaMemorial: '' },
+    vistoria: { data: '2026-12-10', acompanhantes: '', representante: '', energia: q ? true : null, agua: q ? true : null, gas: q ? true : null, naoAcessados: '' }, documentos: {},
+    responsavel: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655', art: '' }, opcionais: { art: false, croqui: false, fotosImovel: true, tolDim: '1', passos: true } };
+  if (caut) v.cautelar = { objeto: via ? 'viario' : 'edificacao', ocupante: '', ocupanteCond: 'Proprietário(a)', ocupanteTel: '', uso: 'Residencial', pavimentos: '', idade: '', estrutura: '', cobertura: '', padrao: '', conservacao: '', extensao: '', largura: '', pavimento: '', calcadas: '', drenagem: '', trafego: '', assOcupante: null, ...cautelarNova(), obra: { desc: '', executora: '', endereco: '', distancia: '', inicio: '', situacao: '', area: '' } };
+  if (insp) v.inspecao = inspecaoVazia(); if (inv) v.invest = investVazia();
+  v.documentos = Object.fromEntries(docsDe(v).map(d => [d.k, false]));
+  if (cheio) {
+    v.cliente = { ...v.cliente, tratamento: pr ? 'Condomínio' : caut ? 'Empresa' : 'Sra.', nome: pr ? 'Condomínio Edifício Exemplo' : caut ? 'Construtora Fictícia Ltda.' : 'Cliente Fictícia', repr: pr ? 'Marta Exemplo, síndica' : '' };
+    Object.assign(v.imovel, { unidade: pr || caut || t === 'obra' ? '' : 'Apto 52', empreendimento: caut || t === 'obra' ? '' : 'Edifício Exemplo', construtora: q ? '' : 'Construtora Exemplo Ltda.', endereco: via ? 'Rua Exemplo, do nº 100 ao nº 300' : 'Rua Exemplo, 100', cidade: 'Santos/SP', areaMemorial: '68,40' });
+    Object.assign(v.vistoria, { acompanhantes: 'o zelador', energia: true, agua: true, gas: q });
+    const d = docsDe(v)[0]; if (d) v.documentos[d.k] = true;
+    if (caut) { Object.assign(v.cautelar, via ? { extensao: '200', largura: '7,5', pavimento: 'Asfalto', conservacao: 'Regular' } : { pavimentos: '2', idade: '25', estrutura: 'Concreto armado', acesso: 'ok', nivel: '2', conservacao: 'Regular' }); Object.assign(v.cautelar.obra, { desc: 'Construção de edifício de 12 pavimentos', executora: 'Construtora Fictícia Ltda.', endereco: 'Rua Exemplo, 150', distancia: via ? '' : '1,5', inicio: '2027-01-15', situacao: 'Não começou' }); }
+    if (insp) { Object.assign(v.inspecao, { resp: { nome: 'Marta Exemplo', cargo: 'Síndico(a)', doc: '' }, ocup: '08/1988', uso: 'Residencial', nEd: '1', nPav: '13', nUn: '44' }); DOCS_INSP.forEach((x, i) => { v.inspecao.docs[x.k] = { s: i % 3 ? 'r' : 'n', val: '', em: '', obs: '' }; }); }
+    if (inv) Object.assign(v.invest, { temas: ['umi'], motivo: 'descobrir a origem da mancha no teto', idade: '32' });
+  }
+  v.ambientes = LOCAIS[t].map((a, i) => ({ ...a, id: `t34-a${i}`, itens: {}, extras: [] })); return v;
+}
+let k = 0;
+function ficha(v, a) {
+  const its = gruposDoAmbiente(a, v).flatMap(g => g.itens).filter(i => a.itens[i.id]?.s !== 'NC'), tec = ['inspecao', 'patologia'].includes(v.tipoLaudo), it = its.find(i => (tec ? i.mf?.length : i.nc || i.o)) || its[0], tl = it.nc || it.o || 'Peça solta';
+  const n = { id: `t34-n${++k}`, ambId: a.id, itemId: it.id, titulo: tl, destaque: '', descricao: `Constatou-se ${tl.toLowerCase()} no ambiente ${a.nome}.`, requisito: '', medida: '', medida2: '', unidade: '', abertura: '', area: '', local: 'parede da janela', fotos: [], croqui: null, criadoEm: `2026-12-10T10:00:${String(k % 60).padStart(2, '0')}.000Z`, ...(tec ? { tec: A.tecVazio() } : {}) };
+  if (tec) { A.aplicarManif(n, it.mf[0], v); const t = A.tecDe(n); if (A.ehInsp(v)) { t.origem = A.origensSugeridas(n)[0] || 'inv'; t.ok = true; } n.descricao = A.descricaoTec(n, a); }
+  if (v.tipoLaudo === 'cautelar') n.anom = v.cautelar.objeto === 'viario' ? 'V3' : 2;
+  a.itens[it.id] = { s: 'NC' }; v.ncs.push(n);
+}
+const encher = (v, ambs, s = { s: 'C' }) => ambs.forEach(a => gruposDoAmbiente(a, v).forEach(g => g.itens.forEach(i => { a.itens[i.id] ??= { ...s }; })));
+export function montar(t, nivel, cheio = true) {
+  const v = base(t, cheio), a = v.ambientes; k = 0;
+  if (nivel === 'um') a[0].itens[gruposDoAmbiente(a[0], v)[0].itens[0].id] = { s: 'C' };
+  if (nivel === 'parte1' || nivel === 'tudo1' || nivel === 'tudo3') ficha(v, a[0]);
+  if (nivel === 'tudo3') { ficha(v, a[0]); ficha(v, a[1]); }
+  if (cheio && ['recebimento', 'obra', 'areas'].includes(t)) v.ncs.forEach((n, i, l) => { n.destaque = l.length === 1 ? (nivel === 'tudo1' ? 'uso' : 'seg') : ['seg', 'uso', 'uso'][i]; });   // só uso, só segurança e os dois juntos
+  if (nivel.startsWith('parte')) { encher(v, a.slice(0, 1)); const i = gruposDoAmbiente(a[1], v)[0].itens[0]; a[1].itens[i.id] = { s: 'NA', motivo: 'Sem acesso' }; }
+  if (nivel.startsWith('tudo')) encher(v, a);
+  if (nivel === 'na') encher(v, a, { s: 'NA', motivo: 'Sem acesso' });
+  return v;
+}
+// ---------- leitura ----------
+const RUINS = [[/undefined|\bNaN\b|\bnull\b|\[object|\$\{/, 'código na frase'], [/\(\s*\)/, 'parênteses vazios'], [/ [,;](?=\s|$)|,\s*,|\.\.(?!\.)|,\s*\.|:\s*\.|;\s*\./, 'pontuação solta'], [/(?<![\wÀ-ÿ])(de|do|da|em|no|na|pelo|pela|com|para|por|entre|ao)\s*[,.;)](?=\s|$)/i, 'falta a palavra depois'],
+  [/(?<![\d,./])1 (itens|fichas|ambientes|locais|não conformidades|anomalias|manifestações|unidades|páginas|folhas|fotos|falhas|dias|meses|anos|causas|hipóteses|ensaios|documentos|recomendações)\b/, 'plural de um'], [/(?<=[A-Za-zÀ-ÿ,;:(] )0 (itens|fichas|ambientes|locais|não conformidades|anomalias|manifestações|falhas|fotos)\b/, 'zero escrito'],
+  [/\b(foram|estão) (constatada|verificado|registrada|avaliado|identificada)\b|\bfoi (constatadas|verificados|registradas|avaliados|identificadas)\b/, 'concordância'], [/(não conformidades?|anomalias?|manifestações|manifestação) [A-Z]{2}-\d\d( e [A-Z]{2}-\d\d)?, [oa]s? /, 'falta o verbo'], [/\bo Sr\.|\ba Sra\.|\bdo Sr\.|\bda Sra\./, 'tratamento']];
+const folga = s => s.replace(/\.{4,}/g, ' ');
+export async function ler(blob) { const l = (await linhas(blob)).filter(x => x.y > 50 && x.y < 765); return l.map(x => ({ p: x.p, t: folga(x.t) })); }
+// os quadros de números saem numa linha só de algarismos ("3 1"), que não é frase
+const juntar = l => l.filter(x => !/^[\d\s]+$/.test(x.t)).map(x => x.t).join(' ').replace(/\s+/g, ' ');
+export function erros(l, v) {
+  const tx = juntar(l), out = [];
+  for (const [re, nome] of RUINS) { if (nome === 'tratamento' && /^Sra?\.$/.test(v.cliente.tratamento)) continue; for (const m of tx.matchAll(new RegExp(re, `${re.flags}g`))) { out.push(`${nome}: …${tx.slice(Math.max(0, m.index - 45), m.index + 45)}…`); if (out.length > 12) return out; } }
+  return out;
+}
+const AFIRMA = /pode ser recebid|podem ser recebid|em condições de (uso|recebimento)|não foram constatad|nenhuma (não conformidade|anomalia|falha) foi constatad|sem não conformidades|não apresentou|não apresenta/i;
+// conclusão: as linhas entre o título "Conclusão" e o título seguinte
+export function conclusao(l) { const i = l.map((x, j) => (/^\d+(\.\d+)*\.?\s+Conclus/i.test(x.t) && !/\s\d+$/.test(x.t) ? j : -1)).filter(j => j >= 0).at(-1); if (i === undefined) return '(sem item de conclusão)'; const j = l.findIndex((x, q) => q > i && /^\d+(\.\d+)*\.?\s+[A-ZÀ-Ý]/.test(x.t)); return juntar(l.slice(i, j < 0 ? i + 40 : j)); }
+window.um = async (t, nivel, cheio = true, v = montar(t, nivel, cheio)) => {
+  const b = window.pdfBlob = await gerarPDF(v, { lerFoto: db.lerFoto, previa: nadaVerificado(v) }), l = window.lin = await ler(b), c = conclusao(l), n = contarItens(v), e = erros(l, v);
+  if (nadaVerificado(v) && AFIRMA.test(c)) e.push('conclusão afirma sem ter verificado');
+  if (!nadaVerificado(v) && n.nao && AFIRMA.test(c) && !/verificad|avaliad|acess/i.test(c)) e.push('conclusão não diz que houve parte sem verificar');
+  return { caso: `${t} ${nivel}${cheio ? '' : ' vazio'}`, paginas: l.at(-1)?.p, conta: n, conclusao: c, erros: e };
+};
+window.todos = async (t, cheio = true, ns = NIVEIS) => { const r = []; for (const n of ns) { try { r.push(await um(t, n, cheio)); } catch (e) { r.push({ caso: `${t} ${n}`, erros: [`ERRO ${e.message} ${(e.stack || '').split('\n')[1] || ''}`] }); } } return r; };
+// só o que deu errado, para varrer muitos casos
+window.falhas = async (t, cheio = true, ns = NIVEIS) => (await todos(t, cheio, ns)).filter(r => r.erros.length).map(r => [r.caso, r.erros]);
+// só o que se lê para conferir: a análise e a conclusão de cada nível
+const analise = () => { const tx = juntar(window.lin), i = tx.search(/Análise das (observações|constatações) (Na|Nenhum|Somadas)/); return i < 0 ? '' : tx.slice(i, tx.indexOf('Conclusão ', i)).slice(0, 900); };
+window.olhar = async (t, cheio, ns, faz = um) => { const o = []; for (const n of ns) { const x = await faz(t, n, cheio); o.push([x.caso, x.paginas, x.erros, analise(), x.conclusao.split(' Nota.')[0]]); } return o; };
+// revistoria: res = um resultado por ficha antiga ('c' corrigida, 'p' em parte, 'n' não, 'a' aumentou, 'x' não deu para ver, '-' sem resposta)
+export function revisar(t, res, cheio = true, tipo = 'rep', nivel = 'tudo3') {
+  const v = montar(t, nivel, cheio); v.emitidoEm = '2026-12-12'; const n = novaRevisao(v, tipo, { id: `t34-${t}-R01`, hoje: '2026-12-18' }); n.ncs.forEach((c, i) => { const s = res[i % res.length]; c.rev = { s: s === '-' ? '' : s, obs: '', fotos: [] }; }); return n;
+}
+window.rev = async (t, res, cheio = true, nivel = 'tudo3', tipo = 'rep') => um(t, `rev-${res} de ${nivel}`, cheio, revisar(t, res, cheio, tipo, nivel));
+window.pdf = v => gerarPDF(v, { lerFoto: db.lerFoto });
+// ---------- regras sem PDF ----------
+window.regras = async () => {
+  const er = []; let q = 0; const ok = (t, a, b = true) => { q++; if (JSON.stringify(a) !== JSON.stringify(b)) er.push(`${t}: deu ${JSON.stringify(a)}, esperado ${JSON.stringify(b)}`); };
+  for (const t of TIPOS) {
+    const z = contarItens(montar(t, 'zero')), p = contarItens(montar(t, 'parte')), c = contarItens(montar(t, 'tudo1')), s = contarItens(montar(t, 'na'));
+    ok(`${t}: nada verificado`, [z.ver, nadaVerificado(montar(t, 'zero')), nadaVerificado(montar(t, 'na')), nadaVerificado(montar(t, 'um'))], [0, true, true, false]); ok(`${t}: soma`, [z.ver + z.nao === z.prev, p.ver + p.nao === p.prev, c.ver === c.prev, s.nao === s.prev], [true, true, true, true]);
+  }
+  // nova vistoria: sem nenhuma resposta sai só a prévia; quando todas têm o mesmo resultado, a frase diz "todas" ou "nenhuma"
+  for (const t of TIPOS) ok(`${t}: nova vistoria sem resposta`, [nadaVerificado(revisar(t, '-')), nadaVerificado(revisar(t, 'x')), nadaVerificado(revisar(t, 'c--'))], [true, false, false]);
+  ok('frase: todas iguais', ['c', 'n', 'x', 'p'].map(s => R.fraseResultado(revisar('recebimento', s))), ['todas foram corrigidas', 'nenhuma foi corrigida', 'nenhuma pôde ser verificada', 'todas foram corrigidas só em parte']);
+  ok('frase: cautelar', ['n', 'a', 'c', 'x'].map(s => R.fraseResultado(revisar('cautelar', s))), ['todas continuam sem alteração', 'todas evoluíram', 'todas foram reparadas', 'nenhuma pôde ser verificada']);
+  ok('frase: inspeção', ['n', 'a', 'cpx'].map(s => R.fraseResultado(revisar('inspecao', s))), ['nenhuma foi resolvida', 'todas se agravaram', '1 foi resolvida, 1 foi resolvida só em parte e 1 não pôde ser verificada']);
+  ok('frase: manutenção', [[1, 1], [0, 1], [0, 4], [4, 4], [1, 4]].map(([a, b]) => A.fraseManut(a, b)), ['atende ao único aspecto avaliado', 'não atende ao único aspecto avaliado', 'não atende a nenhum dos 4 aspectos avaliados', 'atende a todos os 4 aspectos avaliados', 'atende a 1 dos 4 aspectos avaliados']);
+  ok('enumeração', [listaClara(['sala', 'cozinha']), listaClara(['sala e copa', 'cozinha']), listaClara(['sala']), listaClara([])], ['sala e cozinha', 'sala e copa; cozinha', 'sala', '']);
+  // cautelar: só diz "antes do início da obra" quando isso foi informado
+  const ob = o => { const y = montar('cautelar', 'um', false); Object.assign(y.cautelar.obra, o); return quandoObra(y); };
+  ok('situação da obra', [ob({}), ob({ situacao: 'Não começou' }), ob({ inicio: '2027-01-15' }), ob({ inicio: '2026-01-15' }), ob({ situacao: 'Em demolição', inicio: '2027-01-15' })], ['', 'antes do início da obra vizinha', 'antes do início da obra vizinha', '', 'durante a demolição no terreno da obra vizinha']);
+  // inspeção: a ficha que não pôde ser vista na revistoria não é dada como "sem correção"
+  const imed = s => { const y = revisar('inspecao', s); y.ncs.forEach(n => { n.tec.prazo = 0; n.tec.ini = { d: 0, em: '2026-12-12' }; }); return A.conclusaoInsp(y).find(p => /pendente/.test(p) && /^Há/.test(p)) || ''; };
+  ok('ação imediata não verificada', [/Não foi possível verificar se foram corrigidas as que pediam/.test(imed('x')), /Continuam pendentes as que pediam/.test(imed('x')), /Continuam pendentes as que pediam/.test(imed('n')), /Não foi possível/.test(imed('n')), /as que também pediam|a que também pedia/.test(imed('nx'))], [true, false, true, false, true]);
+  // unidades sorteadas: abaixo do mínimo, o laudo diz isso e o app avisa
+  const am = n => { const y = montar('areas', 'tudo1'); y.pavs = Array.from({ length: n }, (_, i) => ({ id: `t34-u${i}`, tipo: 'unidade', nome: `Unidade ${i + 1}1`, unidade: `${i + 1}1` })); y.ambientes.push(...y.pavs.map((p, i) => ({ id: `t34-s${i}`, nome: 'Sala', sigla: 'SALA', tipo: 'S', pavId: p.id, itens: {}, extras: [] }))); encher(y, y.ambientes); y.amostra = { total: 36, minimo: 4, unidades: y.pavs.map(p => p.unidade), data: '2026-12-09' }; return y; };
+  const frase = async n => { const l = juntar(await ler(await pdf(am(n)))); return [/abaixo desse mínimo/.test(l), /com a inclusão do primeiro andar/.test(l), /possibilidade de ocorrências semelhantes/.test(l), pendencias(am(n)).some(p => p.t === 'Amostra de unidades')]; };
+  ok('amostra abaixo do mínimo', await frase(3), [true, false, false, true]); ok('amostra no mínimo', await frase(4), [false, true, false, false]);
+  // a marca muda com o texto e não muda com os campos de controle
+  const v = montar('recebimento', 'tudo1'), m = Em.marca(v); ok('marca: campos de controle', Em.marca({ ...v, vez: 9, por: 'x', mudou: true, atualizadoEm: 'z', emitidos: [{ id: 1 }], campoNovo: '', outro: null }), m); ok('marca: texto', Em.marca({ ...v, numero: '035/2026' }) !== m);
+  // duas janelas: a segunda não grava por cima
+  const id = 't34-janela', x = { ...montar('recebimento', 'um'), id }; await db.excluirVistoria(id); await db.salvarVistoria(x); ok('primeira gravação', x.vez, 1);
+  const grava = (o, por) => new Promise((sim, nao) => { const r = indexedDB.open('fmm-vistorias'); r.onsuccess = () => { const d = r.result, tr = d.transaction('vistorias', 'readwrite'); tr.objectStore('vistorias').put({ ...o, por, vez: (o.vez || 0) + 1 }); tr.oncomplete = () => { d.close(); sim(); }; tr.onerror = nao; }; });
+  await grava({ ...x, numero: '777/2026' }, 'outra'); let e = null; try { await db.salvarVistoria(x); } catch (y) { e = y; } ok('outra janela gravou: avisa', [db.ehConflito(e), e?.atual?.numero], [true, '777/2026']); ok('nada foi gravado por cima', (await db.lerVistoria(id)).numero, '777/2026');
+  await db.mudarVistoria(id, y => { y.servicoId = 's1'; }); ok('mudança pequena parte do que está gravado', [(await db.lerVistoria(id)).numero, (await db.lerVistoria(id)).servicoId], ['777/2026', 's1']);
+  await db.excluirVistoria(id); e = null; try { await db.salvarVistoria({ ...x, por: undefined }); } catch (y) { e = y; } ok('excluído noutra janela: avisa', [db.ehConflito(e), e?.atual], [true, null]); await db.salvarVistoria(x, false, true); ok('manter assim mesmo', !!(await db.lerVistoria(id))); await db.excluirVistoria(id);
+  return `${q} verificações, ${er.length} falhas${er.length ? `: ${er.join(' | ')}` : ''}`;
+};
+window.verPaginas = async (de, ate, w = 480) => { const { paginasDoPdf } = await import('./js/artpdf.js'), pgs = await paginasDoPdf(window.pdfBlob); document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;display:flex;flex-wrap:wrap;gap:4px;background:#888'; for (const p of pgs.slice(de - 1, ate)) { const i = new Image(); i.src = URL.createObjectURL(p); i.style.width = `${w}px`; document.body.append(i); await i.decode(); } return pgs.length; };
+Object.assign(window, { db, A, Em, montar, revisar, contarItens, ler, conclusao, TIPOS, NIVEIS, pronto: true });
+</script></body></html>

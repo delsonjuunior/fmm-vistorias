@@ -6,6 +6,7 @@ import { PERGUNTAS, hipotese } from './hipoteses.js';
 import { manif } from './catalogo.js';
 import { lerLinha, lerConjunto } from './ensaios.js';
 import { comVisita, fraseResultado, revisaoBase } from './revisao.js';
+import { listaClara } from './laudo.js';
 import * as A from './analise.js';
 import * as K from './pdftec.js';
 import * as REV from './pdfrevisao.js';
@@ -25,11 +26,13 @@ export const capa = X => ({ rot: 'IMÓVEL INVESTIGADO', nome: nomeIm(X), linhas:
 export const cabecalho = X => (nomeIm(X) === '—' ? '' : nomeIm(X));
 const temasTxt = X => X.lista((X.v.invest.temas || []).map(k => minuscula(tema(k)?.t || '')).filter(Boolean));
 export const apresentacao = X => { const t = temasTxt(X), n = partes(X); return `O presente laudo apresenta o resultado da investigação feita no imóvel identificado no item 1, com vistoria em ${K.datasVist(X)}${t ? `, sobre: ${t}` : ''}. O trabalho segue a ABNT NBR 13752:2024. O laudo registra os danos, mostra as medições, analisa as causas possíveis com as evidências a favor e contra cada uma e orienta a recuperação. A conclusão está no item ${n.co}.`; };
+// sem manifestação registrada: a frase se limita ao que foi verificado
+const semDano = X => (X.nNA ? `Nos itens verificados (${X.nVer} de ${X.nPrev}), a vistoria não registrou manifestação patológica.` : 'A vistoria não registrou manifestação patológica.');
 // folha da apresentação: a resposta para quem contratou, antes dos detalhes
 export function resumo(X) {
   const { v, MM, tag, centro } = X, J = v.invest, D = partes(X), cs = D.hp.filter(x => x.h.st !== 'desc'), pr = cs.filter(x => ['conf', 'prov'].includes(x.h.st)), top = (pr.length ? pr : cs).slice(0, 6), nomes = l => frase(l.map(minuscula).join('; '));
   return [X.h3('Resumo do laudo', undefined, false), ...(cheio(J.motivo) ? [X.p(`Pedido do contratante: ${ponto(X.inicialMin(J.motivo.trim()))}`)] : []),
-    ...(top.length ? [K.tabelaV(X, [14, '*', 32], [['Nº', 1], [pr.length ? (top.length > 1 ? 'Causas encontradas' : 'Causa encontrada') : 'Causas em análise'], ['Situação', 1]], top.map(({ h, cod }) => [K.codigo(X, cod), X.T(h.t || '—', { bold: true }), centro([tag(TAGH[h.st] || 'ha')])]))] : [X.p('A causa ainda não foi definida. O que falta verificar está na investigação complementar.')]),
+    ...(top.length ? [K.tabelaV(X, [14, '*', 32], [['Nº', 1], [pr.length ? (top.length > 1 ? 'Causas encontradas' : 'Causa encontrada') : 'Causas em análise'], ['Situação', 1]], top.map(({ h, cod }) => [K.codigo(X, cod), X.T(h.t || '—', { bold: true }), centro([tag(TAGH[h.st] || 'ha')])]))] : [X.p(!X.nNC ? (X.nVer ? `${semDano(X)} Por isso, não há causa a definir.` : 'Nenhum item foi verificado até agora. A análise das causas depende da vistoria.') : `A causa ainda não foi definida. ${A.temCompl(v) ? `O que falta verificar está no item ${D.item('s11-5')}.` : 'A definição depende de investigação complementar.'}`)]),
     ...K.quadroResumo(X, [D.rv && v.ncs.length && [X.inicialMai(REV.visita(v)), `${frase(fraseResultado(v)).replace(/\.$/, '')} (item ${D.item('s7-r')}).`], cheio(J.imed) && ['Fazer agora', frase(J.imed)], D.trs.length && ['Recuperação', `${nomes(D.trs.map(x => x.t.t)).replace(/\.$/, '')}, nesta ordem (item ${D.item('s11-2')}).`], (J.nr || []).some(k => NAO_REC[k]) && ['O que evitar', nomes(J.nr.filter(k => NAO_REC[k]).map(k => NAO_REC[k][0]))],
       (J.inv || []).length && [cs.some(x => ['prov', 'aberta'].includes(x.h.st)) || !cs.length ? 'Falta verificar' : 'Verificação complementar', nomes(J.inv.map(k => K.ensaio(k)?.t).filter(Boolean))]])];
 }
@@ -109,12 +112,12 @@ export function corpo(X) {
 
   // ===== 4. DESCRIÇÃO =====
   out.push(h2('4. Descrição do imóvel', 's4'), p(`O imóvel é ${X.ti.tipologia} situad${/^uma /.test(X.ti.tipologia) ? 'a' : 'o'} na ${ender(X) || '__________'}${cheio(im.empreendimento) ? `, no empreendimento ${semPonto(im.empreendimento)}` : ''}.${cheio(J.idade) ? ` A idade aproximada é de ${pl(Number(J.idade) || J.idade, 'ano', 'anos')}.` : ''}`),
-    ...(cheio(J.sist) ? [p([B('Construção: '), frase(J.sist)])] : []), p(`Foram verificados ${pl(nLoc, 'local', 'locais')}: ${lista(locs.map(a => (a.pavId ? X.nomeA(a) : X.inicialMin(a.nome)))) || '—'}.`));
+    ...(cheio(J.sist) ? [p([B('Construção: '), frase(J.sist)])] : []), ...(nLoc ? [p(`${nLoc > 1 ? `Foram verificados ${nLoc} locais` : 'Foi verificado um local'}: ${listaClara(locs.map(a => (a.pavId ? X.nomeA(a) : X.inicialMin(a.nome))))}.`)] : []));
 
   // ===== 5. METODOLOGIA =====
   const amTxt = K.amostraTxt(X);
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Etapas da investigação', 's5-1'),
-    { ol: ['Entrevista sobre o problema: quando começou, onde aparece e o que piora ou melhora (item 6).', 'Análise dos documentos e dos reparos já feitos (item 6).', 'Vistoria dos locais, com fotos, medidas e localização de cada dano (itens 7 e 8).', 'Levantamento das causas possíveis para o conjunto de sinais.', 'Ensaios e medições para confirmar ou descartar as causas (item 9).', 'Análise das evidências e classificação da origem e da natureza (item 10).', 'Orientação para a recuperação (item 11) e conclusão.'].map(t => ({ text: t, margin: [0, 0, 0, 2] })), markerColor: C.terra, margin: [5, 0, 0, 6] }, ...(amTxt ? [p(amTxt)] : []),
+    { ol: ['Entrevista sobre o problema: quando começou, onde aparece e o que piora ou melhora (item 6).', `${X.docs.some(d => v.documentos[d.k]) ? 'Análise' : 'Levantamento'} dos documentos e dos reparos já feitos (item 6).`, 'Vistoria dos locais, com fotos, medidas e localização de cada dano (itens 7 e 8).', 'Levantamento das causas possíveis para o conjunto de sinais.', J.ens.length ? 'Ensaios e medições para confirmar ou descartar as causas (item 9).' : D.tit('s11-5') && `Escolha dos ensaios e das medições que faltam para confirmar ou descartar as causas (item ${D.item('s11-5')}).`, 'Análise das evidências e classificação da origem e da natureza (item 10).', 'Orientação para a recuperação (item 11) e conclusão.'].filter(Boolean).map(t => ({ text: t, margin: [0, 0, 0, 2] })), markerColor: C.terra, margin: [5, 0, 0, 6] }, ...(amTxt ? [p(amTxt)] : []),
     h3('5.2 Como cada causa foi analisada', 's5-2'), p('Toda causa possível começa como hipótese. Para cada uma, foram reunidos os sinais que a reforçam e os que a enfraquecem. O conjunto define a situação:'),
     K.tabelaV(X, [30, '*'], [['Situação', 1], ['O que significa']], Object.entries(SITUACAO_HIP).map(([k, x]) => [centro([tag(TAGH[k])]), x[1]])),
     p('O laudo mantém separados o que foi visto (fichas do item 8), o que foi medido (item 9) e a interpretação (item 10). Assim, outro profissional pode conferir cada passo.'),
@@ -122,9 +125,8 @@ export function corpo(X) {
     h3('5.4 Normas e referências', 's5-4'), ul(K.listaNormas(['ABNT NBR 13752', 'ABNT NBR 15575', 'ABNT NBR 5674'], [...v.ncs.map(n => manif(n.tec?.man)?.n || n.requisito), ...J.ens.map(e => K.ensaio(e.tp)?.n), ...D.trs.map(x => x.t.n), ...(J.inv || []).map(k => K.ensaio(k)?.n)]).map((t, i, l) => `${t}${i === l.length - 1 ? '.' : ';'}`)));
 
   // ===== 6. DOCUMENTOS E HISTÓRICO =====
-  const rec = d => !!v.documentos[d.k];
   out.push(h2('6. Documentos e histórico', 's6'), h3(D.tit('s6-1'), 's6-1'),
-    tabela(['*', 24 * MM, '*'], [[th('Documento'), th('Recebido', ct), th('Observação')], ...X.docs.map(d => [d.t, rec(d) ? T('Sim', ct) : T('Não', { ...ct, bold: true, color: C.terra }), rec(d) ? d.obs : 'Não apresentado até a emissão'])]),
+    tabela(['*', 24 * MM, '*'], [[th('Documento'), th('Recebido', ct), th('Observação')], ...X.docs.map(d => [d.t, ...X.celDoc(d, 'Não apresentado até a emissão')])]),
     h3(D.tit('s6-2'), 's6-2'));
   if (cheio(J.desc)) out.push(p(frase(J.desc)));
   const lin = (t, r) => [T(t, { bold: true }), frase(r)], rel = [...D.sint.map(([k, t]) => lin(t, J.sint[k])), ...D.tri.flatMap(([tm, l]) => [K.linhaGrupo(X, 2, K.tituloGrupo(X, `Sinais informados: ${minuscula(tm)}`)), ...l.map(([t, r]) => lin(t.replace(/\?$/, ''), r.map((x, i) => (i ? minuscula(x) : x)).join('; ')))])];
@@ -136,10 +138,10 @@ export function corpo(X) {
   const q = s => D.hp.filter(x => (x.h.st || 'aberta') === s).length, pct = A.pctVisitado(v);
   out.push(h2('7. Quadro-resumo', 's7'),
     { columns: [X.card(nLoc, nLoc === 1 ? 'local verificado' : 'locais verificados'), X.card(X.nNC, X.nNC === 1 ? 'manifestação' : 'manifestações', true), X.card(J.ens.length, J.ens.length === 1 ? 'ensaio ou medição' : 'ensaios e medições'), X.card(q('conf'), q('conf') === 1 ? 'causa confirmada' : 'causas confirmadas', true), X.card(q('prov'), q('prov') === 1 ? 'causa provável' : 'causas prováveis')], columnGap: 3 * MM, margin: [0, 2, 0, 10] },
-    ...X.croquiNoQuadro(), ...(D.rv ? [h3(D.tit('s7-r'), 's7-r'), ...REV.capitulo(X), ...REV.mudancasTxt(X, new Map(D.hp.map(x => [x.h.id, x.cod])))] : []), h3(D.tit('s7-2'), 's7-2'), K.tabelaLocais(X, ['Com dano', 'Não verificados']), ...(pct === null ? [] : [p(`Foram visitadas ${J.unVis} das ${J.unTot} unidades existentes (${String(pct).replace('.', ',')}%).${pct < 100 ? ' As unidades não visitadas podem apresentar o mesmo problema.' : ''}`)]), ...K.fotosLocais(X));
+    ...X.croquiNoQuadro(), ...(D.rv ? [h3(D.tit('s7-r'), 's7-r'), ...REV.capitulo(X), ...REV.mudancasTxt(X, new Map(D.hp.map(x => [x.h.id, x.cod])))] : []), h3(D.tit('s7-2'), 's7-2'), K.tabelaLocais(X, ['Com dano', 'Não verificados']), ...(pct === null ? [] : [p(`${Number(J.unVis) === 1 ? 'Foi visitada 1' : `Foram visitadas ${J.unVis}`} das ${J.unTot} unidades existentes (${String(pct).replace('.', ',')}%).${pct < 100 ? ' As unidades não visitadas podem apresentar o mesmo problema.' : ''}`)]), ...K.fotosLocais(X));
 
   // ===== 8. FICHAS =====
-  out.push({ ...h2('8. Fichas das manifestações', 's8'), headlineLevel: 3 }, p(X.ncsOrd.length ? 'As fichas registram o que foi constatado em cada local. A explicação das causas está no item 10.' + (D.rv ? ` O resultado da ${REV.visita(v)} vem logo abaixo de cada ficha.` : '') : 'Não foram constatados danos nos locais verificados.'));
+  out.push({ ...h2('8. Fichas das manifestações', 's8'), headlineLevel: 3 }, p(X.ncsOrd.length ? 'As fichas registram o que foi constatado em cada local. A explicação das causas está no item 10.' + (D.rv ? ` O resultado da ${REV.visita(v)} vem logo abaixo de cada ficha.` : '') : !X.nVer ? 'Nenhum item foi verificado. Por isso, não há constatações a apresentar.' : `Não foram constatados danos ${X.nNA ? `${X.nVer === 1 ? 'no único item verificado' : `nos ${X.nVer} itens verificados`}. ${pl(X.nNA, 'item não foi verificado', 'itens não foram verificados')} (item 7)` : 'nos locais verificados'}.`));
   const fichas = []; X.fichas('8', a => X.nomeA(a), fichas); out.push(...fichas);
 
   // ===== 9. ENSAIOS =====
@@ -162,7 +164,7 @@ export function corpo(X) {
   // ===== 10. CAUSAS =====
   out.push(h2('10. Análise das causas', 's10'));
   const nF = h => (h.st === 'desc' ? [] : h.ncs || []).map(id => X.nums[id]).filter(Boolean).sort((x, y) => x.slice(3) - y.slice(3)).join(' · '), nE = h => codEns(v, h.ens).map(x => x[1]).join(' · ');
-  if (!D.hp.length) out.push(p('Com os dados disponíveis, não foi possível apontar causas. A definição depende da investigação complementar.'));
+  if (!D.hp.length) out.push(p(!X.nVer && !X.nNC ? 'Nenhum item foi verificado até agora. Por isso, ainda não há causa a analisar.' : !X.nNC ? `${semDano(X)} Por isso, não há causa a analisar.` : `Com os dados disponíveis, não foi possível apontar causas. A definição depende ${A.temCompl(v) ? `da investigação complementar (item ${D.item('s11-5')})` : 'de investigação complementar'}.`));
   else {
     out.push(p('O quadro mostra todas as causas consideradas, inclusive as que foram descartadas. A explicação de cada uma vem a seguir.'),
       K.tabelaV(X, [12, '*', 27, 28, 24], [['Nº', 1], ['Causa'], ['Situação', 1], ['Fichas', 1], ['Ensaios', 1]], D.hp.map(({ h, cod }) => [K.codigo(X, cod), h.t || '—', centro([tag(TAGH[h.st] || 'ha')]), K.cel(X, nF(h) || '—'), K.cel(X, nE(h) || '—')])));
@@ -181,7 +183,7 @@ export function corpo(X) {
 
   // ===== 11. RECUPERAÇÃO =====
   out.push(h2('11. Recuperação', 's11'));
-  if (!D.s11.length) out.push(p('Não há recuperação a indicar enquanto a causa não estiver definida.'));
+  if (!D.s11.length) out.push(p(!X.nNC ? 'Não há recuperação a indicar, porque nenhuma manifestação foi registrada.' : D.hp.some(x => ['conf', 'prov'].includes(x.h.st)) ? 'A recuperação ainda não foi definida neste laudo.' : 'Não há recuperação a indicar enquanto a causa não estiver definida.'));
   else if (D.trs.length) out.push(p('O reparo só dura se a causa for resolvida antes. Por isso, a ordem dos serviços é parte da recuperação.'));
   if (D.tit('s11-1')) out.push(h3(D.tit('s11-1'), 's11-1'), K.faixa(X, 'Fazer agora', frase(J.imed)));
   if (D.tit('s11-2')) {

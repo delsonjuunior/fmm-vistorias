@@ -9,10 +9,12 @@ export const naTela = f => { const h = location.hash; return (...a) => (location
 
 // aplica a mudança no trabalho certo, mesmo que outro já esteja aberto. fn devolve false quando não há mais onde pôr
 export async function noTrabalho(id, fn) {
-  const guardado = C.v()?.id === id ? null : await db.lerVistoria(id), v = C.v()?.id === id ? C.v() : guardado;
-  if (!v || fn(v) === false) return false;
-  if (v === C.v()) C.salvar(); else await db.salvarVistoria(v);
-  return true;
+  for (let i = 1; ; i++) {
+    const guardado = C.v()?.id === id ? null : await db.lerVistoria(id), v = C.v()?.id === id ? C.v() : guardado;
+    if (!v || fn(v) === false) return false;
+    if (v === C.v()) { C.salvar(); return true; }
+    try { await db.salvarVistoria(v); return true; } catch (e) { if (i > 2 || !db.ehConflito(e)) throw e; }   // outra janela gravou no meio: lê de novo e refaz
+  }
 }
 
 // faixa com o andamento, até terminar
@@ -29,6 +31,14 @@ export function naoGravou(e, oque = 'O que você fez', denovo = null) {
     [{ t: 'Fechar', f: () => {} }, ...(caiu ? [{ t: 'Reabrir o app', prim: true, f: () => location.reload() }] : denovo ? [{ t: 'Tentar de novo', prim: true, f: denovo }] : [])]);
 }
 
+// outra janela gravou o mesmo trabalho antes desta: só uma das versões fica, e quem escolhe é a pessoa
+export function escolherVersao(e, { outra, esta }) {
+  if (janela?.isConnected) return; const a = e.atual, sumiu = !a || a.lixo, h = a?.atualizadoEm ? new Date(a.atualizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : '';
+  janela = C.modal(sumiu ? '<h2>Este trabalho foi excluído em outra janela</h2><p>O que você mudou aqui ainda não foi gravado.</p>' : `<h2>Este trabalho mudou em outra janela</h2><p>O app está aberto em mais de uma janela, e a outra gravou este mesmo trabalho${h ? ` em ${h}` : ''}. O que você acabou de mudar aqui ainda não foi gravado.</p><p>Só uma das versões fica. Na dúvida, abra a da outra janela e refaça aqui a última mudança.</p>`,
+    [{ t: sumiu ? 'Manter este trabalho' : 'Ficar com a desta janela', f: esta }, { t: sumiu ? 'Fechar o trabalho' : 'Abrir a da outra janela', prim: true, f: outra }]);
+  janela.onclick = null;
+}
+
 // ---------- resgate: ao sair, o que falta gravar vai antes para uma memória pequena, que grava na hora. Se o aparelho fechar o app no meio, volta na próxima abertura ----------
 const RESG = 'fmm-resgate'; let haResgate = false;
 export function resgatar(l) {
@@ -37,8 +47,13 @@ export function resgatar(l) {
 }
 export function soltarResgate() { if (haResgate) { localStorage.removeItem(RESG); haResgate = false; } }
 export async function voltarResgate() {
-  let l = null, n = 0; try { l = JSON.parse(localStorage.getItem(RESG)); } catch { /* cópia incompleta */ }
-  for (const [g, o] of l || []) { const a = await db.ler(g, o.id); if (!a || (a.atualizadoEm || '') < o.atualizadoEm) { await db.gravar(g, o, true); n++; } }
+  let l = null, n = 0, fora = 0; try { l = JSON.parse(localStorage.getItem(RESG)); } catch { /* cópia incompleta */ }
+  for (const [g, o] of l || []) {
+    const a = await db.ler(g, o.id); if (a && (a.atualizadoEm || '') >= o.atualizadoEm) continue;
+    if (g !== 'vistorias') { await db.gravar(g, o, true); n++; continue; }
+    try { await db.salvarVistoria(o, true); n++; } catch (e) { if (!db.ehConflito(e)) throw e; fora++; }   // outra janela gravou o mesmo laudo: vale o que está gravado
+  }
+  if (fora) setTimeout(() => C?.toast('A última mudança desta janela não voltou, porque o trabalho já tinha mudado em outra.', 7000), 900);
   localStorage.removeItem(RESG); return n;
 }
 

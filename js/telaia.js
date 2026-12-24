@@ -6,7 +6,7 @@ import * as I from './ia.js';
 import * as G from './gestao.js';
 import * as R from './clientes.js';
 import * as P from './propostas.js';
-import { numerarNCs, nomeAmb, fotoLaudo } from './laudo.js';
+import { numerarNCs, nomeAmb, fotoLaudo, semNumero } from './laudo.js';
 
 import { esc, chave, ligarCampos } from './campos.js';
 
@@ -146,7 +146,7 @@ async function telaMsg(v) {
   const m = C.$('#mtx'), tam = () => { C.$('#mtam').textContent = `${m.value.length} caracteres`; }, grava = t => { v.ia = { usos: [], ...v.ia, msg: t }; C.salvar(); }; tam();
   m.oninput = () => { grava(m.value); tam(); }; if (C.$('#mvolta')) C.$('#mvolta').onclick = () => { delete v.ia.msg; C.salvar(); refaz(); };
   C.app.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { st.q = +b.dataset.q; guarda(); refaz(); }; });
-  C.app.querySelectorAll('[data-env]').forEach(b => { b.onclick = async () => { const x = m.value, ab = I.temAberto(x); if (ab) return C.toast(`Complete o trecho ${ab} antes de enviar.`, 4000); if (b.dataset.env === 'copia') C.toast(await copiar(x) ? 'Mensagem copiada.' : 'Não foi possível copiar.'); else window.open(b.dataset.env === 'zap' ? R.linkZap(q.telefone, x) : `mailto:${encodeURIComponent(q.email.trim())}?subject=${encodeURIComponent(`Laudo ${v.numero}`)}&body=${encodeURIComponent(x)}`, b.dataset.env === 'zap' ? '_blank' : '_self'); }; });
+  C.app.querySelectorAll('[data-env]').forEach(b => { b.onclick = async () => { const x = m.value, ab = I.temAberto(x); if (ab) return C.toast(`Complete o trecho ${ab} antes de enviar.`, 4000); if (b.dataset.env === 'copia') C.toast(await copiar(x) ? 'Mensagem copiada.' : 'Não foi possível copiar.'); else window.open(b.dataset.env === 'zap' ? R.linkZap(q.telefone, x) : `mailto:${encodeURIComponent(q.email.trim())}?subject=${encodeURIComponent(semNumero(v) ? 'Laudo' : `Laudo ${v.numero}`)}&body=${encodeURIComponent(x)}`, b.dataset.env === 'zap' ? '_blank' : '_self'); }; });
   if (!usaIA()) return; C.$('#miad').ontoggle = () => { st.ab = C.$('#miad').open; guarda(); };
   const ped = I.pedidoMensagem(v, E), leu = (r, t) => { const s = I.semNada(r.campos.mensagem || (r.achou ? '' : t.trim())); if (!cheio(s)) return 'Não encontrei a mensagem na resposta.'; st.resp = t; if (st.lido !== t) { st.lido = t; st.sug = I.nomeNaMensagem(I.voltarDados(s, ped.l), quem).trim(); st.sug += E.nome && !st.sug.includes(E.nome) ? `\n\n${E.nome}` : ''; st.us = null; } guarda(); const cx = C.$('#iar'); cx.innerHTML = '<h2>3. Aprove o texto</h2>';
     cartaoSug(cx, { rot: 'Mensagem', v, base: `${ped.base}\n${base}`, de: () => st.us ?? m.value, sug: st.sug, usado: st.us !== null && st.us !== undefined, mudou: y => { st.sug = y; guarda(); }, usar: y => { st.us = m.value; st.sug = y; m.value = y; grava(y); tam(); guarda(); C.toast('Mensagem trocada.'); return true; }, desfazer: () => { m.value = st.us; grava(st.us); st.us = null; tam(); guarda(); } }); return ''; };

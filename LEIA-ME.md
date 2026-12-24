@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.3
+# FMM Vistorias — protótipo 3.4
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -35,7 +35,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    A aba **Ambientes** recebe largura, comprimento e pé-direito de cada ambiente, com a área calculada e comparada com o memorial. Cada NC é marcada na planta pela própria ficha.
 5. Ambientes com nome e sigla da planta, ordem do percurso e foto geral. **Organizar** mostra as setas que mudam a ordem e a lixeira 🗑, que remove um ambiente lançado por engano.
 6. Checklist com quatro status. O botão "i" traz o instrumento, o passo a passo do teste, quando é não conforme e o critério.
-7. Ficha da NC com medida pelo instrumento certo e trena Bosch por Bluetooth. Em cada foto, **✎ Anotar** abre a marcação com seta, círculo, retângulo, linha, texto e caneta (S Pen), com cor, espessura, borda contínua ou tracejada e preenchimento sem, sólido ou transparente. Toque longo numa forma reabre a edição. A foto original fica guardada; o laudo usa a cópia anotada. O mesmo vale para as fotos gerais do imóvel.
+7. Ficha da NC com medida pelo instrumento certo e trena Bosch por Bluetooth. Em cada foto, **✎ Anotar** abre a marcação com seta, círculo, retângulo, linha, texto e caneta (S Pen), com cor, espessura, borda contínua ou tracejada e preenchimento sem, sólido ou transparente. Toque longo numa forma reabre a edição. A foto sem as marcas fica guardada; o laudo usa a cópia anotada. O mesmo vale para as fotos gerais do imóvel.
 8. Assinatura no próprio app, com a S Pen ou o dedo:
    - o traço é mais grosso com mais pressão;
    - o toque da mão é ignorado enquanto se usa a caneta.
@@ -195,6 +195,17 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - correções: brilho e contraste das fotos não funcionavam no iPhone; a cópia de segurança contava como feita mesmo com o envio cancelado; respostas do checklist passavam da borda em telas estreitas e com o celular deitado; plantas e certificados deitados apareciam esticados ao abrir;
    - **PDF**: o número não se separa mais da unidade nem de "item" e "NBR" no fim da linha, e a vírgula não se afasta do texto em negrito;
    - **ART**: a conferência avisa em todos os tipos de laudo quando ela não está incluída (Lei 6.496/1977).
+29. Laudo que só afirma o que foi verificado (3.4):
+   - **conclusão conforme a vistoria**: item não avaliado ou sem resposta não conta como verificado. Se faltou uma parte, a conclusão se limita ao que foi visto. Sem nada verificado, o app gera só a prévia. Vale também para a revistoria sem nenhum resultado marcado;
+   - **nada de resposta pronta**: energia, água, gás, documentos e tratamento do contratante começam sem escolha. Em "Não avaliado", o app pede o motivo na hora. Os equipamentos sugeridos são confirmados antes do primeiro PDF;
+   - **laudos começados antes da 3.4**: o app mostra as respostas que já tinham vindo marcadas, para conferir antes de emitir;
+   - **PDFs guardados**: cada PDF enviado ou salvo fica com o laudo e entra na cópia de segurança;
+   - **laudo emitido que muda**: o app avisa e pergunta se é para corrigir ou criar a revisão. O laudo que o cliente recebeu continua como foi;
+   - **número do laudo**: o PDF final não sai com 000. O app sugere o próximo número na hora de gerar;
+   - **duas janelas**: o app avisa quando o mesmo laudo está aberto em outra janela e não grava uma versão por cima da outra;
+   - **compra de imóvel usado**: ainda não há modelo próprio, e o app avisa antes de abrir o de recebimento;
+   - **textos do laudo** revistos para nenhum, um ou vários itens e para campo vazio, em todos os tipos e nas revistorias. Com menos unidades vistoriadas do que a amostra mínima, o laudo de áreas comuns diz isso;
+   - correções: datas que mudavam de dia depois das 21 h, título "Vistoria ·" sem o nome, nome repetido em "Qual laudo?" e o texto sobre a cópia da foto (até 2.000 pixels).
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -227,6 +238,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/telaanexos.js`: outros anexos do laudo;
   - `js/indice.js`: barra de partes das telas longas;
   - `js/guarda.js` e `js/lixeira.js`: gravação segura, avisos de erro e trabalhos excluídos;
+  - `js/emissao.js`: confirmações antes de emitir, PDFs guardados e aviso de laudo emitido que mudou;
   - `js/aparelho.js` e `js/telaaparelho.js`: instalação, atualização, entrega de arquivos e a tela de teste do aparelho;
   - `js/numero.js`: leitura dos números digitados;
   - `js/menu.js`: menu lateral;
@@ -266,6 +278,8 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v27.html`: gera laudos fictícios com os modelos de layout.
 - `dev/teste_v31.html`: confere as regras do apoio de IA com respostas simuladas e a leitura de números (`regras()`, `tipos()`, `numeros()`, `limpar()`).
 - `dev/teste_guarda.html`: simula falta de espaço, foto demorada e tela trocada no meio da gravação (`guarda()`) e as falhas conhecidas do iPhone (`iphone()`).
+- `dev/teste_v34.html`: gera cada tipo de laudo com nada, um item, parte e tudo verificado e procura conclusão sem base e frase quebrada (`regras()`, `falhas(tipo)`, `rev(tipo, resultados)`).
+- `dev/ajuda.js`: atalhos para testar as telas pelo console.
 - `dev/auditoria.js`: varre as telas atrás de texto cortado, botão pequeno, contraste baixo e campo sem nome.
 - `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

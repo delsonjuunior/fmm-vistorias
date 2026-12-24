@@ -16,8 +16,8 @@ const ANTIGO = 180, dia = iso => new Date(iso).toLocaleDateString('pt-BR');
 const { fotosDe } = Cp;
 // só o laudo emitido, com o PDF guardado no app e sem mudança depois dele
 export const podeArquivar = (v, tem) => v.tipoLaudo !== 'croqui' && !!v.emitidoEm && !v.mudou && !v.arq && tem.has(Em.ultimoPdf(v)?.id) && fotosDe(v).some(id => tem.has(id));
-// fotos usadas em outro lugar (outro laudo, cadastro, empresa): essas nunca saem do aparelho
-async function emUso(fora) { const T = await Cp.lerTudo(), ids = new Set(fora.map(v => v.id)); return Cp.citados([T.vistorias.filter(v => !ids.has(v.id)), await db.listarLixo(), T.clientes, T.servicos, T.atividades, T.lancamentos, cfg.ler()]); }
+// fotos usadas em outro lugar (outro laudo, cadastro, serviço, demanda, visita, empresa): essas nunca saem do aparelho
+async function emUso(fora) { const T = await Cp.lerTudo(), ids = new Set(fora.map(v => v.id)); return Cp.citados([T.vistorias.filter(v => !ids.has(v.id)), await db.listarLixo(), ...db.CADASTROS.map(g => T[g]), cfg.ler()]); }
 async function iguais(a, b) {
   if (!a || !b || a.size !== b.size) return false; const x = new Uint8Array(await a.arrayBuffer()), y = new Uint8Array(await b.arrayBuffer());
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return x.length === a.size && y.length === a.size;

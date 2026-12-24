@@ -1,7 +1,7 @@
 // Armazenamento local (IndexedDB): funciona sem internet. Camada trocável: depois, sincroniza com Supabase/Drive.
-const DB_NAME = 'fmm-vistorias', DB_V = 2;
-// gavetas do banco. As do cadastro e da gestão entraram na versão 2: quem já usava o app só ganha as que faltam, sem mexer no resto
-export const CADASTROS = ['clientes', 'servicos', 'lancamentos', 'atividades'];
+const DB_NAME = 'fmm-vistorias', DB_V = 3;
+// gavetas do banco. As do cadastro e da gestão entraram na versão 2 e as da assessoria condominial, na 3: quem já usava o app só ganha as que faltam, sem mexer no resto
+export const CADASTROS = ['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'];
 const GAVETAS = ['vistorias', 'fotos', ...CADASTROS];
 // Safari do computador e todos os navegadores do iPhone e do iPad (o Chrome de lá também usa o WebKit)
 export const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
@@ -14,7 +14,8 @@ function abrir() {
     r.onupgradeneeded = () => { const db = r.result; GAVETAS.forEach(g => { if (!db.objectStoreNames.contains(g)) db.createObjectStore(g, { keyPath: 'id' }); }); };
     r.onblocked = () => alert('O app está aberto em outra janela com a versão antiga. Feche a outra janela para continuar.');
     r.onsuccess = () => { const db = r.result; db.onclose = () => { dbp = null; }; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };   // outra janela com versão mais nova: libera o banco para ela
-    r.onerror = () => { dbp = null; rej(r.error); };
+    // esta janela é de uma versão mais antiga do que a que já abriu o banco noutra
+    r.onerror = () => { dbp = null; rej(r.error?.name === 'VersionError' ? Object.assign(new Error('o app foi atualizado em outra janela. Feche esta e abra de novo'), { name: 'VersaoAntiga' }) : r.error); };
   });
   return dbp;
 }
@@ -28,7 +29,7 @@ export const ligacaoCaiu = e => /InvalidStateError|UnknownError/.test(e?.name ||
 async function tx(store, mode, fn, conta = true) {
   for (let i = 1; ; i++) {
     try { const r = await umaVez(store, mode, fn); if (mode === 'readwrite' && conta) anotar(); return r; }
-    catch (e) { if (i > 2 || !ligacaoCaiu(e)) throw e; dbp = null; await new Promise(r => setTimeout(r, 200 * i)); }
+    catch (e) { if (i > 2 || !ligacaoCaiu(e)) { if (mode === 'readwrite') try { e.gravacao = true; } catch { /* erro que não aceita marca */ } throw e; } dbp = null; await new Promise(r => setTimeout(r, 200 * i)); }   // a marca avisa a pessoa quando nenhum botão tratou a falha (guarda.js)
   }
 }
 async function umaVez(store, mode, fn) {
@@ -36,7 +37,7 @@ async function umaVez(store, mode, fn) {
   return new Promise((res, rej) => {
     const t = db.transaction(store, mode);
     const s = t.objectStore(store);
-    const out = fn(s);
+    let out; try { out = fn(s); } catch (e) { try { t.abort(); } catch { /* já tinha terminado */ } throw e; }   // falhou no meio de um grupo: nada dele fica gravado
     t.oncomplete = () => res(out instanceof IDBRequest ? out.result : out);   // o que não existe volta como undefined
     t.onerror = t.onabort = () => rej(t.error || new Error('a gravação foi interrompida'));   // sem espaço, o navegador cancela (abort) em vez de dar erro
   });
@@ -89,10 +90,12 @@ export async function arquivarVistoria(id, arq, fotos, vez) {
   });
   anotar(); if (foi) avisarJanelas({ t: 'gravou', id }); return foi;
 }
-// cadastros: clientes, serviços, lançamentos e atividades
+// cadastros: clientes, serviços, lançamentos, atividades, demandas e visitas
 export const listar = g => tx(g, 'readonly', s => s.getAll());
 export const ler = (g, id) => tx(g, 'readonly', s => s.get(id));
 export function gravar(g, o, mesmaData = false) { if (!mesmaData) o.atualizadoEm = new Date().toISOString(); o.criadoEm ??= o.atualizadoEm; return tx(g, 'readwrite', s => s.put(structuredClone(o))); }
+// vários de uma vez: entram todos ou nenhum
+export function gravarVarios(g, l) { const em = new Date().toISOString(); l.forEach(o => { o.atualizadoEm = em; o.criadoEm ??= em; }); return tx(g, 'readwrite', s => { l.forEach(o => s.put(structuredClone(o))); }); }
 export const excluir = (g, id) => tx(g, 'readwrite', s => s.delete(id));
 export const chavesFotos = () => tx('fotos', 'readonly', s => s.getAllKeys());
 export async function copiarFoto(id) { const b = id && await lerFoto(id); if (!b) return null; const n = uid(); await salvarFoto(n, b); return n; }

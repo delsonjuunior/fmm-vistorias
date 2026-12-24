@@ -1,4 +1,4 @@
-// FMM Vistorias — versão 3.7 (laudos, clientes, gestão e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
+// FMM Vistorias — versão 4.0 (laudos, clientes, gestão, assessoria condominial e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -28,6 +28,7 @@ import * as Copia from './telacopia.js';
 import * as Arq from './arquivar.js';
 import * as Ges from './telagestao.js';
 import * as Srv from './telaservico.js';
+import * as Ass from './telaassessoria.js';
 import { telaPrecos } from './telaprecos.js';
 import * as Ia from './telaia.js';
 import { telaEmpresa } from './telaempresa.js';
@@ -212,6 +213,9 @@ const INFO = {
   pdfs: ['PDFs guardados', 'O app guarda o PDF gerado, para você saber sempre o que o cliente recebeu.\n- O que foi enviado ou salvo não é trocado nem apagado.\n- O que ainda não saiu do app dá lugar ao próximo.\n- Se o laudo mudar depois de entregue, o app pergunta se é para corrigir ou criar uma revisão.\n- O PDF com assinatura digital fica junto do PDF que você assinou, e é ele que abre.\nEles entram na cópia de segurança e saem do aparelho junto com o laudo, se ele for excluído.'],
   arquivos: ['Outros arquivos', 'Acompanham o laudo e são opcionais:\n- Planilha: abre no Excel ou no Google Planilhas, com uma linha para cada registro e colunas para responsável, prazo e situação. Serve para cobrar os reparos.\n- Fotos: um arquivo .zip com as fotos como saem no laudo, com o número da ficha no nome.\nO laudo assinado continua sendo o documento técnico.'],
   modelos: ['Meus modelos', 'São os textos que você já usou e quer aproveitar.\n- Guardar: salva o texto desta ficha para este item do checklist. Na inspeção predial, a análise vai junto: causas, origem, prioridade e tratamento.\n- Usar: na próxima ficha do mesmo item, o texto entra pronto, já com o nome do ambiente certo.\nConfira sempre o texto antes de emitir. Medidas, local e fotos não são guardados. Os modelos ficam neste aparelho.\nPara rever, corrigir ou apagar todos: menu Empresa, Modelos de ficha.'],
+  etapasD: ['As etapas da demanda', 'Toque em uma etapa, ou em "Passar para…", para mudar onde a demanda está, com quem fica e até quando.\n- Recebida: o pedido chegou e ainda não foi analisado.\n- Análise: a equipe vê o local e define a solução.\n- Propostas: a equipe pede e compara os preços de empresas.\n- Aprovação: espera a decisão do síndico, do conselho ou da assembleia.\n- Obra: a empresa contratada pelo condomínio está executando.\n- Conferida: a equipe viu o serviço pronto. Anote a garantia: o app avisa 30 dias antes de ela terminar.\nFora dessa ordem há duas situações:\n- Só acompanhar: sem obra por enquanto, só observar nas visitas.\n- Adiada: decidiram esperar. O motivo sai no relatório.\nÀs vezes uma etapa não existe. Pule para a que vale.'],
+  condVe: ['O que o condomínio vê', 'Nada sai do app sem você ligar a chave da demanda. Quem lê é leigo: escreva como se explicasse a um vizinho, sem termo técnico.\n- O que é: o problema, em uma ou duas frases.\n- Por que fazer: o que acontece se ninguém fizer nada.\n- Próximo passo: o que vem agora.\nNunca saem:\n- as anotações da equipe e os andamentos com cadeado;\n- as fotos marcadas "Só a equipe";\n- a nota fiscal;\n- o que falta, quando está com a equipe ou com a empresa.\nNão cite nome, telefone nem unidade de morador. O app avisa quando encontra algo parecido, mas a conferência é sua.'],
+  statusVis: ['Como marcar cada ponto', 'O roteiro segue o prédio de cima para baixo, só com os sistemas que ele tem.\n- Em ordem: você olhou e está como deveria.\n- Atenção: há algo a resolver ou a observar. Anote, fotografe e toque em "Abrir demanda".\n- Não visto: não deu para olhar hoje. Volta marcado na próxima visita.\n- Não existe: o prédio não tem isso. Sai do roteiro das próximas visitas.\nO que já é demanda aparece no alto, em "Ver nesta visita". É uma visita de acompanhamento e não substitui a inspeção predial.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
 Object.assign(INFO, Tec.INFO_TEC, Caut.INFO_CAUT);
@@ -226,7 +230,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '3.7.1';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '4.0';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -322,7 +326,7 @@ async function rota() {
   if (aoChegar) { const f = aoChegar; aoChegar = null; if (V) f(); }
 }
 // de onde o trabalho foi aberto: a seta do painel volta para a ficha do cliente ou para a gestão, se foi de lá
-const origem = () => { const a = trilha[trilha.findIndex(h => h.startsWith(`#/v/${V.id}`)) - 1]; return a && /^#\/(c|s|gestao|clientes)(\/|$)/.test(a) ? a : '#/'; };
+const origem = () => { const a = trilha[trilha.findIndex(h => h.startsWith(`#/v/${V.id}`)) - 1]; return a && /^#\/(c|s|a|gestao|clientes)(\/|$)/.test(a) ? a : '#/'; };
 async function abrirRota() {
   document.querySelectorAll('.modal.jan').forEach(m => m.remove());   // "voltar" do aparelho com uma pergunta aberta: ela sai junto com a tela
   trena.receberEm(null); await gravarJa();
@@ -336,14 +340,15 @@ async function abrirRota() {
 }
 async function telaDaRota(p) {
   if (p[0] === 'nova') return telaTipoLaudo();
-  if (['clientes', 'c', 'copia', 'gestao', 's', 'empresa'].includes(p[0])) { V = null; buscaIni = ''; }
+  if (['clientes', 'c', 'copia', 'gestao', 's', 'a', 'empresa'].includes(p[0])) { V = null; buscaIni = ''; }
   if (p[0] === 'clientes') return Cli.telaClientes(CTX);
-  if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3]);
+  if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3], p[4]);
+  if (p[0] === 'a' && p[1]) return Ass.telaPredio(CTX, p[1], p[2], p[3]);
   if (p[0] === 'copia') return p[1] === 'arquivar' ? Arq.telaArquivar(CTX) : Copia.telaCopia(CTX);
   if (p[0] === 'excluidos') { V = null; return Lixo.telaLixo(CTX); }
   if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
-  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'novo' ? Ges.telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
+  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? Ges.telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
   if (p[0] === 'v' && p[1]) {
     const relida = velha && !pendente; if (relida) V = null; velha = false;
@@ -407,7 +412,7 @@ async function pedirGuarda() {
 }
 let buscaIni = '';   // a busca continua na volta de um trabalho e some quando a pessoa vai para outra área do app
 async function telaInicio() {
-  const [brutas, clientes, servicos, atividades] = await Promise.all([db.listarVistorias(), db.listar('clientes'), db.listar('servicos'), db.listar('atividades')]);
+  const [brutas, clientes, servicos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
   const lista = brutas.map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), num = new Map(lista.map((v, i) => [v, i]));
   if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX);
   const sit = new Map(lista.map(v => [v, situacao(v)]));
@@ -423,7 +428,7 @@ async function telaInicio() {
     ${menuVisto() ? '' : '<p class="menu-dica">Clientes, gestão, dados da empresa e cópia de segurança ficam no menu: toque no logo, aqui em cima.</p>'}
     ${Ap.avisoVersao()}${Ap.avisoInstalar()}
     <a class="btn prim grande" href="#/nova">+ Nova vistoria ou croqui</a>
-    ${Ini.blocoHoje(Ini.doDia({ clientes, servicos, atividades, vistorias: lista }, nomeTrab))}
+    ${Ini.blocoHoje(Ini.doDia({ clientes, servicos, atividades, demandas, visitas, vistorias: lista }, nomeTrab))}
     ${Copia.lembrete(lista)}
     <h2>Trabalhos neste aparelho <small>${lista.length}</small></h2>
     ${lista.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Nome, endereço, mês ou nº" aria-label="Procurar trabalho por nome, endereço, unidade, mês ou número do laudo">' : ''}

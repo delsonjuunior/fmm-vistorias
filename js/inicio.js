@@ -17,11 +17,11 @@ const onde = (c, edId) => { const e = c?.edifs?.find(x => x.id === edId) || (!ed
 // quem chamar: a pessoa que cuida daquilo (abre o imóvel, aprova, recebe a cobrança), depois quem responde pelo cliente
 const quem = (c, faz) => { if (!c) return {}; const k = (c.contatos || []).find(x => x.faz?.includes(faz) && cheio(x.telefone)) || [R.responsavel(c)].find(x => cheio(x?.telefone)); return k ? { tel: k.telefone, nome: k.nome } : { tel: c.telefone, nome: '' }; };
 const FAZ = { Visita: 'visita', 'Ligar ou escrever': 'aprova', 'Enviar proposta': 'aprova', 'Pedir documentos': 'aprova', Entregar: 'laudo', Cobrar: 'cobra' };
-// D: { clientes, servicos, atividades, vistorias }. Devolve o que é de hoje, o que vem amanhã e o que atrasou
+// D: { clientes, servicos, atividades, vistorias, demandas, visitas }. Devolve o que é de hoje, o que vem amanhã e o que atrasou
 export function doDia(D, nomeTrab, h = G.hojeISO()) {
   const am = G.maisDias(h, 1), l = [], cli = id => D.clientes.find(c => c.id === id), serv = id => D.servicos.find(s => s.id === id);
   for (const e of eventos(D, h)) {
-    const s = serv(e.id.slice(2)), c = cli(s.clienteId), v = D.vistorias.find(x => x.servicoId === s.id && !x.emitidoEm);
+    const s = serv(e.sid || e.id.slice(2)), c = cli(s.clienteId), v = !e.sid && D.vistorias.find(x => x.servicoId === s.id && !x.emitidoEm);
     l.push({ id: e.id, k: e.k || 'vistoria', d: e.data, hora: e.hora || '', t: e.t, s: e.s, h: v ? `#/v/${v.id}` : e.h, ...(e.k ? {} : { local: onde(c, s.edId), ...quem(c, 'visita') }) });
   }
   // laudo preparado antes, com a vistoria para hoje ou amanhã. O que foi aberto no próprio dia já está no alto da lista
@@ -33,17 +33,17 @@ export function doDia(D, nomeTrab, h = G.hojeISO()) {
     const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId);
     l.push({ id: a.id, k: 'tarefa', d: a.data, hora: a.hora || '', t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', h: s ? `#/s/${s.id}/tarefas` : '#/gestao/agenda', ...(a.tipo === 'Visita' ? { local: onde(c, s?.edId) } : {}), ...(FAZ[a.tipo] ? quem(c, FAZ[a.tipo]) : {}) });
   }
-  const ordem = ['vistoria', 'entrega', 'tarefa'], no = f => l.filter(f).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || ordem.indexOf(a.k) - ordem.indexOf(b.k));
+  const ordem = ['vistoria', 'entrega', 'demanda', 'tarefa'], no = f => l.filter(f).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || ordem.indexOf(a.k) - ordem.indexOf(b.k));
   return { h, hoje: no(x => x.d === h), amanha: no(x => x.d === am), atraso: no(x => x.d < h) };
 }
-const IC = { vistoria: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', entrega: 'M3 12l18-8-7 17-3-7z', tarefa: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', rota: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', tel: 'M5 4h4l2 5-2.5 1.500a11 11 0 0 0 5 5L15 13l5 2v4a1.500 1.500 0 0 1-1.600 1.500C10.600 20 4 13.400 3.500 5.600A1.500 1.500 0 0 1 5 4z' };
+const IC = { vistoria: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', entrega: 'M3 12l18-8-7 17-3-7z', tarefa: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', demanda: 'M6 5h12v15H6zM9 3h6v4H9zM9 12h6M9 16h4', rota: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', tel: 'M5 4h4l2 5-2.5 1.500a11 11 0 0 0 5 5L15 13l5 2v4a1.500 1.500 0 0 1-1.600 1.500C10.600 20 4 13.400 3.500 5.600A1.500 1.500 0 0 1 5 4z' };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 const linha = x => {
   const rota = x.local && R.linkRota(x.local), tel = String(x.tel || '').replace(/\D/g, ''), rua = x.local ? [(x.s || '').includes(x.local.endereco) ? '' : x.local.endereco, x.local.cidade].filter(cheio).join(', ') : '', p = cheio(x.nome) ? ` para ${esc(x.nome.trim().split(' ')[0])}` : '';
   return `<div class="hj"><span class="hj-h">${x.hora ? esc(x.hora) : ico(x.k)}</span><div class="hj-c"><a href="${x.h}"><b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}${rua ? `<small>${esc(rua)}</small>` : ''}</a>${rota || tel.length > 7 ? `<div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota')}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel')}Ligar${p}</a>` : ''}</div>` : ''}</div>${x.k === 'tarefa' ? `<button type="button" class="tar-c" data-hf="${esc(x.id)}" aria-label="Marcar como feita: ${esc(x.t)}"></button>` : ''}</div>`;
 };
 // "1 vistoria às 09:00 e 2 tarefas"
-const conta = l => { const v = l.filter(x => x.k === 'vistoria'), e = l.filter(x => x.k === 'entrega').length, t = l.filter(x => x.k === 'tarefa').length; return listaTxt([v.length && `${plural(v.length, 'vistoria', 'vistorias')}${v[0].hora ? `${v.length > 1 ? ', a primeira' : ''} às ${v[0].hora}` : ''}`, e && plural(e, 'entrega', 'entregas'), t && plural(t, 'tarefa', 'tarefas')].filter(Boolean)); };
+const conta = l => { const v = l.filter(x => x.k === 'vistoria'), q = k => l.filter(x => x.k === k).length, e = q('entrega'), d = q('demanda'), t = q('tarefa'), vis = v.length && v.every(x => x.id.startsWith('a-')); return listaTxt([v.length && `${plural(v.length, vis ? 'visita' : 'vistoria', vis ? 'visitas' : 'vistorias')}${v[0].hora ? `${v.length > 1 ? ', a primeira' : ''} às ${v[0].hora}` : ''}`, e && plural(e, 'entrega', 'entregas'), d && plural(d, 'demanda', 'demandas'), t && plural(t, 'tarefa', 'tarefas')].filter(Boolean)); };
 const CABEM = 4;   // em dia cheio, o resto fica recolhido para não empurrar a lista
 export function blocoHoje(x) {
   if (!x.hoje.length && !x.amanha.length && !x.atraso.length) return '';

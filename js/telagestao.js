@@ -7,6 +7,7 @@ import { plural } from './analise.js';
 import { esc, campo, area, chips, dinheiro, escolha, chave, ligarCampos, janela } from './campos.js';
 import { colunasMes, barras, CORES } from './graficos.js';
 import { emAberto, naHora, janelaCobrar } from './cobrar.js';
+import { eventosAssess } from './assessoria.js';
 
 const { cheio } = R;
 let C = null, D = null;
@@ -21,8 +22,8 @@ export const quando = n => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 
 export const tile = (t, v, s = '', al = '', h = '') => `<${h ? `a href="${h}"` : 'div'} class="tile"><span>${t}</span><b>${v}</b>${s ? `<small class="${al}">${s}</small>` : ''}</${h ? 'a' : 'div'}>`;
 
 // ---------- painel ----------
-const IC = { tarefa: 'M5 12l4 4L19 6', receber: 'M12 4v16M8 8.500C8 6.500 10 6 12 6s4 .8 4 2.800-2 2.700-4 3.200-4 1.200-4 3.200S10 18 12 18s4-.5 4-2.500', pagar: 'M4 7h16v11H4zM4 11h16M8 15h3', contato: 'M4 5h16v11H9l-5 4z', proposta: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', vistoria: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', entrega: 'M3 12l18-8-7 17-3-7z', concluir: 'M5 12l4 4L19 6', nota: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', renovar: 'M20 11A8 8 0 1 0 18 17M20 5v6h-6', doc: 'M6 3h9l4 4v14H6zM12 11v3M12 17v.01', equip: 'M12 7v5l3 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z' };
-const linhaFaz = a => `<a class="faz ${a.n < 0 ? 'at' : ''}" href="${a.h}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[a.k]}"/></svg></i><span><b>${esc(oculto() ? a.t.replace(/R\$\s[\d.,]+/, 'R$ •••') : a.t)}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
+const IC = { tarefa: 'M5 12l4 4L19 6', receber: 'M12 4v16M8 8.500C8 6.500 10 6 12 6s4 .8 4 2.800-2 2.700-4 3.200-4 1.200-4 3.200S10 18 12 18s4-.5 4-2.500', pagar: 'M4 7h16v11H4zM4 11h16M8 15h3', contato: 'M4 5h16v11H9l-5 4z', proposta: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', vistoria: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', entrega: 'M3 12l18-8-7 17-3-7z', concluir: 'M5 12l4 4L19 6', nota: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', renovar: 'M20 11A8 8 0 1 0 18 17M20 5v6h-6', doc: 'M6 3h9l4 4v14H6zM12 11v3M12 17v.01', equip: 'M12 7v5l3 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', demanda: 'M6 5h12v15H6zM9 3h6v4H9zM9 12h6M9 16h4', obra: 'M4 18h16M6 18v-3a6 6 0 0 1 12 0v3M10 9V6h4v3' };
+export const linhaFaz = a => `<a class="faz ${a.n < 0 ? 'at' : ''}" href="${a.h}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[a.k]}"/></svg></i><span><b>${esc(oculto() ? a.t.replace(/R\$\s[\d.,]+/, 'R$ •••') : a.t)}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
 export async function telaPainel(ctx) {
   await lerGestao(ctx); const h = G.hojeISO(), mes = h.slice(0, 7), M = G.doMes(D.lancamentos, mes), ant = G.doMes(D.lancamentos, G.mesMais(mes, -1)), av = G.avisos(D), vazio = !D.servicos.length && !D.lancamentos.length && !D.atividades.length;
   const aRec = D.lancamentos.filter(l => l.tipo === 'rec' && !l.pago && !l.semData), atraso = G.soma(aRec.filter(l => l.venc < h)), prox = aRec.filter(l => l.venc >= h).map(l => l.venc).sort()[0], props = D.servicos.filter(s => s.etapa === 'proposta'), cv = G.conversao(D.servicos), serie = G.serie(D.lancamentos, mes), temGraf = serie.some(x => x.rec || x.desp);
@@ -112,7 +113,7 @@ export function ligarTarefas(re, cx = C.app) {
 }
 
 // ---------- lista de serviços ----------
-export const cartaoServ = (s, av = []) => { const c = cli(s.clienteId), e = c?.edifs.find(x => x.id === s.edId), a = av.find(x => x.h === `#/s/${s.id}`), r = G.resumoServ(s, D.lancamentos);
+export const cartaoServ = (s, av = []) => { const c = cli(s.clienteId), e = c?.edifs.find(x => x.id === s.edId), a = av.find(x => x.h === `#/s/${s.id}` || x.sid === s.id), r = G.resumoServ(s, D.lancamentos);
   const info = a ? `<b class="t">${esc(oculto() ? a.t.replace(/R\$\s[\d.,]+/, 'R$ •••') : a.t)}</b> · ${quando(a.n)}` : s.etapa === 'proposta' && s.validade ? `proposta vale até ${G.dataBR(s.validade).slice(0, 5)}` : s.etapa === 'fim' ? `concluído em ${G.dataBR(s.fimEm)}` : s.etapa === 'perdido' ? esc([`em ${G.dataBR(s.perdidoEm)}`, s.motivo.toLowerCase()].filter(Boolean).join(': ')) : s.entrega && ['fechado', 'execucao'].includes(s.etapa) ? `entregar até ${G.dataBR(s.entrega).slice(0, 5)}` : '';
   return `<a class="cartao srv" href="#/s/${s.id}"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}</span><b>${esc(c ? R.nomeCli(c) : 'Cliente não informado')}</b>${e && R.nomeEd(e) !== (c && R.nomeCli(c)) || cheio(s.titulo) ? `<span>${esc([s.titulo, e && R.nomeEd(e) !== R.nomeCli(c) ? R.nomeEd(e) : ''].filter(cheio).join('\u00A0· '))}</span>` : ''}<span class="srv-v">${s.valor ? `${rs0(s.valor)}${G.tipoServ(s.tipo).mensal ? ' por mês' : ''}` : 'sem valor'}${s.numero ? ` <small>proposta ${esc(s.numero)}</small>` : ''}${s.etapa === 'entregue' && r.falta ? ` <small>falta ${rs0(r.falta)}</small>` : ''}</span>${info ? `<span class="mini">${info}</span>` : ''}</a>`; };
 export async function telaServicos(ctx) {
@@ -132,9 +133,9 @@ export async function telaServicos(ctx) {
 
 // ---------- novo serviço ----------
 export async function telaNovoServico(ctx, cliId, edId) {
-  await lerGestao(ctx); const { app, $ } = C, x = { busca: '', c: cli(cliId) || null, ed: edId || '', tipo: '', perfil: 'cond', telefone: '', origem: '', obs: '' }; if (x.c && !x.ed && x.c.edifs.length === 1) x.ed = x.c.edifs[0].id;
+  await lerGestao(ctx); const { app, $ } = C, x = { busca: '', c: cli(cliId) || null, ed: edId || '', tipo: sessionStorage.getItem('fmm-tipo-novo') || '', perfil: 'cond', telefone: '', origem: '', obs: '' }; if (x.c && !x.ed && x.c.edifs.length === 1) x.ed = x.c.edifs[0].id;
   let calc = null; try { calc = JSON.parse(sessionStorage.getItem('fmm-calc-novo') || 'null'); } catch { calc = null; } if (calc) x.tipo = calc.tipo;   // veio da calculadora
-  const volta = calc ? '#/gestao/precos' : x.c ? `#/c/${x.c.id}/servicos` : '#/gestao/servicos';
+  const volta = calc ? '#/gestao/precos' : x.c ? `#/c/${x.c.id}/servicos` : x.tipo === 'assess' ? '#/gestao/assessoria' : '#/gestao/servicos'; sessionStorage.removeItem('fmm-tipo-novo');
   const des = () => {
     app.innerHTML = `${C.topo('Novo serviço', volta)}<main class="pad form"><h2>Quem pediu?</h2>
       ${x.c ? `<div class="cartao fino esc-c"><span><b>${esc(R.nomeCli(x.c))}</b><small>${esc([R.nomePerfil(x.c.perfil), x.c.telefone].filter(cheio).join('\u00A0· '))}</small></span><button class="btn link" id="ntroca">Trocar</button></div>
@@ -166,9 +167,9 @@ export async function telaNovoServico(ctx, cliId, edId) {
 }
 
 // ---------- agenda ----------
-export function eventos(D, h = G.hojeISO()) {   // vistorias e entregas marcadas nos serviços
+export function eventos(D, h = G.hojeISO()) {   // vistorias e entregas marcadas nos serviços, visitas e demandas da assessoria
   const l = []; for (const s of D.servicos) { if (!['fechado', 'execucao', 'contato', 'proposta'].includes(s.etapa)) continue; const c = D.clientes.find(x => x.id === s.clienteId), e = c?.edifs.find(x => x.id === s.edId), nome = `${c ? R.nomeCli(c) : 'Cliente'} · ${G.tipoServ(s.tipo).t}`, local = e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '';
-    if (s.vistoria && s.vistoria >= h) l.push({ id: `v-${s.id}`, t: 'Vistoria', s: nome, data: s.vistoria, hora: s.hora, min: 180, h: `#/s/${s.id}`, local, tel: c?.telefone }); if (s.entrega && ['fechado', 'execucao'].includes(s.etapa)) l.push({ id: `e-${s.id}`, t: 'Entregar o laudo', s: nome, data: s.entrega, h: `#/s/${s.id}`, k: 'entrega' }); } return l;
+    if (s.vistoria && s.vistoria >= h) l.push({ id: `v-${s.id}`, t: 'Vistoria', s: nome, data: s.vistoria, hora: s.hora, min: 180, h: `#/s/${s.id}`, local, tel: c?.telefone }); if (s.entrega && ['fechado', 'execucao'].includes(s.etapa)) l.push({ id: `e-${s.id}`, t: G.tipoServ(s.tipo).laudo || !G.tipoServ(s.tipo).mensal ? 'Entregar o laudo' : 'Prazo do serviço', s: nome, data: s.entrega, h: `#/s/${s.id}`, k: 'entrega' }); } return [...l, ...eventosAssess(D, h)];
 }
 // leva para o calendário do aparelho, tudo ou um compromisso só. l: o que vem de eventos() ou de tarefaEv()
 const tarefaEv = a => ({ id: a.id, t: [a.titulo || a.tipo, cli(a.clienteId) && R.nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), data: a.data, hora: a.hora, obs: a.obs });
@@ -179,10 +180,10 @@ export function paraCalendario(ctx, dados, l) {
 const botCal = (id, t) => `<button type="button" class="tar-k" data-cal="${id}" aria-label="Levar para o calendário: ${esc(t)}" title="Levar para o calendário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11V6H4v14h8M4 10h16M8 3v5M16 3v5M18 15v6M15 18h6"/></svg></button>`;
 export async function telaAgenda(ctx) {
   await lerGestao(ctx); const h = G.hojeISO(), re = () => { const y = scrollY; telaAgenda(C).then(() => scrollTo(0, y)); }, tar = D.atividades.filter(a => !a.feitoEm), ev = eventos(D, h), feitas = D.atividades.filter(a => a.feitoEm).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm)).slice(0, 30);
-  const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[e.k || 'vistoria']}"/></svg></i><span class="tar-t"><b>${e.t}${e.hora ? ` às ${e.hora}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small></span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
+  const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[e.k || 'vistoria']}"/></svg></i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small></span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
   const S = [['Atrasadas', d => d < h], ['Hoje', d => d === h], ['Próximos 7 dias', d => d > h && d <= G.maisDias(h, 7)], ['Depois', d => d > G.maisDias(h, 7) && d !== '9'], ['Sem data', d => d === '9']];
   C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest"><button class="btn prim grande" data-nt>+ Nova tarefa</button>
-    ${S.map(([t, f]) => { const l = itens.filter(i => f(i.d)); return l.length ? `<h2 class="${t === 'Atrasadas' ? 'al' : ''}">${t} <small>${l.length}</small></h2><div class="tars">${l.map(i => i.x).join('')}</div>` : ''; }).join('') || '<p class="vazio">Nada marcado. Vistorias e prazos de entrega dos serviços aparecem aqui sozinhos.</p>'}
+    ${S.map(([t, f]) => { const l = itens.filter(i => f(i.d)); return l.length ? `<h2 class="${t === 'Atrasadas' ? 'al' : ''}">${t} <small>${l.length}</small></h2><div class="tars">${l.map(i => i.x).join('')}</div>` : ''; }).join('') || '<p class="vazio">Nada marcado. Vistorias, visitas, prazos de entrega e demandas da assessoria aparecem aqui sozinhos.</p>'}
     ${itens.length ? '<button class="btn sec grande" id="aics">Levar tudo para o calendário do aparelho</button><p class="mini">O app gera um arquivo de calendário com o que está marcado daqui para a frente. Abra o arquivo para incluir no Google Agenda, no calendário do iPhone ou no Outlook. Para levar um compromisso só, use o botão ao lado dele. Se algo mudar aqui, leve de novo.</p><p class="mini">O lembrete toca um dia e uma hora antes; no que não tem hora, às 9 h da véspera e às 9 h do dia. Alguns calendários, como o Google Agenda, podem usar no lugar o aviso padrão da sua conta: confira no primeiro que levar.</p>' : ''}
     ${feitas.length ? `<details class="mais"><summary>Feitas <small>as últimas ${feitas.length}</small></summary><div class="tars">${feitas.map(linhaTarefa).join('')}</div></details>` : ''}</main>`;
   ligarNovos(re); ligarTarefas(re);

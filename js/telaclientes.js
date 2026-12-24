@@ -12,6 +12,7 @@ import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
 import * as G from './gestao.js';
 import * as TG from './telagestao.js';
 import { emAberto } from './cobrar.js';
+import { ativo as assessAtiva } from './assessoria.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let C = null, c = null, vs = [], servs = [], lancs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos, os serviços e os recebimentos dele
@@ -99,14 +100,14 @@ function novoCliente(lista) {
 }
 
 // ---------- ficha do cliente ----------
-export async function telaCliente(ctx, id, aba = '', sub = '') {
+export async function telaCliente(ctx, id, aba = '', sub = '', doServ = '') {
   C = ctx; c = await db.ler('clientes', id); if (!c) { location.hash = '#/clientes'; return; }
   c = { ...R.clienteNovo(c.perfil), ...c }; c.edifs = c.edifs.map(e => ({ ...R.edNova(), ...e }));
   vs = (await db.listarVistorias()).filter(v => v.clienteId === id).map(C.normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
   servs = (await db.listar('servicos')).filter(s => s.clienteId === id).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
   lancs = doCliente(await db.listar('lancamentos'), servs, id);
   const f = { imoveis: sub ? abaImovel : abaImoveis, docs: abaDocs, laudos: abaLaudos, servicos: abaServicos, contatos: abaContatos }[aba] || abaDados;
-  f(sub);
+  f(sub, doServ);
 }
 function pagina(aba, corpo, titulo = R.nomeCli(c), voltar = '#/clientes') {
   const h = hojeISO(), dv = c.edifs.reduce((n, e) => n + R.resumoDocsEd(e, h).venc.length, 0);
@@ -125,7 +126,7 @@ function situacaoCli(h) {
   const quando = d => { const m = Math.round(d / 30.44); return d < 0 ? 'passou da data' : m < 1 ? 'neste mês' : m < 24 ? `em ${plural(m, 'mês', 'meses')}` : `em ${plural(Math.round(m / 12), 'ano', 'anos')}`; };
   // o próximo passo dos serviços abertos: a data mais próxima ou, sem data, o que falta no último mexido
   const dia = d => (d === h ? 'hoje' : d === G.maisDias(h, 1) ? 'amanhã' : `em ${G.dataBR(d).slice(0, 5)}`), passos = ab.flatMap(s => [['contato', 'proposta', 'fechado'].includes(s.etapa) && s.vistoria && [s.vistoria, 'vistoria'], ['fechado', 'execucao'].includes(s.etapa) && s.entrega && [s.entrega, 'entrega']].filter(Boolean)).sort((a, b) => a[0].localeCompare(b[0]))[0];
-  const passo = passos ? (passos[0] < h ? `⚠ ${passos[1]} atrasada` : `${passos[1]} ${dia(passos[0])}`) : ab.length ? { contato: 'falta a proposta', proposta: 'esperando resposta', fechado: 'falta a vistoria', execucao: 'em execução', entregue: 'falta encerrar' }[ab[0].etapa] : '';
+  const passo = passos ? (passos[0] < h ? `⚠ ${passos[1]} atrasada` : `${passos[1]} ${dia(passos[0])}`) : ab.length ? { contato: 'falta a proposta', proposta: 'esperando resposta', fechado: assessAtiva(ab[0]) ? 'contrato fechado' : 'falta a vistoria', execucao: 'em execução', entregue: 'falta encerrar' }[ab[0].etapa] : '';
   return { px, html: `<div class="tiles">${TG.tile('Serviços em aberto', String(ab.length), passo || (fim ? plural(fim, 'concluído', 'concluídos') : 'nenhum ainda'), passo[0] === '⚠' ? 'al' : '', lk('servicos'))}
     ${TG.tile('A receber', TG.rs0(G.soma(rec)), atraso ? `⚠ ${TG.rs0(atraso)} em atraso` : prox ? (prox === h ? 'vence hoje' : `vence em ${G.dataBR(prox).slice(0, 5)}`) : 'nada em aberto', atraso ? 'al' : '', lk('servicos'))}
     ${TG.tile('Laudos', String(vs.length), and ? `${and} em andamento` : ult ? `o último em ${G.dataBR(ult)}` : 'nenhum ainda', '', lk('laudos'))}
@@ -138,6 +139,7 @@ function abaDados() {
   pagina('', `
     <div class="cli-cab"><label class="av-l" title="Trocar a foto">${avatar(c, 'g')}<input type="file" accept="image/*" id="cfoto" hidden><small>${fotoDe(c) ? 'trocar' : '+ foto'}</small></label><div><b>${esc(R.nomeCli(c))}</b><span>${esc([R.nomePerfil(c.perfil), cond && Rsp ? `${R.papelTxt(Rsp)}: ${Rsp.nome}` : ''].filter(Boolean).join(' · '))}</span>${rapidos(cheio(c.telefone) || cheio(c.email) || !Rsp ? c : Rsp, cond ? c.edifs[0] || c : c)}</div></div>
     ${sit.html}
+    ${servs.filter(assessAtiva).map(s => { const e = c.edifs.find(x => x.id === s.edId); return `<a class="cartao fino" href="#/a/${s.id}"><b>Assessoria condominial</b><span>${e && c.edifs.length > 1 ? `${esc(R.nomeEd(e))}: demandas` : 'Demandas'}, visitas do mês e relatório · abrir o painel do prédio</span></a>`; }).join('')}
     ${av.length ? `<div class="aviso">${av.slice(0, 4).map(a => `<div><b class="t">${esc(textoAviso(a))}</b>${c.edifs.length > 1 ? ` · ${esc(R.nomeEd(a.ed))}` : ''}</div>`).join('')}${av.length > 4 ? `<div>e mais ${av.length - 4}</div>` : ''}</div>` : ''}
     <button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>
     <div id="fcli" class="form"><h2>Dados do cliente</h2>
@@ -220,8 +222,8 @@ function abaImovel(edId) {
 
 // ---------- documentos ----------
 let soFalta = false, docAberto = '';   // documento respondido fica em uma linha; o que está sendo preenchido fica aberto
-function abaDocs(edId) {
-  const { $, app } = C, e = c.edifs.find(x => x.id === edId) || c.edifs[0], re = manter(() => abaDocs(edId)), hoje = hojeISO();
+function abaDocs(edId, doServ = '') {   // doServ: aberta pelo painel do prédio, a seta volta para ele
+  const { $, app } = C, e = c.edifs.find(x => x.id === edId) || c.edifs[0], re = manter(() => abaDocs(edId, doServ)), hoje = hojeISO();
   if (!e) { pagina('docs', '<p class="vazio">Cadastre primeiro um imóvel: os documentos ficam ligados a ele.</p>'); return; }
   const D = R.resumoDocsEd(e, hoje), pred = R.ehPredio(e), gs = pred ? [...Object.entries(GRUPOS_DOC), ['', 'Outros']] : [['', 'Documentos']], cl = { r: 'C', p: 'NA', x: 'NC', a: 'IN' };
   if (!D.sem) soFalta = false;
@@ -240,7 +242,7 @@ function abaDocs(edId) {
     <button class="btn sec" id="dpedir">Pedir os que faltam por mensagem</button>
     ${D.sem && D.sem < D.l.length ? `<div class="chips"><button class="chip ${soFalta ? '' : 'on'}" data-so="0">Todos</button><button class="chip ${soFalta ? 'on' : ''}" data-so="1">Sem resposta <small>${D.sem}</small></button></div>` : ''}
     ${gs.map(([g, t]) => { const l = D.l.filter(x => (x.d.g || '') === g && (!soFalta || !x.r.s)); return l.length ? `<section class="grupo"><h2>${t}</h2>${l.map(linha).join('')}</section>` : ''; }).join('')}
-    <button class="btn sec" id="dmais">+ Outro documento</button>`, undefined, c.edifs.length > 1 && edId ? `#/c/${c.id}/imoveis/${e.id}` : '#/clientes');
+    <button class="btn sec" id="dmais">+ Outro documento</button>`, undefined, doServ ? `#/a/${doServ}/docs` : c.edifs.length > 1 && edId ? `#/c/${c.id}/imoveis/${e.id}` : '#/clientes');
   const doc = k => (e.docs[k] ||= {});
   app.querySelectorAll('[data-so]').forEach(b => { b.onclick = () => { soFalta = b.dataset.so === '1'; re(); }; });
   app.querySelectorAll('[data-dq]').forEach(b => { b.onclick = () => { const d = D.l.find(x => x.d.k === b.dataset.dq).d; C.modal(`<h2>${esc(d.t)}</h2><p>${esc(d.q.charAt(0).toUpperCase() + d.q.slice(1))}.</p>${d.per ? `<p class="mini">Periodicidade de referência: ${textoMeses(d.per)}. Confirme na lei do município e no contrato.</p>` : ''}`, [{ t: 'Entendi', prim: true, f: () => {} }]); }; });

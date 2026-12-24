@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { plural } from './analise.js';
 import { nomeCli, nomeEd, vencimentos, cheio, simples } from './clientes.js';
+import { avisosAssess, ehAssess } from './assessoria.js';
 import { dataDeExcel } from './xlsx.js';
 
 // ---------- dinheiro, datas ----------
@@ -126,12 +127,13 @@ export function avisos(D, h = hojeISO()) {
     const des = e => [...(s.hist || [])].reverse().find(x => x.e === e)?.em || diaDe(s.criadoEm || h);
     if (s.etapa === 'contato' && !tem && entre(des('contato'), h) >= 2) por('contato', 'Responder ao pedido', quem, lk, maisDias(des('contato'), 2));
     if (s.etapa === 'proposta') { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade); else if (!tem && entre(em, h) >= 5) por('proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5)); }
-    if (s.etapa === 'fechado' && !s.vistoria) por('vistoria', tipoServ(s.tipo).laudo ? 'Marcar a vistoria' : 'Marcar a visita ou começar', quem, lk, des('fechado'));
+    if (s.etapa === 'fechado' && !s.vistoria && !ehAssess(s)) por('vistoria', tipoServ(s.tipo).laudo ? 'Marcar a vistoria' : 'Marcar a visita ou começar', quem, lk, des('fechado'));
     if (['fechado', 'execucao'].includes(s.etapa) && s.vistoria && n(s.vistoria) >= 0 && n(s.vistoria) <= 7) por('vistoria', `Vistoria${s.hora ? ` às ${s.hora}` : ''}`, quem, lk, s.vistoria);
     if (s.etapa === 'execucao' && emit) por('entrega', 'Laudo pronto: registrar a entrega', quem, lk, vs.map(v => v.emitidoEm).sort().at(-1));
     else if (['fechado', 'execucao'].includes(s.etapa) && s.entrega && n(s.entrega) <= 7) por('entrega', 'Prazo de entrega do laudo', quem, lk, s.entrega);
     if (s.etapa === 'entregue') { const r = resumoServ(s, D.lancamentos); if (!s.valor && !r.R.length) por('receber', 'Informar o valor do serviço entregue', quem, `${lk}/valores`, s.entregueEm || h); else if (!r.falta && !r.semLanc) por('concluir', 'Tudo pago: concluir o serviço', quem, lk, s.entregueEm || h); else if (r.semLanc) por('receber', `Lançar o recebimento de ${brl(r.semLanc)}`, quem, lk, s.entregueEm || h); }
   }
+  out.push(...avisosAssess(D, h));
   for (const c of D.clientes) if (!c.arquivado) for (const a of vencimentos(c, D.vistorias.filter(v => v.clienteId === c.id), h, 30)) {
     if (a.tipo === 'insp' && D.servicos.some(s => s.edId === a.ed.id && aberto(s) && ['insp', 'auto'].includes(s.tipo))) continue;   // a renovação já está em andamento
     por(a.tipo === 'insp' ? 'renovar' : 'doc', a.tipo === 'insp' ? 'Oferecer nova inspeção predial' : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, a.tipo === 'insp' ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data);
@@ -140,7 +142,7 @@ export function avisos(D, h = hojeISO()) {
   // primeiro o que tem prazo com o cliente e com dinheiro; documentos de cliente por último
   const peso = { doc: 2, renovar: 1, equip: 1 }; return out.sort((a, b) => (peso[a.k] || 0) - (peso[b.k] || 0) || a.d.localeCompare(b.d));
 }
-export async function lerTudo(E) { const [clientes, servicos, lancamentos, atividades, vistorias] = await Promise.all([db.listar('clientes'), db.listar('servicos'), db.listar('lancamentos'), db.listar('atividades'), db.listarVistorias()]); return { clientes, servicos, lancamentos, atividades, vistorias, E }; }
+export async function lerTudo(E) { const l = await Promise.all([...db.CADASTROS.map(g => db.listar(g)), db.listarVistorias()]); return { ...Object.fromEntries(db.CADASTROS.map((g, i) => [g, l[i]])), vistorias: l.at(-1), E }; }
 
 // ---------- agenda do celular (.ics) ----------
 // lembretes: um dia e uma hora antes. No que não tem hora: às 9 h da véspera e às 9 h do dia

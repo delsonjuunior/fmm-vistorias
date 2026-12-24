@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 3.7.1
+# FMM Vistorias — versão 4.0
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -240,8 +240,20 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - campos do celular que cortavam o texto agora crescem;
    - **3.7.1**: a tela de cópia mostra o tamanho só dos seus dados, sem contar o próprio app, e abrir **Este aparelho** não conta mais como mudança para a cópia automática.
 
+33. Assessoria condominial (4.0), em **Gestão › Assessoria condominial**. Cada prédio com contrato mensal ganha um painel. Base: ABNT NBR 5674 (gestão da manutenção), com textos próprios:
+   - **painel do prédio**: demandas abertas, o que espera o condomínio, documentos que vencem, próxima visita e o que fazer agora. As datas entram também na agenda e no bloco **Hoje**;
+   - **demandas**: cada pedido, item de laudo, documento ou problema visto na visita ganha número, prioridade (agir primeiro, orçar neste ano ou planejar), etapa, com quem está e até quando. Tem fotos, andamento com anotações só da equipe e mensagem pronta para cobrar resposta;
+   - **itens do laudo de inspeção**: escolha os que viram demanda. Vão o título, o local, a prioridade, o prazo e as fotos, sem repetir o que já veio, mesmo quando sai uma revisão do laudo;
+   - **visita do mês**: roteiro de cima para baixo, só com os sistemas que o prédio tem. O que precisa de atenção vira demanda, com a foto. O que não deu para ver volta marcado na visita seguinte;
+   - **relatório em PDF para o condomínio**, em linguagem simples, só com o que você liberar: o que depende de decisão, como está o prédio, próximas datas, demandas, concluídas, adiadas com o motivo, visita, vencimentos e laudos. Há uma versão para o síndico e o conselho, com a previsão de gasto, e outra para os moradores, sem valores;
+   - **relatórios enviados**: o app guarda o PDF de cada um. A partir do segundo para o mesmo leitor, o relatório aponta o que é novo e o que mudou, e põe numa tabela curta o que continua igual. O que tem risco (agir primeiro) sai sempre por extenso. Quem preferir tudo por extenso desliga **Resumir o que não mudou**. Excluir um relatório registrado por engano faz o seguinte voltar a comparar com o anterior;
+   - anotações internas, nota fiscal, preços da empresa e dados de outros clientes nunca saem no relatório. Antes de enviar, o app avisa quando encontra algo parecido com telefone, CPF, e-mail ou número de unidade;
+   - as demandas ficam só neste aparelho. Para outra pessoa da equipe ver, ela precisa abrir a cópia de segurança;
+   - a 4.0 cria as gavetas das demandas e das visitas no aparelho, sem mexer no resto. Depois disso, a versão 3.7.1 não abre mais neste aparelho: faça uma cópia completa antes de atualizar.
+
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
+- Assessoria condominial com os mesmos dados em todos os aparelhos e com uma página para o condomínio acompanhar pela internet (depende do servidor).
 - Ligação direta com a IA, sem copiar e colar (depende do servidor).
 
 ## Endereço publicado
@@ -294,6 +306,9 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/telamodelos.js`: modelos de ficha guardados;
   - `js/gestao.js`: regras da gestão (etapas, prazos, parcelas, avisos, cálculo do preço, leitura de planilhas);
   - `js/telagestao.js`, `js/telaservico.js` e `js/telaprecos.js`: telas da gestão;
+  - `js/assessoria.js`: regras da assessoria condominial (demandas, visitas e o que o condomínio pode ver);
+  - `js/telaassessoria.js` e `js/telavisita.js`: telas do painel do prédio, das demandas, do envio e da visita do mês;
+  - `js/pdfassessoria.js`: relatório para o condomínio em PDF;
   - `js/propostas.js` e `js/pdfproposta.js`: textos padrão, proposta e recibo em PDF;
   - `js/xlsx.js`: leitura e escrita de planilhas do Excel;
   - `js/graficos.js` e `js/campos.js`: gráficos e campos de formulário;
@@ -331,6 +346,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v35.js`: cria laudos fictícios de todos os tipos e confere se cada ponto de "Antes de sair do local" e do que falta chega ao campo certo (`semear()`, `percorrer(tipo)`, `limpar()`).
 - `dev/teste_v36.html`: confere as fotos gerais, os documentos da inspeção e a leitura do PDF assinado (`regras()`) e gera laudos com 1 a 7 fotos por ambiente (`pdfs()`).
 - `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`), cópia em pasta (`pastas()`) e a área do croqui no laudo (`areaNoLaudo()`). Esvazia e restaura os dados: só roda no endereço local.
+- `dev/teste_v40.js`: cria um prédio fictício com assessoria (`semear()`, `limpar()`) e confere as regras (`regras()`), o relatório, em que nenhum texto interno pode aparecer (`sigilo()`, `casos()`), a cópia e o banco (`copia()`, `banco()`), as telas (`telaDemandas()`, `telaVisitas()`, `telaEnvio()`, `portas()`, `larguras()`) e o que costuma quebrar: falta de espaço, toque duplo, código dentro do texto e 400 demandas (`extremos()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
 - `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.7.

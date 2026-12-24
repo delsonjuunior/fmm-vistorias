@@ -13,7 +13,7 @@ import { todasFotos } from '../js/laudo.js';
 import { TIPOS, montar } from './laudos_teste.js';
 import './ajuda.js';
 
-const LOJAS = ['clientes', 'servicos', 'lancamentos', 'atividades'];
+const LOJAS = ['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'];
 // apaga só o que estes testes criaram
 export async function limpar() {
   let n = 0; for (const v of [...await db.listarVistorias(), ...await db.listarLixo()]) if (v.id.startsWith('t37-') || v.t37) { for (const x of todasFotos(v)) await db.excluirFoto(x); await db.excluirVistoria(v.id); n++; }

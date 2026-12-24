@@ -94,7 +94,7 @@ export function anotarErro(e, onde = '') {
   try { localStorage.setItem(LOG, JSON.stringify(l.slice(0, 20))); } catch { /* sem espaço */ }
 }
 addEventListener('error', e => anotarErro(e.error || e.message));
-addEventListener('unhandledrejection', e => anotarErro(e.reason, 'promessa'));
+addEventListener('unhandledrejection', e => { anotarErro(e.reason, 'promessa'); if (e.reason?.gravacao) naoGravou(e.reason); });   // gravação que falhou sem ninguém tratar: a pessoa precisa saber
 export function telaErro(e, denovo) {
   console.error(e); anotarErro(e, 'tela'); C.app.innerHTML = `${C.topo('Esta tela não abriu', '#/')}<main class="pad"><div class="cartao"><b>O que você já fez continua guardado</b><span>O app encontrou um problema ao montar esta tela.</span><span class="mini">Detalhe: ${C.esc(e?.message || 'sem descrição')}</span></div>
     <div class="acoes"><button class="btn prim grande" id="dn">Tentar de novo</button><a class="btn sec" href="#/">Ir para o início</a><a class="btn sec" href="#/copia">Fazer uma cópia de segurança</a></div></main>`;

@@ -537,7 +537,7 @@ details.cfg#acab>summary{font-weight:600;font-size:14px}
 .abas small{font-size:12px;font-weight:600;background:var(--terra2);color:var(--terra-t);border-radius:9px;padding:1px 6px}.abas small.al{background:var(--terra);color:#fff}
 .sai{font-style:normal;font-size:12px;color:#256B4C;background:#e8f3ed;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
 .com-bt{display:flex;gap:8px;align-items:flex-start}.com-bt .fld{flex:1;min-width:0}.com-bt .btn{flex:none;margin-top:21px;padding:0 12px;min-height:46px;font-size:13px}
-details.mais{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:0 14px}details.mais>summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:14.5px;color:var(--terra-t)}details.mais>summary small{display:block;font-weight:400;color:var(--cinza);font-size:12px}details.mais>.form{padding-bottom:14px}
+details.mais{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:0 14px}details.mais>summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:14.5px;color:var(--terra-t)}details.mais>summary small{display:block;font-weight:400;color:var(--cinza);font-size:12px}details.mais>.form{padding-bottom:14px}details.mais>.chaves{margin-bottom:14px}
 .aviso.acao{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}.aviso.acao span{flex:1 1 220px}.aviso.acao .btn{min-height:42px;padding:8px 14px;font-size:14px}
 .bts .btn{padding:12px 8px}.aviso .bts{margin-top:8px}.aviso .bts .btn{min-height:42px;font-size:13px}
 .btn[disabled]{opacity:.45;cursor:default}
@@ -578,7 +578,7 @@ h2.al{color:#A32A1E}
 .quadro h2 small{font-size:12.5px}.quadro section{margin-bottom:8px}.quadro section>.mini{margin:-4px 0 8px}.quadro .srv{margin-bottom:8px}.quadro .sem h2{margin-bottom:2px;opacity:.75}.quadro .sem .mini{margin:0 0 4px}
 .cartao.srv{gap:3px}.srv>b{font-size:15px}.srv .mini.t{color:var(--terra-t);font-size:12px}.srv .srv-v{font-size:14px;font-weight:600;color:var(--graf)}.srv .srv-v small{font-weight:400;font-size:12px;color:#6b5e57;white-space:nowrap}
 .srv-cab{display:flex;flex-direction:column;gap:2px}.srv-cab b{font-size:18px;overflow-wrap:anywhere}.srv-cab span{font-size:14px;color:#6b5e57}.srv-cab .mini.t{font-size:12.5px;color:var(--terra-t)}
-.et-s{list-style:none;display:flex;margin:4px 0 0;padding:0;counter-reset:e}.et-s li{flex:1;min-width:0;position:relative}.et-s li+li::before{content:"";position:absolute;left:-50%;right:50%;top:15px;height:2px;background:var(--linha)}.et-s li.f+li::before{background:var(--terra)}
+.et-s{list-style:none;display:flex;margin:4px 0 0;padding:0;counter-reset:e;isolation:isolate}.et-s li{flex:1;min-width:0;position:relative}.et-s li+li::before{content:"";position:absolute;z-index:-1;left:-50%;right:50%;top:15px;height:2px;background:var(--linha)}.et-s li.f+li::before{background:var(--terra)}   /* a linha passa por trás dos números */
 .et-s button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-height:52px;padding:2px 0;border:0;background:none;font:12px/1.2 Mont,sans-serif;color:#6b5e57;cursor:pointer}
 @media (max-width:699px){.et-s button{white-space:nowrap}.et-s li:nth-child(even) button{gap:20px}}   /* no celular os nomes ficam em duas alturas: cabem inteiros, com letra de 12 */
 .et-s i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--linha);font:600 12px Mont,sans-serif;color:#6b5e57}.et-s .f i{background:var(--terra);border-color:var(--terra);color:#fff}.et-s .on i{border-color:var(--terra);color:var(--terra-t);box-shadow:0 0 0 3px var(--terra2)}.et-s .on button{color:var(--terra-t);font-weight:700}
@@ -782,3 +782,40 @@ body:has(.arr-b:not([hidden])) .toast{bottom:calc(128px + var(--sb))}
 .cm-jan{--pb:max(18px,calc(8px + var(--sb)))}.cm-jan .mbot{position:sticky;bottom:calc(-1*var(--pb));background:#fff;margin:6px -18px calc(-1*var(--pb));padding:10px 18px var(--pb)}
 .cm-jan .sel-bar button{min-height:44px}
 .cm-err:empty{display:none}.cm-err{color:#b3261e;font-weight:600;margin:8px 0 0}
+/* ---- 4.0: assessoria condominial ---- */
+.oc{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ass>.btn.prim:first-child{margin-top:4px}.ass .cx{margin:4px 0}.ass h2{margin-bottom:0}.ass h2+.vazio{margin:4px 0}
+.cartao.pred{gap:5px}.pred-n{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:2px}.pred-n i{font-style:normal;font-size:12.5px;line-height:1.3;color:#6b5e57}.pred-n b{font-size:17px;color:var(--graf);margin-right:5px}.pred-n .al,.pred-n .al b{color:#A32A1E}
+/* lista de demandas */
+.dems{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:8px;align-items:start}.dems .vazio{grid-column:1/-1}
+.dem{display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid var(--linha);border-radius:14px;padding:12px;min-width:0}
+.dem>.prio,.dl .prio,.dem-cab .prio,.gr-l .prio{flex:none;min-width:26px;height:26px;padding:0;font-style:normal}
+.dem-c{flex:1;min-width:0;display:block}.dem-c>small{display:block;font-size:12px;line-height:1.35;color:#6b5e57}.dem-c>b{display:block;margin-top:1px;font-size:14.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.dem .lib{color:#23664a;font-weight:600}
+.dem-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px;font-size:12.5px;line-height:1.35;color:#6b5e57}
+.et{font-style:normal;background:var(--terra2);color:var(--terra-t);font-weight:600;border-radius:7px;padding:2px 8px;font-size:12px;white-space:nowrap}.et.v{background:#e3f0e9;color:#23664a}.et.c{background:#efebe5;color:#5d514a}
+.quem{font-weight:600;color:var(--graf)}.quem.al,.cq .al{color:#A32A1E;font-weight:600}
+/* uma demanda */
+.dem-cab{display:flex;align-items:center;gap:10px}.dem-cab .mini.t{color:var(--terra-t)}
+.tit textarea{font-weight:600;font-size:17px;line-height:1.3}
+.cq{background:#fff;border:1.5px solid var(--terra);border-radius:16px;padding:14px;margin-top:4px}.cq h2{margin:0;font-size:16px;color:var(--graf)}.cq p{margin:4px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}.ficha .cq p.mini{margin-top:4px;font-size:13px}.cq.v{border-color:var(--verde)}.cq.c{border-color:#b9aca1}
+.fs{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:40px;border:0;border-top:1px solid var(--linha);background:#e8f3ed;color:#23664a;font:600 12.5px Mont,sans-serif;cursor:pointer}.fs.so{background:#efebe5;color:#5d514a}.fs svg,.lin em svg{flex:none;width:14px;height:14px}
+.lin{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.lin li{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-top:1px solid var(--linha);font-size:14px;line-height:1.4}.lin li:first-child{border-top:0}.lin li.int{background:#faf6ef}
+.lin time{flex:none;width:44px;font-weight:600;font-size:13px;line-height:1.5;color:var(--terra-t);font-variant-numeric:tabular-nums}.lin time small{display:block;font-weight:400;font-size:12px;color:#6b5e57}
+.lin span,.lin button{flex:1;min-width:0;overflow-wrap:anywhere}.lin button{margin:-11px 0;padding:11px 0;min-height:44px;border:0;background:none;font:inherit;color:var(--graf);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#cdbfae;text-underline-offset:3px}
+.lin em{flex:none;display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:12px;font-weight:600;color:#5d514a;background:#efebe5;border-radius:7px;padding:2px 7px}
+/* linhas com texto à esquerda e uma ação à direita: documentos, relatórios, itens do laudo, visitas */
+.cxl{background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.dl{display:flex;align-items:center;gap:10px;min-height:54px;padding:9px 12px;border-top:1px solid var(--linha);font-size:14px;line-height:1.35;color:var(--graf)}.cxl>.dl:first-child{border-top:0}
+.dl>span,.dl>a:not(.btn){flex:1;min-width:0;overflow-wrap:anywhere}.dl>a:not(.btn){display:flex;align-items:center;gap:10px;color:inherit}.dl a>span{flex:1;min-width:0}.dl b{display:block;font-weight:600}.dl small{display:block;font-size:12.5px;color:#6b5e57}.dl small.cf{color:#805400}
+.dl>em{flex:none;font-style:normal;font-size:12px;font-weight:600;border-radius:7px;padding:3px 8px;background:#e3f0e9;color:#23664a;white-space:nowrap}.dl>em.a{background:#fff0d2;color:#805400}.dl>em.r{background:#fbe5e1;color:#A32A1E}.dl>em.c{background:#efebe5;color:#5d514a}
+.dl .mini-btn{flex:none;margin:0}.dl-t{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.dl .rem{height:40px;width:40px}
+.dl.esc{cursor:pointer}.dl.esc input{flex:none;width:22px;height:22px;accent-color:var(--terra)}.chave.so{flex:none;min-height:44px;padding:0;border:0}
+.gr-l{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px}.ass .gr-l h2{display:flex;align-items:center;gap:8px;margin:0}.gr-l .btn.link{flex:none;padding:8px 0}
+.cxl .tira{padding:0 12px 10px}.cxl .tira img{width:84px;height:64px;object-fit:cover;border-radius:8px}
+/* roteiro da visita: um local do prédio por vez */
+.vg>summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;background:#fff;border:1px solid var(--linha);border-radius:14px;list-style:none;cursor:pointer}.vg>summary::-webkit-details-marker{display:none}.vg>summary h2{flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0;font-size:15px}.vg>summary h2 small.ok{color:#23664a;font-weight:600}
+.vg>summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 3px 0;border-right:2px solid var(--terra);border-bottom:2px solid var(--terra);transform:rotate(45deg)}.vg[open]>summary::after{transform:rotate(-135deg);margin-top:4px}.vg>summary:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+.vg{margin-top:8px}.vg>.grupo{margin:8px 0 14px}
+.item.at{border-color:#e3b49c}.item .ant{display:block;margin-top:3px;font:600 12.5px/1.35 Mont,sans-serif;color:var(--terra-t)}.item>.fotos,.item>.btn,.item>.bts{margin-top:8px}.item>a.btn{white-space:normal}.grupo>.btn.link{justify-self:start}
+@media (max-width:480px){.dl:has(.mini-btn):has(.rem){flex-wrap:wrap}.dl:has(.mini-btn):has(.rem) .dl-t{flex-basis:100%}.dl:has(.mini-btn):has(.rem) .mini-btn{flex:1}}

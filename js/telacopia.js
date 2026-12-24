@@ -8,7 +8,7 @@ import { chave, ligarCampos } from './campos.js';
 import { andamento } from './guarda.js';
 import { plural, listaTxt } from './analise.js';
 
-const NOMES = { vistorias: ['laudo ou croqui', 'laudos e croquis'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'] };
+const NOMES = { vistorias: ['laudo ou croqui', 'laudos e croquis'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'], demandas: ['demanda', 'demandas'], visitas: ['visita técnica', 'visitas técnicas'] };
 const dias = iso => Math.floor((Date.now() - new Date(iso)) / 864e5), n2 = x => String(x).padStart(2, '0'), hora = d => `${n2(d.getHours())}:${n2(d.getMinutes())}`;
 const dataH = iso => { const d = new Date(iso); return `${n2(d.getDate())}/${n2(d.getMonth() + 1)}/${d.getFullYear()} às ${hora(d)}`; };
 export const mb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`).replace('.', ',');

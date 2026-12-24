@@ -49,7 +49,7 @@ export function enquadrarFoto({ src, params = null, titulo = 'Enquadrar a foto' 
     m.className = 'tela-cheia desenho';
     m.innerHTML = `
       <div class="tc-topo"><b>${titulo}</b><div class="tc-bt">
-        <button class="btn sec" id="ex">Cancelar</button><button class="btn prim" id="eok">✓ Concluir</button></div></div>
+        <button class="btn sec" id="ex">Cancelar</button><button class="btn prim" id="eok">✓&nbsp;Concluir</button></div></div>
       <div class="an-corpo">
         <div class="pap an-tela"><canvas id="ecv"></canvas></div>
         <div class="an-lado">

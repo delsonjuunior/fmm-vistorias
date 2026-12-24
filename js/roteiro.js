@@ -1,5 +1,5 @@
 // Roteiro de verificação — vistoria de recebimento (fonte: Roteiro_Verificacao_Recebimento.md, parte 1)
-// Tipos de ambiente: S seco · M molhado · C cozinha/serviço · V varanda · G geral do imóvel
+// Tipos de ambiente: S seco · M banheiro · L lavabo · C cozinha/serviço · V varanda · G geral do imóvel
 // Cada item: id, o (o que verificar), c (como testar), nc (título padrão da NC), d (destaque sugerido), ref (critério/norma)
 import { PACOTES, pacote } from './pacotes.js';
 import { GRUPOS_CAUTELAR } from './roteiro-cautelar.js';
@@ -9,7 +9,8 @@ import { GRUPOS_INVESTIGACAO, gruposInvestigacao, DOCS_INV } from './roteiro-inv
 
 export const TIPOS_AMBIENTE = {
   S: 'Seco (sala, dormitório, circulação)',
-  M: 'Molhado (banheiro, lavabo)',
+  M: 'Banheiro (com chuveiro)',
+  L: 'Lavabo (sem chuveiro)',
   C: 'Cozinha / área de serviço',
   V: 'Varanda / terraço',
   G: 'Geral do imóvel (verificado uma vez)',
@@ -19,11 +20,12 @@ export const AMBIENTES_SUGERIDOS = [
   { nome: 'Sala de estar e jantar', sigla: 'SALA', tipo: 'S' },
   { nome: 'Dormitório 1', sigla: 'DORM. 1', tipo: 'S' },
   { nome: 'Dormitório 2', sigla: 'DORM. 2', tipo: 'S' },
+  { nome: 'Dormitório 3', sigla: 'DORM. 3', tipo: 'S' },
   { nome: 'Suíte', sigla: 'SUÍTE', tipo: 'S' },
   { nome: 'Circulação', sigla: 'CIRC.', tipo: 'S' },
   { nome: 'Banheiro social', sigla: 'WC 1', tipo: 'M' },
   { nome: 'Banheiro da suíte', sigla: 'WC 2', tipo: 'M' },
-  { nome: 'Lavabo', sigla: 'LAV.', tipo: 'M' },
+  { nome: 'Lavabo', sigla: 'LAV.', tipo: 'L' },
   { nome: 'Cozinha', sigla: 'COZ.', tipo: 'C' },
   { nome: 'Área de serviço', sigla: 'A.S.', tipo: 'C' },
   { nome: 'Varanda', sigla: 'VAR.', tipo: 'V' },
@@ -125,12 +127,24 @@ export const GRUPOS = [
 
 export const MOTIVOS_NA = ['Sem energia', 'Sem água', 'Sem gás', 'Sem acesso', 'Exige ensaio específico', 'Outro'];
 
+// Modelos para marcar vários ambientes de uma vez: [{ t, l: nomes }], só para moradia e só com nomes da lista sugerida
+const BASE_DORM = { ap: ['Sala de estar e jantar', 'Banheiro social', 'Cozinha', 'Área de serviço'], caut: ['Fachada frontal', 'Fachadas laterais e de fundos', 'Muro, portão e calçada', 'Sala', 'Cozinha', 'Banheiro', 'Área de serviço', 'Quintal', 'Cobertura / telhado'] };
+export function modelosAmb(v, lista) {
+  const caut = v.tipoLaudo === 'cautelar', casa = ['casa', 'casacond'].includes(v.imovel.tipo), tem = new Set(lista.map(a => a.nome));
+  if (!['recebimento', 'obra', 'cautelar'].includes(v.tipoLaudo) || !(casa || v.imovel.tipo === 'apartamento') || !tem.has('Dormitório 1')) return [];
+  const base = caut ? (casa ? [...BASE_DORM.caut, 'Garagem'] : BASE_DORM.caut.filter(n => !/Fachadas|Muro|Quintal|Cobertura/.test(n))) : [...BASE_DORM.ap, ...(casa ? ['Garagem', 'Quintal / área externa'] : ['Varanda'])];
+  const suite = ['Suíte', 'Banheiro da suíte', 'Circulação'], mais = caut ? [[], ['Dormitório 2'], ['Dormitório 2', 'Dormitório 3']] : [[], suite, ['Dormitório 2', ...suite]];
+  return mais.map((l, i) => ({ t: `${i + 1} ${i ? 'dormitórios' : 'dormitório'}${i && !caut ? ' (1 suíte)' : ''}`, l: [...base, 'Dormitório 1', ...l].filter(n => tem.has(n)) }));
+}
+// Lavabo: a lista do banheiro, sem o que depende do chuveiro e sem as tomadas e os pontos que ele não tem
+const FORA_LAVABO = new Set(['piso-caimento', 'ele-especif', 'ele-chuv', 'ele-ar', 'hid-chuveiro', 'hid-imper', 'hid-box']);
+export const COM_MEDIDA = 'SMLCV';   // tipos de ambiente que têm largura, comprimento e pé-direito
 // Itens que valem para um tipo de ambiente
 export function itensDoTipo(tipo) {
-  const out = [];
+  const out = [], lav = tipo === 'L', t = lav ? 'M' : tipo;
   for (const g of GRUPOS) {
-    if (!g.tipos.includes(tipo)) continue;
-    const itens = g.itens.filter(i => !i.tipos || i.tipos.includes(tipo));
+    if (!g.tipos.includes(t)) continue;
+    const itens = g.itens.filter(i => (!i.tipos || i.tipos.includes(t)) && !(lav && FORA_LAVABO.has(i.id)));
     if (itens.length) out.push({ ...g, itens });
   }
   return out;
@@ -150,7 +164,7 @@ function gruposBase(a, v) {
   if (v?.tipoLaudo === 'inspecao') return gruposInspecao(a.tipo);
   if (v?.tipoLaudo === 'patologia') return gruposInvestigacao(a.tipo, v.invest?.temas);
   const out = itensDoTipo(a.tipo);
-  if (v?.opcionais?.areas && 'SMCV'.includes(a.tipo)) out.push(GRUPO_DIM);
+  if (v?.opcionais?.areas && COM_MEDIDA.includes(a.tipo)) out.push(GRUPO_DIM);
   return out;
 }
 export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR, ...GRUPOS_INSPECAO, ...GRUPOS_INVESTIGACAO];

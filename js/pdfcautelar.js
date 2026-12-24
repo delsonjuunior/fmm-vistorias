@@ -222,7 +222,7 @@ export function corpo(X) {
     if (!linhas.length) continue;
     out.push({ stack: [...X.titulo72(),
       { columns: [{ width: '*', text: X.nomeA(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: nAmb.length ? pl(nAmb.length, 'anomalia', 'anomalias') : X.naoVistos.includes(a) ? 'não verificado' : 'sem anomalias', font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
-      ...(fg ? [{ ...centro([X.figura(fg, X.cxGeral, 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
+      ...(fg ? [{ ...centro([X.figura(fg, X.cxGeral, X.legGeral(a))]), margin: [0, 4, 0, 6] }] : []), tabela([40 * MM, 32 * MM, 24 * MM, '*'], [[th('Elemento'), th('Situação', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas])], unbreakable: linhas.length <= (fg ? 7 : 14) });
   }
 
   // ===== 8. FICHAS =====

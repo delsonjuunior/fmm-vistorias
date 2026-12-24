@@ -103,7 +103,7 @@ export function numeroRepetido(v, todos) {
   return todos.find(x => x.id !== v.id && x.tipoLaudo !== 'croqui' && chaveNumero(x.numero) === k && raiz(x) !== raiz(v)) || null;
 }
 
-const idsFoto = f => [f.id, f.vis, f.enqId];
+export const idsFoto = f => [f.id, f.vis, f.enqId];
 export const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId, ...(p.hist || []).flatMap(idsPlanta)] : []);
 // Todas as fotos da vistoria (para excluir, copiar ou exportar)
 export function todasFotos(v) {

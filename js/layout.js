@@ -72,7 +72,7 @@ export const GRUPOS = [
     { k: 'prop', t: 'Formato das fotos', ops: [['orig', 'Original'], ['43', '4:3'], ['11', 'Quadrada'], ['169', '16:9']], aj: '"Original" mostra a foto inteira. Os outros formatos cortam as bordas da foto no PDF; a foto guardada no app não muda.' },
     { k: 'cantos', t: 'Cantos das fotos', ops: [['retos', 'Retos'], ['redondos', 'Arredondados']] },
     { k: 'borda', t: 'Borda fina nas fotos', chave: true },
-    { k: 'legData', t: 'Data da vistoria na legenda das fotos', chave: true },
+    { k: 'legData', t: 'Data na legenda das fotos', chave: true },
     { k: 'qualidade', t: 'Tamanho do arquivo', ops: [['p', 'Leve'], ['m', 'Normal'], ['g', 'Melhor imagem']], aj: '"Leve" serve para enviar por mensagem. "Melhor imagem" serve para imprimir ou ampliar as fotos na tela.' }] },
 ];
 

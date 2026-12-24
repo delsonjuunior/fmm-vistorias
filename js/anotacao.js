@@ -4,8 +4,9 @@
 
 import { camadaCaneta, filtroMao } from './caneta.js';
 import { podeFechar, guardarVoltar, saidaSegura } from './seguro.js';
+import { recolher } from './recolher.js';
 
-const CORES = ['#B15C34', '#D9342B', '#F27C1F', '#F2C230', '#7BC043', '#1E8E4E', '#17A2A8', '#2B7BE4', '#1B3A8A', '#7A3FC0', '#E83E8C', '#7A4B2A', '#1d1a19', '#8A8A8A', '#ffffff'];
+const CORES = ['#D9342B', '#B15C34', '#F27C1F', '#F2C230', '#7BC043', '#1E8E4E', '#17A2A8', '#2B7BE4', '#1B3A8A', '#7A3FC0', '#E83E8C', '#7A4B2A', '#1d1a19', '#8A8A8A', '#ffffff'];
 const FERR = [['sel', '⤢', 'Selecionar'], ['seta', '↗', 'Seta'], ['bloco', '⮕', 'Seta cheia'], ['circ', '◯', 'Círculo'], ['ret', '▭', 'Retângulo'], ['linha', '╱', 'Linha'], ['texto', 'T', 'Texto'], ['livre', '✎', 'Caneta'], ['tarja', '▦', 'Ocultar'], ['apagar', '⌫', 'Borracha']];
 
 function pedirTexto(titulo, valor = '') {
@@ -30,7 +31,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     m.innerHTML = `
       <div class="tc-topo"><b>${titulo}</b><div class="tc-bt">
         <button class="btn sec ico" id="nu" title="Desfazer">↶</button><button class="btn sec ico" id="nr" title="Refazer">↷</button>
-        <button class="btn sec" id="nx">Cancelar</button><button class="btn prim" id="nok">✓ Concluir</button></div></div>
+        <button class="btn sec" id="nx">Cancelar</button><button class="btn prim" id="nok">✓&nbsp;Concluir</button></div></div>
       <div class="ferr" role="toolbar">${FERR.map(([k, s, t]) => `<button data-f="${k}" class="${k === 'seta' ? 'on' : ''}" title="${t}">${s} ${t}</button>`).join('')}</div>
       <div class="an-corpo">
         <div class="pap an-tela"><canvas id="ncv"></canvas></div>
@@ -55,12 +56,13 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     const $ = s => m.querySelector(s);
     const cv = $('#ncv'), g = cv.getContext('2d');
     const tela = $('.an-tela');
+    const rec = recolher($('.an-lado'), { mudar: f => { f(); tamanho(); }, excluir: () => $('#ndel').click() });
     const foto = new Image();
     let W = 1, H = 1, base = 1, kTela = 1, dpr = 1;
     let ferr = 'seta', sel = -1, acao = null, longo = null, penHover = false, dono = null, donoT = ''; const mao = filtroMao();
     const pilha = JSON.parse(JSON.stringify(itens || []));
     const hist = [JSON.stringify(pilha)], refazer = [];
-    const padrao = { cor: '#B15C34', e: 4, trac: false, pre: 'sem', op: 0.22 };
+    const padrao = { cor: '#D9342B', e: 5, trac: false, pre: 'sem', op: 0.22 };   // vermelho com contorno branco: aparece em tijolo, cerâmica, reboco e concreto
     const padBloco = { cor: '#ffffff', cf: '#F27C1F', e: 3, trac: false, pre: 'sol', op: 0.5 };   // seta cheia: contorno branco e miolo laranja
     const padDe = t => (t === 'bloco' ? padBloco : padrao);
     const semMiolo = t => t === 'seta' || t === 'linha' || t === 'livre' || t === 'tarja';
@@ -81,6 +83,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     }
     const ponto = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
 
+    const clara = hex => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255) > 183; };
     function corA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
     // Ocultar: troca a área por quadrados grandes com a cor média (rosto, placa, documento). Os detalhes não ficam na cópia do laudo.
     function tarja(c, it, k) {
@@ -101,26 +104,26 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       if (it.r && !comPontos(it)) { const [cx, cy] = centro(it); c.save(); c.translate(cx * k, cy * k); c.rotate(it.r); c.translate(-cx * k, -cy * k); forma(c, { ...it, r: 0 }, k); c.restore(); return; }
       c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = it.cor; c.lineWidth = lw;
       if (it.trac) c.setLineDash([lw * 2.6, lw * 1.8]);
+      // it.h: a forma tem um contorno em volta do traço, branco, ou escuro quando a cor é clara. As feitas antes desta versão continuam sem ele
+      const hw = it.h ? Math.max(lw * 0.42, 1.3 * k * base) : 0, traco = () => { if (hw) { c.save(); c.setLineDash([]); c.strokeStyle = clara(it.cor) ? 'rgba(29,26,25,.8)' : '#ffffff'; c.lineWidth = lw + 2 * hw; c.stroke(); c.restore(); } c.stroke(); };
       const cf = it.cf || it.cor, enche = () => { if (it.pre === 'sem') return; c.fillStyle = it.pre === 'sol' ? cf : corA(cf, it.op); c.fill(); };
       if (it.t === 'bloco') { c.lineJoin = 'miter'; c.beginPath(); poliBloco(it).forEach(([x, y], i) => (i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k))); c.closePath(); enche(); c.stroke(); }
       if (it.t === 'linha' || it.t === 'seta') {
         const [x1, y1, x2, y2] = it.a.map(v => v * k);
         const ang = Math.atan2(y2 - y1, x2 - x1), cab = Math.max(lw * 4.2, 14 * k * base / 2);
         const fimX = it.t === 'seta' ? x2 - Math.cos(ang) * cab * 0.6 : x2, fimY = it.t === 'seta' ? y2 - Math.sin(ang) * cab * 0.6 : y2;
-        c.beginPath(); c.moveTo(x1, y1); c.lineTo(fimX, fimY); c.stroke();
-        if (it.t === 'seta') {
-          c.setLineDash([]); c.fillStyle = it.cor; c.beginPath(); c.moveTo(x2, y2);
-          c.lineTo(x2 - Math.cos(ang - 0.42) * cab, y2 - Math.sin(ang - 0.42) * cab);
-          c.lineTo(x2 - Math.cos(ang + 0.42) * cab, y2 - Math.sin(ang + 0.42) * cab); c.closePath(); c.fill();
-        }
+        const ponta = () => { c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - Math.cos(ang - 0.42) * cab, y2 - Math.sin(ang - 0.42) * cab); c.lineTo(x2 - Math.cos(ang + 0.42) * cab, y2 - Math.sin(ang + 0.42) * cab); c.closePath(); };
+        if (it.t === 'seta' && hw) { c.save(); c.setLineDash([]); c.strokeStyle = clara(it.cor) ? 'rgba(29,26,25,.8)' : '#ffffff'; c.lineWidth = 2 * hw; ponta(); c.stroke(); c.restore(); }
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(fimX, fimY); traco();
+        if (it.t === 'seta') { c.setLineDash([]); c.fillStyle = it.cor; ponta(); c.fill(); }
       } else if (it.t === 'ret') {
         const [x1, y1, x2, y2] = norm(it.a).map(v => v * k);
-        c.beginPath(); c.rect(x1, y1, x2 - x1, y2 - y1); enche(); c.stroke();
+        c.beginPath(); c.rect(x1, y1, x2 - x1, y2 - y1); enche(); traco();
       } else if (it.t === 'circ') {
         const [x1, y1, x2, y2] = norm(it.a).map(v => v * k);
-        c.beginPath(); c.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(1, (x2 - x1) / 2), Math.max(1, (y2 - y1) / 2), 0, 0, 2 * Math.PI); enche(); c.stroke();
+        c.beginPath(); c.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(1, (x2 - x1) / 2), Math.max(1, (y2 - y1) / 2), 0, 0, 2 * Math.PI); enche(); traco();
       } else if (it.t === 'livre') {
-        c.beginPath(); c.moveTo(it.p[0] * k, it.p[1] * k); for (let i = 2; i < it.p.length; i += 2) c.lineTo(it.p[i] * k, it.p[i + 1] * k); c.stroke();
+        c.beginPath(); c.moveTo(it.p[0] * k, it.p[1] * k); for (let i = 2; i < it.p.length; i += 2) c.lineTo(it.p[i] * k, it.p[i + 1] * k); traco();
       } else if (it.t === 'texto') {
         const fs = px(it) * 6 * k; c.setLineDash([]);
         c.font = `700 ${fs}px Mont, Arial, sans-serif`; c.textBaseline = 'top';
@@ -221,6 +224,9 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       m.querySelectorAll('[data-tr]').forEach(b => b.classList.toggle('on', +b.dataset.tr === (p.trac ? 1 : 0)));
       m.querySelectorAll('[data-pr]').forEach(b => b.classList.toggle('on', b.dataset.pr === p.pre));
       $('#nopw').hidden = p.pre !== 'tra'; $('#nop').value = Math.round(p.op * 100); $('#nopv').textContent = `${Math.round(p.op * 100)}%`;
+      const it = pilha[sel], oculta = t === 'tarja';
+      rec.dizer(it ? (oculta ? 'Área oculta' : `Editando: ${FERR.find(f => f[0] === t)[2].toLowerCase()}`) : oculta ? 'Ocultar parte da foto' : 'Cor e espessura',
+        { dica: !it ? $('#ndica').textContent : oculta ? 'Arraste para mover ou puxe os cantos' : 'Toque aqui para mudar a cor ou a espessura, girar ou duplicar', tinta: oculta || t === 'apagar' ? '' : t === 'bloco' && p.pre !== 'sem' ? p.cf || p.cor : p.cor, sel: !!it });
     }
     // muda a forma selecionada (e o padrão das próximas)
     function ajusta(prop, val) { const it = pilha[sel], pd = padDe(it?.t || ferr); pd[prop] = val; if (it) { it[prop] = val; grava(); } painel(it || pd); desenhar(); }
@@ -269,7 +275,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       }
       cv.setPointerCapture(e.pointerId);
       const nova = ferr === 'livre' ? { t: 'livre', p: [x, y] } : { t: ferr, a: [x, y, x, y] };
-      const pd = padDe(ferr); Object.assign(nova, { cor: pd.cor, ...(pd.cf && !semMiolo(ferr) ? { cf: pd.cf } : {}), e: pd.e, trac: pd.trac, pre: semMiolo(ferr) ? 'sem' : pd.pre, op: pd.op });
+      const pd = padDe(ferr); Object.assign(nova, { cor: pd.cor, ...(pd.cf && !semMiolo(ferr) ? { cf: pd.cf } : {}), e: pd.e, trac: pd.trac, pre: semMiolo(ferr) ? 'sem' : pd.pre, op: pd.op, ...(ferr === 'bloco' || ferr === 'tarja' ? {} : { h: 1 }) });
       acao = { tipo: 'nova', nova, x0: x, y0: y };
       selecionar(-1);
       // toque longo sobre uma forma existente: abre a edição dela

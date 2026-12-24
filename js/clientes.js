@@ -160,21 +160,23 @@ export function vencimentos(c, vs, hoje, ate = 60) {
 }
 
 // ---------- começar um laudo com a estrutura de outro ----------
-async function copiarPlanta(p) {
+export async function copiarPlanta(p) {
   if (!p) return null; const x = copia(p); delete x.hist; let t = JSON.stringify(x);
   for (const id of new Set(idsPlanta(x).filter(Boolean))) { const n = await db.copiarFoto(id); if (n) t = t.split(`"${id}"`).join(`"${n}"`); }
   return { ...JSON.parse(t), rev: undefined };
 }
 // pavimentos, ambientes e plantas; sem respostas, fichas nem fotos
-export async function levarEstrutura(de, para) {
+export async function levarEstrutura(de, para, plantas = true) {
   const m = {}; para.pavs = [];
-  for (const p of de.pavs || []) { const id = db.uid(); m[p.id] = id; para.pavs.push({ ...copia(p), id, planta: await copiarPlanta(p.planta) }); }
+  for (const p of de.pavs || []) { const id = db.uid(); m[p.id] = id; para.pavs.push({ ...copia(p), id, planta: plantas ? await copiarPlanta(p.planta) : null }); }
   const l = de.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => ({ id: db.uid(), nome: a.nome, sigla: a.sigla, tipo: a.tipo, pavId: m[a.pavId], itens: {}, extras: copia(a.extras) || [], ...(a.gruposOff ? { gruposOff: copia(a.gruposOff) } : {}) }));
   const g = para.ambientes.findIndex(a => a.tipo === 'G' || a.tipo === 'P'); para.ambientes.splice(g < 0 ? para.ambientes.length : g, 0, ...l);
-  if (de.planta) { para.planta = await copiarPlanta(de.planta); para.opcionais.croqui = true; } else if (para.pavs.some(p => p.planta)) para.opcionais.croqui = true;
+  if (plantas && de.planta) para.planta = await copiarPlanta(de.planta);
+  if (plantas && (de.planta || para.pavs.some(p => p.planta))) para.opcionais.croqui = true;
   if (de.amostra) para.amostra = undefined;
 }
-export const resumoEstrutura = v => { const n = v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length, p = (v.pavs || []).length, q = (v.planta ? 1 : 0) + (v.pavs || []).filter(x => x.planta).length; return n ? [`${n} ${n > 1 ? 'locais' : 'local'}`, p && `${p} ${p > 1 ? 'pavimentos' : 'pavimento'}`, q && (q > 1 ? `${q} plantas` : 'croqui')].filter(Boolean).join(', ') : ''; };
+export const rotLocal = v => (['inspecao', 'patologia'].includes(v.tipoLaudo) ? ['local', 'locais'] : v.cautelar?.objeto === 'viario' ? ['trecho', 'trechos'] : ['ambiente', 'ambientes']);
+export const resumoEstrutura = v => { const n = v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').length, p = (v.pavs || []).length, q = (v.planta ? 1 : 0) + (v.pavs || []).filter(x => x.planta).length; const rot = rotLocal(v); return n ? [`${n} ${rot[n > 1 ? 1 : 0]}`, p && `${p} ${p > 1 ? 'pavimentos' : 'pavimento'}`, q && (q > 1 ? `${q} plantas` : 'croqui')].filter(Boolean).join(', ') : ''; };
 
 // ---------- consulta pública de CEP e CNPJ (só quando a pessoa toca em Buscar) ----------
 const pedir = async url => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status === 404 ? 'não encontrado' : `erro ${r.status}`); return await r.json(); } finally { clearTimeout(t); } };

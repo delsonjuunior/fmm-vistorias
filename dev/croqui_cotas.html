@@ -127,6 +127,7 @@ window.testar22 = async () => {
   let s = await abre([R(200, 200, 600, 400), { t: 'porta', k: 'giro', a: [400, 600, 480, 600] }, { t: 'el', k: 'pia', x: 300, y: 240, r: 0, enc: true }]);
   ferr('sel'); await toca(440, 575); f(0.72); await dorme(40); const porta = q('#dl')?.value, bar = q('#dbar').innerText;
   await toca(300, 245); f(1.55); await dorme(20); f(0.6); await dorme(20); const pia = [q('#dw')?.value, q('#dd')?.value];
+  if (q('.an-lado').classList.contains('rec')) q('.an-rb').click();   // no celular o painel começa recolhido
   q('#cesp').focus(); f(0.12); await dorme(40); const esp = q('#cesp').value;
   C('h trena na porta, no móvel e na espessura', porta === '0,72' && pia.join() === '155,60' && esp === '12', [porta, bar, pia, esp]);
   q('#dbar [data-dm]')?.click(); await dorme(80); f(1.4); await dorme(20); const inp = q('.modal .txt-in')?.value; q('.modal [data-r="0"]').click(); await dorme(20); const perg = q('.pergunta')?.innerText; q('.pergunta [data-pg="sai"]')?.click(); await dorme(30);

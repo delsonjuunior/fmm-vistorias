@@ -1,5 +1,6 @@
 // Gravação segura: fotos que chegam aos poucos, tela trocada no meio do caminho, aparelho sem espaço e erros inesperados.
 import * as db from './db.js';
+import { dadosDaFoto, pedirLocal } from './fotodados.js';
 
 let C = null, janela = null;
 export const ligarGuarda = ctx => { C = ctx; };
@@ -65,14 +66,19 @@ export async function guardarFoto(f, max = 2000, av = andamento('Guardando a fot
   } finally { if (!calada) av.fim(); }
 }
 
-// várias fotos para uma lista do trabalho. achar(v) devolve a lista dentro do trabalho; depois() redesenha a tela
-export async function receberFotos(files, achar, depois, max = 2000) {
-  const fs = [...files], id = C.v()?.id, volta = naTela(depois); if (!fs.length || !id) return;
+// foto tirada agora, com "Local nas fotos" ligado e sem coordenadas no arquivo: o app pede o local e completa a foto já guardada
+export function completarLocal(id, foto, achar) {
+  pedirLocal().then(g => (Array.isArray(g) ? noTrabalho(id, v => { const f = achar(v); if (!f) return false; f.gps = g; }).then(ok => { if (ok) document.querySelector(`[data-qf="${foto}"]`)?.insertAdjacentText('beforeend', ' · com local'); }) : 0)).catch(() => 0);
+}
+// várias fotos para uma lista do trabalho. achar(v) devolve a lista dentro do trabalho; depois() redesenha a tela; cam: vieram da câmera
+export async function receberFotos(files, achar, depois, max = 2000, cam = false) {
+  const fs = [...files], id = C.v()?.id, onde = !!C.v()?.opcionais?.fotoLocal, volta = naTela(depois); if (!fs.length || !id) return;
   const av = andamento(fs.length > 1 ? `Guardando a foto 1 de ${fs.length}…` : 'Guardando a foto…'); let ruins = 0, i = 0;
   for (const f of fs) {
     if (i++) av.texto(`Guardando a foto ${i} de ${fs.length}…`);
-    const foto = await guardarFoto(f, max, av, true); if (foto === false) break; if (!foto) { ruins++; continue; }
-    if (!await noTrabalho(id, v => { const l = achar(v); if (!l) return false; l.push({ id: foto, leg: '' }); })) { await db.excluirFoto(foto); break; }   // a ficha foi excluída nesse meio-tempo
+    const dados = await dadosDaFoto(f, cam, onde), foto = await guardarFoto(f, max, av, true); if (foto === false) break; if (!foto) { ruins++; continue; }
+    if (!await noTrabalho(id, v => { const l = achar(v); if (!l) return false; l.push({ id: foto, leg: '', ...dados }); })) { await db.excluirFoto(foto); break; }   // a ficha foi excluída nesse meio-tempo
+    if (cam && onde && !dados.gps) completarLocal(id, foto, v => achar(v)?.find(x => x.id === foto));
   }
   av.fim(); volta(); if (ruins) C.toast(ruins === 1 ? 'Uma foto não abriu e ficou de fora. Use JPG ou PNG.' : `${ruins} fotos não abriram e ficaram de fora. Use JPG ou PNG.`, 6000);
 }

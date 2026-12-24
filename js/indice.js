@@ -5,7 +5,7 @@ let visto = null, lado = { h: '', x: 0 };
 const ro = new ResizeObserver(() => { if (visto?.isConnected) document.documentElement.style.setProperty('--topo', `${visto.offsetHeight}px`); });
 new MutationObserver(() => { const t = raiz.querySelector('.topo'); if (t && t !== visto) { ro.disconnect(); visto = t; ro.observe(t); } }).observe(raiz, { childList: true });
 
-const CURTOS = { 'Pacotes de itens': 'Pacotes', 'Opcionais do laudo': 'Opcionais', 'Documentos recebidos': 'Documentos', 'Equipamentos usados': 'Equipamentos', 'Quem fez a vistoria e o laudo': 'Responsável', 'Proprietário ou ocupante': 'Ocupante', 'Quem acompanhou pela via (opcional)': 'Acompanhante', 'Edificação vistoriada': 'Edificação', 'Via pública vistoriada': 'Via', 'Nível da vistoria': 'Nível', 'O que será investigado': 'Temas', 'Pedido e relato': 'Pedido', 'Causas que combinam com o relato': 'Causas', 'Sintoma em detalhe': 'Sintoma' };
+const CURTOS = { 'Pacotes de itens': 'Pacotes', 'Opcionais do laudo': 'Opcionais', 'Número e opcionais do laudo': 'Número e opcionais', 'Documentos recebidos': 'Documentos', 'Equipamentos usados': 'Equipamentos', 'Quem fez a vistoria e o laudo': 'Responsável', 'Descrição do imóvel': 'Descrição', 'Descrição da via': 'Descrição', 'Proprietário ou ocupante': 'Ocupante', 'Quem acompanhou pela via (opcional)': 'Acompanhante', 'Edificação vistoriada': 'Edificação', 'Via pública vistoriada': 'Via', 'Nível da vistoria': 'Nível', 'O que será investigado': 'Temas', 'Pedido e relato': 'Pedido', 'Causas que combinam com o relato': 'Causas', 'Sintoma em detalhe': 'Sintoma' };
 const curto = t => CURTOS[t] || t.replace(/: triagem$/, '');
 export const partesDosTitulos = (cx = raiz) => [...cx.querySelectorAll('main h2')].map(el => ({ el, t: curto([...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim()) })).filter(p => p.t);
 
@@ -38,4 +38,5 @@ export function indice(partes, frente = null) {
   return { nav, sinal: (el, g) => { const b = bs[partes.findIndex(p => p.el === el)]; if (!b) return; if (g) b.dataset.p = g; else delete b.dataset.p; b.title = g === 'r' ? 'Falta preencher algo aqui' : g === 'a' ? 'Há algo para conferir aqui' : ''; } };
 }
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function ir(el, bloco = 'start') { el.scrollIntoView({ block: bloco, behavior: calmo() ? 'auto' : 'smooth' }); }
+export const abrirEm = el => { for (let d = el?.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; };   // o que está dentro de uma parte fechada só aparece com ela aberta
+export function ir(el, bloco = 'start') { abrirEm(el); el.scrollIntoView({ block: bloco, behavior: calmo() ? 'auto' : 'smooth' }); }

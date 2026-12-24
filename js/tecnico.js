@@ -511,8 +511,8 @@ function telaEnsaio(e) {
   app.querySelectorAll('[data-eleg]').forEach(el => el.oninput = () => { e.fotos[el.dataset.eleg].leg = el.value; C.salvar(); });
   app.querySelectorAll('[data-exf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto?', 'Excluir', () => { const [f] = e.fotos.splice(+b.dataset.exf, 1); C.excluirFotoAnot(f); C.salvar(); de(); }));
   C.ligarFotos(e.fotos, de, 'e');
-  const poe = files => receberFotos(files, x => x.invest?.ens.find(y => y.id === e.id)?.fotos, de);
-  $('#ecam').onchange = x => poe(x.target.files); $('#egal').onchange = x => poe(x.target.files);
+  const poe = (files, cam) => receberFotos(files, x => x.invest?.ens.find(y => y.id === e.id)?.fotos, de, 2000, cam);
+  $('#ecam').onchange = x => poe(x.target.files, true); $('#egal').onchange = x => poe(x.target.files);
   $('#edel').onclick = () => C.confirmar('Excluir este ensaio, com as leituras e as fotos?', 'Excluir', () => { e.fotos.forEach(C.excluirFotoAnot); J.ens.splice(i, 1); if (e.eq && !J.ens.some(o => ENSAIOS[o.tp]?.ins === e.eq)) v.equipamentos = v.equipamentos.filter(k => k !== e.eq);   /* o app tinha incluído o equipamento por causa deste ensaio */ J.hip.forEach(h => { h.ens = h.ens.filter(x => x !== e.id); }); C.salvar(); location.hash = `#/v/${v.id}/ensaios`; });
 }
 

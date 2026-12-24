@@ -156,7 +156,7 @@ export const AMBIENTES_CAUTELAR = {
     { nome: 'Fachada frontal', sigla: 'FACH.', tipo: 'X' }, { nome: 'Fachadas laterais e de fundos', sigla: 'FACH. L', tipo: 'X' },
     { nome: 'Muro, portão e calçada', sigla: 'MURO', tipo: 'X' }, { nome: 'Garagem', sigla: 'GAR.', tipo: 'I' },
     { nome: 'Sala', sigla: 'SALA', tipo: 'I' }, { nome: 'Cozinha', sigla: 'COZ.', tipo: 'I' },
-    { nome: 'Dormitório 1', sigla: 'DORM. 1', tipo: 'I' }, { nome: 'Dormitório 2', sigla: 'DORM. 2', tipo: 'I' },
+    { nome: 'Dormitório 1', sigla: 'DORM. 1', tipo: 'I' }, { nome: 'Dormitório 2', sigla: 'DORM. 2', tipo: 'I' }, { nome: 'Dormitório 3', sigla: 'DORM. 3', tipo: 'I' },
     { nome: 'Banheiro', sigla: 'WC', tipo: 'I' }, { nome: 'Área de serviço', sigla: 'A.S.', tipo: 'I' },
     { nome: 'Quintal', sigla: 'QUINT.', tipo: 'X' }, { nome: 'Cobertura / telhado', sigla: 'COB.', tipo: 'T' },
   ],

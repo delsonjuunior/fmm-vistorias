@@ -8,6 +8,7 @@ import { camadaCaneta, filtroMao } from './caneta.js';
 import { gravador, cortarParede } from './cad.js';
 import { perguntar, podeFechar, guardarVoltar, saidaSegura } from './seguro.js';
 import { lerNum } from './numero.js';
+import { recolher, celular } from './recolher.js';
 
 const LW0 = 1600, LH0 = 1240;   // papel inicial (proporção do Anexo B); pode ser ampliado
 const GRADE = 20;
@@ -199,7 +200,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       <div class="ferr" role="toolbar">${FERR.map(([k, t]) => `<button data-f="${k}" class="${k === 'linha' ? 'on' : ''}">${t}</button>`).join('')}<button id="dlimpa">Limpar</button></div>
       <div class="an-corpo">
         <div class="an-tw"><div class="pap an-tela"><canvas id="dcv"></canvas></div>
-          <div class="zoom-flut"><button id="zmenos" title="Afastar">－</button><span id="zpct">100%</span><button id="zmais" title="Aproximar">＋</button><button id="zfit" title="Ver o papel inteiro">⤢</button></div>
+          <div class="zoom-flut"><button id="zmenos" title="Afastar">－</button><span id="zpct">100%</span><button id="zmais" title="Aproximar">＋</button><button id="zfit" title="Ver o desenho inteiro; toque de novo para ver o papel todo">⤢</button></div>
           <div class="sel-flut" id="dbar" hidden></div></div>
         <div class="an-lado">
           <div class="an-abas" ${avulso ? 'hidden' : ''}><button data-aba="el" class="on">Elementos</button><button data-aba="amb">Ambientes</button></div>
@@ -248,6 +249,14 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const $ = s => m.querySelector(s);
     const cv = $('#dcv'), g = cv.getContext('2d');
     const tela = $('.an-tela');
+    // painel que recolhe nas telas pequenas: ao abrir ou fechar, o desenho continua inteiro à vista ou centrado no mesmo ponto
+    const rec = recolher($('.an-lado'), { excluir: () => acaoPainel('del'), mudar: f => {
+      const v = tela.getBoundingClientRect(); let [lx, ly] = ponto({ clientX: v.left + v.width / 2, clientY: v.top + v.height / 2 }); f();
+      if (vista === 'desenho') return verDesenho();
+      tamanho(); const it = unico(); if (it) { const b = bbox(it), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; if (Math.abs(x - lx) * kTela > tela.clientWidth * 0.45 || Math.abs(y - ly) * kTela > tela.clientHeight * 0.45) [lx, ly] = [x, y]; }
+      centrar(lx, ly);
+    } });
+    let vista = '', dicaAgora = [DICAS.linha, false];   // vista: 'desenho' (ajustada ao que foi desenhado), 'papel' (folha inteira) ou '' (zoom escolhido pela pessoa)
     let ferr = 'linha', atual = null, ids = [], acao = null, kTela = 1, recebe = null, marq = null;
     let LW = papel?.w || LW0, LH = papel?.h || LH0;   // papel quadriculado (pode ser ampliado)
     const LW_ini = LW, LH_ini = LH;
@@ -299,10 +308,20 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const t = $('.an-tela'), r = t.getBoundingClientRect();
       if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
       const [lx, ly] = ponto({ clientX: cx, clientY: cy });
-      zoom = Math.max(1, Math.min(6, z)); tamanho();
+      vista = ''; zoom = Math.max(1, Math.min(6, z)); tamanho();
       const r2 = cv.getBoundingClientRect();
       t.scrollLeft += r2.left + lx * kTela - cx; t.scrollTop += r2.top + ly * kTela - cy;
     }
+    // deixa o ponto (lx, ly) do desenho no meio da tela
+    function centrar(lx, ly) { const v = tela.getBoundingClientRect(), r = cv.getBoundingClientRect(); tela.scrollLeft += r.left + lx * kTela - v.left - v.width / 2; tela.scrollTop += r.top + ly * kTela - v.top - v.height / 2; }
+    function verPapel() { vista = 'papel'; zoom = 1; tamanho(); tela.scrollLeft = 0; tela.scrollTop = 0; }
+    // o desenho inteiro, com uma folga em volta. No celular o croqui abre assim: com a folha toda na tela, os números ficam pequenos demais
+    function verDesenho() {
+      const cx = pilha.map(bbox).filter(b => b.every(Number.isFinite)), w = tela.clientWidth - 12, h = tela.clientHeight - 12; if (!cx.length || w <= 0) return verPapel();
+      const f = 36, x0 = Math.max(0, Math.min(...cx.map(b => b[0])) - f), y0 = Math.max(0, Math.min(...cx.map(b => b[1])) - f), x1 = Math.min(LW, Math.max(...cx.map(b => b[2])) + f), y1 = Math.min(LH, Math.max(...cx.map(b => b[3])) + f), fit = Math.min(w / LW, h / LH);
+      vista = 'desenho'; zoom = Math.max(1, Math.min(6, 0.9 / fit, Math.min(w / (x1 - x0), h / (y1 - y0)) / fit)); tamanho(); centrar((x0 + x1) / 2, (y0 + y1) / 2);
+    }
+    const ajustarVista = () => (vista === 'desenho' ? verDesenho() : tamanho());
 
     const QD = GRADE * 2;
     // muda o papel em cada lado (valores negativos reduzem), sem mexer no desenho
@@ -335,7 +354,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     function reduzir(lado) {
       const c = Math.min(QD * 10, sobras(1)[lado], Math.max(0, (lado === 'e' || lado === 'd' ? LW : LH) - PAPEL_MIN));
       if (c <= 0) { msgPapel('Este lado já está no limite: há desenho perto da borda.'); return; }
-      mudarPapel({ [lado]: -c }); msgPapel(''); grava(); tamanho();
+      vista = ''; mudarPapel({ [lado]: -c }); msgPapel(''); grava(); tamanho();
     }
     function ajustarPapel() {
       if (!ocupado()) { if (LW === LW0 && LH === LH0) return msgPapel('O papel já está no tamanho inicial.'); mudarPapel({ d: LW0 - LW, b: LH0 - LH }); }
@@ -344,15 +363,15 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         if (!(s.e + s.t + s.d + s.b)) return msgPapel('O papel já está justo ao desenho.');
         mudarPapel({ e: -s.e, t: -s.t, d: -s.d, b: -s.b });
       }
-      zoom = 1; msgPapel('Papel ajustado. Para voltar, use desfazer (↶).'); grava(); tamanho();
+      vista = 'papel'; zoom = 1; msgPapel('Papel ajustado. Para voltar, use desfazer (↶).'); grava(); tamanho();
     }
     // amplia o papel (10 quadrados) para um dos lados
     function ampliar(lado, quieto = false) {
       const P = QD * 10;
       if ((lado === 'e' || lado === 'd' ? LW : LH) + P > 6400) { if (!quieto) msgPapel('O papel já está no tamanho máximo.'); return; }
       mudarPapel({ [lado]: P }); msgPapel('');
-      if (quieto) { tamanho(); return; }
-      grava(); tamanho();
+      if (quieto) { ajustarVista(); return; }
+      vista = ''; grava(); tamanho();
       const t = $('.an-tela'); if (lado === 'd') t.scrollLeft = t.scrollWidth; if (lado === 'b') t.scrollTop = t.scrollHeight;
     }
     const snap = v => Math.round(v / GRADE) * GRADE;
@@ -398,9 +417,12 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     };
     const semGiro = el => !!LIB[el.k].cx || (el.k === 'pia' && !!el.fm);   // encosta por qualquer lado e não gira sozinho
     const letra = it => opc.ft * (it.tf || 1);
+    // na tela, medidas e nomes têm um tamanho mínimo para ler, em qualquer zoom. Nas imagens do laudo e no arquivo do CAD vale sempre o tamanho do desenho
+    const LER = 11.5, noMinimo = (u, px, max = Infinity) => (expo ? u : Math.max(u, Math.min(px / kTela, max)));
     const metadeTexto = it => [Math.max(36, String(it.s || '').length * 10.5 * letra(it)), 22 * letra(it)];
+    const maisTexto = it => { const b = 34 * letra(it); return noMinimo(b, LER, b * 1.4) / b; }, meiaTela = it => metadeTexto(it).map(v => v * maisTexto(it));   // quanto o texto digitado cresce na tela
     const rotT = (it, a, b) => { const c = Math.cos(it.r || 0), s = Math.sin(it.r || 0); return [it.x + a * c - b * s, it.y + a * s + b * c]; };
-    const alcaTexto = it => rotT(it, 0, -(metadeTexto(it)[1] + 34));
+    const alcaTexto = it => rotT(it, 0, -(meiaTela(it)[1] + 34));
     function paredes() {
       const s = [];
       pilha.forEach(it => {
@@ -576,16 +598,31 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
 
     // ---- desenho ----
     function etiqueta(c, s, x, y, ang = 0, cor = '#2B5F8A', tam = 22) {
-      c.save(); c.font = `600 ${tam}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      const w = c.measureText(s).width + 10;
+      const t = noMinimo(tam, LER + 1); c.save(); c.font = `600 ${t}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(s).width + t / 2;
       c.translate(x, y); let a = leitura(ang); c.rotate(a);
-      c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(-w / 2, -24, w, tam); c.fillStyle = cor; c.fillText(s, 0, -24 + tam / 2); c.restore();
+      c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(-w / 2, -4 - t, w, t); c.fillStyle = cor; c.fillText(s, 0, -4 - t / 2); c.restore();
     }
     function medLinha(c, a, cor, val) {
       const [x1, y1, x2, y2] = a, L = Math.hypot(x2 - x1, y2 - y1); if (!esc || L < 8) return;
       const ang = Math.atan2(y2 - y1, x2 - x1);
       etiqueta(c, medida(val ?? L), (x1 + x2) / 2 - Math.sin(ang) * 6, (y1 + y2) / 2 + Math.cos(ang) * 6, ang, cor, 20);
     }
+    // na tela, os números maiores desviam das cotas que passam por eles. Devolve o maior trecho livre entre `lim[0]` e `lim[1]`, medido a partir de (x, y) na direção (ux, uy);
+    // `alt` é a altura ocupada pelo texto dos dois lados da linha (o nome do cômodo desvia também do número da outra cota)
+    function trechoLivre(fora, x, y, ux, uy, lim, alt = 0) {
+      const ts = noMinimo(21 * opc.fc, LER), bl = [];
+      pilha.forEach(o => {
+        if (o === fora || o.t !== 'cota' || o.oc) return;
+        const [a, b, c, d] = o.a, m = Math.hypot(c - a, d - b) || 1, vx = (c - a) / m, vy = (d - b) / m; if (Math.abs(ux * vx + uy * vy) > 0.3) return;
+        const t = (a - x) * ux + (b - y) * uy, s = (x - a) * vx + (y - b) * vy; if (s < -6 - alt || s > m + 6 + alt) return;   // t: onde a outra linha cruza esta; s: a altura do cruzamento na outra
+        const g0 = leitura(Math.atan2(vy, vx)) + (o.tv ? Math.PI : 0), lado = Math.sin(g0) * ux - Math.cos(g0) * uy, n = alt && Math.abs(s - m / 2) < 1.8 * ts + alt ? ts + 5 : 0;   // lado em que está o número da outra cota
+        bl.push([t - 4 - (lado < 0 ? n : 0), t + 4 + (lado > 0 ? n : 0)]);
+      });
+      let ini = lim[0], r = [lim[0], lim[0]]; [...bl.sort((p, q) => p[0] - q[0]), [lim[1], lim[1]]].forEach(([p, q]) => { p = Math.min(p, lim[1]); if (p - ini > r[1] - r[0]) r = [ini, p]; ini = Math.max(ini, q); });
+      return r[1] > r[0] ? r : lim;
+    }
+    const noTrecho = ([a, b], w) => (b - a < w ? (a + b) / 2 : Math.max(a + w / 2, Math.min(b - w / 2, 0)));   // desvio do centro: o menor que faz o texto caber no trecho
     // letra do nome da área: diminui em ambientes estreitos para não ficar embaixo das cotas
     function rotuloArea(it, r) {
       const am = ambs.find(x => x.id === it.amb), n = Math.max(7, String(am ? (am.sigla || am.nome) : (it.nome || 'Área')).length), l = letra(it), cabe = r?.cv ? r.cv.width * r.cell - 72 : 1e4, tl = l * Math.min(1, Math.max(0.6, cabe / (n * 14 * l)));
@@ -642,10 +679,10 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           c.lineWidth = 2.5; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 + sx * L, y1 + sy * L); c.stroke();
           c.setLineDash([8, 6]); c.beginPath(); lado < 0 ? c.arc(x1, y1, L, ang - Math.PI / 2, ang) : c.arc(x1, y1, L, ang, ang + Math.PI / 2); c.stroke(); c.setLineDash([]);
         }
-      } else if (it.t === 'texto') { c.translate(it.x, it.y); c.rotate(it.r || 0); c.font = `600 ${Math.round(34 * letra(it))}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.s, 0, 0); }
+      } else if (it.t === 'texto') { c.translate(it.x, it.y); c.rotate(it.r || 0); c.font = `600 ${Math.round(34 * letra(it) * maisTexto(it))}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.s, 0, 0); }
       else if (it.t === 'cota') {
         const [x1, y1, x2, y2] = it.a, ang = Math.atan2(y2 - y1, x2 - x1), ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux, dv = !expo && diverge(it), az = dv ? '#C22F22' : '#2B5F8A';   // vermelho = medida que não fecha com o desenho (só na tela)
-        c.strokeStyle = az; c.fillStyle = az; c.lineWidth = 1.5; c.lineCap = 'butt';
+        c.strokeStyle = az; c.fillStyle = az; c.lineWidth = noMinimo(1.5, 1); c.lineCap = 'butt';
         if (it.oc) { c.globalAlpha = 0.3; c.setLineDash([6, 4]); }
         c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2);
         if (it.b) {   // linhas de chamada: da parede até um pouco além da linha de cota
@@ -660,16 +697,26 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         c.stroke(); c.setLineDash([]);
         const medL = it.b ? medCota(it) : Math.hypot(x2 - x1, y2 - y1);
         const s = it.b && it.fx && it.vm && esc ? `${dv ? '⚠ ' : ''}${fmt(it.vm)} m` : !it.b && it.v ? `${fmt(it.v)} m` : (medida(medL) || 'sem escala');
-        c.translate((x1 + x2) / 2, (y1 + y2) / 2); let a = leitura(ang) + (it.tv ? Math.PI : 0); c.rotate(a);
-        c.font = `600 ${Math.round(21 * opc.fc)}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
-        c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineJoin = 'round'; c.strokeText(s, 0, -4); c.fillText(s, 0, -4);
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, a = leitura(ang) + (it.tv ? Math.PI : 0); let tc = Math.round(21 * opc.fc), dv0 = 0; const tc0 = tc;
+        c.font = `600 ${tc}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+        if (!expo) {   // cresce até onde cabe na própria cota, para não cobrir a vizinha nem as que cruzam
+          const L = Math.hypot(x2 - x1, y2 - y1), v = trechoLivre(it, mx, my, ux, uy, [3 - L / 2, L / 2 - 3]), w = c.measureText(s).width;
+          tc = noMinimo(tc, LER, tc * (v[1] - v[0]) / w); dv0 = noTrecho(v, w * tc / tc0); if (tc !== tc0) c.font = `600 ${tc}px Mont, Arial, sans-serif`;
+        }
+        c.translate(mx + ux * dv0, my + uy * dv0); c.rotate(a);
+        c.lineWidth = 5 * tc / tc0; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineJoin = 'round'; c.strokeText(s, 0, -4); c.fillText(s, 0, -4);
       } else if (it.t === 'area') {
         const r = regiaoDe(it), am = ambs.find(x => x.id === it.amb), nome = am ? (am.sigla || am.nome) : (it.nome || 'Área');
         if (r?.cv) { c.globalAlpha = 0.4; c.drawImage(r.cv, r.bx, r.by, r.cv.width * r.cell, r.cv.height * r.cell); c.globalAlpha = 1; }
-        const cx = 0, cy = 0; c.translate(r?.cx ?? it.x, r?.cy ?? it.y); if (it.r) c.rotate(it.r);
-        const tl = rotuloArea(it, r).tl, dy = 14 * tl;
-        c.font = `700 ${Math.round(24 * tl)}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.92)'; c.fillStyle = '#5a3a28';
-        const l2 = r?.area ? `${fmt(r.area)} m²` : (r?.erro === 'aberto' ? 'cômodo aberto' : '—');
+        const px = r?.cx ?? it.x, py = r?.cy ?? it.y, cy = 0; let cx = 0; c.translate(px, py); if (it.r) c.rotate(it.r);
+        const l2 = r?.area ? `${fmt(r.area)} m²` : (r?.erro === 'aberto' ? 'cômodo aberto' : '—'), tl0 = rotuloArea(it, r).tl; let tl = tl0;
+        if (!expo && r?.cv && Math.abs(Math.sin(2 * (it.r || 0))) < 0.1) {   // na tela, cresce até a largura livre do cômodo
+          c.font = `700 ${24 * tl}px Mont, Arial, sans-serif`; const w1 = c.measureText(nome).width; c.font = `600 ${22 * tl}px Mont, Arial, sans-serif`;
+          const w = Math.max(w1, c.measureText(l2).width), ex = Math.round(Math.cos(it.r || 0)), ey = Math.round(Math.sin(it.r || 0)), q = [(r.bx - px) * ex + (r.by - py) * ey, (r.bx + r.cv.width * r.cell - px) * ex + (r.by + r.cv.height * r.cell - py) * ey].sort((p, n) => p - n);
+          const v = trechoLivre(it, px, py, ex, ey, [q[0] + 7, q[1] - 7], 24 * noMinimo(tl, LER / 22)); tl = noMinimo(tl, LER / 22, tl * (v[1] - v[0]) / w); cx = noTrecho(v, w * tl / tl0);
+        }
+        const dy = 14 * tl;
+        c.font = `700 ${Math.round(24 * tl)}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5 * tl / tl0; c.strokeStyle = 'rgba(255,255,255,.92)'; c.fillStyle = '#5a3a28';
         c.strokeText(nome, cx, cy - dy); c.fillText(nome, cx, cy - dy);
         c.font = `600 ${Math.round(22 * tl)}px Mont, Arial, sans-serif`; c.strokeText(l2, cx, cy + dy); c.fillText(l2, cx, cy + dy);
       } else if (it.t === 'el') {
@@ -684,7 +731,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       pilha.forEach(it => { if (it.t === 'area') desenharItem(c, it, k); }); if (gr) paredesGrossas(c, k);
       pilha.forEach(it => { if (it.t !== 'area' && !(gr && (it.t === 'linha' || it.t === 'ret'))) desenharItem(c, it, k); });
     }
-    function caixaDe(it) {
+    function caixaDe(it, meia = metadeTexto) {
       if (it.t === 'el') { let [w, d] = dimEl(it); if (/^mesa/.test(it.k) && it.q) { w += 2 * FORA_CAD * upm(); d += 2 * FORA_CAD * upm(); } return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => rot(it, a, b)); }
       let xs = [], ys = [];
       if (it.t === 'linha' || it.t === 'cota' || it.t === 'div') { xs = [it.a[0], it.a[2]]; ys = [it.a[1], it.a[3]]; if (it.b) { xs.push(it.b[0], it.b[2]); ys.push(it.b[1], it.b[3]); } }
@@ -697,7 +744,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       else if (it.t === 'area') { const r = regiaoDe(it); if (r?.cv) { xs = [r.bx, r.bx + r.cv.width * r.cell]; ys = [r.by, r.by + r.cv.height * r.cell]; } else { xs = [it.x - 12, it.x + 12]; ys = [it.y - 12, it.y + 12]; } }
       else if (it.t === 'ret') { xs = [it.a[0], it.a[0] + it.a[2]]; ys = [it.a[1], it.a[1] + it.a[3]]; }
       else if (it.t === 'livre') { for (let i = 0; i < it.p.length; i += 2) { xs.push(it.p[i]); ys.push(it.p[i + 1]); } }
-      else if (it.t === 'texto') { const [hw, hh] = metadeTexto(it); const q = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => rotT(it, a, b)); xs = q.map(p => p[0]); ys = q.map(p => p[1]); }
+      else if (it.t === 'texto') { const [hw, hh] = meia(it); const q = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => rotT(it, a, b)); xs = q.map(p => p[0]); ys = q.map(p => p[1]); }
       const x0 = Math.min(...xs) - 8, x1 = Math.max(...xs) + 8, y0 = Math.min(...ys) - 8, y1 = Math.max(...ys) + 8;
       return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     }
@@ -723,13 +770,20 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         desenharItem(g, atual, k, '#B15C34');
         const L = atual.t === 'ret' ? null : atual.a && Math.hypot(atual.a[2] - atual.a[0], atual.a[3] - atual.a[1]);
         const s = atual.t === 'ret' ? (esc ? `${fmt(Math.max(0, atual.a[2] / esc.upm - opc.esp))} × ${fmt(Math.max(0, atual.a[3] / esc.upm - opc.esp))} m` : '') : atual.t !== 'livre' && atual.t !== 'cota' ? medida(L) : '';
-        if (s) { g.save(); g.scale(k, k); g.font = '700 26px Mont, Arial, sans-serif'; const x = atual.a[2] ?? 0, y = (atual.a[3] ?? 0) - 26; const w = g.measureText(s).width + 14; g.fillStyle = 'rgba(29,26,25,.85)'; g.fillRect(x - w / 2, y - 18, w, 32); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y - 2); g.restore(); }
+        if (s) {   // medida ao vivo: perto da ponta que está sendo puxada, sem ficar embaixo do dedo nem fora da tela
+          const t = noMinimo(26, 15), v = tela.getBoundingClientRect(), p = cv.getBoundingClientRect(), v0 = (v.left - p.left) / kTela, v1 = (v.right - p.left) / kTela, vt = (v.top - p.top) / kTela;
+          g.save(); g.scale(k, k); g.font = `700 ${t}px Mont, Arial, sans-serif`; const w = g.measureText(s).width + t * 0.54, h = t * 1.23, longe = Math.max(28, (donoT === 'touch' ? 50 : 20) / kTela);
+          let [x, y] = atual.t === 'ret' && acao?.em ? acao.em : [atual.a[2], atual.a[3]]; const lado = x > (v0 + v1) / 2 ? -1 : 1;
+          y -= longe; if (y - h / 2 < vt) { y = vt + h / 2 + 4 / kTela; x += lado * (w / 2 + longe); }
+          x = Math.max(v0 + w / 2, Math.min(v1 - w / 2, x));
+          g.fillStyle = 'rgba(29,26,25,.85)'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); g.restore();
+        }
       }
       g.save(); g.scale(k, k);
       ids.forEach(i => {
         const it = pilha[i]; if (!it) return;
-        const pts = caixaDe(it);
-        g.strokeStyle = '#2B7BE4'; g.lineWidth = 2.2; g.setLineDash([8, 5]);
+        const pts = caixaDe(it, meiaTela);
+        g.strokeStyle = '#2B7BE4'; g.lineWidth = noMinimo(2.2, 1.4); g.setLineDash([8, 5]);
         g.beginPath(); pts.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]);
       });
       const it = unico();
@@ -742,14 +796,15 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           g.stroke();
         }
         if (it.t === 'el') { const [hx, hy] = alcaGiro(it), [cx, cy] = rot(it, 0, dimEl(it)[1] / 2); g.strokeStyle = '#2B7BE4'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(hx, hy); g.stroke(); }
-        if (it.t === 'texto') { const [hx, hy] = alcaTexto(it), [cx, cy] = rotT(it, 0, -metadeTexto(it)[1]); g.strokeStyle = '#2B7BE4'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(hx, hy); g.stroke(); }
+        if (it.t === 'texto') { const [hx, hy] = alcaTexto(it), [cx, cy] = rotT(it, 0, -meiaTela(it)[1]); g.strokeStyle = '#2B7BE4'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(hx, hy); g.stroke(); }
         if (it.t === 'linha') medLinha(g, it.a, '#2B7BE4', medLin(it));
         if (it.t === 'ret') { const [x, y, w, h] = it.a, z = espDe(it) * upm(); medLinha(g, [x, y, x + w, y], '#2B7BE4', w - z); medLinha(g, [x + w, y, x + w, y + h], '#2B7BE4', h - z); }
         if (it.t === 'porta' || it.t === 'div') medLinha(g, it.a, '#2B7BE4');
+        const ra = noMinimo(12, 6.5), rq = ra * 0.84;
         alcasDe(it).forEach(h => {
-          g.fillStyle = h.k === 'giro' || h.k === 'off' ? '#2B7BE4' : '#fff'; g.strokeStyle = '#2B7BE4'; g.lineWidth = 2.4;
-          if (h.k === 'giro' || h.k === 'p' || h.k === 'ca' || h.k === 'off') { g.beginPath(); g.arc(h.p[0], h.p[1], 12, 0, 2 * Math.PI); g.fill(); g.stroke(); }
-          else { g.beginPath(); g.rect(h.p[0] - 10, h.p[1] - 10, 20, 20); g.fill(); g.stroke(); }
+          g.fillStyle = h.k === 'giro' || h.k === 'off' ? '#2B7BE4' : '#fff'; g.strokeStyle = '#2B7BE4'; g.lineWidth = noMinimo(2.4, 1.4);
+          if (h.k === 'giro' || h.k === 'p' || h.k === 'ca' || h.k === 'off') { g.beginPath(); g.arc(h.p[0], h.p[1], ra, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+          else { g.beginPath(); g.rect(h.p[0] - rq, h.p[1] - rq, 2 * rq, 2 * rq); g.fill(); g.stroke(); }
         });
       }
       if (marq) { const [x0, y0, x1, y1] = marq; g.fillStyle = 'rgba(43,123,228,.10)'; g.strokeStyle = '#2B7BE4'; g.lineWidth = 2; g.setLineDash([8, 5]); g.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); g.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); g.setLineDash([]); }
@@ -789,7 +844,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       if (it.t === 'linha' || it.t === 'cota' || it.t === 'div') return dSeg(...it.a);
       if (it.t === 'ret') { const [a, b, w, h] = it.a; return Math.min(dSeg(a, b, a + w, b), dSeg(a + w, b, a + w, b + h), dSeg(a, b + h, a + w, b + h), dSeg(a, b, a, b + h)); }
       if (it.t === 'livre') { let d = 1e9; for (let i = 2; i < it.p.length; i += 2) d = Math.min(d, dSeg(it.p[i - 2], it.p[i - 1], it.p[i], it.p[i + 1])); return d; }
-      if (it.t === 'texto') { const [hw, hh] = metadeTexto(it), c = Math.cos(-(it.r || 0)), s = Math.sin(-(it.r || 0)), dx = x - it.x, dy = y - it.y, lx = dx * c - dy * s, ly = dx * s + dy * c; return Math.max(Math.abs(lx) - hw, Math.abs(ly) - hh, 0); }
+      if (it.t === 'texto') { const [hw, hh] = meiaTela(it), c = Math.cos(-(it.r || 0)), s = Math.sin(-(it.r || 0)), dx = x - it.x, dy = y - it.y, lx = dx * c - dy * s, ly = dx * s + dy * c; return Math.max(Math.abs(lx) - hw, Math.abs(ly) - hh, 0); }
       if (it.t === 'el') { const [lx, ly] = local(it, x, y); return Math.min(...partes(it).map(([a, b, c, d]) => Math.max(a - lx, lx - c, b - ly, ly - d, 0))); }
       return 1e9;
     }
@@ -1047,7 +1102,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const mx = (n.a[0] + n.a[2]) / 2, my = (n.a[1] + n.a[3]) / 2, ps = [[mx - u[1] * 14, my + u[0] * 14], [mx + u[1] * 14, my - u[0] * 14]], dono = ps.map(p => pilha.find(o => o.t === 'area' && naRegiao(o, ...p)));
       if (dono[0] && dono[0] === dono[1]) { alert('A linha ainda não separa os ambientes: leve as duas pontas até uma parede ou até outra linha de divisão.'); return; }
       const k = dono[0] && !dono[1] ? 1 : dono[1] && !dono[0] ? 0 : -1;
-      if (k < 0) { if (!dono[0]) $('#ddica').textContent = 'Divisão feita. Agora escolha ▦ Área e toque em cada parte para pintar e dar o nome.'; return; }
+      if (k < 0) { if (!dono[0]) dica('Divisão feita. Agora escolha ▦ Área e toque em cada parte para pintar e dar o nome.', true); return; }
       const r = preencher(...ps[k], PALETA[0]); if (!r.ok) return;
       const nova = { t: 'area', x: Math.round(ps[k][0]), y: Math.round(ps[k][1]), nome: 'Nova parte' }; pilha.push(nova); desenhar();   // mostra qual parte está sendo nomeada
       const e = await escolherAmb(r.area), i = pilha.indexOf(nova); if (i < 0) return;
@@ -1063,9 +1118,16 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     const porNoCampo = (i, v) => { i.value = i.dataset.un === 'cm' ? fmtCm(v) : fmt(v); i.dispatchEvent(new Event('change')); };
     let alvoDim = null;   // campo que recebe a próxima medida da trena (ex.: depois da largura, a profundidade)
     const camposDim = () => [...m.querySelectorAll('#dsel input[data-un]')];
+    // barra do painel recolhido: o que está selecionado, o aviso de medidas para conferir ou a dica da ferramenta
+    const dica = (t, toda = false) => { $('#ddica').textContent = t; dicaAgora = [t, toda]; barra(); };
+    function barra(n = esc ? pilha.filter(diverge).length : 0) {
+      const it = unico(), sel = ids.length > 0, aviso = !sel && n > 0 && !dicaAgora[1];
+      rec.dizer(ids.length > 1 ? `${ids.length} itens selecionados` : it ? nomeItem(it) : aviso ? `⚠ ${n > 1 ? `${n} medidas` : '1 medida'} para conferir` : avulso ? 'Elementos e opções' : 'Elementos, ambientes e opções',
+        { sel, dica: ids.length > 1 ? 'Arraste um deles para mover o grupo' : it ? 'Toque aqui para ver as medidas e as opções' : aviso ? 'Toque aqui para ver quais são' : dicaAgora[0], toda: dicaAgora[1] });
+    }
     // lista das medidas que não fecham com o desenho
     function conferir() {
-      const rs = esc ? pilha.filter(diverge) : [], box = $('#dconf'); if (!rs.length) { box.innerHTML = ''; return; }
+      const rs = esc ? pilha.filter(diverge) : [], box = $('#dconf'); barra(rs.length); if (!rs.length) { box.innerHTML = ''; return; }
       box.innerHTML = `<div class="aviso">⚠ <b>${rs.length > 1 ? `${rs.length} medidas para conferir no local` : '1 medida para conferir no local'}</b><br>Não ${rs.length > 1 ? 'fecham' : 'fecha'} com o desenho. Toque para ver o motivo provável.<div class="sel-bar">${rs.map(o => `<button data-dv="${pilha.indexOf(o)}">${fmt(o.vm)} m</button>`).join('')}</div></div>`;
       box.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { usar('sel'); selecionar([+b.dataset.dv]); });
     }
@@ -1284,7 +1346,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const L = alvo ? alvo.L : comprimento(c), cur = L / esc.upm;
       if (Math.abs(v - cur) / cur <= 0.004) { liga(); return true; }
       const outras = pilha.filter(o => o !== c && medida1(o)), A = alvo && planoInteira(c, alvo, v), B = puxa && planoParede(c, puxa, v), okA = A && !A.fora.length, okB = B && !B.fora.length;
-      if (okA && A.parado) { liga(); $('#ddica').textContent = `Medida de ${fmt(v)} m guardada. No desenho são ${fmt(cur)} m: a diferença é pequena e o desenho continua com as medidas já tiradas.`; return true; }
+      if (okA && A.parado) { liga(); dica(`Medida de ${fmt(v)} m guardada. No desenho são ${fmt(cur)} m: a diferença é pequena e o desenho continua com as medidas já tiradas.`, true); return true; }
       const mantem = outras.length ? ' Mantém todas as medidas já tiradas.' : '', perde = p => `Deixam de fechar e ficam marcadas para conferir: ${quais(p.fora)}.`;
       const oA = A && ['inteira', 'Mover a parede inteira', `Os cantos continuam no esquadro.${okA ? mantem : ` ${perde(A)}`}`], oB = B && ['parede', 'Puxar só este ponto', `Move só o canto medido: use quando o ambiente é fora de esquadro.${okB ? mantem : ` ${perde(B)}`}`];
       const guarda = alvo ? ['anotar', 'Guardar a medida e conferir depois', 'O desenho e as outras medidas não mudam. A cota fica marcada com ⚠.'] : ['anotar', 'Só anotar a medida', 'A cota mostra o valor informado e o desenho não muda.'];
@@ -1502,7 +1564,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const n = {}; pilha.forEach(it => { if (it.t === 'el') n[it.k] = (n[it.k] || 0) + 1; });
       m.querySelectorAll('[data-cnt]').forEach(s => { s.textContent = n[s.dataset.cnt] ? `×${n[s.dataset.cnt]}` : ''; });
       $('#desc').innerHTML = esc ? `Escala ajustada: 1 m = ${Math.round(esc.upm)} unidades. <button class="btn link" id="desc2">Ajustar de novo</button>` : 'Escala ainda não ajustada: desenhe uma <b>↔ Cota</b> sobre uma medida conhecida e informe o valor (digitado ou da trena) para tudo sair no tamanho certo.';
-      const b = $('#desc2'); if (b) b.onclick = () => usar('cota');
+      const b = $('#desc2'); if (b) b.onclick = () => { usar('cota'); rec.fechar(); };
     }
     // grade de elementos (os de planta humanizada só aparecem quando a opção está ligada ou já há algum no desenho)
     function grade() {
@@ -1532,10 +1594,10 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         for (let p = 0; p < passos; p++) { const a = (2 * Math.PI * p) / passos, px = cx0 + Math.cos(a) * anel * 70, py = cy0 + Math.sin(a) * anel * 70; if (livre(px, py)) { x = px; y = py; break outer; } }
       }
       const el = { t: 'el', k, x, y, r: ult ? ult.r : 0, m: false, enc: l.enc, ...(/^mesa/.test(k) ? { q: ult?.q ?? 4 } : {}), ...(/^shaft/.test(k) && ult?.fm ? { fm: ult.fm, w: ult.w, d: ult.d } : {}) };
-      encaixar(el, true); pilha.push(el); grava(); usar('sel'); selecionar([pilha.length - 1]);
+      encaixar(el, true); pilha.push(el); grava(); usar('sel'); selecionar([pilha.length - 1]); rec.fechar();
     }
     $('#dhum').onchange = grade;
-    $('#cgerar').onclick = gerarCotas; $('#cremover').onclick = removerCotasGeradas;
+    $('#cgerar').onclick = () => { gerarCotas(); rec.fechar(); if (vista === 'desenho') verDesenho(); }; $('#cremover').onclick = () => { removerCotasGeradas(); rec.fechar(); };
     // espessura das paredes e tamanho das letras
     const fmShaft = it => { const l = LIB[it.k]; return it.fm || (Math.abs((it.w ?? l.w) - (it.d ?? l.d)) < 0.005 ? 'quad' : 'ret'); };
     function painelOpc() {
@@ -1581,7 +1643,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       if (fr) fr = [H - fr[1] - fr[3], fr[0], fr[3], fr[2], ((fr[4] || 0) + 1) % 4];
       desl = [H - desl[1], desl[0]]; giros = (giros + 1) % 4; [LW, LH] = [LH, LW];
     }
-    function girarDesenho(n) { for (let i = 0; i < n; i++) girar90(); ids = []; grava(); painelSel(); tamanho(); }
+    function girarDesenho(n) { for (let i = 0; i < n; i++) girar90(); ids = []; grava(); painelSel(); ajustarVista(); }
     $('#gesq').onclick = () => girarDesenho(3); $('#gdir').onclick = () => girarDesenho(1);
     function desenharFundo(c, k, alfa) {
       if (!(fundoImg?.complete && fundoImg.naturalWidth)) return;
@@ -1630,6 +1692,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         vibra(); alvoDim = cs[(cs.indexOf(i) + 1) % cs.length].id; porNoCampo(i, v); return;
       }
       if ($('#aba-amb').hidden) return;
+      rec.abrir();   // a medida vai para um campo do painel: ele precisa estar à vista
       const cs = [...m.querySelectorAll('[data-am],[data-ex]')], el = m.contains(campoAmb) ? campoAmb : cs.find(x => !x.value); if (!el) return;
       el.value = fmt(v); el.dispatchEvent(new Event('input')); const nx = cs[cs.indexOf(el) + 1]; if (nx) { nx.focus(); campoAmb = nx; }
     };
@@ -1644,7 +1707,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     // ---- toque ----
     function usar(f) {
       ferr = f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f));
-      $('#ddica').textContent = DICAS[f];
+      dica(DICAS[f]);
       cv.style.cursor = f === 'mao' ? 'grab' : '';
       if (f !== 'sel' && f !== 'multi') selecionar([]);
     }
@@ -1766,7 +1829,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         return;
       }
       if (!acao || e.pointerId !== dono) return;
-      if (acao.tipo === 'pan') { const t = $('.an-tela'); t.scrollLeft = acao.l - (e.clientX - acao.sx); t.scrollTop = acao.tp - (e.clientY - acao.sy); return; }
+      if (acao.tipo === 'pan') { vista = ''; const t = $('.an-tela'); t.scrollLeft = acao.l - (e.clientX - acao.sx); t.scrollTop = acao.tp - (e.clientY - acao.sy); return; }
       const [x, y] = ponto(e);
       // o botão da caneta foi apertado no meio de um traço: vira borracha
       if (acao.tipo !== 'borracha' && borracha(e)) { cancelarAcao(); atual = null; marq = null; acao = { tipo: 'borracha' }; }
@@ -1822,7 +1885,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         }); segurar(acao.pr);
         desenhar(); return;
       }
-      const ini = acao.ini;
+      const ini = acao.ini; acao.em = [x, y];
       if (ferr === 'livre') atual.p.push(Math.round(x), Math.round(y));
       else if (ferr === 'ret') { const [fx, fy] = ima(x, y); atual = { t: 'ret', a: [Math.min(ini[0], fx), Math.min(ini[1], fy), Math.abs(fx - ini[0]), Math.abs(fy - ini[1])] }; }
       else if (ferr === 'portac') atual = { t: 'porta', k: 'correr', a: snapLinha(ini[0], ini[1], x, y) };
@@ -1887,10 +1950,10 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     $('.an-tela').addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); zoomar(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); } }, { passive: false });
     $('#zmais').onclick = () => zoomar(zoom * 1.35);
     $('#zmenos').onclick = () => zoomar(zoom / 1.35);
-    $('#zfit').onclick = () => { zoom = 1; tamanho(); const t = $('.an-tela'); t.scrollLeft = 0; t.scrollTop = 0; };
+    $('#zfit').onclick = () => (vista === 'desenho' ? verPapel() : verDesenho());
     m.querySelectorAll('[data-amp]').forEach(b => b.onclick = () => ampliar(b.dataset.amp)); m.querySelectorAll('[data-red]').forEach(b => b.onclick = () => reduzir(b.dataset.red)); $('#pajusta').onclick = ajustarPapel;
 
-    m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => usar(b.dataset.f));
+    m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { usar(b.dataset.f); if (b.closest('.an-lado')) rec.fechar(); });
     const volta = s => {
       const o = JSON.parse(s); pilha.length = 0; pilha.push(...o.pilha); esc = o.esc; ids = [];
       if (o.op) { [opc.esp, opc.verEsp, opc.ft, opc.fc] = o.op; painelOpc(); }
@@ -1908,7 +1971,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       d.querySelector('[data-r="1"]').onclick = () => { d.remove(); pilha.length = 0; ids = []; grava(); painelSel(); desenhar(); };
     };
     const soltarVoltar = guardarVoltar(() => cancelar());
-    const sair = async r => { fechado = true; clearTimeout(tRasc); document.removeEventListener('visibilitychange', aoEsconder); removeEventListener('pagehide', aoEsconder); camada.remover(); if (trena?.receberEm) trena.receberEm(null); m.remove(); document.body.style.overflow = ''; removeEventListener('resize', tamanho); await soltarVoltar(); resolver(r); };
+    const sair = async r => { fechado = true; clearTimeout(tRasc); document.removeEventListener('visibilitychange', aoEsconder); removeEventListener('pagehide', aoEsconder); camada.remover(); if (trena?.receberEm) trena.receberEm(null); m.remove(); document.body.style.overflow = ''; removeEventListener('resize', ajustarVista); await soltarVoltar(); resolver(r); };
     const estado = () => foto() + JSON.stringify([ambs, opc.cotasNC, opc.medicao]), estadoIni = estado();
     const cancelar = saidaSegura({ mudou: () => estado() !== estadoIni, texto: 'Você fez mudanças neste croqui que ainda não foram salvas. Se descartar, elas se perdem.', salvar: () => $('#dok').click(), rotulo: 'Salvar o croqui e sair', sair });
     $('#dx').onclick = cancelar;
@@ -1957,7 +2020,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     };
     grade();
     m.querySelectorAll('[data-pico]').forEach(cvs => { const c = cvs.getContext('2d'); desenharItem(c, { t: 'porta', k: cvs.dataset.pico, a: cvs.dataset.pico === 'giro' ? [16, 50, 56, 50] : cvs.dataset.pico === 'camarao' ? [8, 22, 80, 22] : [8, 36, 80, 36] }, 1); });
-    addEventListener('resize', tamanho);
-    painelOpc(); requestAnimationFrame(async () => { tamanho(); if (!await recuperar()) avisarAntigo(); });
+    addEventListener('resize', ajustarVista);
+    painelOpc(); requestAnimationFrame(async () => { if (celular()) verDesenho(); else tamanho(); if (!await recuperar()) avisarAntigo(); else if (celular()) verDesenho(); });
   });
 }

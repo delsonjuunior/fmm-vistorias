@@ -333,7 +333,7 @@ i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
 .modelos{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}
 .modelos>div{display:flex;gap:6px}.modelos .btn{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
 .modelos .btn small{font-weight:400;font-size:12px;color:#6b5e57}
-.an-lado.so-tarja>:not(.an-tit):not(.an-acoes):not(#ndica){display:none}
+.an-lado.so-tarja>:not(.an-rec):not(.an-tit):not(.an-acoes):not(#ndica){display:none}
 @media (max-width:480px){.rep-mod{grid-template-columns:1fr}}
 .pend-res{font-size:13.5px;margin:4px 0 10px}.pend-res span{flex:1}
 /* os dois botões da foto lado a lado (antes, um ficava por cima do outro) */
@@ -677,3 +677,55 @@ h2 .org{margin:-12px 0 -12px auto;padding:12px 2px;min-height:0;align-self:basel
 }
 /* telas de 320 px: iPhone SE com a tela ampliada, ou letra grande do Android */
 @media (max-width:350px){.sts:not(.tres):not(.rvs):not(.duas),.form .sts.peq{grid-template-columns:1fr 1fr}.gut{grid-template-columns:1fr}.gut small{grid-column:1}}
+/* 3.5: tela Dados com os ajustes recolhidos: o título de cada parte diz o que já foi preenchido */
+.partes.dados{margin-top:18px}
+details.parte>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;list-style:none;padding:12px 0;min-height:60px}details.parte>summary::-webkit-details-marker{display:none}
+details.parte>summary h2{margin:0;align-items:center}details.parte>summary small{grid-column:1;line-height:1.35;overflow-wrap:anywhere}
+details.parte>summary::after{content:"";grid-column:2;grid-row:1/3;width:9px;height:9px;margin:0 5px 4px;border-right:2px solid var(--terra);border-bottom:2px solid var(--terra);transform:rotate(45deg)}details.parte[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+details.parte[data-p] summary h2::after{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#c0392b}details.parte[data-p=a] summary h2::after{background:#e0a100}
+details.parte>summary:focus-visible{outline:2px solid var(--terra);outline-offset:2px;border-radius:12px}
+.btn.larga{width:100%}
+.opcoes .chk span{min-width:0;overflow-wrap:anywhere}.opcoes .chk small{display:block}
+/* adicionar vários ambientes */
+.lamb-l .chip,.lamb-mod .chip{padding:8px 12px}.lamb-l .chip:disabled{opacity:.55;cursor:default;background:var(--off)}
+.lamb-n{margin-top:12px}.lamb-t{scroll-margin-bottom:96px;margin-top:8px;display:flex;gap:8px;align-items:flex-end}.lamb-t .fld{flex:1;min-width:0}.lamb-t .btn{flex:none;min-height:46px}.lamb-t[hidden]{display:none}.lamb-m:empty{display:none}
+.caixa>.fld+.fld{margin-top:14px}
+.caixa:has(#avl) .mbot{position:sticky;bottom:calc(-1*max(18px,8px + var(--sb)));background:#fff;padding:10px 0 max(18px,calc(8px + var(--sb)));margin-bottom:calc(-1*max(18px,8px + var(--sb)))}
+/* fotos: os botões ficam sobre a imagem, e o dia, a hora e o local, abaixo dela */
+.foto-cx{position:relative}.fotos .foto-cx .foto-bts{bottom:4px}
+.qf{display:block;font-size:12.5px;line-height:1.35;color:#6b5e57}.fotos figure .qf{padding:6px 9px 0}
+.form .ft-topo{margin-top:6px}
+/* antes de sair do local */
+.leva{margin-top:18px;border-left:4px solid var(--terra)}.leva span+span{margin-top:4px}.leva a{color:var(--terra-t);font-weight:600;text-decoration:underline}
+.btn small{font:500 12.5px Mont,sans-serif;opacity:.85}#sair small{color:#a33226;opacity:1}
+.rev-bloco .foto-bts .foto-anot{padding:5px 4px;letter-spacing:-.3px}
+/* painel dos editores que recolhe nas telas pequenas (js/recolher.js); em telas largas ele fica sempre aberto ao lado */
+.an-rec{display:none}
+@media (max-width:899px),(max-height:520px) and (orientation:landscape){
+  .an-lado{padding-top:0}
+  .an-rec{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:2;background:#fff;margin:0 -12px 8px;padding:4px 12px;border-bottom:1px solid var(--linha)}
+  .an-rb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border:0;background:none;color:var(--graf);text-align:left}
+  .an-rb span{flex:1;min-width:0}.an-rb b{display:block;font:700 14.5px/1.3 Mont,sans-serif;overflow-wrap:anywhere}.an-rb small{display:block;font:500 12.5px/1.35 Mont,sans-serif;color:#6b5e57}.an-rb small:empty{display:none}
+  .an-rb .am-cor{flex:none;width:24px;height:24px;margin:0}.an-rb .am-cor[hidden]{display:none}
+  .an-rb::after{content:"";flex:none;width:10px;height:10px;margin:4px 6px 0;border-left:2.5px solid var(--terra);border-top:2.5px solid var(--terra);transform:rotate(45deg)}
+  .an-lado:not(.rec) .an-rb::after{transform:rotate(-135deg);margin:-6px 6px 0}.an-lado:not(.rec) .an-rb small{display:none}
+  .an-rx{flex:none;min-height:42px;padding:6px 12px;border:1.5px solid #efc9c5;border-radius:10px;background:#fff;color:#b3261e;font:600 13px Mont,sans-serif}.an-rx[hidden]{display:none}
+  .an-rec~.an-tit{display:none}
+  .an-lado.rec{padding-bottom:0;overflow:visible}.an-lado.rec>:not(.an-rec){display:none}.an-lado.rec .an-rec{margin-bottom:0;border-bottom:0}
+  .an-lado.rec .an-rb{min-height:62px}   /* cabe a dica de duas linhas: trocar de ferramenta não mexe no desenho */
+}
+/* celular deitado: o painel recolhido vira uma faixa estreita ao lado */
+@media (max-height:520px) and (orientation:landscape){
+  .an-lado.rec{width:62px;padding:0}.an-lado.rec .an-rec{flex-direction:column;margin:0;padding:6px}
+  .an-lado.rec .an-rb{flex:none;flex-direction:column;min-width:48px}.an-lado.rec .an-rb span,.an-lado.rec .an-rx span{display:none}
+  .an-lado.rec .an-rb::after{transform:rotate(-45deg);margin:8px 0 8px 4px}.an-lado:not(.rec) .an-rb::after{transform:rotate(135deg);margin:0 8px 0 0}
+  .an-lado.rec .an-rx{min-width:48px}
+}
+/* topo dos editores em uma linha no celular: sobra mais altura para a foto e o desenho */
+@media (max-width:480px){
+  .desenho>.tc-topo{padding:8px 10px;gap:8px}.desenho>.tc-topo>b{font-size:15px;line-height:1.2}
+  .desenho .tc-bt{gap:6px}.desenho .tc-bt .btn{padding:8px 10px}
+}
+@media (max-width:350px){#docsrec,.eqs{grid-template-columns:1fr}.desenho>.tc-topo>b{font-size:13.5px}.desenho .tc-bt .btn{padding:8px 7px;font-size:13px}.desenho .tc-bt .btn.ico{min-width:36px}}
+/* com o painel aberto no celular em pé, os botões de zoom cobririam o pouco desenho que sobra (os dois dedos continuam aproximando) */
+@media (max-width:599px) and (orientation:portrait){.desenho:has(.an-lado:not(.rec)) .zoom-flut{display:none}}

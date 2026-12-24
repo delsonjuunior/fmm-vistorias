@@ -1,4 +1,4 @@
-# FMM Vistorias — protótipo 3.4
+# FMM Vistorias — protótipo 3.5
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -206,6 +206,18 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **compra de imóvel usado**: ainda não há modelo próprio, e o app avisa antes de abrir o de recebimento;
    - **textos do laudo** revistos para nenhum, um ou vários itens e para campo vazio, em todos os tipos e nas revistorias. Com menos unidades vistoriadas do que a amostra mínima, o laudo de áreas comuns diz isso;
    - correções: datas que mudavam de dia depois das 21 h, título "Vistoria ·" sem o nome, nome repetido em "Qual laudo?" e o texto sobre a cópia da foto (até 2.000 pixels).
+30. Uso em campo (3.5):
+   - **Dados** mais curta: começa por cliente, imóvel e data. As outras partes ficam recolhidas, com um resumo na própria linha;
+   - **Copiar de outra unidade**: traz de outro laudo o empreendimento, os ambientes, a planta e as opções. Respostas, fichas, fotos e medidas não vêm. Na cautelar, copia do outro vizinho da mesma obra;
+   - **Adicionar ambientes** marca vários de uma vez, com modelos de 1, 2 e 3 dormitórios. O **lavabo** tem lista própria, sem chuveiro nem box;
+   - **Não existe aqui**, no título do grupo: agora também no recebimento e na cautelar, para o que não há no local;
+   - **Desfazer** ao tirar ambiente, ficha, pavimento ou pacote. O que está vazio sai sem pergunta; com conteúdo, o app pergunta uma vez;
+   - **fotos no topo da ficha**. A foto geral do ambiente também pode vir da galeria;
+   - **dia, hora e local**: o app guarda o dia e a hora no momento da foto, e eles saem na legenda se o laudo pedir. O local só é guardado com a opção ligada e com a sua permissão;
+   - **Antes de sair do local**: lista só o que depende de estar lá, com link para cada ponto;
+   - **anotação nas fotos**: a cor padrão é vermelha, e as formas têm contorno branco;
+   - **mais espaço no celular**: no croqui e na marcação da foto, o painel fica recolhido em uma barra e abre com um toque. No tablet em pé, o app lembra a sua escolha;
+   - **croqui legível sem ampliar**: medidas e nomes têm um tamanho mínimo na tela. O croqui do laudo não muda.
 
 ## Ainda não tem (próximos protótipos)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -238,6 +250,10 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/telaanexos.js`: outros anexos do laudo;
   - `js/indice.js`: barra de partes das telas longas;
   - `js/guarda.js` e `js/lixeira.js`: gravação segura, avisos de erro e trabalhos excluídos;
+  - `js/desfazer.js`: volta o que saiu do laudo (ambiente, ficha, pavimento, pacote);
+  - `js/aproveitar.js`: cópia de outra unidade ou de outro laudo;
+  - `js/telaambientes.js`: janela que adiciona vários ambientes;
+  - `js/fotodados.js`: dia, hora e local da foto;
   - `js/emissao.js`: confirmações antes de emitir, PDFs guardados e aviso de laudo emitido que mudou;
   - `js/aparelho.js` e `js/telaaparelho.js`: instalação, atualização, entrega de arquivos e a tela de teste do aparelho;
   - `js/numero.js`: leitura dos números digitados;
@@ -251,6 +267,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/graficos.js` e `js/campos.js`: gráficos e campos de formulário;
   - `js/croqui.js`: editor do croqui;
   - `js/anotacao.js`: anotação nas fotos;
+  - `js/recolher.js`: painel que recolhe no croqui e nas anotações;
   - `js/desenho.js`: assinatura;
   - `js/pendencias.js`: o que falta para emitir e a etapa de cada trabalho;
   - `js/planilha.js` e `js/zip.js`: planilha e pacote de fotos;
@@ -279,6 +296,10 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v31.html`: confere as regras do apoio de IA com respostas simuladas e a leitura de números (`regras()`, `tipos()`, `numeros()`, `limpar()`).
 - `dev/teste_guarda.html`: simula falta de espaço, foto demorada e tela trocada no meio da gravação (`guarda()`) e as falhas conhecidas do iPhone (`iphone()`).
 - `dev/teste_v34.html`: gera cada tipo de laudo com nada, um item, parte e tudo verificado e procura conclusão sem base e frase quebrada (`regras()`, `falhas(tipo)`, `rev(tipo, resultados)`).
+- `dev/teste_v35.js`: cria laudos fictícios de todos os tipos e confere se cada ponto de "Antes de sair do local" e do que falta chega ao campo certo (`semear()`, `percorrer(tipo)`, `limpar()`).
+- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 e 3.5.
+- `dev/croqui_cotas.html` e `dev/croqui_tela.js`: conferem as cotas e a imagem do croqui.
+- `dev/fotos_teste.html`: abre a marcação da foto com uma imagem de teste.
 - `dev/ajuda.js`: atalhos para testar as telas pelo console.
 - `dev/auditoria.js`: varre as telas atrás de texto cortado, botão pequeno, contraste baixo e campo sem nome.
 - `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).

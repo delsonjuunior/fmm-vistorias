@@ -25,8 +25,7 @@ const previa = (C, v) => { const f = v.cautelar.situacao.img; return f ? C.figFo
 
 export function blocoObra(C) {
   const v = C.v(), { campo, btnI } = C, via = K.ehViario(v), ja = K.jaComecou(v), im = v.cautelar.situacao.img;
-  return `<h2>Obra vizinha</h2>
-    ${campo('O que será executado (ex.: construção de edifício de 12 pavimentos, com subsolo)', 'cautelar.obra.desc', 'area')}
+  return `${campo('O que será executado (ex.: construção de edifício de 12 pavimentos, com subsolo)', 'cautelar.obra.desc', 'area')}
     ${campo('Responsável pela obra (construtora ou órgão)', 'cautelar.obra.executora')}
     ${campo('Endereço da obra', 'cautelar.obra.endereco')}
     ${uma(C, `Situação da obra no dia da vistoria ${btnI('situacaoObra')}`, 'cautelar.obra.situacao', iguais(K.SITUACOES_OBRA))}
@@ -35,11 +34,10 @@ export function blocoObra(C) {
     <div id="situacao">${uma(C, `Posição d${via ? 'a via' : 'o imóvel'} em relação à obra ${btnI('posicaoObra')}`, 'cautelar.situacao.pos', K.posicoes(v))}</div>
     <div class="sit-prev ${im ? 'fotos' : ''}" id="sitprev">${previa(C, v)}</div>
     <label class="btn sec">${im ? 'Trocar a imagem' : 'Usar uma imagem no lugar do croqui'}<input type="file" accept="image/*" id="sitimg" hidden></label>
-    ${uma(C, `Quem definiu os imóveis a vistoriar ${btnI('areaInfl')}`, 'cautelar.obra.area', K.AREA_POR.map(x => [x[0], x[1]]))}
-    ${via ? '' : `<h2 id="nivel">Nível da vistoria ${btnI('nivelCaut')}</h2>
-    ${uma(C, '', 'cautelar.nivel', K.NIVEIS.map(n => [n[0], n[1]]))}
-    ${K.nivelDe(v) ? `<p class="mini">${C.esc(K.textoNivel(v).replace(/^Nível \d: (.)/, (m, a) => a.toUpperCase()))}.</p>` : ''}`}`;
+    ${uma(C, `Quem definiu os imóveis a vistoriar ${btnI('areaInfl')}`, 'cautelar.obra.area', K.AREA_POR.map(x => [x[0], x[1]]))}`;
 }
+export const blocoNivel = C => { const v = C.v(); return `<div id="nivel">${uma(C, `O quanto a vistoria detalha o imóvel ${C.btnI('nivelCaut')}`, 'cautelar.nivel', K.NIVEIS.map(n => [n[0], n[1]]))}</div>
+    ${K.nivelDe(v) ? `<p class="mini">${C.esc(K.textoNivel(v).replace(/^Nível \d: (.)/, (m, a) => a.toUpperCase()))}.</p>` : ''}`; };
 
 export function blocoDescricao(C) {
   const v = C.v(), c = v.cautelar, { campo, btnI } = C, nAc = Object.values(c.acab).reduce((s, l) => s + l.length, 0) + (c.aderidos ? 1 : 0);

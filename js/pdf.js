@@ -1,7 +1,7 @@
 // Gera o PDF do laudo direto no aparelho (pdfmake). O padrão é o layout do Modelo v0.8; as variações vêm de layout.js.
 // Tipos: recebimento de imóvel, de obra e de áreas comuns. Fontes embutidas: Carlito (texto) e Montserrat (títulos).
 // Gera em duas passadas: a primeira descobre o total de folhas e as páginas da ART; a segunda sai com os números certos.
-import { TIPOS_IMOVEL, condDe, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq } from './roteiro.js';
+import { TIPOS_IMOVEL, condDe, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq, COM_MEDIDA } from './roteiro.js';
 import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo, letrasAnexos, contarItens, situacaoAmb, motivoNA, docsRespondidos, listaClara } from './laudo.js';
 import { comVisita, proxRev, resolvida, resultado, fraseResultado, revisaoBase, dataRef } from './revisao.js';
 import * as REV from './pdfrevisao.js';
@@ -16,6 +16,7 @@ import * as LAY from './layout.js';
 import * as CAPA from './pdfcapa.js';
 import { notaIA } from './ia.js';
 import { lerPos } from './numero.js';
+import { diaFoto, quandoFoto, ondeFoto } from './fotodados.js';
 
 const MM = 72 / 25.4;
 const W = 595.28, H = 841.89;
@@ -455,7 +456,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const fotosObra = caut ? (v.fotosObra || []).filter(f => img[fid(f)]) : [], imgSit = caut && v.cautelar.situacao?.img ? img[fid(v.cautelar.situacao.img)] || null : null;
   const fotosAmb = ambsU.filter(a => img[a.fotoGeral]);
   const nr = s => lerPos(s);
-  const medidos = op.areas && !caut && !TEC ? ambsU.filter(a => 'SMCV'.includes(a.tipo)).map(a => ({ a, ar: nr(a.med?.ar), l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => (x.l && x.c) || x.ar) : [];
+  const medidos = op.areas && !caut && !TEC ? ambsU.filter(a => COM_MEDIDA.includes(a.tipo)).map(a => ({ a, ar: nr(a.med?.ar), l: nr(a.med?.l), c: nr(a.med?.c), pd: nr(a.med?.pd), lp: nr(a.med?.lp), cp: nr(a.med?.cp), ex: (a.med?.extra || []).map(p => ({ l: nr(p.l), c: nr(p.c) })).filter(p => p.l && p.c) })).filter(x => (x.l && x.c) || x.ar) : [];
   const areaDe = x => x.ar ?? ((x.l || 0) * (x.c || 0) + x.ex.reduce((t, p) => t + p.l * p.c, 0));
   const areaTot = medidos.reduce((s, x) => s + areaDe(x), 0);
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
@@ -509,8 +510,11 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const condTxt = condDe(c.condicao, trat);
   const local = [im.endereco, im.unidade, im.cidade].map(s => String(s || '').trim()).filter(Boolean).join(', ');
 
-  // "Foto 3 — porta da sala · 12/12/2026" (a data só entra se o layout pedir)
-  const legFoto = (num, f, d = vi.data, rot = 'Foto') => `${rot} ${num}${f.leg ? ` — ${f.leg}` : ''}${L.legData && d ? ` · ${dataBR(d)}` : ''}`;
+  // "Foto 3 — porta da sala · 12/12/2026, 10h32 · -23.96083, -46.33361". A hora e o local entram se o laudo pedir; só a data, se o layout pedir.
+  // Vale o dia em que a foto foi tirada. A data da vistoria só é usada em foto que não traz o dia, e só se o layout pede a data
+  const quandoOnde = (f, d) => { const dia = diaFoto(f) || d, q = op.fotoHora && f?.em ? quandoFoto(f) : L.legData && dia ? dataBR(dia) : '', o = op.fotoLocal ? ondeFoto(f) : ''; return `${q ? `\u00a0· ${q}` : ''}${o ? `\u00a0· ${o}` : ''}`; };
+  const legFoto = (num, f, d = vi.data, rot = 'Foto') => `${rot} ${num}${f.leg ? ` — ${f.leg}` : ''}${quandoOnde(f, d)}`;
+  const legGeral = (a, t = 'Foto geral') => `${t}${quandoOnde(a.fotoDados, vi.data)}`;
 
   // ===== monta o documento (chamado nas duas passadas) =====
   function montar(info) {
@@ -683,7 +687,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     }));
 
     const cxGeral = [110, 74].map(x => x * MM * ({ p: 0.62, g: 1.12 }[L.fiTam] || 1));   // foto geral do ambiente, no quadro-resumo
-    Object.assign(X, { dt, nr, img, fid, figura, grade, tituloAmb, rev, L, quebra, legFoto, cxGeral });
+    Object.assign(X, { dt, nr, img, fid, figura, grade, tituloAmb, rev, L, quebra, legFoto, legGeral, cxGeral });
     // prévia de uma ficha só
     if (so) {
       const n = ncsOrd.find(x => x.id === so), a = n && v.ambientes.find(x => x.id === n.ambId);
@@ -851,7 +855,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
           { text: f2(areaDe(m)), alignment: 'center' }, { text: pd ? f2(pd) : '—', alignment: 'center' }];
       });
       const mem = lerPos(im.areaMemorial, true);
-      const faltam = ambsU.filter(a => 'SMCV'.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => a.nome.toLowerCase());
+      const faltam = ambsU.filter(a => COM_MEDIDA.includes(a.tipo) && !medidos.some(x => x.a === a)).map(a => a.nome.toLowerCase());
       const difTxt = faltam.length ? ` Não ${faltam.length > 1 ? 'foram medidos os ambientes' : 'foi medido o ambiente'} ${lista(faltam)}; por isso, a soma das áreas não é comparada com a área ${v.tipoLaudo === 'recebimento' && areaDoc ? 'do memorial descritivo' : 'informada'}.` : mem ? (() => {
         const d = (areaTot - mem) / mem * 100;
         return ` A soma das áreas medidas é ${Math.abs(d) < 0.05 ? 'igual à' : `${Math.abs(d).toFixed(1).replace('.', ',')}% ${d < 0 ? 'menor que a' : 'maior que a'}`} área ${v.tipoLaudo === 'obra' ? `informada${areaDoc ? ' no projeto' : ''}` : v.tipoLaudo === 'areas' ? 'construída informada' : `privativa informada${areaDoc ? ' no memorial descritivo' : ''}`} (${f2(mem)} m²)${v.tipoLaudo === 'recebimento' ? '. A área privativa inclui as paredes e, por isso, a soma das áreas internas tende a ser menor' : ''}.`;
@@ -928,7 +932,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       const TABAMB = () => tabela([W7[0], W7[1], W7[2], '*'], [[th('Sistema'), th('Status', { alignment: 'center' }), th('Fichas', { alignment: 'center' }), th('Observação')], ...linhas]);
       ct.push({ stack: [...titulo72(),
         { columns: [{ width: '*', text: tituloAmb(a), font: 'Mont', bold: true, fontSize: 9, color: C.terra }, { width: 'auto', text: `${nAmb.length ? pl(nAmb.length, 'não conformidade', 'não conformidades') : verA ? 'sem não conformidades' : prevA ? 'não verificado' : 'não se aplica'}${(q => (q ? `, ${pl(q, 'corrigida', 'corrigidas')}` : ''))(nAmb.filter(n => !aberta(n)).length)}${itA}`, font: 'Mont', fontSize: 7.6, color: C.cinza, margin: [0, 1.2, 0, 0] }], margin: [0, 6, 0, 4] },
-        ...(fg ? [{ ...centro([figura(fg, cxGeral, 'Foto geral')]), margin: [0, 4, 0, 6] }] : []), TABAMB(),
+        ...(fg ? [{ ...centro([figura(fg, cxGeral, legGeral(a))]), margin: [0, 4, 0, 6] }] : []), TABAMB(),
       ], unbreakable: linhas.length <= (fg ? 7 : 14) });
     }
 

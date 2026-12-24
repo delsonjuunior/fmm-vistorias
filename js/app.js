@@ -226,7 +226,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '3.7';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '3.7.1';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });

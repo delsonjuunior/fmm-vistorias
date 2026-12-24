@@ -37,14 +37,14 @@ const TESTES = [
   ['guardar', 'Guardar os trabalhos', async () => {
     const a = new Uint8Array(3e6), id = `teste-${db.uid()}`, t = performance.now(); for (let i = 0; i < a.length; i++) a[i] = (i * 31 + (i >> 8)) & 255;
     try {
-      await db.salvarFoto(id, new Blob([a], { type: 'image/jpeg' })); await db.salvarFoto(`${id}b`, await db.lerFoto(id));   // grava, copia (como na revisão do laudo) e lê a cópia
+      await db.limparTestes(); await db.salvarFoto(id, new Blob([a], { type: 'image/jpeg' })); await db.salvarFoto(`${id}b`, await db.lerFoto(id));   // grava, copia (como na revisão do laudo) e lê a cópia
       const r = new Uint8Array(await (await db.lerFoto(`${id}b`)).arrayBuffer()); if (r.length !== a.length || r.some((x, i) => x !== a[i])) return ['ruim', 'O que foi lido não é igual ao que foi gravado. Não use este navegador para vistorias.'];
       return ['ok', `3 MB gravados, copiados e lidos em ${seg(performance.now() - t)}.`];
     } finally { await db.excluirFoto(id); await db.excluirFoto(`${id}b`); }
   }],
   ['limpeza', 'Proteção dos dados', async () => {
     if (Ap.riscoIOS()) return ['ruim', 'O app não está instalado: o iPhone pode apagar os trabalhos depois de 7 dias sem uso.'];
-    const s = navigator.storage, e = await s?.estimate?.().catch(() => null), uso = e?.usage ? ` ${mb(e.usage)} em uso.` : '';
+    const s = navigator.storage, e = await s?.estimate?.().catch(() => null), uso = e?.usage ? ` ${mb(e.usage)} em uso, contando o próprio app.` : '';
     return await s?.persisted?.() || await s?.persist?.() ? ['ok', `O navegador não apaga os trabalhos por conta própria.${uso}`] : ['av', `Se faltar espaço no aparelho, o navegador pode apagar os trabalhos. Instale o app e faça cópias de segurança.${uso}`];
   }],
   ['offline', 'Abrir sem internet', async () => {

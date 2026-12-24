@@ -25,9 +25,9 @@ const anotar = () => { try { if (!localStorage.getItem(MUDOU)) localStorage.setI
 
 // No iPhone, a ligação com o banco pode cair enquanto o app está em segundo plano: abre outra e tenta de novo
 export const ligacaoCaiu = e => /InvalidStateError|UnknownError/.test(e?.name || '') || /server lost|connection/i.test(e?.message || '');
-async function tx(store, mode, fn) {
+async function tx(store, mode, fn, conta = true) {
   for (let i = 1; ; i++) {
-    try { const r = await umaVez(store, mode, fn); if (mode === 'readwrite') anotar(); return r; }
+    try { const r = await umaVez(store, mode, fn); if (mode === 'readwrite' && conta) anotar(); return r; }
     catch (e) { if (i > 2 || !ligacaoCaiu(e)) throw e; dbp = null; await new Promise(r => setTimeout(r, 200 * i)); }
   }
 }
@@ -101,14 +101,18 @@ export const excluirVistoria = async id => { await tx('fotos', 'readwrite', s =>
 export const rascunhoCroqui = (vistId, parte) => { const id = `rasc-${vistId}-${parte}`; return { ler: () => lerFoto(id), gravar: d => salvarFoto(id, d), apagar: () => excluirFoto(id) }; };
 
 // No iPhone, um arquivo lido do banco e gravado de novo pode ficar ilegível (acontece ao criar uma revisão): lá, o app guarda os bytes e remonta o arquivo na leitura
+const real = id => !String(id).startsWith('teste-');   // a tela "Este aparelho" grava e apaga uma foto de teste: isso não é mudança nos dados
 export async function salvarFoto(id, blob) {
   const r = WEBKIT && blob instanceof Blob ? { id, bytes: await blob.arrayBuffer(), tipo: blob.type } : { id, blob };
-  return tx('fotos', 'readwrite', s => s.put(r));
+  return tx('fotos', 'readwrite', s => s.put(r), real(id));
 }
 export const lerFoto = id => tx('fotos', 'readonly', s => s.get(id)).then(r => r && (r.bytes ? new Blob([r.bytes], { type: r.tipo }) : r.blob));
-export const excluirFoto = id => tx('fotos', 'readwrite', s => s.delete(id));
+export const excluirFoto = id => tx('fotos', 'readwrite', s => s.delete(id), real(id));
+export const limparTestes = () => tx('fotos', 'readwrite', s => s.delete(IDBKeyRange.bound('teste-', `teste-${(Date.now() - 6e5).toString(36)}`)), false);   // sobra de um teste interrompido há mais de 10 minutos
+// espaço ocupado pelos dados, sem contar o próprio app guardado para uso sem internet (cerca de 15 MB). est = navigator.storage.estimate()
+export const espacoDados = est => (est?.usageDetails ? est.usageDetails.indexedDB || 0 : Math.max(0, (est?.usage || 0) - 15e6));
 
-// Reduz a foto para no máx. 2000 px (≈200 dpi numa largura de 25 cm), JPEG 85%. O app guarda só esta cópia no protótipo.
+// Reduz a foto para no máx. 2000 px (≈200 dpi numa largura de 25 cm), JPEG 85%. O app guarda só esta cópia.
 export async function prepararFoto(file, max = 2000) {
   const bmp = await abrirImagem(file), W = bmp.naturalWidth || bmp.width, H = bmp.naturalHeight || bmp.height;
   const k = Math.min(1, max / Math.max(W, H));

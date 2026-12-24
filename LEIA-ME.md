@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 3.7
+# FMM Vistorias — versão 3.7.1
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -237,7 +237,8 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **copiar só o que mudou**: depois de uma cópia completa, leva só as fotos novas. A cópia grande sai em partes, em vez de ser recusada, e vários arquivos podem ser abertos de uma vez;
    - **arquivar laudos antigos**: guarda laudos emitidos em um arquivo, compara cada foto com a do aparelho e só então libera o espaço. Os dados, os croquis e o PDF continuam no app, e as fotos podem voltar;
    - **cópia automática em uma pasta**, onde o navegador permite (Chrome e Edge no computador; Chrome 132 ou mais novo no Android). No iPhone e no iPad, não;
-   - campos do celular que cortavam o texto agora crescem.
+   - campos do celular que cortavam o texto agora crescem;
+   - **3.7.1**: a tela de cópia mostra o tamanho só dos seus dados, sem contar o próprio app, e abrir **Este aparelho** não conta mais como mudança para a cópia automática.
 
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.

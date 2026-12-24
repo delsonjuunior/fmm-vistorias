@@ -21,7 +21,7 @@ h2 small{font-weight:400;color:var(--cinza);font-size:12px}
 .btn.prim{background:var(--terra);color:#fff}
 .btn.sec{background:#fff;color:var(--terra-t);border:1.5px solid var(--terra)}
 .btn.perigo{background:#fff;color:#a33;border:1.5px solid #e2b9b9}
-.btn.link{background:none;color:var(--terra-t);min-height:44px;padding:6px;font-size:13.5px;text-decoration:underline}
+.btn.link{background:none;color:var(--terra-t);min-height:44px;padding:6px;font-size:13.5px;text-decoration:underline}.btn.link+#inst .btn{margin:0 auto}
 .btn.grande{width:100%;padding:16px;font-size:16px;margin:12px 0}
 .mini-btn{min-height:40px;padding:6px 12px;font-size:13px;background:var(--terra2);color:var(--terra-t);display:inline-flex;margin-top:6px}
 .lista{display:flex;flex-direction:column;gap:10px;margin:10px 0}

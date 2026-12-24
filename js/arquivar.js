@@ -38,7 +38,7 @@ export async function conferir(arqs, marcados, aviso = () => {}) {
 export async function liberar(bons, nome) { let n = 0, tam = 0; for (const b of bons) if (await db.arquivarVistoria(b.v.id, { em: new Date().toISOString(), nome, n: b.ids.length, tam: b.tam }, b.ids, b.v.vez)) { n++; tam += b.tam; } return { n, tam }; }
 
 export async function telaArquivar(C) {
-  const { app, $, topo, modal, toast } = C, tem = new Set(await db.chavesFotos()), todos = (await db.listarVistorias()).map(C.normalizar), l = todos.filter(v => podeArquivar(v, tem)).sort((a, b) => a.emitidoEm.localeCompare(b.emitidoEm)), est = await navigator.storage?.estimate?.().catch(() => null), media = est?.usage && tem.size ? est.usage / tem.size : 5e5;
+  const { app, $, topo, modal, toast } = C, tem = new Set(await db.chavesFotos()), todos = (await db.listarVistorias()).map(C.normalizar), l = todos.filter(v => podeArquivar(v, tem)).sort((a, b) => a.emitidoEm.localeCompare(b.emitidoEm)), est = await navigator.storage?.estimate?.().catch(() => null), media = tem.size && db.espacoDados(est) > 1e5 ? db.espacoDados(est) / tem.size : 5e5;
   const lim = maisDias(hojeISO(), -ANTIGO), semPdf = todos.filter(v => v.tipoLaudo !== 'croqui' && v.emitidoEm && !v.arq && !Em.ultimoPdf(v)).length, mud = todos.filter(v => v.emitidoEm && v.mudou && !v.arq).length, ja = todos.filter(v => v.arq);
   const sel = new Set(l.filter(v => v.emitidoEm < lim).map(v => v.id)), nf = v => fotosDe(v).filter(id => tem.has(id)).length;
   app.innerHTML = `${topo('Arquivar laudos antigos', '#/copia')}<main class="pad form ficha">

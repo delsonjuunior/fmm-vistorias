@@ -3,6 +3,7 @@
 import * as db from '../js/db.js';
 import { TIPOS, montar, revisar } from './laudos_teste.js';
 import { pendencias, noLocal } from '../js/pendencias.js';
+import { todasFotos } from '../js/laudo.js';
 import { fotoTeste } from './ajuda.js';
 
 export { TIPOS, montar, revisar };
@@ -16,7 +17,7 @@ export function caso(t, c) {
   return v;
 }
 export async function semear(ts = TIPOS) { for (const t of ts) for (const c of Object.keys(CASOS)) { await db.excluirVistoria(idDe(t, c)); const v = caso(t, c); await db.salvarVistoria(v, false, true); } return (await db.listarVistorias()).filter(v => v.id.startsWith('t35-')).length; }
-export async function limpar() { const l = (await db.listarVistorias()).filter(v => v.id.startsWith('t35-')); for (const v of l) await db.excluirVistoria(v.id); return l.length; }
+export async function limpar() { const l = (await db.listarVistorias()).filter(v => v.id.startsWith('t35-')); for (const v of l) { for (const x of todasFotos(v)) await db.excluirFoto(x); await db.excluirVistoria(v.id); } return l.length; }
 
 const espera = async (f, ms) => { for (const fim = Date.now() + ms; Date.now() < fim;) { const x = f(); if (x) return x; await pausa(25); } return null; };
 // abre cada ponto da lista e confere se a tela chega ao campo certo: em destaque, dentro da janela e fora de parte recolhida

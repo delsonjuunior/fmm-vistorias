@@ -16,7 +16,7 @@ import './ajuda.js';
 const LOJAS = ['clientes', 'servicos', 'lancamentos', 'atividades'];
 // apaga só o que estes testes criaram
 export async function limpar() {
-  let n = 0; for (const v of [...await db.listarVistorias(), ...await db.listarLixo()]) if (v.id.startsWith('t37-') || v.t37) { await db.excluirVistoria(v.id); n++; }
+  let n = 0; for (const v of [...await db.listarVistorias(), ...await db.listarLixo()]) if (v.id.startsWith('t37-') || v.t37) { for (const x of todasFotos(v)) await db.excluirFoto(x); await db.excluirVistoria(v.id); n++; }
   for (const l of LOJAS) for (const x of await db.listar(l)) if (x.id.startsWith('t37-')) { await db.excluir(l, x.id); n++; }
   ['fmm-filtro', 'fmm-filtro-tipo', 'fmm-meses', 'fmm-novo'].forEach(k => sessionStorage.removeItem(k)); return n;
 }
@@ -191,14 +191,16 @@ const caderno = () => { const Q = { ok: 0, erros: [] }; return [Q, (n, c, x) => 
 const arqDe = (blob, nome) => new File([blob], nome, { type: 'application/zip' }), CHAVES = ['fmm-copia', 'fmm-pasta', 'fmm-mudou'];
 const guardarChaves = async () => { const m = CHAVES.map(k => [k, localStorage.getItem(k)]), c = await loc.ler('copiadas'), p = await loc.ler('pasta'); return async () => { m.forEach(([k, x]) => (x === null ? localStorage.removeItem(k) : localStorage.setItem(k, x))); for (const [id, o] of [['copiadas', c], ['pasta', p]]) if (o) await loc.gravar(o); else await loc.apagar(id); }; };
 const falha = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
+// limite para a cópia sair em n partes, pelo tamanho real das fotos que estão no navegador
+const limiteDe = async n => { let s = 0; for (const id of await Cp.idsDaCopia()) s += (await db.lerFoto(id))?.size || 0; return Math.ceil(s / n); };
 
 export async function copias() {
   const [Q, ve] = caderno(), volta = await guardarChaves(), arqs = []; await loc.apagar('copiadas'); localStorage.removeItem('fmm-copia');
   try {
     for (const [i, t] of ['recebimento', 'cautelar', 'patologia'].entries()) await laudoComFotos(t, `t37-cp${i}`, 5, i === 0); await db.salvarFoto('rasc-t37', new Blob(['x']));
     ve('antes da primeira cópia', await Cp.idsNovos() === null && !Cp.ultima());
-    const todos = await Cp.idsDaCopia(), vistos = []; let soma = 0;
-    for await (const x of Cp.partes('tudo', { limite: 1.5e5 })) { const f = arqDe(x.blob, `p${x.parte}.zip`), z = await lerZip(f), d = JSON.parse(await z.get('dados.json').texto()); arqs.push(f); vistos.push(...x.ids); soma += x.blob.size; ve(`parte ${x.parte} é uma cópia válida`, z.size === x.ids.length + 1 && d.vistorias.length === x.T.vistorias.length && d.parte === x.parte && d.ultima === x.ultima && Object.keys(d.tipos).length === x.ids.length, [z.size, x.ids.length, d.parte, d.ultima]); await Cp.anotarCopia('tudo', x, soma); }
+    const todos = await Cp.idsDaCopia(), vistos = [], limite = await limiteDe(4); let soma = 0;
+    for await (const x of Cp.partes('tudo', { limite })) { const f = arqDe(x.blob, `p${x.parte}.zip`), z = await lerZip(f), d = JSON.parse(await z.get('dados.json').texto()); arqs.push(f); vistos.push(...x.ids); soma += x.blob.size; ve(`parte ${x.parte} é uma cópia válida`, z.size === x.ids.length + 1 && d.vistorias.length === x.T.vistorias.length && d.parte === x.parte && d.ultima === x.ultima && Object.keys(d.tipos).length === x.ids.length, [z.size, x.ids.length, d.parte, d.ultima]); await Cp.anotarCopia('tudo', x, soma); }
     ve('saiu em partes', arqs.length > 2, arqs.length); ve('cada foto em uma parte só', new Set(vistos).size === vistos.length && vistos.length === todos.length && !vistos.includes('rasc-t37'), [vistos.length, todos.length]);
     const u = Cp.ultima(); ve('completa anotada', u.tam === soma && u.partes === arqs.length && !u.parcial && Cp.completa().em === u.em, u); ve('nada novo depois dela', (await Cp.idsNovos()).length === 0);
     // só o que mudou
@@ -206,7 +208,7 @@ export async function copias() {
     const m = []; for await (const x of Cp.partes('mudou')) { m.push(x); await Cp.anotarCopia('mudou', x, x.blob.size); } arqs.push(arqDe(m[0].blob, 'mudou.zip'));
     ve('leva só as novas', m.length === 1 && m[0].ids.length === 3 && m[0].ultima, m.map(x => x.ids.length)); ve('a completa continua anotada', Cp.ultima().parcial && Cp.completa().em === u.em && (await Cp.idsNovos()).length === 0);
     // outra completa, parada depois da primeira parte: o que já tinha cópia continua com cópia
-    const c0 = Cp.ultima().em; await db.salvarFoto('t37-solta', new Blob(['y'.repeat(50)])); for await (const x of Cp.partes('tudo', { limite: 1.5e5 })) { await Cp.anotarCopia('tudo', x, 1); break; }
+    const c0 = Cp.ultima().em; await db.salvarFoto('t37-solta', new Blob(['y'.repeat(50)])); for await (const x of Cp.partes('tudo', { limite })) { await Cp.anotarCopia('tudo', x, 1); break; }
     ve('parou no meio: nada se perde', Cp.ultima().em === c0 && (await Cp.idsNovos()).every(id => id === 't37-solta'), await Cp.idsNovos()); await db.excluirFoto('t37-solta');
     await db.excluirFoto('rasc-t37'); const antes = await retrato();
     // aparelho novo: primeiro só o arquivo do que mudou, depois os outros
@@ -220,7 +222,7 @@ export async function copias() {
     const w = await db.lerVistoria('t37-cp9'); w.atualizadoEm = '2026-01-01T00:00:00.000Z'; await db.salvarVistoria(w, true, true); r = await Cp.abrir(arqs); await Cp.aplicar(r, false); ve('o mais novo da cópia entra', r.plano.vistorias.trocar.length === 1 && (await db.lerVistoria('t37-cp9')).numero === '700/2026');
     // só a empresa e arquivos errados
     const e = (await Cp.partes('empresa').next()).value; r = await Cp.abrir([arqDe(e.blob, 'e.zip')]); ve('só a empresa', r.d.soEmpresa && !r.d.vistorias.length && r.igualEmpresa, [r.d.soEmpresa, r.igualEmpresa]);
-    ve('arquivo cortado', /não é um .zip ou está incompleto/.test(await falha(() => Cp.abrir([arqDe(arqs[0].slice(0, 9e4), 'x.zip')])))); ve('zip de outra coisa', /"outro.zip" não é uma cópia/.test(await falha(async () => Cp.abrir([arqDe(await criarZip([{ nome: 'a.txt', dados: 'oi' }]), 'outro.zip')]))));
+    ve('arquivo cortado', /não é um .zip ou está incompleto/.test(await falha(() => Cp.abrir([arqDe(arqs[0].slice(0, arqs[0].size * 0.6), 'x.zip')])))); ve('zip de outra coisa', /"outro.zip" não é uma cópia/.test(await falha(async () => Cp.abrir([arqDe(await criarZip([{ nome: 'a.txt', dados: 'oi' }]), 'outro.zip')]))));
     // ninguém salvou a tela Empresa: os valores de fábrica, mesmo de uma cópia feita antes dos campos do PIX, não contam como diferença
     const minha = cfg.bruto();
     try { cfg.trocar(null); const { pix, pixNome, nota, ...velha } = cfg.ler(), z = await criarZip([{ nome: 'dados.json', dados: JSON.stringify({ formato: Cp.FORMATO, em: new Date().toISOString(), empresa: velha, vistorias: [], tipos: {} }) }]); r = await Cp.abrir([arqDe(z, 'v36.zip')]); ve('empresa de fábrica é igual', r.igualEmpresa); cfg.trocar({ ...velha, nome: 'Outra' }); r = await Cp.abrir([arqDe(z, 'v36.zip')]); ve('empresa mudada é diferente', !r.igualEmpresa); } finally { cfg.trocar(minha); }
@@ -264,7 +266,7 @@ export async function arquivo() {
     await Arq.liberar((await Arq.conferir(f1, nada)).bons, 'laudos.zip'); const n2 = arqDe((await Cp.partes('tudo').next()).value.blob, 'n2.zip'); await esvaziar(); r = await Cp.abrir([n2]); let f = await Cp.aplicar(r, false); ve('aparelho novo: arquivados sem alarme', !f.n && !!(await pega(ID[0])).arq && !!(await pega(ID[1])).arq, f);
     r = await Cp.abrir([f1]); f = await Cp.aplicar(r, false); ve('com o arquivo, tudo volta', !f.n && await retrato() === antes, f);
     // com laudos arquivados e a cópia em partes, abertas uma a uma e de trás para a frente: o PDF e o croqui deles também voltam
-    await Arq.liberar((await Arq.conferir(f1, nada)).bons, 'laudos.zip'); const ps = []; for await (const y of Cp.partes('tudo', { limite: 3e4 })) ps.unshift(arqDe(y.blob, `p${y.parte}.zip`)); const meio = await retrato(); await esvaziar(); let avisou = 0;
+    await Arq.liberar((await Arq.conferir(f1, nada)).bons, 'laudos.zip'); const ps = []; for await (const y of Cp.partes('tudo', { limite: await limiteDe(8) })) ps.unshift(arqDe(y.blob, `p${y.parte}.zip`)); const meio = await retrato(); await esvaziar(); let avisou = 0;
     for (const p of ps) { r = await Cp.abrir([p]); f = await Cp.aplicar(r, false); if (f.n) avisou++; } ve('em partes, uma a uma', ps.length > 3 && avisou === ps.length - 1 && !f.n && await retrato() === meio, [ps.length, avisou, f]); await Cp.aplicar(await Cp.abrir([f1]), false); ve('e o arquivo por último', await retrato() === antes);
   } finally { for (const id of ID) { const v = await pega(id); if (v) { for (const x of todasFotos(v)) await db.excluirFoto(x); await db.excluirVistoria(id); } } await volta(); }
   return Q;

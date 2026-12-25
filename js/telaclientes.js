@@ -5,7 +5,7 @@ import * as R from './clientes.js';
 import { TIPOS_LAUDO, CONDICOES, condDe } from './roteiro.js';
 import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { plural } from './analise.js';
-import { rotuloNum } from './laudo.js';
+import { rotuloNum, palavra, Palavra } from './laudo.js';
 import { campo, area, chips, umaLinha, ligarCampos, telaArquivo } from './campos.js';
 import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
 import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
@@ -13,6 +13,7 @@ import * as G from './gestao.js';
 import * as TG from './telagestao.js';
 import { emAberto } from './cobrar.js';
 import { ativo as assessAtiva } from './assessoria.js';
+import { linkTudo } from './menu.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let C = null, c = null, vs = [], servs = [], lancs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos, os serviços e os recebimentos dele
@@ -68,11 +69,11 @@ export async function telaClientes(ctx) {
     ${GR.length > 2 ? `<div class="chips filtros">${GR.map(([k, t, n]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}
     ${lista.length > 1 ? `<div class="ordena"><span id="rot-or">Ordem</span><div class="seg" role="group" aria-labelledby="rot-or">${[['uso', 'Últimos usados'], ['az', 'De A a Z']].map(([k, t]) => `<button type="button" data-or="${k}" class="${ordem === k ? 'on' : ''}" aria-pressed="${ordem === k}">${t}</button>`).join('')}</div></div>${lista.some(x => PREFIXO.test(R.nomeCli(x))) ? `<p class="mini" id="orn" ${ordem === 'az' ? '' : 'hidden'}>Sem contar "Condomínio", "Edifício" e "Residencial" no começo do nome.</p>` : ''}` : ''}
     <div class="lista grade" id="clis">${lista.map(cartao).join('')}</div>
-    <p class="vazio" id="nadaf" hidden></p>
+    <p class="vazio" id="nadaf" hidden></p><div id="tudo" hidden>${linkTudo}</div>
   </main>`;
   const txt = lista.map(x => R.simples([x.nome, x.doc, x.endereco, x.cidade, x.telefone, ...x.edifs.flatMap(e => [e.nome, e.unidade, e.endereco, e.cidade]), ...x.contatos.flatMap(k => [k.nome, k.telefone, k.papel])].join(' ')));
   const filtrar = () => { let n = 0; const ps = R.simples(busca).split(' ').filter(Boolean); app.querySelectorAll('#clis [data-i]').forEach(el => { const x = lista[+el.dataset.i], ok = (filtro === 'arq' ? x.arquivado : !x.arquivado && (filtro === 'todos' || x.perfil === filtro)) && ps.every(p => txt[+el.dataset.i].includes(p)); el.hidden = !ok; n += ok; });
-    $('#nadaf').hidden = !!n; $('#nadaf').textContent = lista.length ? 'Nenhum cliente encontrado.' : soltos.length ? 'Nenhum cliente ainda. Cadastre o primeiro ou crie as fichas a partir dos laudos.' : 'Nenhum cliente ainda. A ficha guarda imóveis, documentos, contatos e laudos, e preenche o próximo laudo do cliente.'; };
+    $('#nadaf').hidden = !!n; $('#tudo').hidden = !ps.length; $('#nadaf').textContent = lista.length ? 'Nenhum cliente encontrado.' : soltos.length ? 'Nenhum cliente ainda. Cadastre o primeiro ou crie as fichas a partir dos laudos.' : 'Nenhum cliente ainda. A ficha guarda imóveis, documentos, contatos e laudos, e preenche o próximo laudo do cliente.'; };
   app.querySelectorAll('[data-gr]').forEach(b => { b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro-cli', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); }; });
   if ($('#busca')) $('#busca').oninput = e => { busca = e.target.value; filtrar(); };
   app.querySelectorAll('[data-or]').forEach(b => { b.onclick = () => { ordem = b.dataset.or; localStorage.setItem('fmm-ordem-cli', ordem); if ($('#orn')) $('#orn').hidden = ordem !== 'az'; app.querySelectorAll('[data-or]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); const el = [...app.querySelectorAll('#clis [data-i]')]; $('#clis').append(...el.sort((a, b2) => ORD[ordem](lista[+a.dataset.i], lista[+b2.dataset.i]))); }; });
@@ -289,8 +290,8 @@ async function abaServicos() {
 
 // ---------- contatos e acesso ----------
 let aberto = '';
-function abaContatos() {
-  const { $, app } = C, re = manter(abaContatos), pp = c.perfil === 'pessoa';
+function abaContatos(id = '') {   // id: o contato que abre já aberto
+  if (id) aberto = id; const { $, app } = C, re = manter(() => abaContatos()), pp = c.perfil === 'pessoa';
   pagina('contatos', `<p class="mini">Quem fala em nome do cliente e o que cada pessoa faz: recebe o laudo, abre o imóvel, aprova a proposta ou recebe a cobrança.</p>
     <div class="lista">${c.contatos.map(x => `<details class="cartao ctt" data-ct="${x.id}" ${aberto === x.id ? 'open' : ''}><summary><span class="av p">${esc(iniciais(x.nome))}</span><span class="cli-t"><b>${esc(x.nome || 'Sem nome')}</b><span>${esc([x.papel && R.papelTxt(x).replace(/^./, y => y.toUpperCase()), x.telefone].filter(Boolean).join(' · ') || 'toque para preencher')}</span>${x.faz.length ? `<span class="fz">${R.FUNCOES.filter(f => x.faz.includes(f[0])).map(f => `<i>${f[1].split(' e ')[0]}</i>`).join('')}</span>` : ''}</span></summary>
       ${rapidos(x)}<div class="form">${campo(x, 'nome', 'Nome')}${chips(x, 'papel', 'Função', R.PAPEIS.map(p => [p, p]))}${chips(x, 'trat', 'Tratamento', [['Sr.', 'Sr.'], ['Sra.', 'Sra.']])}<div class="linha2 solta">${tel(x)}${campo(x, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>${/^síndico|^proprietário|^administradora/i.test(x.papel) ? doc(x, 'CPF ou CNPJ (entra como responsável legal na inspeção predial)') : ''}
@@ -307,9 +308,9 @@ function abaContatos() {
 }
 
 // ---------- novo laudo com os dados do cadastro ----------
-let doServ = null;   // serviço da gestão que pediu o laudo: o laudo nasce ligado a ele
-export async function novoLaudoDoServico(ctx, cli, ed, tipo, serv) {
-  C = ctx; c = cli; vs = (await db.listarVistorias()).filter(v => v.clienteId === cli.id).map(C.normalizar); doServ = serv; if (!ed && cli.edifs.length === 1) ed = cli.edifs[0];
+let doServ = null, feitos = [];   // serviço da gestão que pediu o laudo: o laudo nasce ligado a ele. feitos: os que ele já tem
+export async function novoLaudoDoServico(ctx, cli, ed, tipo, serv, ja = []) {
+  C = ctx; c = cli; vs = (await db.listarVistorias()).filter(v => v.clienteId === cli.id).map(C.normalizar); doServ = serv; feitos = ja; if (!ed && cli.edifs.length === 1) ed = cli.edifs[0];
   if (tipo) return comTipo(cli, ed, tipo); escolherTipo(cli, ed || null);
 }
 function novoLaudo(cli, ed) {
@@ -319,25 +320,31 @@ function novoLaudo(cli, ed) {
   escolherTipo(cli, ed || null);
 }
 function escolherTipo(cli, ed) {
-  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia'] : ['recebimento', 'patologia', 'inspecao'], ts = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
+  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'patologia', 'parecer', 'inspecao'], ts = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
   const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc([...new Set([R.nomeCli(cli), ed && R.nomeEd(ed)].filter(Boolean))].join(' · '))}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t); }; });
 }
-function comTipo(cli, ed, t) {
+async function comTipo(cli, ed, t) {
+  if (t === 'parecer') {   // o serviço já diz qual é o documento; quando pode ter mais de um, o que ainda não foi feito vem primeiro
+    const sv = doServ && G.tipoServ(doServ.tipo), l = sv?.docs || [], tem = new Set(feitos.map(v => v.parecer?.doc)), abre = d => comBase(cli, ed, t, d);
+    if (sv?.laudo && l.length === 1) return abre(l[0]);
+    return (await import('./telaparecer.js')).escolherEspecie(abre, [...l].sort((a, b) => tem.has(a) - tem.has(b)));
+  }
   if (t === 'cautelar') return C.modal('<h2>O que será vistoriado?</h2><p>Cada vizinho da obra tem o seu laudo. O endereço do vizinho você preenche na próxima tela.</p>', [{ t: 'Cancelar', f: () => {} }, { t: 'Via pública (uma rua)', f: () => comBase(cli, ed, t, 'viario') }, { t: 'Edificação (casa ou prédio)', prim: true, f: () => comBase(cli, ed, t, 'edificacao') }]);
   comBase(cli, ed, t);
 }
 function comBase(cli, ed, tipo, objeto) {
   const base = tipo === 'cautelar' || !ed ? null : vs.filter(v => v.edId === ed.id && v.tipoLaudo === tipo && R.resumoEstrutura(v))[0];
   if (!base) return criar(cli, ed, tipo, objeto);
-  C.modal(`<h2>Começar com os mesmos locais?</h2><p>O laudo ${esc(rotuloNum(base))} ${esc(base.revisao)} deste imóvel tem ${esc(R.resumoEstrutura(base))}. O app pode copiar a lista e a planta, sem respostas, fichas nem fotos.</p>`, [{ t: 'Começar em branco', f: () => criar(cli, ed, tipo, objeto) }, { t: 'Copiar os locais', prim: true, f: () => criar(cli, ed, tipo, objeto, base) }]);
+  C.modal(`<h2>Começar com os mesmos locais?</h2><p>O ${palavra(base)} ${esc(rotuloNum(base))} ${esc(base.revisao)} deste imóvel tem ${esc(R.resumoEstrutura(base))}. O app pode copiar a lista e a planta, sem respostas, fichas nem fotos.</p>`, [{ t: 'Começar em branco', f: () => criar(cli, ed, tipo, objeto) }, { t: 'Copiar os locais', prim: true, f: () => criar(cli, ed, tipo, objeto, base) }]);
 }
+// (na compra, o documento sai com o nome prometido na proposta: laudo ou parecer)
 async function criar(cli, ed, tipo, objeto, base) {
   const v = C.novaVistoria(tipo, objeto, ed && ed.tipo !== 'obra' ? ed.tipo : undefined), eng = cfg.ler().engenheiros.find(e => e.id === cli.vistoria);
   R.paraLaudo(v, cli, ed, true); if (eng) Object.assign(v.responsavel, { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id });
-  if (ed?.fotoId && tipo !== 'cautelar') { const f = await db.copiarFoto(ed.fotoId); if (f) v.fotosImovel.push({ id: f, leg: 'Fachada' }); }
+  if (ed?.fotoId && !['cautelar', 'parecer'].includes(tipo)) { const f = await db.copiarFoto(ed.fotoId); if (f) v.fotosImovel.push({ id: f, leg: 'Fachada' }); }
   if (base) await R.levarEstrutura(base, v);
-  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; if (s.vistoria && v.vistoria) v.vistoria.data = s.vistoria; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
+  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
   await db.salvarVistoria(v); C.abrirTrab(v, '/dados');
 }
 
@@ -354,8 +361,8 @@ export async function ligarBloco(ctx, refazer) {
     }
     const d = R.diferencas(v, x, ed), falta = d.filter(k => cheio(k.cad) && !cheio(k.laudo)), novo = d.filter(k => cheio(k.laudo) && !cheio(k.cad)), dif = d.filter(k => cheio(k.laudo) && cheio(k.cad));
     cx.innerHTML = `<a class="cartao fino" href="#/c/${x.id}"><b>Cliente: ${esc(R.nomeCli(x))}</b><span>${ed ? `${esc(R.nomeEd(ed))} · ` : ''}abrir a ficha</span></a>
-      ${d.length ? `<div class="aviso">${dif.length ? `Diferente do cadastro: <b>${esc(dif.map(k => k.r.toLowerCase()).join(', '))}</b>. ` : ''}${falta.length ? `O cadastro tem e o laudo não: <b>${esc(falta.map(k => k.r.toLowerCase()).join(', '))}</b>. ` : ''}${novo.length && !dif.length && !falta.length ? `O laudo tem dados que o cadastro não tem: ${esc(novo.map(k => k.r.toLowerCase()).join(', '))}. ` : ''}<div class="linha2 bts">${dif.length || falta.length ? '<button class="btn sec" data-tz="l">Trazer para o laudo</button>' : ''}<button class="btn sec" data-tz="c">Atualizar o cadastro</button></div></div>` : ''}`;
-    cx.querySelectorAll('[data-tz]').forEach(b => { b.onclick = async () => { if (b.dataset.tz === 'l') { R.paraLaudo(v, x, ed, true); C.salvar(); refazer(); C.toast('Laudo atualizado com o cadastro.'); } else { R.paraCadastro(v, x, ed, true); await grava(); desenhar(); C.toast('Cadastro atualizado com o laudo.'); } }; });
+      ${d.length ? `<div class="aviso">${dif.length ? `Diferente do cadastro: <b>${esc(dif.map(k => k.r.toLowerCase()).join(', '))}</b>. ` : ''}${falta.length ? `O cadastro tem e o ${palavra(v)} não: <b>${esc(falta.map(k => k.r.toLowerCase()).join(', '))}</b>. ` : ''}${novo.length && !dif.length && !falta.length ? `O ${palavra(v)} tem dados que o cadastro não tem: ${esc(novo.map(k => k.r.toLowerCase()).join(', '))}. ` : ''}<div class="linha2 bts">${dif.length || falta.length ? `<button class="btn sec" data-tz="l">Trazer para o ${palavra(v)}</button>` : ''}<button class="btn sec" data-tz="c">Atualizar o cadastro</button></div></div>` : ''}`;
+    cx.querySelectorAll('[data-tz]').forEach(b => { b.onclick = async () => { if (b.dataset.tz === 'l') { R.paraLaudo(v, x, ed, true); C.salvar(); refazer(); C.toast(`${Palavra(v)} atualizado com o cadastro.`); } else { R.paraCadastro(v, x, ed, true); await grava(); desenhar(); C.toast(`Cadastro atualizado com o ${palavra(v)}.`); } }; });
   };
   desenhar(); C.app.querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => { if (x) desenhar(); }));
 }
@@ -364,19 +371,19 @@ function escolherCliente(v, lista, refazer) {
   const m = C.modal(`<h2>Escolher do cadastro</h2>${op.length > 5 ? '<input class="txt-in" id="ebusca" type="search" placeholder="Procurar" aria-label="Procurar cliente">' : ''}<div class="opcoes esq rola">${op.map(([k, e], i) => `<button class="btn sec" data-e="${i}">${esc(R.nomeCli(k))}<small>${esc([R.nomePerfil(k.perfil), e && R.nomeEd(e) !== R.nomeCli(k) ? R.nomeEd(e) : e?.endereco].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   const b = m.querySelector('#ebusca'); if (b) b.oninput = () => { const ps = R.simples(b.value).split(' ').filter(Boolean); m.querySelectorAll('[data-e]').forEach(el => { const [k, e] = op[+el.dataset.e], t = R.simples([k.nome, k.doc, e?.nome, e?.unidade, e?.endereco, ...k.contatos.map(y => y.nome)].join(' ')); el.hidden = !ps.every(p => t.includes(p)); }); };
   m.querySelectorAll('[data-e]').forEach(el => { el.onclick = () => { const [k, e] = op[+el.dataset.e]; m.remove();
-    const usar = tudo => { R.paraLaudo(v, k, e, tudo); C.salvar(); refazer(); C.toast('Dados do cadastro no laudo. Confira antes de seguir.'); };
+    const usar = tudo => { R.paraLaudo(v, k, e, tudo); C.salvar(); refazer(); C.toast(`Dados do cadastro no ${palavra(v)}. Confira antes de seguir.`); };
     const p = R.diferencas(v, k, e).filter(d => cheio(d.laudo) && cheio(d.cad));
     if (!p.length) return usar(false);
-    C.modal(`<h2>O laudo já tem dados</h2><p>Diferente do cadastro: <b>${esc(p.map(d => d.r.toLowerCase()).join(', '))}</b>.</p>`, [{ t: 'Só completar o que falta', f: () => usar(false) }, { t: 'Usar o cadastro', prim: true, f: () => usar(true) }]); }; });
+    C.modal(`<h2>O ${palavra(v)} já tem dados</h2><p>Diferente do cadastro: <b>${esc(p.map(d => d.r.toLowerCase()).join(', '))}</b>.</p>`, [{ t: 'Só completar o que falta', f: () => usar(false) }, { t: 'Usar o cadastro', prim: true, f: () => usar(true) }]); }; });
 }
 // ao terminar os dados do laudo: o contratante novo entra no cadastro, e o já conhecido é ligado a ele
 export async function ligarAoCadastro(ctx) {
   C = ctx; const v = C.v(); if (!v || !R.podeCadastrar(v)) return; const lista = await db.listar('clientes'), r = R.cadastrar(v, lista);
-  await db.gravar('clientes', r.c); C.salvar(); C.toast(r.novo ? `${R.nomeCli(r.c)} entrou em Clientes.` : `Laudo ligado à ficha de ${R.nomeCli(r.c)}.`, 3500);
+  await db.gravar('clientes', r.c); C.salvar(); C.toast(r.novo ? `${R.nomeCli(r.c)} entrou em Clientes.` : `${Palavra(v)} ligado à ficha de ${R.nomeCli(r.c)}.`, 3500);
 }
 // depois de gerar o PDF: quem deve receber
 export async function quemRecebe(ctx, cx) {
   C = ctx; const v = C.v(), x = v?.clienteId && await db.ler('clientes', v.clienteId); if (!x || !cx?.isConnected) return;
   const l = x.contatos.filter(k => k.faz?.includes('laudo') && cheio(k.nome)); if (!l.length) return;
-  cx.innerHTML = `<h2>Recebem este laudo</h2><div class="lista">${l.map(k => `<div class="cartao fino"><b>${esc(k.nome)}</b><span>${esc([R.papelTxt(k), k.telefone, k.email].filter(cheio).join(' · '))}</span>${rapidos(k)}</div>`).join('')}</div><p class="mini">Compartilhe o PDF pelo botão acima e escolha a conversa com a pessoa.</p>`;
+  cx.innerHTML = `<h2>Recebem este ${palavra(v)}</h2><div class="lista">${l.map(k => `<div class="cartao fino"><b>${esc(k.nome)}</b><span>${esc([R.papelTxt(k), k.telefone, k.email].filter(cheio).join(' · '))}</span>${rapidos(k)}</div>`).join('')}</div><p class="mini">Compartilhe o PDF pelo botão acima e escolha a conversa com a pessoa.</p>`;
 }

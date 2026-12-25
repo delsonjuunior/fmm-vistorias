@@ -5,6 +5,7 @@ import { esc } from './campos.js';
 import { ultimoPdf, dataHora, nDig, mb } from './emissao.js';
 import { naTela, noTrabalho, andamento, naoGravou } from './guarda.js';
 import { nomeGuardar } from './aparelho.js';
+import { palavra } from './laudo.js';
 
 const ASSINADOR = 'https://assinador.iti.br', VALIDADOR = 'https://validar.iti.gov.br', LIMITE = 100;   // sites oficiais e limite do gov.br em MB, conferidos em 24/12/2026
 const MB = 1048576;
@@ -49,8 +50,8 @@ async function receber(f) {
   if (!l.length) return janela('Este PDF não tem assinatura digital', 'Pode ser o arquivo que saiu do app, antes de assinar, ou uma cópia impressa em PDF, que perde a assinatura. Volte ao site, use o botão de baixar e escolha aquele arquivo.', [['Entendi', 0, true]]);
   if (Math.max(...l.map(x => x.fim)) > b.size) return janela('O arquivo está incompleto', 'O download parou antes do fim. Baixe o PDF assinado outra vez.', [['Entendi', 0, true]]);
   const ult = ultimoPdf(v), alvo = e || ult;
-  if (!e && !await janela('Este é o laudo certo?', 'O arquivo tem assinatura digital, mas o texto é diferente dos PDFs deste laudo que estão no app.', [['Guardar assim mesmo', 1], ['Escolher outro', 0, true]])) return;
-  if (alvo.id !== ult.id && !await janela('É a assinatura de um PDF anterior', `Ela é do PDF de ${dataHora(alvo.em)}. O laudo já tem um mais novo, de ${dataHora(ult.em)}, que continua sem assinatura digital.`, [['Cancelar', 0], ['Guardar com o anterior', 1, true]])) return;
+  if (!e && !await janela(`Este é o ${palavra(v)} certo?`, `O arquivo tem assinatura digital, mas o texto é diferente dos PDFs deste ${palavra(v)} que estão no app.`, [['Guardar assim mesmo', 1], ['Escolher outro', 0, true]])) return;
+  if (alvo.id !== ult.id && !await janela('É a assinatura de um PDF anterior', `Ela é do PDF de ${dataHora(alvo.em)}. O ${palavra(v)} já tem um mais novo, de ${dataHora(ult.em)}, que continua sem assinatura digital.`, [['Cancelar', 0], ['Guardar com o anterior', 1, true]])) return;
   if (alvo.dig?.n > l.length && !await janela('Trocar o PDF assinado?', `O que está guardado tem ${nDig(alvo.dig)}, e este tem ${nDig({ n: l.length })}.`, [['Cancelar', 0], ['Trocar', 1, true]])) return;
   const id = db.uid(), agora = new Date().toISOString(); let ant = '';
   try { await db.salvarFoto(id, b); } catch (x) { return naoGravou(x, 'O PDF assinado'); }
@@ -65,7 +66,7 @@ async function receber(f) {
 // ---------- telas ----------
 export function cartaoAssinar(v) {
   const e = ultimoPdf(v), d = e?.dig, vale = d && !v.mudou; if (!e) return '';
-  const txt = vale ? `${nDig(d)}. Conferir, enviar ou trocar o arquivo` : d ? 'O laudo mudou depois do PDF assinado. Gere outro e assine de novo' : `${v.tipoLaudo === 'cautelar' ? 'Recomendada na cautelar, para comprovar a data. ' : ''}Gratuita pela conta gov.br: veja o passo a passo e guarde aqui o PDF assinado`;
+  const txt = vale ? `${nDig(d)}. Conferir, enviar ou trocar o arquivo` : d ? `O ${palavra(v)} mudou depois do PDF assinado. Gere outro e assine de novo` : `${v.tipoLaudo === 'cautelar' ? 'Recomendada na cautelar, para comprovar a data. ' : ''}Gratuita pela conta gov.br: veja o passo a passo e guarde aqui o PDF assinado`;
   return `<a class="cartao fino" href="#/v/${v.id}/assinar"><b>${vale ? 'Assinado digitalmente ✓' : 'Assinatura digital'}</b><span>${txt}</span></a>`;
 }
 // op: { volta: tela de onde se veio, nomes: quem assina o laudo, quando são duas pessoas }
@@ -74,7 +75,7 @@ async function desenhar() {
   const v = C.v(), e = ultimoPdf(v), d = e?.dig, b = e && await db.lerFoto(e.id), s = d ? await db.lerFoto(d.id) : null; if (C.v() !== v || location.hash !== `#/v/${v.id}/assinar`) return;
   const $ = C.$, sobre = `<p class="mini">Mostra quem assinou e acusa mudança feita depois. A assinatura desenhada no app é só uma imagem. ${C.btnI('digital')}</p>`;
   const pagina = h => { C.app.innerHTML = `${C.topo('Assinatura digital', `#/v/${v.id}/${op.volta}`)}<main class="pad ass-d">${h}</main>`; };
-  if (!b && !s) return pagina(`${sobre}<p>${e ? 'O PDF deste laudo não está neste aparelho. Gere o PDF de novo para assinar.' : 'Primeiro, gere o PDF do laudo. A assinatura digital é feita nele.'}</p><a class="btn prim grande" href="#/v/${v.id}/pend">Ir para a emissão ›</a>`);
+  if (!b && !s) return pagina(`${sobre}<p>${e ? `O PDF deste ${palavra(v)} não está neste aparelho. Gere o PDF de novo para assinar.` : `Primeiro, gere o PDF do ${palavra(v)}. A assinatura digital é feita nele.`}</p><a class="btn prim grande" href="#/v/${v.id}/pend">Ir para a emissão ›</a>`);
   const arq = s ? { b: s, nome: d.nome } : { b, nome: e.nome }, saiu = s ? d.entregue : e.entregue, dois = op.nomes?.length === 2, falta = dois && s && d.n < 2;
   const li = (t, txt, bt = '', ok = false) => `<li${ok ? ' class="ok"' : ''}><b>${t}</b><p>${txt}</p>${bt}</li>`, gov = modo === 'gov', um = s ? 'com mais esta assinatura' : 'assinado', vez = !saiu ? 1 : gov && abriu !== arq.nome ? 2 : 4, cor = n => (vez === n ? 'prim' : 'sec');   // o botão cheio é o do próximo passo
   const passos = `<div class="chips" role="group" aria-label="Como vai assinar">${[['gov', 'Conta gov.br'], ['icp', 'Certificado digital']].map(([k, t]) => `<button type="button" class="chip ${modo === k ? 'on' : ''}" aria-pressed="${modo === k}" data-modo="${k}">${t}</button>`).join('')}</div>
@@ -83,13 +84,13 @@ async function desenhar() {
       ${gov ? li('Assine no site do gov.br', 'Entre com a sua conta e escolha o PDF. Toque nele para marcar o lugar da assinatura e confirme com o código que chega no aplicativo gov.br. A conta precisa ser prata ou ouro.', `<a class="btn ${cor(2)}" href="${ASSINADOR}" target="_blank" rel="noopener" data-site>Abrir assinador.iti.br</a>`)
     : li('Assine com o seu certificado', 'Use o programa ou o site da sua certificadora, no formato PDF (PAdES). Se outra pessoa ainda vai assinar, não marque a opção de bloquear o arquivo.')}
       ${li(`${gov ? 'Baixe' : 'Salve'} o PDF ${um}`, `${gov ? 'Use o botão de baixar do próprio site' : 'É o arquivo que o programa cria ao assinar'}. Imprimir em PDF estraga a assinatura.`)}
-      ${li('Guarde aqui', 'O app confere se é este laudo. Daí em diante, é o PDF assinado que vai para o cliente.', `<label class="btn ${cor(4)}">Escolher o PDF ${um}<input type="file" accept="application/pdf,.pdf" id="asin" hidden></label>`)}
+      ${li('Guarde aqui', `O app confere se é este ${palavra(v)}. Daí em diante, é o PDF assinado que vai para o cliente.`, `<label class="btn ${cor(4)}">Escolher o PDF ${um}<input type="file" accept="application/pdf,.pdf" id="asin" hidden></label>`)}
     </ol>`;
-  const duas = dois ? `<p class="mini">Assinam este laudo: <b>${esc(op.nomes[0])}</b> e <b>${esc(op.nomes[1])}</b>. A segunda pessoa assina o PDF que já tem a primeira assinatura.</p>` : '';
-  const mudou = v.mudou ? `<div class="aviso">O laudo mudou depois deste PDF. <a class="t" href="#/v/${v.id}/pend">Gere outro</a> ${s ? 'e assine de novo' : 'antes de assinar'}.</div>` : '';
+  const duas = dois ? `<p class="mini">Assinam este ${palavra(v)}: <b>${esc(op.nomes[0])}</b> e <b>${esc(op.nomes[1])}</b>. A segunda pessoa assina o PDF que já tem a primeira assinatura.</p>` : '';
+  const mudou = v.mudou ? `<div class="aviso">O ${palavra(v)} mudou depois deste PDF. <a class="t" href="#/v/${v.id}/pend">Gere outro</a> ${s ? 'e assine de novo' : 'antes de assinar'}.</div>` : '';
   pagina(!s ? `${sobre}${mudou}${d ? '<div class="aviso">O PDF assinado não está neste aparelho. Escolha o arquivo de novo.</div>' : ''}${duas}${passos}` : `${mudou}
     <div class="cartao assinado"><b>PDF assinado guardado ✓</b><span>${esc(d.nome)}</span><span>${[nDig(d), d.quando && `${d.n > 1 ? 'a última ' : ''}em ${dataHora(d.quando)}`, mb(d.tam)].filter(Boolean).join(' · ')}</span>${saiu ? `<span>Enviado ou salvo em ${dataHora(saiu)}</span>` : ''}</div>
-    ${d.outro ? '<div class="aviso">O texto deste arquivo é diferente do PDF gerado no app. Confira se é o laudo certo.</div>' : ''}
+    ${d.outro ? `<div class="aviso">O texto deste arquivo é diferente do PDF gerado no app. Confira se é o ${palavra(v)} certo.</div>` : ''}
     <button class="btn prim grande" id="acomp">Compartilhar o PDF assinado</button>
     <div class="linha2 bts"><button class="btn sec" id="asal">${nomeGuardar()}</button><button class="btn sec" id="aver">Ver o PDF</button></div>
     <h2>Conferir a assinatura ${C.btnI('digital')}</h2>
@@ -104,5 +105,5 @@ async function desenhar() {
   $('[data-sal]').onclick = () => sai(false); $('#asin').onchange = x => { const [f] = x.target.files; x.target.value = ''; if (f) receber(f); };
   if (!s) return;
   $('#acomp').onclick = () => sai(true); $('#asal').onclick = () => sai(false); $('#aver').onclick = () => C.verArquivo(s, d.nome, e.id, true);
-  $('#arem').onclick = () => C.confirmar('Remover o PDF assinado deste laudo? O PDF sem a assinatura digital continua guardado.', 'Remover', async () => { await noTrabalho(v.id, w => { const x = w.emitidos.find(y => y.id === e.id); if (!x) return false; delete x.dig; }); C.soltarFoto(d.id); desenhar(); });
+  $('#arem').onclick = () => C.confirmar(`Remover o PDF assinado deste ${palavra(v)}? O PDF sem a assinatura digital continua guardado.`, 'Remover', async () => { await noTrabalho(v.id, w => { const x = w.emitidos.find(y => y.id === e.id); if (!x) return false; delete x.dig; }); C.soltarFoto(d.id); desenhar(); });
 }

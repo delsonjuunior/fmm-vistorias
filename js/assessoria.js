@@ -7,7 +7,7 @@ import { nomeCli, nomeEd, responsavel, papelTxt, docsDoEd, cheio } from './clien
 import { planoDeAcao, limiteDe, sisDe, ehInsp, plural } from './analise.js';
 import { rotuloNum, nomeAmb, fotoLaudo } from './laudo.js';
 import { GRUPOS_INSPECAO } from './roteiro-inspecao.js';
-import { TIPOS_LAUDO } from './roteiro.js';
+import { nomeTipo, JUDICIAIS } from './parecer.js';
 
 const mai = t => String(t || '').replace(/^./, c => c.toUpperCase()), dia = d => dataBR(d).slice(0, 5);
 
@@ -238,7 +238,7 @@ export function paraCondominio(D, s, { para = 'sind', h = hojeISO(), agora = new
   const c = D.clientes.find(x => x.id === s.clienteId) || null, ed = predioDe(s, c), A = ajustes(s), r = c && responsavel(c), val = para === 'sind', fora = new Set(A.sem), env = ultimoEnvio(s, para), m = env?.marcas || {}, lib = ordenarD(demandasDe(D, s.id).filter(d => d.pub));
   const P = d => ({ ...publica(d, c, E, val), nova: env ? (!m[d.id] ? 'nova' : m[d.id] !== marcaD(d, val) ? 'mudou' : '') : '' }), ab = lib.filter(abertaD), fim = lib.filter(d => d.etapa === 'conf').sort((a, b) => (b.fim?.em || '').localeCompare(a.fim?.em || '')), vs = visitasDe(D, s.id), lim = maisDias(h, 90);
   // cada visita entra em um relatório só. Sem visita nova, a última aparece de novo
-  const jaV = new Set(A.envios.filter(e => e.para === para).flatMap(e => e.vis || [])), feitas = vs.filter(v => v.feitaEm && v.pub !== false), novasV = feitas.filter(v => !jaV.has(v.id)), docs = docsDoPredio(ed, h), ls = D.vistorias.filter(v => v.emitidoEm && v.tipoLaudo !== 'croqui' && daEdif(v, s, ed));
+  const jaV = new Set(A.envios.filter(e => e.para === para).flatMap(e => e.vis || [])), feitas = vs.filter(v => v.feitaEm && v.pub !== false), novasV = feitas.filter(v => !jaV.has(v.id)), docs = docsDoPredio(ed, h), ls = D.vistorias.filter(v => v.emitidoEm && v.tipoLaudo !== 'croqui' && !JUDICIAIS.includes(v.parecer?.doc) && daEdif(v, s, ed));   // peça de processo não entra na lista: ela pode ser estratégia do condomínio
   const datas = [...vs.filter(v => !v.feitaEm && v.data >= h).map(v => ({ d: v.data, t: `Visita técnica${v.hora ? ` às ${v.hora}` : ''}` })), ...docs.filter(d => d.val && d.val >= h && d.val <= lim).map(d => ({ d: d.val, t: `Vence: ${d.t}` })), ...fim.filter(d => d.fim?.garantia >= h && d.fim.garantia <= lim).map(d => ({ d: d.fim.garantia, t: `Termina a garantia: ${txt(d.titulo)}` }))].sort((a, b) => a.d.localeCompare(b.d));
   return {
     para, primeiro: !env, ant: env ? diaDe(env.em) : '', curto: !!env && !fora.has('curto'), em: agora.toISOString(), h, mes: nomeMes(h.slice(0, 7)), predio: { nome: nomePredio(s, c), endereco: ed ? [ed.endereco, ed.cidade].filter(cheio).join(', ') : '' }, sindico: val && r && cheio(r.nome) ? { papel: mai(papelTxt(r)), nome: r.nome.trim() } : null, texto: txt(A.texto), art: txt(A.art), regras: String(A.regras ?? regrasPadrao(E, s)).split('\n').map(txt).filter(Boolean),
@@ -246,7 +246,7 @@ export function paraCondominio(D, s, { para = 'sind', h = hojeISO(), agora = new
     decidir: ab.filter(d => d.com === 'cond').map(P), abertas: ab.map(P), adiadas: lib.filter(d => d.etapa !== 'conf' && d.st === 'adiada').map(P), fim: fora.has('fim') ? [] : fim.filter(d => (d.fim?.em || desdeD(d)) >= maisMeses(h, -12)).map(P), nFim: fim.length, datas,
     visitas: fora.has('visitas') ? [] : (novasV.length ? novasV : feitas.slice(0, 1)).map(v => { const n = contaV(v); return { id: v.id, em: v.feitaEm, resumo: txt(v.resumo), vistos: n.vistos, ok: n.ok, at: n.at, dems: lib.filter(d => d.origem?.visitaId === v.id).map(d => ({ cod: cod(d), titulo: txt(d.titulo) })) }; }),
     venc: fora.has('venc') ? [] : docs.filter(d => d.val || d.s === 'p').map(d => ({ t: d.t, val: d.val, ped: d.ped, dias: d.dias })),
-    laudos: fora.has('laudos') ? [] : [...ls.filter(v => !ls.some(x => x.origem === v.id)).map(v => ({ t: `${TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome || 'Laudo'} ${rotuloNum(v)} ${v.revisao || ''}`.trim(), em: diaDe(v.emitidoEm) })), ...A.envios.filter(e => e.para === para).slice(-6).map(e => ({ t: `Relatório da assessoria de ${e.mes || nomeMes(diaDe(e.em).slice(0, 7))}`, em: diaDe(e.em) }))].sort((a, b) => b.em.localeCompare(a.em)),
+    laudos: fora.has('laudos') ? [] : [...ls.filter(v => !ls.some(x => x.origem === v.id)).map(v => ({ t: `${nomeTipo(v)} ${rotuloNum(v)} ${v.revisao || ''}`.trim(), em: diaDe(v.emitidoEm) })), ...A.envios.filter(e => e.para === para).slice(-6).map(e => ({ t: `Relatório da assessoria de ${e.mes || nomeMes(diaDe(e.em).slice(0, 7))}`, em: diaDe(e.em) }))].sort((a, b) => b.em.localeCompare(a.em)),
   };
 }
 // antes de enviar: o que falta no texto e o que pode ser dado de morador. [[tipo, texto]]

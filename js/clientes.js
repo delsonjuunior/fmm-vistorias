@@ -40,7 +40,8 @@ const DOCS_UNID = [
   { k: 'projetos', t: 'Projetos de arquitetura, estrutura e instalações', q: 'mostram o que foi previsto e evitam furos em tubulações' },
   { k: 'contrato', t: 'Contrato de compra ou de obra', q: 'define o escopo, os prazos e quem responde por cada parte' },
   { k: 'entrega', t: 'Termo de vistoria ou de entrega das chaves', q: 'a data da entrega é o início da contagem das garantias' },
-  { k: 'matricula', t: 'Matrícula ou carnê do IPTU', q: 'identifica o imóvel, a área e o dono' },
+  { k: 'matricula', t: 'Matrícula do imóvel', q: 'identifica o dono, a área averbada e as alterações registradas' },
+  { k: 'iptu', t: 'Carnê do IPTU', q: 'traz a área lançada pela prefeitura' },
   { k: 'habite', t: 'Habite-se', q: 'mostra a idade e a regularidade da construção' },
   { k: 'reclam', t: 'Reclamações à construtora e respostas', q: 'comprovam quando o problema foi comunicado' },
   { k: 'reformas', t: 'Documentos das reformas (projeto, ART ou RRT)', q: 'mostram o que mudou depois da entrega' },
@@ -70,18 +71,21 @@ function pares(v, c, ed) {
   const R = responsavel(c), l = [['Nome', 'cliente.nome', c, 'nome'], ['CPF ou CNPJ', 'cliente.cpf', c, 'doc'], ['Telefone', 'cliente.telefone', cheio(c.telefone) || !R ? c : R, 'telefone'], ['E-mail', 'cliente.email', cheio(c.email) || !R ? c : R, 'email']];
   if (ed && v.tipoLaudo === 'cautelar') { if (ed.tipo === 'obra') l.push(['Obra', 'cautelar.obra.desc', ed, 'nome'], ['Responsável pela obra', 'cautelar.obra.executora', ed, 'construtora'], ['Endereço da obra', 'cautelar.obra.endereco', ed, 'endereco'], ['Início da obra', 'cautelar.obra.inicio', ed, 'inicio']); }
   else if (ed && ed.tipo !== 'obra') {
-    l.push(['Edificação', 'imovel.empreendimento', ed, 'nome'], ['Unidade', 'imovel.unidade', ed, 'unidade'], ['Construtora', 'imovel.construtora', ed, 'construtora'], ['Endereço', 'imovel.endereco', ed, 'endereco'], ['Cidade', 'imovel.cidade', ed, 'cidade'], ['Área', 'imovel.areaMemorial', ed, 'area']);
+    const curto = ['compra', 'parecer'].includes(v.tipoLaudo);   // estes dois não perguntam a construtora nem a área do memorial
+    l.push(['Edificação', 'imovel.empreendimento', ed, 'nome'], ['Unidade', 'imovel.unidade', ed, 'unidade'], ...(curto ? [] : [['Construtora', 'imovel.construtora', ed, 'construtora']]), ['Endereço', 'imovel.endereco', ed, 'endereco'], ['Cidade', 'imovel.cidade', ed, 'cidade'], ...(curto ? [] : [['Área', 'imovel.areaMemorial', ed, 'area']]));
     if (v.inspecao) { l.push(...[['Início da ocupação', 'ocup'], ['Habite-se', 'habite'], ['Uso', 'uso'], ['Edificações', 'nEd'], ['Pavimentos', 'nPav'], ['Andares-tipo', 'nTipo'], ['Subsolos', 'nSub'], ['Unidades', 'nUn'], ['Elevadores', 'nElev'], ['Vagas', 'vagas'], ['Ambiente em volta', 'expo'], ['Observações da edificação', 'tipObs']].map(([r, k]) => [r, `inspecao.${k}`, ed, k])); if (R) l.push(['Responsável legal', 'inspecao.resp.nome', R, 'nome'], ['Documento do responsável', 'inspecao.resp.doc', R, 'doc']); }
   }
   return l;
 }
+// quem compra ainda não é dono; e quem já avaliou uma compra não é "interessado" nos outros laudos
+export const condicaoNo = (v, c) => (v.tipoLaudo === 'compra' ? (c.condicao === 'representante' ? c.condicao : 'interessado') : c.condicao === 'interessado' ? v.cliente.condicao : c.condicao);
 // leva o cadastro para o laudo. tudo: também troca o que já estava preenchido
 export function paraLaudo(v, c, ed, tudo = false) {
   let n = 0; v.clienteId = c.id; v.edId = ed?.id || '';
   const novo = !cheio(v.cliente.nome) || tudo;
   // cadastro ainda sem o tratamento: o que já foi escolhido no laudo para a mesma pessoa continua
   const fica = ['Sr.', 'Sra.'].includes(v.cliente.tratamento) && (!cheio(v.cliente.nome) || simples(v.cliente.nome) === simples(c.nome)) ? v.cliente.tratamento : '';
-  if (novo) { v.cliente.tratamento = c.trat || fica; if (v.tipoLaudo !== 'cautelar') v.cliente.condicao = c.condicao; }
+  if (novo) { v.cliente.tratamento = c.trat || fica; if (v.tipoLaudo !== 'cautelar') v.cliente.condicao = condicaoNo(v, c); }
   for (const [, p, o, k] of pares(v, c, ed)) { const a = ler(v, p), b = o[k]; if (cheio(b) && String(a ?? '').trim() !== String(b).trim() && (tudo || !cheio(a) || (p === 'inspecao.uso' && novo) || (p === 'inspecao.nEd' && a === '1'))) { por(v, p, b); n++; } }
   const R = responsavel(c);
   if (R && c.perfil !== 'pessoa' && cheio(R.nome) && (tudo || !cheio(v.cliente.repr))) v.cliente.repr = [R.nome, papelTxt(R)].filter(Boolean).join(', ');

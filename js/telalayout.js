@@ -4,12 +4,13 @@ import * as cfg from './config.js';
 import * as db from './db.js';
 import * as LAY from './layout.js';
 import { usaFoto } from './pdfcapa.js';
-import { fotoLaudo, rotuloNum } from './laudo.js';
+import { fotoLaudo, rotuloNum, palavra } from './laudo.js';
+import { fotosCaps } from './parecer.js';
 import { fotosGerais } from './fotosgerais.js';
 import { TIPOS_LAUDO, gruposDoAmbiente } from './roteiro.js';
 
 const LAUDOS = TIPOS_LAUDO.filter(t => t.id !== 'croqui');
-const NOME_CURTO = { recebimento: 'Recebimento de imóvel', obra: 'Recebimento de obra', areas: 'Áreas comuns', inspecao: 'Inspeção predial', cautelar: 'Cautelar', patologia: 'Investigação' };
+const NOME_CURTO = { recebimento: 'Recebimento de imóvel', obra: 'Recebimento de obra', areas: 'Áreas comuns', inspecao: 'Inspeção predial', cautelar: 'Cautelar', patologia: 'Investigação', compra: 'Compra de imóvel', parecer: 'Parecer e perícia' };
 const rotulo = (c, v) => c.ops?.find(o => o[0] === v)?.[1] || '';
 
 // "Faixa lateral · Letra menor…": o que o modelo tem de diferente do padrão
@@ -167,7 +168,7 @@ function telaLista(C) {
     <p class="mini">O <b>padrão da empresa</b> vale para todos os laudos. Para usar outro modelo em um laudo só, escolha na tela "Para emitir" dele. Os modelos prontos não mudam: copie um para ajustar.</p>
     <div class="lay-grade">${LAY.modelos(E).map(cartao).join('')}</div>
     <h2>Grades de fotos <small>${E.grades?.length || 0}</small></h2>
-    <p class="mini">A grade diz quantas fotos ficam em cada linha e com que altura. As suas aparecem junto com as prontas em "Arranjo das fotos no laudo", nas fichas e nas fotos gerais.</p>
+    <p class="mini">A grade diz quantas fotos ficam em cada linha e com que altura. As suas aparecem junto com as prontas em "Arranjo das fotos no PDF", nas fichas, nas fotos gerais e nos capítulos do parecer.</p>
     <div class="lista">${LAY.gradesDaEmpresa(E).map(g => `<button class="cartao lay-g" data-gr="${g.k}">${LAY.iconeGrade(g)}<span><b>${esc(g.t)}</b><small>${esc(descGrade(g.lin))}</small></span><em>›</em></button>`).join('')}</div>
     <button class="btn sec" id="gnova">+ Nova grade de fotos</button>
     <a class="btn prim grande" href="#/empresa">Concluir ›</a>
@@ -283,8 +284,8 @@ function editarGrade(C, id, depois) {
     cfg.salvar(E); j.remove(); toast('Grade guardada.'); depois();
   };
 }
-// "Arranjo das fotos no laudo": mostra o arranjo atual e abre a lista, com o desenho de cada grade
-const resumoGrade = g => `${LAY.iconeGrade(g)}<span><b>Arranjo das fotos no laudo</b><small>${g.t.replace(/[&<>"]/g, '')}${g.k === 'auto' ? ': o app decide pela quantidade' : ''}</small></span>`;
+// "Arranjo das fotos no PDF": mostra o arranjo atual e abre a lista, com o desenho de cada grade
+const resumoGrade = g => `${LAY.iconeGrade(g)}<span><b>Arranjo das fotos no PDF</b><small>${g.t.replace(/[&<>"]/g, '')}${g.k === 'auto' ? ': o app decide pela quantidade' : ''}</small></span>`;
 export function escolherGrade(atual, ajuda) {
   const E = cfg.ler(), g0 = LAY.acharGrade(atual, E);
   return `<details class="lay-esc"><summary><div>${resumoGrade(g0)}</div>${ajuda}<em>›</em></summary><div class="ics grades">${LAY.grades(E).map(g => `<button type="button" class="ic ${g.k === g0.k ? 'on' : ''}" data-lay="${g.k}" aria-pressed="${g.k === g0.k}">${LAY.iconeGrade(g)}<span>${g.t.replace(/[&<>"]/g, '')}</span></button>`).join('')}</div></details>`;
@@ -295,11 +296,11 @@ export function ligarGrade(C, aplicar) {
 }
 
 // ---------- em "Para emitir": modelo e foto da capa deste laudo ----------
-const candidatas = v => { const vistos = new Set(); return [...(v.fotosImovel || []).map(f => [f.id, fotoLaudo(f), f.leg]), ...(v.fotosObra || []).map(f => [f.id, fotoLaudo(f), f.leg || 'Obra vizinha']), ...(v.ambientes || []).flatMap(a => fotosGerais(a).map(f => [f.id, fotoLaudo(f), f.leg ? `${a.nome}: ${f.leg}` : a.nome]))].filter(([id]) => !vistos.has(id) && vistos.add(id)); };
+const candidatas = v => { const vistos = new Set(); return [...(v.fotosImovel || []).map(f => [f.id, fotoLaudo(f), f.leg]), ...(v.fotosObra || []).map(f => [f.id, fotoLaudo(f), f.leg || 'Obra vizinha']), ...fotosCaps(v).map(f => [f.id, fotoLaudo(f), f.leg]), ...(v.ambientes || []).flatMap(a => fotosGerais(a).map(f => [f.id, fotoLaudo(f), f.leg ? `${a.nome}: ${f.leg}` : a.nome]))].filter(([id]) => !vistos.has(id) && vistos.add(id)); };
 const capaDe = v => { const l = candidatas(v); return l.find(c => c[0] === v.fotoCapa) || l[0] || null; };
 export function cartaoLaudo(C) {
   const { esc } = C, v = C.v(), E = cfg.ler(), m = (v.layoutId && LAY.acharModelo(v.layoutId, E)) || LAY.padraoDaEmpresa(E), c = usaFoto(LAY.completo(m)) ? capaDe(v) : null;
-  return `<div class="pends lay-l"><button class="pend" id="lmodelo">${LAY.iconeCapa(m.capa || 'fmm')}<span><b>Layout do laudo</b><small>${esc(m.nome)}${v.layoutId && LAY.acharModelo(v.layoutId, E) ? ' · só neste laudo' : ' · padrão da empresa'}</small></span><em>›</em></button>
+  return `<div class="pends lay-l"><button class="pend" id="lmodelo">${LAY.iconeCapa(m.capa || 'fmm')}<span><b>Layout do ${palavra(v)}</b><small>${esc(m.nome)}${v.layoutId && LAY.acharModelo(v.layoutId, E) ? ` · só neste ${palavra(v)}` : LAY.ehCurto(v) ? ' · sem apresentação, sumário nem legenda' : ' · padrão da empresa'}</small></span><em>›</em></button>
     ${usaFoto(LAY.completo(m)) ? `<button class="pend" id="lcapa">${c ? `<img data-fcapa="${c[1]}" alt="">` : ''}<span><b>Foto da capa</b><small>${c ? `${esc(c[2] || 'Foto do imóvel')}${v.fotoCapa && c[0] === v.fotoCapa ? '' : ' · escolhida pelo app'}` : 'Sem foto geral: a capa sai no modelo de título grande'}</small></span><em>›</em></button>` : ''}</div>`;
 }
 export function ligarCartaoLaudo(C, refazer) {
@@ -307,13 +308,13 @@ export function ligarCartaoLaudo(C, refazer) {
   app.querySelectorAll('[data-fcapa]').forEach(i => urlFoto(i.dataset.fcapa).then(u => { i.src = u; }));
   $('#lmodelo').onclick = () => {
     const pad = LAY.padraoDaEmpresa(E), atual = LAY.acharModelo(v.layoutId, E)?.id || '';
-    const j = modal(`<h2>Layout deste laudo</h2><p class="mini">Muda só a aparência do PDF deste laudo. O conteúdo é o mesmo.</p><div class="lay-op">${[{ id: '', nome: 'Padrão da empresa', d: pad.nome, capa: pad.capa }, ...LAY.modelos(E)].map(m => `<button class="lay-o ${m.id === atual ? 'on' : ''}" data-lm="${m.id}">${LAY.iconeCapa(m.capa || 'fmm')}<span><b>${esc(m.nome)}</b><small>${esc(m.d || diferencas(m).slice(0, 2).join(' · '))}</small></span></button>`).join('')}</div>`, [{ t: 'Fechar', f: () => {} }, { t: 'Ajustar os modelos', f: () => { location.hash = '#/empresa/layout'; } }]);
+    const j = modal(`<h2>Layout deste ${palavra(v)}</h2><p class="mini">Muda só a aparência do PDF deste ${palavra(v)}. O conteúdo é o mesmo.</p><div class="lay-op">${[{ id: '', nome: 'Padrão da empresa', d: LAY.ehCurto(v) ? `${pad.nome}, com menos folhas: sem apresentação, sumário nem legenda` : pad.nome, capa: pad.capa }, ...LAY.modelos(E)].map(m => `<button class="lay-o ${m.id === atual ? 'on' : ''}" data-lm="${m.id}">${LAY.iconeCapa(m.capa || 'fmm')}<span><b>${esc(m.nome)}</b><small>${esc(m.d || diferencas(m).slice(0, 2).join(' · '))}</small></span></button>`).join('')}</div>`, [{ t: 'Fechar', f: () => {} }, { t: 'Ajustar os modelos', f: () => { location.hash = '#/empresa/layout'; } }]);
     j.querySelectorAll('[data-lm]').forEach(b => { b.onclick = () => { if (b.dataset.lm) v.layoutId = b.dataset.lm; else delete v.layoutId; salvar(); j.remove(); refazer(); }; });
   };
   const bc = $('#lcapa'); if (!bc) return;
   bc.onclick = () => {
     const l = candidatas(v), at = l.find(c => c[0] === v.fotoCapa)?.[0] || '';
-    const j = modal(l.length ? `<h2>Foto da capa</h2><p class="mini">Prefira a fachada, deitada e sem pessoas nem placas de carro.</p><div class="lay-fcs">${l.map(([id, vis, leg]) => `<button class="${id === at ? 'on' : ''}" data-fc="${id}"><img data-fv="${vis}" alt=""><span>${esc(leg || 'Sem legenda')}</span></button>`).join('')}</div>` : '<h2>Foto da capa</h2><p>Este laudo ainda não tem foto geral. Inclua uma foto da fachada para ela aparecer na capa.</p>',
+    const j = modal(l.length ? `<h2>Foto da capa</h2><p class="mini">Prefira a fachada, deitada e sem pessoas nem placas de carro.</p><div class="lay-fcs">${l.map(([id, vis, leg]) => `<button class="${id === at ? 'on' : ''}" data-fc="${id}"><img data-fv="${vis}" alt=""><span>${esc(leg || 'Sem legenda')}</span></button>`).join('')}</div>` : `<h2>Foto da capa</h2><p>Este ${palavra(v)} ainda não tem foto geral. Inclua uma foto da fachada para ela aparecer na capa.</p>`,
       [{ t: 'Fechar', f: () => {} }, ...(l.length && at ? [{ t: 'Deixar o app escolher', f: () => { delete v.fotoCapa; salvar(); refazer(); } }] : []), ...(l.length ? [] : [{ t: 'Incluir fotos', prim: true, f: () => { location.hash = `#/v/${v.id}/fotos`; } }])]);
     j.querySelectorAll('[data-fv]').forEach(i => urlFoto(i.dataset.fv).then(u => { i.src = u; }));
     j.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { v.fotoCapa = b.dataset.fc; salvar(); j.remove(); refazer(); }; });

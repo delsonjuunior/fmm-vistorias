@@ -28,7 +28,7 @@ export async function limpar() {
   }
 }
 
-const fotosDaFicha = n => [...n.fotos, ...(n.rev?.fotos || [])].flatMap(idsFoto);
+export const fotosDaFicha = n => [...n.fotos, ...(n.rev?.fotos || [])].flatMap(idsFoto);
 // ficha em que ninguém escreveu nem fotografou: sai sem pergunta
 export const fichaVazia = n => !n.fotos.length && !n.croqui && !n.descManual && !n.titManual && !['local', 'medida', 'medida2', 'abertura', 'area'].some(k => String(n[k] || '').trim());
 export const ambVazio = a => !fotosGerais(a).length && !Object.keys(a.itens || {}).length && !['l', 'c', 'pd', 'ar', 'lp', 'cp'].some(k => a.med?.[k]);

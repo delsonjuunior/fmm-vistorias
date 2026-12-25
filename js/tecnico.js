@@ -1,4 +1,5 @@
-// Telas da inspeção predial e da investigação de manifestações patológicas, mais a ficha técnica usada pelas duas.
+// Telas da inspeção predial e da investigação de manifestações patológicas, mais a ficha técnica usada por elas e pela vistoria para compra (telacompra.js).
+// Também é por aqui que se abrem as telas da vistoria para compra e as do parecer técnico (telaparecer.js).
 // As ferramentas da tela principal chegam por ligar(); assim este arquivo não depende do app.js.
 import * as db from './db.js';
 import * as cfg from './config.js';
@@ -9,9 +10,13 @@ import { HIPOTESES, PERGUNTAS, hipotese, triagem } from './hipoteses.js';
 import { LOCAIS_INSP, AMBIENTES_INSP, gruposInspecao, ROTULOS_INSP, MOTIVOS_INSP, ORIGENS, CRITERIOS, patamar, PATAMARES, GUT, PRAZOS, textoPrazo, TETO, produtoGUT, prazoSugerido,
   GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
-import { ehInsp, ehInv, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
+import { AMBIENTES_COMPRA, LOCAIS_COMPRA, ROTULOS_COMPRA, MOTIVOS_COMPRA } from './roteiro-compra.js';
+import * as Comp from './telacompra.js';
+import * as Par from './telaparecer.js';
+import { ehPar } from './parecer.js';
+import { ehInsp, ehInv, ehCompra, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
   evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt, artNome } from './analise.js';
-import { nomeAmb } from './laudo.js';
+import { nomeAmb, palavra } from './laudo.js';
 import { resolvida } from './revisao.js';
 import { indice, partesDosTitulos, irAoProximo } from './indice.js';
 import { responsavel, textoPedido, docsDiferentes, docsParaLaudo, docsParaCadastro } from './clientes.js';
@@ -20,10 +25,10 @@ import { hojeISO } from './gestao.js';
 import { receberFotos } from './guarda.js';
 import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
 import { umaLinha, ehTexto } from './campos.js';
-export { ehInsp, ehInv, ehTec, tecVazio, aplicarManif, medidas };
+export { ehInsp, ehInv, ehCompra, ehTec, tecVazio, aplicarManif, medidas };
 export { descricaoTec } from './analise.js';
 
-let C;   // { v, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar, trena }
+export let C;   // { v, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, novaNC, mascarar, trena }
 export const ligar = c => { C = c; };
 const V = () => C.v(), esc = s => C.esc(s), I = k => C.btnI(k);
 const cheio = s => String(s ?? '').trim() !== '';
@@ -32,10 +37,11 @@ const cheio = s => String(s ?? '').trim() !== '';
 export const PERFIL = {
   inspecao: { rot: ROTULOS_INSP, motivos: MOTIVOS_INSP, restantes: 'sem anomalia', outra: 'anomalia', termo: ['anomalia', 'anomalias'], lista: 'Anomalias e falhas registradas', locais: LOCAIS_INSP, status: 'statusInsp', unidade: 'u', ambs: ['Unidade inteira'] },
   patologia: { rot: ROTULOS_INV, motivos: MOTIVOS_INV, restantes: 'sem manifestação', outra: 'manifestação', termo: ['manifestação', 'manifestações'], lista: 'Manifestações registradas', locais: LOCAIS_INV, status: 'statusInv', unidade: 'a', ambs: ['Unidade inteira'] },
+  compra: { rot: ROTULOS_COMPRA, motivos: MOTIVOS_COMPRA, restantes: 'sem problema aparente', outra: 'ocorrência', termo: ['ocorrência', 'ocorrências'], lista: 'Ocorrências registradas', locais: LOCAIS_COMPRA, status: 'statusCompra', unidade: 'q', ambs: ['Unidade inteira'] },
 };
 export const perfil = v => PERFIL[v?.tipoLaudo] || null;
 // locais sugeridos no "+ Adicionar ambiente" e na lista pronta
-export const locaisSugeridos = v => (ehInsp(v) ? AMBIENTES_INSP[v.imovel.tipo] || AMBIENTES_INSP.edificio
+export const locaisSugeridos = v => (ehCompra(v) ? AMBIENTES_COMPRA[v.imovel.tipo] || AMBIENTES_COMPRA.apartamento : ehInsp(v) ? AMBIENTES_INSP[v.imovel.tipo] || AMBIENTES_INSP.edificio
   : (v.invest.temas.length ? v.invest.temas : ['out']).flatMap(k => AMBIENTES_INV[k] || []).filter((a, i, l) => l.findIndex(b => b.nome === a.nome) === i));
 
 // ---------- textos do botão "i" ----------
@@ -94,24 +100,24 @@ export const INFO_TEC = {
 };
 
 // ---------- peças comuns das telas ----------
-const pagina = (titulo, corpo, voltar = '', fim = 'Concluir ›') => { const r = `#/v/${V().id}${voltar}`; C.app.innerHTML = `${C.topo(titulo, r)}\n  <main class="pad form">${corpo}\n    <a class="btn prim grande" href="${r}">${fim}</a>\n  </main>`; };
-const varias = (rot, caminho, pares) => `<div class="fld">${rot ? `<span>${rot}</span>` : ''}<div class="chips">${pares.map(([k, t]) => `<button class="chip ${(C.pegar(caminho) || []).includes(k) ? 'on' : ''}" data-mul="${caminho}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
-const uma = (rot, caminho, pares) => `<div class="fld">${rot ? `<span>${rot}</span>` : ''}<div class="chips">${pares.map(([k, t]) => `<button class="chip ${String(C.pegar(caminho) ?? '') === String(k) ? 'on' : ''}" data-op="${caminho}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
-const texto = (rot, caminho, ph = '', linhas = 2) => `<label class="fld"><span>${rot}</span><textarea data-c="${caminho}" rows="${linhas}" placeholder="${esc(ph)}">${esc(C.pegar(caminho))}</textarea></label>`;
-const linhaT = (rot, caminho, ph = '', extra = '') => { const ex = `data-c="${caminho}" placeholder="${esc(ph)}" ${extra}`; return `<label class="fld"><span>${rot}</span>${ehTexto(/type="/.test(extra) ? '' : 'text', extra) ? umaLinha(C.pegar(caminho), ex) : `<input value="${esc(C.pegar(caminho))}" ${ex}>`}</label>`; };
+export const pagina = (titulo, corpo, voltar = '', fim = 'Concluir ›') => { const r = `#/v/${V().id}${voltar}`; C.app.innerHTML = `${C.topo(titulo, r)}\n  <main class="pad form">${corpo}\n    <a class="btn prim grande" href="${r}">${fim}</a>\n  </main>`; };
+export const varias = (rot, caminho, pares) => `<div class="fld">${rot ? `<span>${rot}</span>` : ''}<div class="chips">${pares.map(([k, t]) => `<button class="chip ${(C.pegar(caminho) || []).includes(k) ? 'on' : ''}" data-mul="${caminho}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
+export const uma = (rot, caminho, pares) => `<div class="fld" data-alvo="${caminho}">${rot ? `<span>${rot}</span>` : ''}<div class="chips">${pares.map(([k, t]) => `<button class="chip ${String(C.pegar(caminho) ?? '') === String(k) ? 'on' : ''}" data-op="${caminho}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div></div>`;
+export const texto = (rot, caminho, ph = '', linhas = 2) => `<label class="fld"><span>${rot}</span><textarea data-c="${caminho}" rows="${linhas}" placeholder="${esc(ph)}">${esc(C.pegar(caminho))}</textarea></label>`;
+export const linhaT = (rot, caminho, ph = '', extra = '') => { const ex = `data-c="${caminho}" placeholder="${esc(ph)}" ${extra}`; return `<label class="fld"><span>${rot}</span>${ehTexto(/type="/.test(extra) ? '' : 'text', extra) ? umaLinha(C.pegar(caminho), ex) : `<input value="${esc(C.pegar(caminho))}" ${ex}>`}</label>`; };
 // data-c texto; data-op uma escolha (redesenha); data-mul várias escolhas
-function ligarCampos(depois) {
+export function ligarCampos(depois) {
   const { app } = C;
   app.querySelectorAll('[data-c]').forEach(el => el.addEventListener('input', () => { C.definir(el.dataset.c, el.value); C.salvar(); }));
   app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { C.definir(b.dataset.op, String(C.pegar(b.dataset.op) ?? '') === b.dataset.v ? '' : b.dataset.v); C.salvar(); depois(); });
   app.querySelectorAll('[data-mul]').forEach(b => b.onclick = () => { const s = new Set(C.pegar(b.dataset.mul) || []), k = b.dataset.v; if (s.has(k)) s.delete(k); else s.add(k); C.definir(b.dataset.mul, [...s]); C.salvar(); b.classList.toggle('on', s.has(k)); });
   C.mascarar();
 }
-const manter = f => () => { const y = scrollY; f(); scrollTo(0, y); };
+export const manter = f => () => { const y = scrollY; f(); scrollTo(0, y); };
 const prio = p => (p ? `<span class="prio p${p}">Prioridade ${p}</span>` : '<span class="prio p0">Sem prioridade</span>');
 // texto que o app escreve sozinho até a pessoa editar (conclusões)
-const autoTexto = (rot, caminho, auto, k) => { const t = C.pegar(caminho); return `<h2>${rot} ${I(k)}</h2><label class="fld"><textarea id="autotxt" rows="12" aria-label="${rot}">${esc(cheio(t) ? t : auto.join('\n\n'))}</textarea></label>${cheio(t) ? '<button class="btn link" id="autorefaz">Refazer o texto automático</button>' : '<p class="mini">Texto automático, atualizado com os dados do laudo. Edite, se quiser.</p>'}`; };
-function ligarAuto(caminho, depois) {
+export const autoTexto = (rot, caminho, auto, k, linhas = 12) => { const t = C.pegar(caminho); return `<h2>${rot} ${I(k)}</h2><label class="fld"><textarea id="autotxt" rows="${linhas}" aria-label="${rot}">${esc(cheio(t) ? t : auto.join('\n\n'))}</textarea></label>${cheio(t) ? '<button class="btn link" id="autorefaz">Refazer o texto automático</button>' : `<p class="mini">Texto automático, atualizado com os dados do ${palavra(V())}. Edite, se quiser.</p>`}`; };
+export function ligarAuto(caminho, depois) {
   const t = C.$('#autotxt'); if (!t) return; const era = cheio(C.pegar(caminho));
   t.oninput = () => { C.definir(caminho, t.value); C.salvar(); }; if (!era) t.onchange = () => { if (cheio(C.pegar(caminho))) depois(); };
   const r = C.$('#autorefaz'); if (r) r.onclick = () => C.confirmar('Trocar o seu texto pelo automático? O que você escreveu será perdido.', 'Trocar', () => { C.definir(caminho, ''); C.salvar(); depois(); });
@@ -155,10 +161,10 @@ export function criarLocais(depois) {
 }
 
 // ---------- cartões do painel ----------
-const cartao = (rota, t, s) => `<a class="cartao fino" href="#/v/${V().id}/${rota}"><b>${t}</b><span>${s}</span></a>`;
-const falta = t => `<b class="t">${t}</b>`;
+export const cartao = (rota, t, s) => `<a class="cartao fino" href="#/v/${V().id}/${rota}"><b>${t}</b><span>${s}</span></a>`;
+export const falta = t => `<b class="t">${t}</b>`;
 export function cartoesAntes() {
-  const v = V();
+  const v = V(); if (ehCompra(v)) return Comp.cartoesAntes();
   if (ehInsp(v)) {
     const E = v.inspecao, id = idadeEd(v), D = resumoDocs(v), M = resumoManut(v), d = [E.nPav && `${esc(E.nPav)} pavimentos`, E.nUn && `${esc(E.nUn)} unidades`, id !== null && plural(id, 'ano', 'anos')].filter(Boolean);
     return cartao('edif', 'Edificação e histórico', d.length ? `${d.join(' · ')}${cheio(E.resp.nome) ? '' : ` · ${falta('responsável legal')}`}` : falta('preencher'))
@@ -169,7 +175,7 @@ export function cartoesAntes() {
   return cartao('relato', 'Relato e triagem', J.temas.length ? `${J.temas.map(k => esc(TEMAS.find(t => t.k === k)?.t)).join(' · ')}${cheio(J.motivo) ? '' : ` · ${falta('motivo')}`}` : falta('escolher o que será investigado'));
 }
 export function cartoesDepois() {
-  const v = V();
+  const v = V(); if (ehCompra(v)) return Comp.cartoesDepois();
   if (ehInsp(v)) {
     const l = planoDeAcao(v), c = p => l.filter(x => x.p === p).length;
     return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', !l.length && v.ncs.length ? 'tudo resolvido' : l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção'))}`;
@@ -180,14 +186,14 @@ export function cartoesDepois() {
 
 // complemento de cada linha na lista de registros do painel
 export function resumoNC(n) {
-  if (!ehInsp(V()) || resolvida(V(), n)) return ''; const p = patamar(n), z = prazoDe(n);
+  if (ehInv(V()) || resolvida(V(), n)) return ''; if (ehCompra(V())) return Comp.resumoFicha(n); const p = patamar(n), z = prazoDe(n);
   return p ? ` · <b class="t">Prioridade ${p}</b>${z === '' ? '' : ` · ${textoPrazoDe(V(), n).toLowerCase()}`}` : ' · <b class="t">sem prioridade</b>';
 }
 
 // ---------- ajuda do item (o que procurar) ----------
 export function ajudaItem(it) {
   const ms = (it.mf || []).map(manif).filter(Boolean);
-  return `<h2>${esc(it.o)}</h2><p><b>Em ordem:</b> ${esc(it.c)}.</p>${ms.length ? `<p><b>O que procurar</b></p><ul class="passos">${ms.map(m => `<li><b>${esc(m.t)}:</b> ${esc(m.v)}</li>`).join('')}</ul>` : ''}<p class="mini">Viu um destes sinais? Marque <b>${ehInsp(V()) ? 'Com anomalia' : 'Com manifestação'}</b>, fotografe e meça.</p>`;
+  return `<h2>${esc(it.o)}</h2><p><b>Em ordem:</b> ${esc(it.c)}.</p>${ms.length ? `<p><b>O que procurar</b></p><ul class="passos">${ms.map(m => `<li><b>${esc(m.t)}:</b> ${esc(m.v)}</li>`).join('')}</ul>` : ''}<p class="mini">Viu um destes sinais? Marque <b>${perfil(V()).rot.NC}</b>, fotografe e meça.</p>`;
 }
 
 // ---------- ficha técnica ----------
@@ -215,7 +221,7 @@ export function fichaMedidas(n, it) {
     ${mais.length ? `<div class="chips">${mais.map(k => `<button class="chip" data-medx="${k}">+ ${nomes[k]}</button>`).join('')}</div>` : ''}
     ${temTrena ? C.trena.barra() : ''}</div>`;
 }
-const secao = (k, t, resumo, ok, html) => `<details class="tec-sec" data-sec="${k}" data-alvo="${k}" ${abertas.has(k) ? 'open' : ''}><summary><i class="${ok ? 'p-v' : 'p-a'}"></i><span><b>${t}</b><small>${resumo}</small></span><em>›</em></summary><div class="form">${html}</div></details>`;
+export const secao = (k, t, resumo, ok, html) => `<details class="tec-sec" data-sec="${k}" data-alvo="${k}" ${abertas.has(k) ? 'open' : ''}><summary><i class="${ok ? 'p-v' : 'p-a'}"></i><span><b>${t}</b><small>${resumo}</small></span><em>›</em></summary><div class="form">${html}</div></details>`;
 export function fichaDepois(n) {
   const v = V(), t = tecDe(n), m = manif(t.man);
   const efeito = `<label class="fld"><span class="rot"><span>Se nada for feito</span>${I('efeito')}</span><textarea data-t="conseq" rows="2">${esc(t.conseq)}</textarea></label><label class="fld"><span>Medida imediata (deixe em branco se não houver)</span><textarea data-t="imed" rows="2" placeholder="ex.: isolar a área e retirar o que está solto">${esc(t.imed)}</textarea></label>`;
@@ -242,15 +248,18 @@ export function fichaDepois(n) {
     ${t.ens.map(id => ensaio(id)).filter(Boolean).map(x => linhaCat(x.id, x.t, x.p, 'n')).join('') || '<p class="mini">Nenhum ensaio recomendado.</p>'}
     <button class="btn sec" id="nmais">+ Acrescentar ensaio</button>
     <label class="fld"><span>Recomendação complementar</span><textarea data-t="rec" rows="2" placeholder="ex.: fazer junto com a pintura da fachada">${esc(t.rec)}</textarea></label>`;
-  const nc = t.causas.length + (cheio(t.causaTxt) ? 1 : 0), nt = t.trs.length + t.ens.length;
+  const nc = t.causas.length + (cheio(t.causaTxt) ? 1 : 0), nt = t.trs.length + t.ens.length, sNt = nt ? `${plural(t.trs.length, 'tratamento', 'tratamentos')} · ${plural(t.ens.length, 'ensaio', 'ensaios')}` : '', sNc = nc ? plural(nc, 'causa marcada', 'causas marcadas') : '';
+  const normas = secao('normas', 'Normas de referência', cheio(n.requisito) ? esc(n.requisito) : 'opcional', true, `<label class="fld"><span class="rot"><span>Normas ligadas a este sistema</span>${I('normasFicha')}</span><textarea data-n="requisito" rows="2">${esc(n.requisito)}</textarea></label>`);
+  const conferi = `<div class="com-i" data-alvo="conferi"><label class="chk conf"><input type="checkbox" id="conferi" ${t.ok ? 'checked' : ''}> <span>Conferi esta análise</span></label>${I('conferi')}</div>`;
+  if (ehCompra(v)) return Comp.fichaDepois(n, { causas, nc: sNc, efeito, trat, nt: sNt, normas, conferi });
   return `<h2>Análise da anomalia</h2>
-    <div class="tec-secs">${secao('causas', 'Causas prováveis', nc ? plural(nc, 'causa marcada', 'causas marcadas') : 'marcar as que combinam', !!nc, causas)}
+    <div class="tec-secs">${secao('causas', 'Causas prováveis', sNc || 'marcar as que combinam', !!nc, causas)}
     ${secao('origem', 'Origem', t.origem ? esc(nomeOrigem(t.origem)) : og.length ? 'há uma sugestão para aceitar' : 'escolher', !!t.origem, origem)}
     ${secao('prioridade', 'Prioridade e prazo', p ? `Prioridade ${p} · ${z === '' ? 'sem prazo' : textoPrazo(z)}${cr ? ` · ${esc(minuscula(cr.t))}` : ''}` : 'escolher o motivo', !!p && z !== '', prioridade)}
     ${secao('efeito', 'Consequência e medida imediata', cheio(t.imed) ? 'há medida imediata' : cheio(t.conseq) ? 'sem medida imediata' : 'escrever', cheio(t.conseq), efeito)}
-    ${secao('trat', 'Tratamento e ensaios', nt ? `${plural(t.trs.length, 'tratamento', 'tratamentos')} · ${plural(t.ens.length, 'ensaio', 'ensaios')}` : 'escolher', !!nt || cheio(t.rec), trat)}
-    ${secao('normas', 'Normas de referência', cheio(n.requisito) ? esc(n.requisito) : 'opcional', true, `<label class="fld"><span class="rot"><span>Normas ligadas a este sistema</span>${I('normasFicha')}</span><textarea data-n="requisito" rows="2">${esc(n.requisito)}</textarea></label>`)}</div>
-    <div class="com-i" data-alvo="conferi"><label class="chk conf"><input type="checkbox" id="conferi" ${t.ok ? 'checked' : ''}> <span>Conferi esta análise</span></label>${I('conferi')}</div>`;
+    ${secao('trat', 'Tratamento e ensaios', sNt || 'escolher', !!nt || cheio(t.rec), trat)}
+    ${normas}</div>
+    ${conferi}`;
 }
 export function ligarFicha(n, it, redesenhar, refazDesc) {
   const v = V(), t = tecDe(n), { app, $, salvar } = C, de = manter(redesenhar), grava = () => { salvar(); de(); };
@@ -289,6 +298,7 @@ export function ligarFicha(n, it, redesenhar, refazDesc) {
   if ($('#tmais')) $('#tmais').onclick = () => escolher({ titulo: 'Acrescentar tratamento', lista: listaTrat(), ja: t.trs, f: id => { t.trs = [...t.trs, id]; grava(); } });
   if ($('#nmais')) $('#nmais').onclick = () => escolher({ titulo: 'Acrescentar ensaio', lista: listaEns(), ja: t.ens, f: id => { t.ens = [...t.ens, id]; grava(); } });
   if ($('#conferi')) $('#conferi').onchange = e => { t.ok = e.target.checked; salvar(); };
+  if (ehCompra(v)) Comp.ligarFicha(n, grava);
 }
 // abre a parte certa da ficha quando a pessoa vem da lista de pendências
 export function abrirSecao(alvo) { const d = C.app.querySelector(`.tec-sec[data-sec="${CSS.escape(alvo)}"]`); if (d) d.open = true; return d || C.app.querySelector(`[data-alvo="${CSS.escape(alvo)}"]`); }
@@ -639,5 +649,6 @@ function telaConcInv() {
 
 // endereço da tela (#/v/<id>/<tela>/<alvo>) → função; só abre a tela que existe no tipo de laudo
 const TELAS = { inspecao: { edif: telaEdif, docs: telaDocs, manut: telaManut, plano: telaPlano, conc: telaConcInsp }, patologia: { relato: telaRelato, ensaios: telaEnsaios, causas: telaCausas, terapia: telaTerapia, conc: telaConcInv } };
-export const temTela = (v, k) => !!TELAS[v.tipoLaudo]?.[k];
-export function abrirTela(k, alvo) { TELAS[V().tipoLaudo][k](alvo); }
+const telasDe = v => (ehCompra(v) ? Comp.TELAS_COMPRA : ehPar(v) ? Par.TELAS_PARECER : TELAS[v.tipoLaudo]);
+export const temTela = (v, k) => !!telasDe(v)?.[k];
+export function abrirTela(k, ...alvos) { telasDe(V())[k](...alvos); }

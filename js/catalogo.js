@@ -149,6 +149,10 @@ const MANIF1 = [
   { id: 'ved-parede-ret', t: 'Parede retirada ou alterada sem comprovação técnica', s: 'ved', k: 'reforma demolição alvenaria estrutural obra apartamento', md: 'e', v: 'Compare com a planta original e pergunte pela ART ou RRT da reforma. Em prédio de alvenaria estrutural, qualquer parede pode ser estrutura.',
     c: [['Reforma sem projeto e sem responsável técnico', 'A retirada de parede pode tirar apoio da estrutura, principalmente em prédio de alvenaria estrutural.', 'Planta diferente do projeto; marcas de demolição', 'paco', 'fuso']],
     q: 'Em alvenaria estrutural, compromete a segurança dos andares de cima.', p: 'p1-seg', g: [5, 4, 3], i: 'Suspender a obra e escorar, com orientação de engenheiro estrutural.', tr: ['reforma', 'esp'], en: ['paco'], n: 'ABNT NBR 16280; ABNT NBR 16868' },
+  { id: 'ved-remendo', t: 'Pintura ou reparo recente em ponto isolado, sem informação da causa', s: 'ved', k: 'remendo retoque disfarce massa repintado escondido', md: 'r', v: 'Olhe a parede contra a luz e procure diferença de cor, de textura ou de relevo. Meça a umidade no ponto e em uma área seca. Pergunte o que foi feito, quando e por quem.',
+    c: [['Dano coberto sem tratar a origem', 'O acabamento escondeu a mancha ou a fissura, e a causa pode continuar ativa.', 'Parede úmida ao medidor, cheiro de tinta, remendo em um ponto só', 'umid', 'inv'],
+      ['Reparo concluído', 'O problema foi tratado e ficou só a diferença de acabamento.', 'Parede seca, com nota ou foto do serviço', 'umid', 'inv']],
+    q: 'O dano pode voltar sem que se saiba o que havia antes.', p: 'p2-par', g: [2, 3, 3], i: '', tr: ['origem', 'monit'], en: ['umid', 'termo'], n: 'ABNT NBR 5674' },
 
   // ---------- fachadas ----------
   { id: 'fac-ceramica', t: 'Cerâmica ou pastilha solta na fachada, com som cavo', s: 'fac', k: 'descolamento azulejo pastilha caindo desplacamento', md: 'r', v: 'Bata com martelo leve onde alcança e marque o que soa oco. De longe, procure peças faltando, abaulamento, juntas abertas e remendos. A área solta costuma ser maior que a que caiu.',
@@ -346,6 +350,11 @@ const MANIF1 = [
   { id: 'rev-rejunte', t: 'Rejunte gasto, com falhas ou mofo em área molhada', s: 'rev', k: 'banheiro box cozinha', md: 'e', v: 'Veja falhas nos cantos, no box e em volta do ralo.',
     c: [['Desgaste pelo uso e por limpeza ácida', 'O rejunte perde material e deixa passar mais água.', 'Falhas nos cantos e na faixa do box', '', 'fman']],
     q: 'Mais água chega à camada de baixo e pode aparecer no andar inferior.', p: 'p3-pla', g: [2, 2, 3], i: '', tr: ['rej'], en: [], n: 'ABNT NBR 5674' },
+  { id: 'rev-madeira', t: 'Piso de madeira, laminado ou vinílico estufado, solto ou manchado por água', s: 'rev', k: 'taco assoalho parquet régua levantado inchado cupim', md: 'r', v: 'Pise devagar e escute: som oco ou rangido indica peça solta. Meça a umidade perto de banheiro, janela e porta da varanda.',
+    c: [['Água por baixo ou por cima', 'A peça absorve água, incha e levanta.', 'Estufado perto de banheiro, janela ou cozinha', 'umid', 'fman'],
+      ['Falta de folga junto às paredes', 'O piso dilata, encosta na parede e sobe no meio do cômodo.', 'Levantado longe da água, sem folga sob o rodapé', '', 'end'],
+      ['Ataque de cupim ou broca', 'Os insetos consomem a madeira por dentro.', 'Pó, furos e som oco', 'perc', 'fman']],
+    q: 'Tropeço e troca do piso; se houver água, o dano aumenta.', p: 'p2-par', g: [2, 2, 3], i: '', tr: ['piso-mad', 'origem'], en: ['umid', 'perc'], n: 'ABNT NBR 5674' },
 ];
 
 export const MANIF = [...MANIF1, ...MANIF2];

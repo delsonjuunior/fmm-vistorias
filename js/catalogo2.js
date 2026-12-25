@@ -38,6 +38,10 @@ export const MANIF2 = [
     c: [['Falta de manutenção', 'Válvulas e resistências perdem a função sem aviso.', 'Sem registro de serviço; corrosão no reservatório', '', 'fman'],
       ['Instalação incompleta', 'Faltou a válvula de segurança ou o isolamento.', 'Tubo quente sem capa; reservatório sem válvula', '', 'end']],
     q: 'Queimaduras, vazamento e risco de rompimento do reservatório.', p: 'p1-seg', g: [4, 4, 3], i: 'Desligar o aquecimento se não houver válvula de segurança.', tr: ['hid-vaz', 'especialista'], en: [], n: 'ABNT NBR 5626; ABNT NBR 5674' },
+  { id: 'hid-ponto', t: 'Torneira, chuveiro, descarga ou registro de uso com vazamento, solto ou sem funcionar', s: 'hid', k: 'pingando vaso louça misturador caixa acoplada banheiro cozinha tanque', md: '', v: 'Abra e feche cada ponto. Dê a descarga e espere a caixa encher: depois disso, a água do vaso deve parar. Veja se a louça balança e se há água no armário da pia.',
+    c: [['Peça interna gasta', 'A borracha ou a boia perde a função e deixa a água passar.', 'Pinga com o ponto fechado ou a caixa enche sozinha', 'hidrom', 'fman'],
+      ['Fixação ou ligação mal feita', 'A louça se movimenta e força a vedação.', 'Vaso ou pia que balança; água junto à base', '', 'end']],
+    q: 'Desperdício de água e umidade no piso, no armário ou no andar de baixo.', p: 'p2-par', g: [2, 3, 2], i: '', tr: ['pontos'], en: ['hidrom'], n: 'ABNT NBR 5626; ABNT NBR 5674' },
 
   // ---------- esgoto e água de chuva ----------
   { id: 'esg-vazamento', t: 'Vazamento em tubulação de esgoto ou de água de chuva', s: 'esg', k: 'cano prumada odor garagem teto', md: '', v: 'Veja se só acontece com uso ou com chuva, se tem cheiro e se há marcas escorridas nas emendas.',
@@ -65,6 +69,11 @@ export const MANIF2 = [
     c: [['Falta de abraçadeiras ou reparo improvisado', 'O peso do tubo cheio força as juntas.', 'Tubo curvado entre apoios', '', 'end'],
       ['Tubo baixo em área de manobra', 'Veículos altos batem no tubo.', 'Marcas de batida', '', 'exo']],
     q: 'Rompimento e vazamento.', p: 'p2-par', g: [3, 3, 3], i: '', tr: ['esg'], en: [], n: 'ABNT NBR 8160; ABNT NBR 5674' },
+  { id: 'esg-lento', t: 'Escoamento lento ou retorno de água em ralo, pia ou vaso sanitário', s: 'esg', k: 'entupido entupimento borbulha tanque box banheiro cozinha', md: '', v: 'Abra dois ou três pontos juntos e dê a descarga. Veja se a água sobe no ralo, se borbulha e quanto tempo leva para baixar.',
+    c: [['Gordura, sabão ou objeto no tubo', 'A passagem fica estreita e a água demora a descer.', 'Só um ponto escoa devagar', 'endo', 'fuso'],
+      ['Tubo sem caimento ou sem ventilação', 'A água para no trecho ou é puxada pela descarga vizinha.', 'Vários pontos lentos; ralo borbulha', 'endo', 'end'],
+      ['Raiz, quebra ou caixa cheia na rede de fora', 'O esgoto não encontra saída e volta pelo ponto mais baixo.', 'Retorno no ralo do térreo; caixa de inspeção cheia', 'endo', 'fman']],
+    q: 'Retorno de esgoto, mau cheiro e umidade no piso.', p: 'p2-par', g: [3, 3, 3], i: '', tr: ['desob', 'sifao'], en: ['endo', 'corante'], n: 'ABNT NBR 8160; ABNT NBR 5674' },
 
   // ---------- gás ----------
   { id: 'gas-vazamento', t: 'Cheiro de gás ou suspeita de vazamento de gás', s: 'gas', k: 'glp natural botijão fogão aquecedor', md: '', v: 'Não procure com chama e não acione nada elétrico. Saia do local e siga a medida imediata.',
@@ -132,6 +141,10 @@ export const MANIF2 = [
   { id: 'ele-antiga', t: 'Instalação elétrica antiga, com materiais fora de uso', s: 'ele', k: 'fusível chave faca fio de pano quadro madeira', md: '', v: 'Procure fusíveis, chaves abertas, cabos ressecados e quadros de madeira.',
     c: [['Fim da vida útil', 'A isolação resseca e as proteções antigas não atendem ao uso atual.', 'Cabos duros, que racham ao dobrar', 'termoel', 'fun']],
     q: 'Curto-circuito, incêndio e choque.', p: 'p1-seg', g: [4, 3, 3], i: 'Não acrescentar carga até a reforma da instalação.', tr: ['ele-fia', 'ele-quadro'], en: ['termoel', 'dr'], n: 'ABNT NBR 5410' },
+  { id: 'ele-carga', t: 'Chuveiro, forno ou ar-condicionado sem circuito próprio', s: 'ele', k: 'equipamento potência disjuntor exclusivo cooktop torneira elétrica tomada', md: '', v: 'Desligue o disjuntor do aparelho e veja o que mais apaga. Confira se o cabo vai direto do quadro ao ponto.',
+    c: [['Aparelho instalado depois da obra', 'Ele foi ligado em um circuito de tomadas, calculado para carga menor.', 'Tomadas ou luzes apagam junto; adaptador no ponto', 'termoel', 'fuso'],
+      ['Instalação antiga, com poucos circuitos', 'O imóvel foi feito para menos aparelhos.', 'Quadro com dois ou três disjuntores', '', 'fun']],
+    q: 'Aquecimento do cabo, desarme e risco de incêndio.', p: 'p1-seg', g: [4, 3, 3], i: 'Não usar ao mesmo tempo os aparelhos de maior potência.', tr: ['ele-circ', 'ele-fia'], en: ['termoel'], n: 'ABNT NBR 5410' },
 
   // ---------- SPDA ----------
   { id: 'spd-captor', t: 'Captor, cabo ou conexão do para-raios solto, rompido ou corroído', s: 'spd', k: 'spda raio cordoalha haste', md: '', v: 'Siga o cabo com os olhos desde o topo até a descida. Marque trechos soltos, emendas com ferrugem e suportes faltando.',
@@ -354,4 +367,8 @@ export const MANIF2 = [
   { id: 'ges-uso', t: 'Uso diferente do previsto em projeto', s: 'ges', k: 'mudança depósito comércio academia', md: '', v: 'Compare o uso atual com o projeto e com o AVCB.',
     c: [['Mudança de uso sem verificação', 'A carga, a ventilação e a segurança contra incêndio foram pensadas para outra atividade.', 'Depósito, academia ou cozinha em local não previsto', '', 'fuso']],
     q: 'Sobrecarga, desgaste mais rápido e irregularidade perante os órgãos públicos.', p: 'p2-par', g: [3, 3, 2], i: '', tr: ['especialista', 'doc'], en: [], n: 'ABNT NBR 16747; ABNT NBR 5674' },
+  { id: 'ges-area', t: 'Área construída, disposição dos cômodos ou vaga em desacordo com a matrícula, o IPTU ou a planta', s: 'ges', k: 'metragem ampliação averbação irregular edícula documento garagem', md: 'm', v: 'Compare o local com a planta, a matrícula e o carnê do IPTU. Anote o cômodo, a área medida e a área do documento, sempre do mesmo tipo (privativa, construída ou total).',
+    c: [['Ampliação ou alteração sem atualizar os documentos', 'A obra mudou o imóvel, e a prefeitura ou o cartório não foram informados.', 'Cômodo, cobertura ou parede que não aparece na planta', '', 'fuso'],
+      ['Tipos de área diferentes', 'Um documento traz a área privativa e o outro soma a área comum.', 'A diferença some quando se compara o mesmo tipo de área', '', 'inv']],
+    q: 'Pode dificultar financiamento, seguro, reforma e venda até a regularização.', p: 'p2-par', g: [3, 3, 1], i: '', tr: ['regulariza'], en: [], n: 'ABNT NBR 13752' },
 ];

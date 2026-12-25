@@ -1,12 +1,12 @@
 // Testes da versão 3.5, com o app aberto no endereço local: const T = await import('/dev/teste_v35.js'); await T.semear(); await T.percorrer('recebimento'); await T.limpar()
 // Tudo é fictício e fica só no navegador de teste, com o código começando por "t35-".
 import * as db from '../js/db.js';
-import { TIPOS, montar, revisar } from './laudos_teste.js';
+import { TIPOS, TODOS, montar, revisar } from './laudos_teste.js';
 import { pendencias, noLocal } from '../js/pendencias.js';
 import { todasFotos } from '../js/laudo.js';
 import { fotoTeste } from './ajuda.js';
 
-export { TIPOS, montar, revisar };
+export { TIPOS, TODOS, montar, revisar };
 const CASOS = { vazio: t => montar(t, 'zero', false), parte: t => montar(t, 'parte1', false), cheio: t => montar(t, 'tudo3', true), rev: t => revisar(t, 'x-c') };
 export const idDe = (t, c) => `t35-${t}-${c}`;
 // c: vazio (nada preenchido), parte (metade), cheio (tudo respondido, com fichas sem foto), rev (revistoria). As opções que pedem algo no local entram ligadas
@@ -27,7 +27,7 @@ export async function percorrer(t, cs = Object.keys(CASOS), qual = 'sair') {
     const v = await db.lerVistoria(idDe(t, c)), l = (qual === 'sair' ? noLocal(v) : pendencias(v)).filter(p => p.link);
     for (const p of l) {
       const k = p.link.replace(/\/(a|nc|causas|ensaios)\/[^/]+/g, '/$1/x').replace(v.id, ''); if (vistos.has(k) && c !== 'vazio') continue; vistos.add(k); q++;
-      const partes = p.link.split('/'), alvo = partes[3] === 'a' || partes[3] === 'nc' ? partes[5] : partes[4];
+      const partes = p.link.split('/'), alvo = ['a', 'nc', 'cap'].includes(partes[3]) ? partes[5] : partes[4];
       location.hash = `#/v/${v.id}`; await espera(() => document.querySelector('#fin'), 1500); await pausa(30);
       location.hash = p.link; await pausa(60); await espera(() => document.querySelector('main') && !document.querySelector('#fin'), 1500);
       if (!alvo) { if (!document.querySelector('main')?.innerText.trim() || /não abriu/.test(document.querySelector('h1')?.innerText)) er.push(`${c} ${k}: tela vazia`); continue; }
@@ -38,10 +38,10 @@ export async function percorrer(t, cs = Object.keys(CASOS), qual = 'sair') {
   return { tipo: t, abertos: q, erros: er, js: window.erros };
 }
 // telas de um laudo de teste, para a varredura de dev/auditoria.js
-const TECNICAS = { inspecao: ['edif', 'docs', 'manut', 'plano', 'conc'], patologia: ['relato', 'ensaios', 'causas', 'terapia', 'conc'] };
+const TECNICAS = { inspecao: ['edif', 'docs', 'manut', 'plano', 'conc'], patologia: ['relato', 'ensaios', 'causas', 'terapia', 'conc'], compra: ['negocio', 'confronto', 'reparos', 'limites', 'mudancas', 'conc'], parecer: ['assunto', 'refs', 'conc'] };
 export function telasDe(v) {
-  const b = `#/v/${v.id}`, n = v.ncs.at(-1), a1 = v.ambientes.find(a => a.tipo !== 'G' && a.tipo !== 'P');
-  return [b, ...['dados', 'sair', 'pend', 'laudo', 'rev', 'ia', 'anexos', 'art', 'planta', 'fotos', 'pavs', 'assinar', ...(TECNICAS[v.tipoLaudo] || [])].map(x => `${b}/${x}`), ...(a1 ? [`${b}/a/${a1.id}/gerais`] : []), ...v.ambientes.map(a => `${b}/a/${a.id}`), ...(n ? [`${b}/nc/${n.id}`] : []), ...(v.tipoLaudo === 'cautelar' ? [`${b}/fotosobra`] : [])];
+  const b = `#/v/${v.id}`, n = v.ncs.at(-1), cs = (v.parecer?.caps || []).map(c => `${b}/cap/${c.id}`), a1 = v.ambientes.find(a => a.tipo !== 'G' && a.tipo !== 'P');
+  return [b, ...['dados', 'sair', 'pend', 'laudo', 'rev', 'ia', 'anexos', 'art', 'planta', 'fotos', 'pavs', 'assinar', ...(TECNICAS[v.tipoLaudo] || [])].map(x => `${b}/${x}`), ...(a1 ? [`${b}/a/${a1.id}/gerais`] : []), ...cs, ...(v.parecer ? [] : v.ambientes.map(a => `${b}/a/${a.id}`)), ...(n ? [`${b}/nc/${n.id}`] : []), ...(v.tipoLaudo === 'cautelar' ? [`${b}/fotosobra`] : [])];
 }
 export const GERAIS = ['#/', '#/nova', '#/empresa', '#/empresa/layout', '#/empresa/normas', '#/clientes', '#/gestao', '#/gestao/servicos', '#/gestao/agenda', '#/gestao/financeiro', '#/gestao/precos', '#/copia', '#/excluidos', '#/aparelho'];
 export async function telas(cs = ['cheio', 'rev'], ts = TIPOS) { const l = [...GERAIS]; for (const t of ts) for (const c of cs) l.push(...telasDe(await db.lerVistoria(idDe(t, c)))); return l; }

@@ -13,6 +13,7 @@ export const VARIA = {
   'est-furo': '{1:Furo|Corte} em peça estrutural, feito depois da obra',
   'est-junta': 'Junta de dilatação {obstruída|sem vedação|com infiltração}',
   // paredes e fachadas
+  'ved-remendo': '{Pintura|Reparo|Revestimento novo} em ponto isolado, sem informação da causa',
   'umi-mancha': 'Mancha de umidade {no teto|na parede}, com origem a confirmar',
   'ved-canto': 'Fissura inclinada no canto {da janela|da porta}',
   'ved-encontro': 'Fissura no encontro da parede com {viga|laje|pilar}',
@@ -59,6 +60,7 @@ export const VARIA = {
   'rev-pintura': 'Pintura interna {com bolhas|com manchas|descascando}',
   'rev-concreto': 'Piso de concreto {com fissuras|com buracos|com desgaste}',
   'rev-rejunte': 'Rejunte {gasto|com falhas|com mofo} em área molhada',
+  'rev-madeira': 'Piso {1:de madeira|laminado|vinílico} {estufado|solto|manchado por água|com sinal de cupim}',
   // água, esgoto e gás
   'hid-vazamento': 'Vazamento em {tubulação|conexão|registro} de água',
   'hid-corrosao': 'Tubulação de água {com corrosão|com incrustação|com remendos}',
@@ -66,6 +68,7 @@ export const VARIA = {
   'hid-tampa': 'Reservatório {com tampa sem vedação|com tampa sem trava|com ventilação sem tela|com extravasor sem tela}',
   'hid-bomba': 'Bomba de água {com vazamento|com ruído|com vibração|sem reserva}',
   'hid-registro': 'Registro {emperrado|com vazamento|sem identificação}',
+  'hid-ponto': '{1:Torneira|Chuveiro|Descarga|Vaso sanitário|Registro de uso} {com vazamento|com fixação solta|sem funcionar}',
   'hid-quente': 'Sistema de água quente {com vazamento|sem isolamento|sem dispositivo de segurança}',
   'esg-vazamento': 'Vazamento em tubulação de {esgoto|água de chuva}',
   'esg-odor': 'Mau cheiro vindo de {ralos|caixas|tubulação}',
@@ -73,6 +76,7 @@ export const VARIA = {
   'esg-drenagem': '{1:Ralo|Canaleta|Boca de lobo} com entupimento e acúmulo de água',
   'esg-bomba': 'Poço de {1:drenagem|esgoto} {com bomba parada|com boia travada|sem bomba reserva}',
   'esg-suporte': 'Tubulação {sem apoio|com remendo|em risco de impacto}',
+  'esg-lento': '{Escoamento lento|Retorno de água} em {ralo|pia|tanque|vaso sanitário}',
   'gas-vazamento': '{1:Cheiro de gás|Suspeita de vazamento de gás}',
   'gas-tubo': 'Tubulação de gás {corroída|sem identificação|sem proteção}',
   'gas-chamine': 'Aquecedor a gás com chaminé {solta|amassada|mal posicionada}',
@@ -85,6 +89,7 @@ export const VARIA = {
   'ele-umidade': '{Água|Umidade} sobre {quadro elétrico|instalação elétrica}',
   'ele-ponto': '{1:Luminária|Tomada|Interruptor} {com dano|sem funcionar}',
   'ele-ve': 'Recarga de veículo elétrico {sem circuito próprio|sem proteção}',
+  'ele-carga': '{1:Chuveiro|Torneira elétrica|Forno ou cooktop|Ar-condicionado} sem circuito próprio',
   'spd-captor': '{1:Captor|Cabo|Conexão} do para-raios {com fixação solta|com rompimento|com corrosão}',
   'spd-descida': 'Descida do para-raios {interrompida|sem proteção|sem conexão de teste}',
   'spd-equip': '{Antenas|Escadas|Equipamentos metálicos} da cobertura sem ligação ao para-raios',
@@ -137,4 +142,5 @@ export const VARIA = {
   'hig-pragas': 'Sinais de {cupim|barata|rato|pombo|escorpião}',
   'ges-doc': 'Documento obrigatório {1:ausente|vencido|não apresentado}',
   'ges-plano': 'Falta de {programa de manutenção|registros dos serviços}',
+  'ges-area': '{Área construída|Disposição dos cômodos|Vaga de garagem} em desacordo com {a matrícula|o IPTU|a planta}',
 };

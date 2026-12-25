@@ -13,19 +13,19 @@ function corpoTit(K, [p, m, g], larg) {
 }
 function numero(K, alinhar = 'right') {
   const { C } = K;
-  return { stack: [{ text: `LAUDO Nº ${K.num}`, font: 'Mont', bold: true, fontSize: 8.6, color: C.terra, characterSpacing: 0.3, alignment: alinhar },
+  return { stack: [{ text: `${(K.doc || 'Laudo').toUpperCase()} Nº ${K.num}`, font: 'Mont', bold: true, fontSize: 8.6, color: C.terra, characterSpacing: 0.3, alignment: alinhar },
     { text: `REVISÃO ${K.rev}`, font: 'Mont', italics: true, fontSize: 6.8, color: C.cinza2, characterSpacing: 1, alignment: alinhar, margin: [0, 3, 0, 0] }] };
 }
 // título: linha de cima, título, barra e descrição. Devolve os blocos e a altura aproximada
 function titulo(K, corpo, larg, { centro = false, dir = 0 } = {}) {
   const { C, MM } = K, a = centro ? { alignment: 'center' } : {}, b = 15 * MM, util = larg - dir;
-  const nSub = K.sub ? Math.max(1, Math.ceil(K.medir(K.sub, 13, 400) / util * 1.04)) : 0;
-  return { h: 10.5 * LIN * 1.12 + 4 + K.titulo.split('\n').length * corpo * LIN * 0.98 + 9.1 * MM + nSub * 13 * LIN * 1.2,
+  const nl = fs => (K.sub ? Math.max(1, Math.ceil(K.medir(K.sub, fs, 400) / util * 1.04)) : 0), fSub = nl(13) > 3 ? 10.5 : 13, nSub = nl(fSub);   // assunto comprido, no parecer: letra menor
+  return { h: 10.5 * LIN * 1.12 + 4 + K.titulo.split('\n').length * corpo * LIN * 0.98 + 9.1 * MM + nSub * fSub * LIN * 1.2,
     stack: [
       { text: K.sobre, font: 'Mont', bold: true, fontSize: 10.5, color: C.terra, characterSpacing: 0.2, ...a },
       { text: K.titulo, font: 'Mont', bold: true, fontSize: corpo, lineHeight: 0.98, color: C.titulo, margin: [0, 4, 0, 0], ...a },
       { canvas: [{ type: 'rect', x: 0, y: 0, w: b, h: 1.1 * MM, color: C.terra }], margin: [centro ? (larg - b) / 2 : -2.5 * MM, 4 * MM, 0, 4 * MM] },
-      { text: K.sub, font: 'Mont', fontSize: 13, color: C.texto2, lineHeight: 1.2, margin: [0, 0, dir, 0], ...a }] };
+      { text: K.sub, font: 'Mont', fontSize: fSub, color: C.texto2, lineHeight: 1.2, margin: [0, 0, dir, 0], ...a }] };
 }
 function alvo(K, { centro = false, dir = 0, corpo = K.alvo.corpo } = {}) {
   const { C } = K, a = centro ? { alignment: 'center' } : {}, l = K.alvo.linhas.filter(Boolean).join(' · ');

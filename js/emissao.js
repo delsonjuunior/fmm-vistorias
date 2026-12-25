@@ -4,7 +4,7 @@ import * as db from './db.js';
 import * as cfg from './config.js';
 import { esc } from './campos.js';
 import { proximoNumero } from './gestao.js';
-import { numeroRepetido, pedeForn, preMarcadas, semNumero } from './laudo.js';
+import { numeroRepetido, pedeForn, preMarcadas, semNumero, palavra } from './laudo.js';
 import { proxRev } from './revisao.js';
 import { comoAntes } from './fotosgerais.js';
 import { plural } from './analise.js';
@@ -25,7 +25,7 @@ function resumo(o) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 // controle do app, ligação com o cadastro e mensagem ao cliente não saem no PDF
-const SO_DO_APP = ['id', 'criadoEm', 'atualizadoEm', 'vez', 'por', 'versao', 'lixo', 'emitidoEm', 'emitidos', 'mudou', 'mudaOk', 'padOk', 'eqOk', 'arq', 'servicoId', 'clienteId', 'edId', 'origem'];
+const SO_DO_APP = ['id', 'criadoEm', 'atualizadoEm', 'vez', 'por', 'versao', 'lixo', 'emitidoEm', 'emitidos', 'mudou', 'mudaOk', 'padOk', 'eqOk', 'arq', 'servicoId', 'clienteId', 'edId', 'origem', 'cit'];
 export function marca(v) { const c = { ...v }; SO_DO_APP.forEach(k => delete c[k]); if (c.ia) c.ia = { ...c.ia, msg: undefined }; if (c.ambientes) c.ambientes = c.ambientes.map(comoAntes); return resumo(c); }
 export function marcaEmpresa(E = cfg.ler()) { return resumo(Object.fromEntries(['nome', 'razao', 'cnpj', 'site', 'email', 'telefone', 'endereco', 'cidade', 'apresentacao', 'resp', 'cor', 'cor2', 'logoId', 'assinaturaId', 'layouts', 'layoutPadrao', 'grades', 'engenheiros', 'rtId', 'equipamentos'].map(k => [k, E[k]]))); }
 
@@ -39,9 +39,9 @@ export function conferirMudanca(v, ref) {
   v.mudou = ultimoPdf(v) ? mudou : !!v.mudou || mudou; return false;
 }
 export function perguntarMudanca(C, v, { corrigir, revisar }) {
-  const u = ultimoPdf(v), prox = proxRev(v.revisao);
-  const m = C.modal(`<h2>Este laudo já foi emitido</h2><p>${u ? `O PDF de ${dataHora(u.em)} já saiu do app.` : `O PDF foi gerado em ${dataBR(v.emitidoEm)}.`} O cliente já recebeu?</p>
-    <ul class="lista-s"><li><b>Sim:</b> crie a ${prox}. O ${esc(v.revisao)} fica como foi entregue, e o laudo novo diz o que mudou. O que você acabou de mudar aqui precisa ser refeito na revisão.</li><li><b>Ainda não:</b> corrija este laudo e gere o PDF outra vez.${u?.dig ? ' Ele vai precisar de outra assinatura digital.' : ''}</li></ul>`, [{ t: 'Corrigir este laudo', f: corrigir }, { t: `Criar a ${prox}`, prim: true, f: revisar }]);
+  const u = ultimoPdf(v), prox = proxRev(v.revisao), doc = palavra(v);
+  const m = C.modal(`<h2>Este ${doc} já foi emitido</h2><p>${u ? `O PDF de ${dataHora(u.em)} já saiu do app.` : `O PDF foi gerado em ${dataBR(v.emitidoEm)}.`} O cliente já recebeu?</p>
+    <ul class="lista-s"><li><b>Sim:</b> crie a ${prox}. O ${esc(v.revisao)} fica como foi entregue, e o ${doc} novo diz o que mudou. O que você acabou de mudar aqui precisa ser refeito na revisão.</li><li><b>Ainda não:</b> corrija este ${doc} e gere o PDF outra vez.${u?.dig ? ' Ele vai precisar de outra assinatura digital.' : ''}</li></ul>`, [{ t: `Corrigir este ${doc}`, f: corrigir }, { t: `Criar a ${prox}`, prim: true, f: revisar }]);
   m.onclick = null; return m;   // só sai com uma resposta
 }
 // o que muda o laudo por um botão (assinar de novo, por exemplo) pergunta antes de fazer
@@ -66,7 +66,7 @@ export function ligarPdfs(C, v) {
 // Equipamentos: o app sugere os de uso comum, mas quem esteve no local confirma os que usou
 export function confirmarEquip(C, depois) {
   const v = C.v(), E = cfg.ler();
-  const m = C.modal(`<h2>Equipamentos usados</h2><p class="mini">Esta lista sai no laudo. Deixe marcado só o que foi usado nesta vistoria.</p>
+  const m = C.modal(`<h2>Equipamentos usados</h2><p class="mini">Esta lista sai no ${palavra(v)}. Deixe marcado só o que foi usado nesta vistoria.</p>
     <div class="opcoes rola">${E.equipamentos.map(e => `<label class="chk"><input type="checkbox" data-cq="${esc(e.id)}" ${v.equipamentos.includes(e.id) ? 'checked' : ''}> <span>${esc(e.nome)}<small class="mini"> ${esc(e.modelo)}</small></span></label>`).join('')}</div>`,
   [{ t: 'Cancelar', f: () => {} }, { t: 'Está certo', prim: true, f: () => { const tem = new Set(E.equipamentos.map(e => e.id)), fora = v.equipamentos.filter(id => !tem.has(id)); v.equipamentos = [...[...m.querySelectorAll('[data-cq]:checked')].map(x => x.dataset.cq), ...fora]; v.eqOk = true; C.salvar(); depois(); } }]);
 }
@@ -79,9 +79,9 @@ export function conferirAntigas(C, depois, ir) {
 // Número: o PDF final não sai com 000. Sugere o próximo do ano e avisa se outro laudo já usa
 export async function pedirNumero(C, depois) {
   const v = C.v(), todos = (await db.listarVistorias()).filter(x => x.id !== v.id), prox = proximoNumero(todos.filter(x => x.tipoLaudo !== 'croqui').map(x => x.numero), new Date().getFullYear(), '/');
-  const m = C.modal(`<h2>Número do laudo</h2><p class="mini">Este laudo ainda está sem número. Pelos laudos deste aparelho, o próximo é ${prox}. Se a sua numeração for outra, troque.</p><label class="fld">Número<input id="nlau" value="${prox}" maxlength="20" autocomplete="off"></label><p class="mini" id="nrep" role="status"></p>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Usar este número', prim: true, f: () => {} }]);
+  const m = C.modal(`<h2>Número do ${palavra(v)}</h2><p class="mini">Este ${palavra(v)} ainda está sem número. Pelos trabalhos deste aparelho, o próximo é ${prox}. Se a sua numeração for outra, troque.</p><label class="fld">Número<input id="nlau" value="${prox}" maxlength="20" autocomplete="off"></label><p class="mini" id="nrep" role="status"></p>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Usar este número', prim: true, f: () => {} }]);
   m.onclick = null; const c = m.querySelector('#nlau'), ok = m.querySelector('.mbot .prim');
-  const ver = () => { const n = c.value.trim(), r = numeroRepetido({ ...v, numero: n }, [...todos, v]); ok.disabled = semNumero({ numero: n }); m.querySelector('#nrep').innerHTML = r ? `<b class="ruim">Outro laudo já usa este número: ${esc(C.nomeTrab(C.normalizar(r)) || 'sem nome')}.</b>` : ''; };
+  const ver = () => { const n = c.value.trim(), r = numeroRepetido({ ...v, numero: n }, [...todos, v]); ok.disabled = semNumero({ numero: n }); m.querySelector('#nrep').innerHTML = r ? `<b class="ruim">Outro trabalho já usa este número: ${esc(C.nomeTrab(C.normalizar(r)) || 'sem nome')}.</b>` : ''; };
   c.oninput = ver; ver(); ok.onclick = () => { v.numero = c.value.trim(); C.salvar(); m.remove(); depois(); };
   c.onkeydown = e => { if (e.key === 'Enter' && !ok.disabled) ok.click(); };
 }

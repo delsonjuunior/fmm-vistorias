@@ -18,7 +18,7 @@ const F2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFra
 export const val = n => F2.format(r2(n)), brl = n => `${n < 0 ? '−' : ''}R$\u00A0${F2.format(Math.abs(r2(n)))}`, brl0 = n => `${n < 0 ? '−' : ''}R$\u00A0${F0.format(Math.abs(n))}`, n1 = n => F1.format(n);
 export const curto = (n, topo = n) => (n && Math.abs(topo) >= 1e4 ? `${F1.format(n / 1000)} mil` : F0.format(n));   // eixos de gráfico: todos os números na mesma unidade
 export const soma = (l, f = x => x.valor) => r2(l.reduce((s, x) => s + (Number(f(x)) || 0), 0));
-const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const hojeISO = () => iso(new Date());
 export const maisDias = (d, n) => { const x = new Date(`${d}T12:00`); x.setDate(x.getDate() + n); return iso(x); };
 export const maisMeses = (d, n) => { const x = new Date(`${d}T12:00`), dia = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(dia, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return iso(x); };
@@ -44,7 +44,8 @@ export function extenso(v) {
 }
 
 // ---------- tipos de serviço e etapas ----------
-// laudo: tipo de trabalho que o app abre para o serviço
+// laudo: tipo de trabalho que o app abre para o serviço; docs: no parecer, o tipo de documento (mais de um: o app pergunta)
+// ult: na planilha de preços, só vale para a linha que não é de nenhum outro serviço
 export const SERVICOS = [
   { id: 'insp', t: 'Inspeção predial', laudo: 'inspecao', re: /inspe[cç][aã]o predial/i },
   { id: 'receb', t: 'Vistoria de recebimento de imóvel', laudo: 'recebimento', re: /recebimento/i },
@@ -53,14 +54,20 @@ export const SERVICOS = [
   { id: 'caut', t: 'Vistoria cautelar de vizinhança', laudo: 'cautelar', re: /cautelar/i },
   { id: 'invest', t: 'Investigação de manifestações patológicas', laudo: 'patologia', re: /patol[oó]gic|investiga/i },
   { id: 'auto', t: 'Autovistoria predial', laudo: 'inspecao', re: /autovistoria/i },
-  { id: 'compra', t: 'Consultoria para compra de imóvel', laudo: 'recebimento', re: /compra/i },
-  { id: 'pericia', t: 'Perícia de engenharia', re: /per[ií]cia/i },
-  { id: 'assist', t: 'Assistência técnica judicial', re: /assist[eê]ncia/i },
-  { id: 'assess', t: 'Assessoria condominial', mensal: true, re: /assessoria/i },
+  { id: 'compra', t: 'Consultoria para compra de imóvel', laudo: 'compra', re: /compra/i },
+  { id: 'parecer', t: 'Parecer técnico', laudo: 'parecer', docs: ['par'], ult: true, re: /parecer/i },
+  { id: 'const', t: 'Vistoria de constatação', laudo: 'parecer', docs: ['con'], ult: true, re: /constata/i },
+  { id: 'pericia', t: 'Perícia de engenharia', laudo: 'parecer', docs: ['per'], re: /per[ií]cia/i },
+  { id: 'assist', t: 'Assistência técnica judicial', laudo: 'parecer', docs: ['que', 'rel', 'ass'], re: /assist[eê]ncia/i },
+  { id: 'assess', t: 'Assessoria condominial', mensal: true, docs: ['rel', 'par'], re: /assessoria/i },
   { id: 'outro', t: 'Outro serviço' },
 ];
 export const tipoServ = k => SERVICOS.find(s => s.id === k) || SERVICOS.at(-1);
-export const doLaudo = tl => (SERVICOS.find(s => s.laudo === tl) || {}).id || 'outro';
+const NA_PLANILHA = [...SERVICOS.filter(s => s.re && !s.base && !s.ult).reverse(), ...SERVICOS.filter(s => s.ult)];
+// como o documento do serviço é chamado nos botões
+export const nomeDoc = k => { const t = tipoServ(k); return !t.docs ? (t.laudo ? 'laudo' : 'documento') : t.docs.length > 1 ? 'documento' : t.docs[0] === 'par' ? 'parecer' : 'laudo'; };
+// serviço que sempre tem vistoria. Parecer e assistência técnica podem ser só de documentos
+export const comVistoria = k => { const m = tipoServ(k).laudo; return !!m && (m !== 'parecer' || ['const', 'pericia'].includes(k)); };
 export const ETAPAS = [['contato', 'Contato', 'pedido recebido, sem proposta'], ['proposta', 'Proposta', 'enviada, esperando resposta'], ['fechado', 'Fechado', 'aceito, falta a vistoria'], ['execucao', 'Em execução', 'vistoria ou laudo em andamento'], ['entregue', 'Entregue', 'falta receber ou encerrar'], ['fim', 'Concluído', 'entregue e pago']];
 export const nomeEtapa = k => (k === 'perdido' ? 'Não fechou' : (ETAPAS.find(e => e[0] === k) || ETAPAS[0])[1]);
 export const aberto = s => !['fim', 'perdido'].includes(s.etapa);
@@ -127,10 +134,11 @@ export function avisos(D, h = hojeISO()) {
     const des = e => [...(s.hist || [])].reverse().find(x => x.e === e)?.em || diaDe(s.criadoEm || h);
     if (s.etapa === 'contato' && !tem && entre(des('contato'), h) >= 2) por('contato', 'Responder ao pedido', quem, lk, maisDias(des('contato'), 2));
     if (s.etapa === 'proposta') { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade); else if (!tem && entre(em, h) >= 5) por('proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5)); }
-    if (s.etapa === 'fechado' && !s.vistoria && !ehAssess(s)) por('vistoria', tipoServ(s.tipo).laudo ? 'Marcar a vistoria' : 'Marcar a visita ou começar', quem, lk, des('fechado'));
+    if (s.etapa === 'fechado' && !s.vistoria && !ehAssess(s)) por('vistoria', comVistoria(s.tipo) ? 'Marcar a vistoria' : tipoServ(s.tipo).laudo ? 'Marcar a vistoria ou começar o documento' : 'Marcar a visita ou começar', quem, lk, des('fechado'));
     if (['fechado', 'execucao'].includes(s.etapa) && s.vistoria && n(s.vistoria) >= 0 && n(s.vistoria) <= 7) por('vistoria', `Vistoria${s.hora ? ` às ${s.hora}` : ''}`, quem, lk, s.vistoria);
-    if (s.etapa === 'execucao' && emit) por('entrega', 'Laudo pronto: registrar a entrega', quem, lk, vs.map(v => v.emitidoEm).sort().at(-1));
-    else if (['fechado', 'execucao'].includes(s.etapa) && s.entrega && n(s.entrega) <= 7) por('entrega', 'Prazo de entrega do laudo', quem, lk, s.entrega);
+    // o contrato mensal não termina na entrega de um documento
+    if (s.etapa === 'execucao' && emit && !ehAssess(s)) por('entrega', `${nomeDoc(s.tipo).replace(/^./, x => x.toUpperCase())} pronto: registrar a entrega`, quem, lk, vs.map(v => v.emitidoEm).sort().at(-1));
+    else if (['fechado', 'execucao'].includes(s.etapa) && s.entrega && n(s.entrega) <= 7) por('entrega', tipoServ(s.tipo).mensal ? 'Prazo do serviço' : `Prazo de entrega do ${nomeDoc(s.tipo)}`, quem, lk, s.entrega);
     if (s.etapa === 'entregue') { const r = resumoServ(s, D.lancamentos); if (!s.valor && !r.R.length) por('receber', 'Informar o valor do serviço entregue', quem, `${lk}/valores`, s.entregueEm || h); else if (!r.falta && !r.semLanc) por('concluir', 'Tudo pago: concluir o serviço', quem, lk, s.entregueEm || h); else if (r.semLanc) por('receber', `Lançar o recebimento de ${brl(r.semLanc)}`, quem, lk, s.entregueEm || h); }
   }
   out.push(...avisosAssess(D, h));
@@ -177,8 +185,8 @@ export function precosDaPlanilha(abas) {
   const A = achar(abas, /^parametros/), C = achar(abas, /^complexidade/), H = achar(abas, /^horas/); if (!A) return null;
   const P = precosVazios(), um = re => { const l = A.find(x => typeof x[0] === 'string' && re.test(norm(x[0])) && typeof x[1] === 'number'); return l ? l[1] : null; }, usa = (k, re) => { const v = um(re); if (v !== null) P[k] = v; };
   const t = cab(A, /^servico/, /^piso/); let n = 0;
-  if (t) { const [cp, cm, cz] = [t.col(/^piso/), t.col(/m2|m$/), t.col(/^prazo/)]; for (const l of A.slice(t.i + 1)) { if (typeof l[0] !== 'string' || typeof l[cp] !== 'number') break; const s = [...SERVICOS].reverse().find(k => k.re?.test(l[0]) && !P.serv[k.id] && !k.base); if (s) { P.serv[s.id] = { piso: l[cp] || 0, m2: l[cm] || 0, prazo: l[cz] || '', hBase: 0, hM2: 0 }; n++; } } }
-  if (H) { const c = cab(H, /^servico/, /^horas base/); if (c) for (const l of H.slice(c.i + 1)) { const s = typeof l[0] === 'string' && [...SERVICOS].reverse().find(k => k.re?.test(l[0]) && P.serv[k.id] && !k.base); if (s) Object.assign(P.serv[s.id], { hBase: Number(l[1]) || 0, hM2: Number(l[2]) || 0 }); } }
+  if (t) { const [cp, cm, cz] = [t.col(/^piso/), t.col(/m2|m$/), t.col(/^prazo/)]; for (const l of A.slice(t.i + 1)) { if (typeof l[0] !== 'string' || typeof l[cp] !== 'number') break; const s = NA_PLANILHA.find(k => k.re.test(l[0]) && !P.serv[k.id]); if (s) { P.serv[s.id] = { piso: l[cp] || 0, m2: l[cm] || 0, prazo: l[cz] || '', hBase: 0, hM2: 0 }; n++; } } }
+  if (H) { const c = cab(H, /^servico/, /^horas base/); if (c) for (const l of H.slice(c.i + 1)) { const s = typeof l[0] === 'string' && NA_PLANILHA.find(k => k.re.test(l[0]) && P.serv[k.id]); if (s) Object.assign(P.serv[s.id], { hBase: Number(l[1]) || 0, hM2: Number(l[2]) || 0 }); } }
   usa('hora', /^hora tecnica adicional/); usa('art', /\bart\b/); usa('impr', /^impressao/); usa('km', /^deslocamento/); usa('alim', /^alimentacao/); usa('pix', /pix/); usa('parcelas', /^parcelas/); usa('validade', /^validade/); usa('arred', /^arredondar/); usa('custoHora', /^custo hora tecnico/); usa('fator', /^fator global/); usa('repet', /repeticao/); usa('imposto', /imposto/); usa('minHora', /^preco por hora/);
   const d = cab(A, /^a partir de/, /^desconto/); if (d) { const l = []; for (const x of A.slice(d.i + 1)) { if (typeof x[0] !== 'number') break; l.push([x[0], Number(x[1]) || 0]); } if (l.length) P.desc = l; }
   if (C) { const c = cab(C, /^fator/, /^acrescimo/); if (c) for (const l of C.slice(c.i + 1)) if (typeof l[0] === 'string' && typeof l[1] === 'number') P.fatores.push({ id: `f${P.fatores.length + 1}`, t: l[0].trim(), p: l[1], g: String(l[2] || '').trim(), x: String(l[3] || '').trim() }); else if (P.fatores.length) break; }

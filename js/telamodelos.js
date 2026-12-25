@@ -27,6 +27,8 @@ export function telaModelos(C) {
   };
   C.app.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => editar(C, E, E.modelos.find(m => m.id === b.dataset.m), re); });
 }
+// aberto pela busca única
+export const abrirModelo = (C, id, re) => { const E = cfg.ler(), m = (E.modelos || []).find(x => x.id === id); if (m) editar(C, E, m, re); };
 function editar(C, E, m, re) {
   const d = deOnde(m), x = { ...m }, tec = !!m.tec, receb = !tec && m.anom === undefined;
   const f = janela(C, 'Modelo de ficha', `<p class="mini">${esc([d.tipo, d.grupo, d.item].filter(Boolean).join(' · '))}</p>${campo(x, 'titulo', 'Título')}
@@ -36,7 +38,7 @@ function editar(C, E, m, re) {
     x.titulo = x.titulo.trim(); if (!x.titulo) { C.toast('O modelo precisa de um título.'); return false; }
     if (E.modelos.some(y => y !== m && y.itemId === m.itemId && y.titulo.trim().toLowerCase() === x.titulo.toLowerCase())) { C.toast('Já existe outro modelo deste item com este título.', 4000); return false; }
     if (x.titulo !== m.titulo) x.titManual = true; Object.assign(m, x); cfg.salvar(E); C.toast('Modelo salvo.'); re();
-  }, { outro: { t: 'Excluir', f: () => { const i = E.modelos.indexOf(m); E.modelos.splice(i, 1); cfg.salvar(E); re(); C.toast('Modelo excluído. As fichas que já usaram o texto não mudam.', 7000, { t: 'Desfazer', f: () => { E.modelos.splice(i, 0, m); cfg.salvar(E); if (location.hash === '#/empresa/modelos') re(); } }); } } });
+  }, { outro: { t: 'Excluir', f: () => { const i = E.modelos.indexOf(m); E.modelos.splice(i, 1); cfg.salvar(E); re(); C.toast('Modelo excluído. As fichas que já usaram o texto não mudam.', 7000, { t: 'Desfazer', f: () => { E.modelos.splice(i, 0, m); cfg.salvar(E); if (['#/empresa/modelos', '#/busca'].includes(location.hash)) re(); } }); } } });
   const cx = f.querySelector('[data-cxd]'), des = () => { cx.innerHTML = chips(x, 'destaque', 'Destaque', [['', 'Nenhum'], ['uso', 'USO'], ['seg', 'SEGURANÇA']]); cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { x.destaque = b.dataset.v; des(); }; }); };
   ligarCampos(f.querySelector('.form'), x, () => {}); if (receb) des();
 }

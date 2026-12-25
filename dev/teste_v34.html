@@ -11,7 +11,7 @@ import * as R from './js/revisao.js';
 import * as A from './js/analise.js';
 import * as Em from './js/emissao.js';
 import { linhas } from './dev/ler_pdf.js';
-import { TIPOS, NIVEIS, montar, revisar, encher } from './dev/laudos_teste.js';
+import { TIPOS, CHECK, PARECERES, TODOS, NIVEIS, montar, revisar, encher } from './dev/laudos_teste.js';
 import { pendencias } from './js/pendencias.js';
 
 // ---------- leitura ----------
@@ -47,12 +47,14 @@ window.pdf = v => gerarPDF(v, { lerFoto: db.lerFoto });
 // ---------- regras sem PDF ----------
 window.regras = async () => {
   const er = []; let q = 0; const ok = (t, a, b = true) => { q++; if (JSON.stringify(a) !== JSON.stringify(b)) er.push(`${t}: deu ${JSON.stringify(a)}, esperado ${JSON.stringify(b)}`); };
-  for (const t of TIPOS) {
+  for (const t of CHECK) {
     const z = contarItens(montar(t, 'zero')), p = contarItens(montar(t, 'parte')), c = contarItens(montar(t, 'tudo1')), s = contarItens(montar(t, 'na'));
     ok(`${t}: nada verificado`, [z.ver, nadaVerificado(montar(t, 'zero')), nadaVerificado(montar(t, 'na')), nadaVerificado(montar(t, 'um'))], [0, true, true, false]); ok(`${t}: soma`, [z.ver + z.nao === z.prev, p.ver + p.nao === p.prev, c.ver === c.prev, s.nao === s.prev], [true, true, true, true]);
   }
   // nova vistoria: sem nenhuma resposta sai só a prévia; quando todas têm o mesmo resultado, a frase diz "todas" ou "nenhuma"
-  for (const t of TIPOS) ok(`${t}: nova vistoria sem resposta`, [nadaVerificado(revisar(t, '-')), nadaVerificado(revisar(t, 'x')), nadaVerificado(revisar(t, 'c--'))], [true, false, false]);
+  for (const t of CHECK) ok(`${t}: nova vistoria sem resposta`, [nadaVerificado(revisar(t, '-')), nadaVerificado(revisar(t, 'x')), nadaVerificado(revisar(t, 'c--'))], [true, false, false]);
+  // parecer: não há checklist; conta o que foi escrito
+  for (const t of PARECERES) ok(`${t}: nada escrito`, ['zero', 'na', 'um', 'parte', 'tudo'].map(n => nadaVerificado(montar(t, n))), [true, true, false, false, false]);
   ok('frase: todas iguais', ['c', 'n', 'x', 'p'].map(s => R.fraseResultado(revisar('recebimento', s))), ['todas foram corrigidas', 'nenhuma foi corrigida', 'nenhuma pôde ser verificada', 'todas foram corrigidas só em parte']);
   ok('frase: cautelar', ['n', 'a', 'c', 'x'].map(s => R.fraseResultado(revisar('cautelar', s))), ['todas continuam sem alteração', 'todas evoluíram', 'todas foram reparadas', 'nenhuma pôde ser verificada']);
   ok('frase: inspeção', ['n', 'a', 'cpx'].map(s => R.fraseResultado(revisar('inspecao', s))), ['nenhuma foi resolvida', 'todas se agravaram', '1 foi resolvida, 1 foi resolvida só em parte e 1 não pôde ser verificada']);
@@ -79,5 +81,5 @@ window.regras = async () => {
   return `${q} verificações, ${er.length} falhas${er.length ? `: ${er.join(' | ')}` : ''}`;
 };
 window.verPaginas = async (de, ate, w = 480) => { const { paginasDoPdf } = await import('./js/artpdf.js'), pgs = await paginasDoPdf(window.pdfBlob); document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;display:flex;flex-wrap:wrap;gap:4px;background:#888'; for (const p of pgs.slice(de - 1, ate)) { const i = new Image(); i.src = URL.createObjectURL(p); i.style.width = `${w}px`; document.body.append(i); await i.decode(); } return pgs.length; };
-Object.assign(window, { db, A, Em, montar, revisar, contarItens, ler, conclusao, TIPOS, NIVEIS, pronto: true });
+Object.assign(window, { db, A, Em, montar, revisar, contarItens, ler, conclusao, TIPOS, CHECK, PARECERES, TODOS, NIVEIS, pronto: true });
 </script></body></html>

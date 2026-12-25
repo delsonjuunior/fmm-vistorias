@@ -1,13 +1,13 @@
 // Outros anexos do laudo: certificados, projetos e documentos, em PDF ou foto. Entram no fim, uma página por folha.
 import * as db from './db.js';
-import { letrasDoLaudo } from './laudo.js';
+import { letrasDoLaudo, palavra } from './laudo.js';
 import { esc, campo, chave, ligarCampos } from './campos.js';
 import { naTela, noTrabalho, andamento, naoGravou } from './guarda.js';
 import { docsDoEd } from './clientes.js';
 import { plural } from './analise.js';
 
 const SUGESTOES = ['Certificado de calibração', 'Projeto aprovado', 'Planta fornecida pela construtora', 'Memorial descritivo', 'Habite-se', 'AVCB', 'Laudo de terceiro', 'Relatório de ensaio', 'Contrato', 'Registro de reclamação', 'Notificação enviada'];
-export const resumoAnexos = v => { const l = v.anexos || [], n = l.reduce((s, a) => s + a.pags.length, 0); return l.length ? `${plural(l.length, 'anexo', 'anexos')} · ${plural(n, 'página', 'páginas')}` : 'nenhum · certificados, projetos e documentos que acompanham o laudo'; };
+export const resumoAnexos = v => { const l = v.anexos || [], n = l.reduce((s, a) => s + a.pags.length, 0); return l.length ? `${plural(l.length, 'anexo', 'anexos')} · ${plural(n, 'página', 'páginas')}` : `nenhum · certificados, projetos e documentos que acompanham o ${palavra(v)}`; };
 export const cartaoAnexos = v => `<a class="cartao fino" href="#/v/${v.id}/anexos"><b>Outros anexos</b><span>${resumoAnexos(v)}</span></a>`;
 let C = null;
 
@@ -15,7 +15,7 @@ let C = null;
 const tituloDe = nome => { const t = String(nome || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(); return /^(scan|scanner|img|image|imagem|foto|doc|documento?|document|pdf|arquivo|file|whatsapp.*|screenshot.*|captura.*)?[\s\d().:-]*$/i.test(t) ? '' : t.slice(0, 90); };
 const ehPdf = f => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name || '');
 const quais = (nome, n) => new Promise(ok => {
-  const m = C.modal(`<h2>Este PDF tem ${n} páginas</h2><p>${esc(nome)}</p><p class="mini">Traga só as que interessam: o laudo fica mais leve e expõe menos dados.</p><div class="linha2"><label class="fld"><span>Da página</span><input id="pde" inputmode="numeric" value="1"></label><label class="fld"><span>Até a página</span><input id="pate" inputmode="numeric" value="${n}"></label></div>`,
+  const m = C.modal(`<h2>Este PDF tem ${n} páginas</h2><p>${esc(nome)}</p><p class="mini">Traga só as que interessam: o ${palavra(C.v())} fica mais leve e expõe menos dados.</p><div class="linha2"><label class="fld"><span>Da página</span><input id="pde" inputmode="numeric" value="1"></label><label class="fld"><span>Até a página</span><input id="pate" inputmode="numeric" value="${n}"></label></div>`,
     [{ t: 'Cancelar', f: () => ok(null) }, { t: 'Trazer', prim: true, f: () => { const q = s => Math.min(n, Math.max(1, parseInt(m.querySelector(s).value, 10) || 1)), a = q('#pde'), b = q('#pate'); ok([Math.min(a, b), Math.max(a, b)]); } }]);
   m.onclick = null;
 });
@@ -57,7 +57,7 @@ export function telaAnexos(ctx) { C = ctx; return desenhar(); }
 async function desenhar() {
   const v = C.v(), l = v.anexos, doc = await docsDoCliente(v), L = letrasDoLaudo(v); if (C.v() !== v || !location.hash.startsWith(`#/v/${v.id}/anexos`)) return;
   C.app.innerHTML = `${C.topo('Outros anexos', `#/v/${v.id}`)}<main class="pad form">
-    <p class="mini">Entram no fim do laudo, depois da ART, nesta ordem. Cada página vira uma folha. ${C.btnI('anexosLaudo')}</p>
+    <p class="mini">Entram no fim do ${palavra(v)}, depois da ART, nesta ordem. Cada página vira uma folha. ${C.btnI('anexosLaudo')}</p>
     <datalist id="anx-sug">${SUGESTOES.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     ${l.map((a, i) => `<section class="cartao anx" data-ax="${a.id}"><div class="anx-t"><span class="sigla">${a.pags.length ? `Anexo ${L.get(a.id)}` : 'Sem páginas'}</span><span>${plural(a.pags.length, 'página', 'páginas')}</span>${l.length > 1 ? `<button data-mv="-1" aria-label="Subir este anexo" ${i ? '' : 'disabled'}>▲</button><button data-mv="1" aria-label="Descer este anexo" ${i < l.length - 1 ? '' : 'disabled'}>▼</button>` : ''}</div>
       <div class="form">${campo(a, 't', 'Título', 'list="anx-sug" placeholder="ex.: Certificado de calibração"')}
@@ -76,7 +76,7 @@ async function desenhar() {
     s.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { const j = i + Number(b.dataset.mv); [l[i], l[j]] = [l[j], l[i]]; C.salvar(); refaz(); }; });
     s.querySelectorAll('[data-gira]').forEach(b => { b.onclick = async () => { b.disabled = true; try { await girar(a.pags[+b.dataset.gira]); } catch (e) { naoGravou(e, 'A página girada'); } refaz(); }; });
     s.querySelectorAll('[data-tira]').forEach(b => { b.onclick = () => { const j = +b.dataset.tira; C.confirmar(`Tirar a página ${j + 1} deste anexo?`, 'Tirar', () => { const [p] = a.pags.splice(j, 1); C.soltarFoto(p.id); C.salvar(); refaz(); }); }; });
-    q('[data-rem]').onclick = () => C.confirmar(`Remover ${a.t ? `o anexo "${a.t}"` : 'este anexo'} do laudo?`, 'Remover', () => { l.splice(i, 1); a.pags.forEach(p => C.soltarFoto(p.id)); C.salvar(); refaz(); });
+    q('[data-rem]').onclick = () => C.confirmar(`Remover ${a.t ? `o anexo "${a.t}"` : 'este anexo'} do ${palavra(v)}?`, 'Remover', () => { l.splice(i, 1); a.pags.forEach(p => C.soltarFoto(p.id)); C.salvar(); refaz(); });
   });
   if (C.$('#adoc')) C.$('#adoc').onclick = () => {
     const m = C.modal(`<h2>Documentos da ficha do cliente</h2><div class="anx-d">${doc.map((d, i) => `<label class="chk"><input type="checkbox" value="${i}"> <span>${esc(d.t)}<small>${esc(d.a.nome)}</small></span></label>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Anexar', prim: true, f: async () => {

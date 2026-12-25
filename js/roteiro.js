@@ -6,6 +6,7 @@ import { GRUPOS_CAUTELAR } from './roteiro-cautelar.js';
 import { itemDoNivel } from './cautelar.js';
 import { GRUPOS_INSPECAO, gruposInspecao } from './roteiro-inspecao.js';
 import { GRUPOS_INVESTIGACAO, gruposInvestigacao, DOCS_INV } from './roteiro-investigacao.js';
+import { GRUPOS_COMPRA, gruposCompra, DOCS_COMPRA, BASE_COMPRA, emCond } from './roteiro-compra.js';
 
 export const TIPOS_AMBIENTE = {
   S: 'Seco (sala, dormitório, circulação)',
@@ -131,8 +132,8 @@ export const MOTIVOS_NA = ['Sem energia', 'Sem água', 'Sem gás', 'Sem acesso',
 const BASE_DORM = { ap: ['Sala de estar e jantar', 'Banheiro social', 'Cozinha', 'Área de serviço'], caut: ['Fachada frontal', 'Fachadas laterais e de fundos', 'Muro, portão e calçada', 'Sala', 'Cozinha', 'Banheiro', 'Área de serviço', 'Quintal', 'Cobertura / telhado'] };
 export function modelosAmb(v, lista) {
   const caut = v.tipoLaudo === 'cautelar', casa = ['casa', 'casacond'].includes(v.imovel.tipo), tem = new Set(lista.map(a => a.nome));
-  if (!['recebimento', 'obra', 'cautelar'].includes(v.tipoLaudo) || !(casa || v.imovel.tipo === 'apartamento') || !tem.has('Dormitório 1')) return [];
-  const base = caut ? (casa ? [...BASE_DORM.caut, 'Garagem'] : BASE_DORM.caut.filter(n => !/Fachadas|Muro|Quintal|Cobertura/.test(n))) : [...BASE_DORM.ap, ...(casa ? ['Garagem', 'Quintal / área externa'] : ['Varanda'])];
+  if (!['recebimento', 'obra', 'cautelar', 'compra'].includes(v.tipoLaudo) || !(casa || v.imovel.tipo === 'apartamento') || !tem.has('Dormitório 1')) return [];
+  const base = v.tipoLaudo === 'compra' ? BASE_COMPRA[casa ? 'casa' : 'ap'] : caut ? (casa ? [...BASE_DORM.caut, 'Garagem'] : BASE_DORM.caut.filter(n => !/Fachadas|Muro|Quintal|Cobertura/.test(n))) : [...BASE_DORM.ap, ...(casa ? ['Garagem', 'Quintal / área externa'] : ['Varanda'])];
   const suite = ['Suíte', 'Banheiro da suíte', 'Circulação'], mais = caut ? [[], ['Dormitório 2'], ['Dormitório 2', 'Dormitório 3']] : [[], suite, ['Dormitório 2', ...suite]];
   return mais.map((l, i) => ({ t: `${i + 1} ${i ? 'dormitórios' : 'dormitório'}${i && !caut ? ' (1 suíte)' : ''}`, l: [...base, 'Dormitório 1', ...l].filter(n => tem.has(n)) }));
 }
@@ -163,11 +164,14 @@ function gruposBase(a, v) {
   if (v?.tipoLaudo === 'cautelar') { const obj = v.cautelar?.objeto || 'edificacao'; return GRUPOS_CAUTELAR.filter(g => g.tipos.includes(a.tipo) && (!g.obj || g.obj === obj)).map(g => (g.itens.some(i => i.n3) ? { ...g, itens: g.itens.filter(i => itemDoNivel(i, a, v)) } : g)).filter(g => g.itens.length); }
   if (v?.tipoLaudo === 'inspecao') return gruposInspecao(a.tipo);
   if (v?.tipoLaudo === 'patologia') return gruposInvestigacao(a.tipo, v.invest?.temas);
+  if (v?.tipoLaudo === 'compra') return gruposCompra(a.tipo);
+  if (v?.tipoLaudo === 'parecer') return [];   // documento livre: não tem roteiro
   const out = itensDoTipo(a.tipo);
   if (v?.opcionais?.areas && COM_MEDIDA.includes(a.tipo)) out.push(GRUPO_DIM);
   return out;
 }
-export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR, ...GRUPOS_INSPECAO, ...GRUPOS_INVESTIGACAO];
+const GRUPO_PARECER = { id: 'parecer', nome: 'Constatações', tipos: '', itens: [{ id: 'par-ficha', o: 'Ponto constatado', c: '', nc: '' }] };   // as fichas do parecer, sem checklist
+export const TODOS_GRUPOS = [...GRUPOS, GRUPO_DIM, ...PACOTES.flatMap(p => p.grupos), ...GRUPOS_CAUTELAR, ...GRUPOS_INSPECAO, ...GRUPOS_INVESTIGACAO, ...GRUPOS_COMPRA, GRUPO_PARECER];
 // Itens que eram conjuntos ("spa / ofurô / hidro") foram separados na versão 2.0. Laudos começados antes, já com resposta nesses itens,
 // continuam com a lista antiga (v.lista = 1), para não aparecerem itens sem resposta num laudo pronto.
 export const ITENS_SEPARADOS = () => TODOS_GRUPOS.flatMap(g => g.itens).filter(i => i.antes).map(i => i.id);
@@ -185,9 +189,11 @@ export const TIPOS_LAUDO = [
   { id: 'recebimento', nome: 'Vistoria de recebimento de imóvel', desc: 'Entrega de imóvel novo pela construtora (ABNT NBR 13752:2024, 7.3.3.6)', ativo: true },
   { id: 'obra', nome: 'Vistoria de recebimento de obra', desc: 'Construção ou reforma entregue por construtora ou empreiteira, conferida com o contrato e o projeto', ativo: true },
   { id: 'areas', nome: 'Vistoria de recebimento de áreas comuns', desc: 'Condomínio recebendo da construtora as áreas comuns do edifício (contratante: síndico)', ativo: true },
+  { id: 'compra', nome: 'Vistoria para compra de imóvel usado', desc: 'Antes de fechar o negócio: estado do imóvel, diferenças para os documentos, prioridade e tamanho dos reparos e o que ficou sem verificar', ativo: true },
   { id: 'inspecao', nome: 'Inspeção predial', desc: 'Prédio, condomínio, casa ou galpão em uso: estado de cada sistema, documentos, manutenção, prioridades e prazos (ABNT NBR 16747 e IBAPE 2025)', ativo: true },
   { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obra vizinha: uma edificação (casa, prédio) ou um trecho de rua por laudo. Constata o estado de conservação (ABNT NBR 13752:2024)', ativo: true },
   { id: 'patologia', nome: 'Investigação de manifestações patológicas', desc: 'Umidade, fissuras, revestimento solto, corrosão, perda de água ou muro em movimento: ensaios, causa e recuperação (ABNT NBR 13752:2024)', ativo: true },
+  { id: 'parecer', nome: 'Parecer técnico', desc: 'Documento livre, com capítulos, fotos, fichas, quesitos e conclusão escrita por vocês: consulta, assistência técnica, perícia, constatação ou relatório', ativo: true },
   { id: 'croqui', nome: 'Só o croqui (sem laudo)', desc: 'Desenho livre do local para visita técnica, inspeção de infiltração, orçamento etc. Exporta em PDF com a identidade da empresa, CAD (DXF) e imagem', ativo: true },
 ];
 
@@ -222,6 +228,8 @@ export const DOCUMENTOS = {
   ],
   inspecao: [],   // tem tela própria, com validade e situação de cada documento
   patologia: DOCS_INV,
+  compra: DOCS_COMPRA,
+  parecer: [],   // os documentos analisados são escritos no próprio parecer
   areas: [
     { k: 'memorial', t: 'Memorial descritivo', g: 'ms', obs: 'Base da análise de conformidade' },
     { k: 'projetos', t: 'Projetos executivos (as built)', g: 'mp', obs: 'Consulta de especificações' },
@@ -238,6 +246,7 @@ export const CONDICOES = [
   { id: 'responsavel', m: 'responsável pelo imóvel', f: 'responsável pelo imóvel', n: 'responsável pelo imóvel' },
   { id: 'representante', m: 'representante legal', f: 'representante legal', n: 'representante legal' },
   { id: 'promitente', m: 'promitente comprador', f: 'promitente compradora', n: 'promitente comprador(a)' },
+  { id: 'interessado', m: 'interessado na compra', f: 'interessada na compra', n: 'interessado(a) na compra' },
 ];
 // Sr., Empresa e Condomínio: Empresa concorda no feminino. Sem tratamento escolhido, nada de adivinhar
 export const condDe = (id, trat) => { const c = CONDICOES.find(x => x.id === id) || CONDICOES[0]; return ['Sra.', 'Empresa'].includes(trat) ? c.f : trat ? c.m : c.n; };
@@ -293,7 +302,7 @@ export const docsDe = v => {
   const comI = (v.pacotes || []).includes('I');
   // documentos incluídos na versão 2.6 só valem para trabalhos criados a partir dela: nos antigos, eles não foram pedidos
   const novo = v.versao >= '2.6', via = v.tipoLaudo === 'cautelar' && v.cautelar?.objeto === 'viario' && novo;
-  const base = (DOCUMENTOS[via ? 'cautelarVia' : v.tipoLaudo] || DOCUMENTOS.recebimento).filter(d => novo || !d.novo).filter(d => !comI || !COBERTOS_PELO_I.includes(d.k) && !(v.tipoLaudo === 'areas' && d.k === 'projetos'));
+  const base = (DOCUMENTOS[via ? 'cautelarVia' : v.tipoLaudo] || DOCUMENTOS.recebimento).filter(d => novo || !d.novo).filter(d => !d.cond || emCond(v)).filter(d => !comI || !COBERTOS_PELO_I.includes(d.k) && !(v.tipoLaudo === 'areas' && d.k === 'projetos'));
   return [...base, ...(comI ? pacote('I').docs : [])];
 };
 export { PACOTES, pacote };

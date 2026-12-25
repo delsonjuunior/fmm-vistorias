@@ -1,6 +1,6 @@
 // Lixeira: o trabalho excluído fica 30 dias guardado e pode voltar. Depois disso, o app apaga o trabalho e as fotos dele.
 import * as db from './db.js';
-import { rotuloNum, todasFotos } from './laudo.js';
+import { rotuloNum, todasFotos, palavra } from './laudo.js';
 import { esc } from './campos.js';
 import { plural } from './analise.js';
 
@@ -22,7 +22,7 @@ export async function telaLixo(C) {
   const l = (await db.listarLixo()).map(C.normalizar).sort((a, b) => b.lixo.localeCompare(a.lixo));
   C.app.innerHTML = `${C.topo('Excluídos', '#/')}<main class="pad">
     <p class="mini">O trabalho excluído fica aqui por ${DIAS} dias, com as fotos. Depois o app apaga tudo de vez. Ele não entra na cópia de segurança.</p>
-    <div class="lista grade">${l.map(v => `<div class="cartao"><b>${esc(C.nomeTrab(v) || 'Sem nome')}</b><span>${esc([v.tipoLaudo !== 'croqui' && `laudo ${rotuloNum(v)}`, v.tipoLaudo !== 'croqui' && v.revisao, v.cliente?.nome].filter(Boolean).join(' · '))}</span><span>Excluído em ${new Date(v.lixo).toLocaleDateString('pt-BR')} · apaga em ${plural(faltam(v), 'dia', 'dias')}</span>
+    <div class="lista grade">${l.map(v => `<div class="cartao"><b>${esc(C.nomeTrab(v) || 'Sem nome')}</b><span>${esc([v.tipoLaudo !== 'croqui' && `${palavra(v)} ${rotuloNum(v)}`, v.tipoLaudo !== 'croqui' && v.revisao, v.cliente?.nome].filter(Boolean).join(' · '))}</span><span>Excluído em ${new Date(v.lixo).toLocaleDateString('pt-BR')} · apaga em ${plural(faltam(v), 'dia', 'dias')}</span>
       <div class="linha2 bts"><button class="btn sec" data-volta="${v.id}">Recuperar</button><button class="btn sec perigo" data-fim="${v.id}">Excluir de vez</button></div></div>`).join('') || '<p class="vazio">Nada aqui.</p>'}</div></main>`;
   C.app.querySelectorAll('[data-volta]').forEach(b => { b.onclick = async () => { await voltar(b.dataset.volta); C.toast('O trabalho voltou para a lista.'); telaLixo(C); }; });
   C.app.querySelectorAll('[data-fim]').forEach(b => { b.onclick = () => { const v = l.find(x => x.id === b.dataset.fim); C.confirmar(`Excluir "${C.nomeTrab(v) || 'este trabalho'}" de vez, com as fotos? Não dá para desfazer.`, 'Excluir de vez', async () => { await apagar(v); telaLixo(C); }); }; });

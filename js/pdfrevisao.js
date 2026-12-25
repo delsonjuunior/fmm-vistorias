@@ -3,7 +3,7 @@
 import * as R from './revisao.js';
 import { fraseAgora, oQueVerificou, regularizados, mudancasInv, nomeEnsaio } from './analise.js';
 
-import { listaClara } from './laudo.js';
+import { listaClara, palavra } from './laudo.js';
 import { acharItem } from './roteiro.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
@@ -15,7 +15,7 @@ const caut = v => v.tipoLaudo === 'cautelar';
 export const visita = v => (caut(v) ? 'nova vistoria' : v.revistoria?.tipo === 'ens' ? 'nova medição' : 'revistoria');
 const NOVO = '#3A2E29';
 
-const TERMOS = v => ({ inspecao: ['anomalia ou falha', 'anomalias e falhas'], patologia: ['manifestação', 'manifestações'], cautelar: ['anomalia', 'anomalias'] }[v.tipoLaudo] || ['não conformidade', 'não conformidades']);
+const TERMOS = v => ({ inspecao: ['anomalia ou falha', 'anomalias e falhas'], patologia: ['manifestação', 'manifestações'], cautelar: ['anomalia', 'anomalias'], compra: ['ocorrência', 'ocorrências'], parecer: ['constatação', 'constatações'] }[v.tipoLaudo] || ['não conformidade', 'não conformidades']);
 
 // ---------- etiquetas ----------
 const VERDE = '#3f7a4a', FORTE = '#A32A1E', AMAR = ['#F2D08A', '#E2B85A'];
@@ -41,21 +41,22 @@ export function legenda(v) {
 // ---------- histórico e apresentação ----------
 const sem = (v, d) => ponto(minuscula(d)).replace(/\.$/, '');
 export function textoHist(v, h) {
-  if (h.rev === 'R00') return `Emissão inicial, após a vistoria de ${dataBR(h.vistoria)}`;
-  if (h.tipo === 'comp') return `Correção do laudo, sem nova vistoria${cheio(h.desc) ? `: ${sem(v, h.desc)}` : ''}`;
+  if (h.rev === 'R00') return v.tipoLaudo === 'parecer' && v.parecer?.vist !== 'sim' ? 'Emissão inicial' : `Emissão inicial, após a vistoria de ${dataBR(h.vistoria)}`;
+  if (h.tipo === 'comp') return `Correção do ${palavra(v)}${v.tipoLaudo === 'parecer' ? '' : ', sem nova vistoria'}${cheio(h.desc) ? `: ${sem(v, h.desc)}` : ''}`;
   if (h.tipo === 'ens') return `Nova medição, em ${dataBR(h.vistoria)}: comparação e revisão das causas`;
-  return caut(v) ? `Nova vistoria, em ${dataBR(h.vistoria)}: comparação com a anterior` : `Revistoria, em ${dataBR(h.vistoria)}: verificação ${v.tipoLaudo === 'patologia' ? 'do reparo' : v.tipoLaudo === 'inspecao' ? 'dos serviços' : 'das correções'}`;
+  return caut(v) ? `Nova vistoria, em ${dataBR(h.vistoria)}: comparação com a anterior` : `Revistoria, em ${dataBR(h.vistoria)}: verificação ${v.tipoLaudo === 'patologia' ? 'do reparo' : v.tipoLaudo === 'inspecao' ? 'dos serviços' : v.tipoLaudo === 'compra' ? 'dos reparos' : 'das correções'}`;
 }
 // esta revisão, no mesmo formato das anteriores
 export const atual = (v, hoje) => ({ rev: v.revisao, data: hoje, vistoria: R.dataRef(v), tipo: R.soTexto(v) ? 'comp' : v.revistoria?.tipo || 'rep', desc: v.revistoria?.comp?.desc || '' });
 export function apresentacao(X) {
   const { v, P } = X; if (!R.ehRev(v)) return '';
   const b = R.revisaoBase(v), ult = v.historico?.at(-1)?.rev || 'R00', d = dataBR(R.dataRef(v)), ini = `Esta revisão ${v.revisao}`, bd = dataBR(b.vistoria), J = v.revistoria || {};
-  if (R.soTexto(v)) return `${ini} corrige ou completa o laudo, sem nova vistoria${cheio(J.comp.desc) ? `: ${sem(v, J.comp.desc)}` : ''}. Ela substitui a revisão ${ult}${R.comVisita(v) ? ` e mantém o resultado da ${visita(v)} de ${d}` : ''}.`;
+  if (R.soTexto(v)) return `${ini} corrige ou completa o ${palavra(v)}${v.tipoLaudo === 'parecer' ? '' : ', sem nova vistoria'}${cheio(J.comp.desc) ? `: ${sem(v, J.comp.desc)}` : ''}. Ela substitui a revisão ${ult}${R.comVisita(v) ? ` e mantém o resultado da ${visita(v)} de ${d}` : ''}.`;
   if (caut(v)) return `${ini} registra a nova vistoria de ${d}, feita ${J.fase === 'Depois da obra' ? 'depois' : J.fase === 'Durante a obra' ? 'durante a execução' : 'depois do início'} da obra vizinha, e compara cada anomalia com o estado constatado na vistoria de ${bd}. A revisão ${b.rev} continua válida como registro daquela data.`;
   if (J.tipo === 'ens') return `${ini} acrescenta os ensaios e as medições de ${d}, compara cada dano com o laudo ${b.rev} e atualiza a análise das causas.`;
   if (v.tipoLaudo === 'inspecao') return `${ini} atualiza o laudo após a revistoria de ${d}, feita para verificar os serviços executados desde a vistoria de ${bd}. As fichas mostram o que foi resolvido, e o plano de ação traz só o que falta.`;
   if (v.tipoLaudo === 'patologia') return `${ini} atualiza o laudo após a revistoria de ${d}, feita para verificar o resultado do reparo depois da vistoria de ${bd}.`;
+  if (v.tipoLaudo === 'compra') return `${ini} atualiza o ${palavra(v)} após a revistoria de ${d}, feita para verificar o que foi resolvido desde a vistoria de ${bd}. As fichas mostram o resultado de cada ocorrência, e a lista de reparos traz só o que falta.`;
   return `${ini} atualiza o laudo após a revistoria de ${d}, feita para verificar a correção das não conformidades constatadas na vistoria de ${bd}. Ela traz o resultado de cada uma e o que ainda falta corrigir ${P.execPor}.`;
 }
 // linhas "Vistoria" e "Revistoria" da folha de controle
@@ -73,7 +74,7 @@ const FRASE = {
 // o que se sabia do elemento antes de a ficha nova aparecer
 export function sabiaAntes(v, n) {
   const el = caut(v) || v.tipoLaudo === 'patologia' ? 'elemento' : 'item', a = R.antesDe(v, n);
-  return { C: `Na vistoria anterior, o ${el} foi verificado e ${v.tipoLaudo === 'patologia' ? 'não tinha dano aparente' : caut(v) || v.tipoLaudo === 'inspecao' ? 'não tinha anomalia aparente' : 'estava conforme'}.`, NC: `Na vistoria anterior, o ${el} já tinha outro registro.`, IN: `Na vistoria anterior, o ${el} foi dado como inexistente no local.`,
+  return { C: `Na vistoria anterior, o ${el} foi verificado e ${v.tipoLaudo === 'patologia' ? 'não tinha dano aparente' : caut(v) || v.tipoLaudo === 'inspecao' ? 'não tinha anomalia aparente' : v.tipoLaudo === 'compra' ? 'não tinha problema aparente' : 'estava conforme'}.`, NC: `Na vistoria anterior, o ${el} já tinha outro registro.`, IN: `Na vistoria anterior, o ${el} foi dado como inexistente no local.`,
     NA: `Na vistoria anterior, o ${el} não foi verificado. Por isso, não é possível dizer quando surgiu.`, '': 'O local não fazia parte da vistoria anterior.' }[a];
 }
 export function quadroMedidas(X, n) {
@@ -98,7 +99,7 @@ export function bloco(X, n, fotos) {
 export function introResultado(X) {
   const { v, P, porQuem, semPonto } = X, J = v.revistoria || {}, r = R.resultado(v), q = r.agora.length, cmp = R.modo(v) === 'cmp', [um, varias] = TERMOS(v), b = R.revisaoBase(v);
   const comp = `${cheio(J.acompanhantes) ? `, acompanhada ${porQuem(J.acompanhantes)}` : ''}${cheio(J.representante) ? `${cheio(J.acompanhantes) ? ' e por' : ', com a presença de'} ${semPonto(J.representante)}, representante ${P.execDe}` : ''}`;
-  return `A ${visita(v)} foi feita em ${dataBR(R.dataRef(v))}${comp}${q ? `, para ${cmp ? 'comparar' : 'verificar'} ${oQueVerificou(v, um, varias)} ${cmp ? 'com o' : q === r.ant.length ? 'do' : 'no'} laudo ${b.rev} (vistoria de ${dataBR(b.vistoria)})` : ''}.${q ? ` Resultado: ${fraseAgora(v)}.` : ''}`;
+  return `A ${visita(v)} foi feita em ${dataBR(R.dataRef(v))}${comp}${q ? `, para ${cmp ? 'comparar' : 'verificar'} ${oQueVerificou(v, um, varias)} ${cmp ? 'com o' : q === r.ant.length ? 'do' : 'no'} ${palavra(v)} ${b.rev} (vistoria de ${dataBR(b.vistoria)})` : ''}.${q ? ` Resultado: ${fraseAgora(v)}.` : ''}`;
 }
 export function cartoes(X) {
   const { v, card, MM } = X, r = R.resultado(v), T = R.resultados(v), ruim = R.modo(v) === 'cmp' ? ['a'] : ['n', 'a'];
@@ -118,7 +119,7 @@ export function notasResultado(X) {
   const { v, p, nums, lista } = X, r = R.resultado(v), ja = r.ant.filter(n => !r.agora.includes(n)), out = [], q = r.novas.length;
   if (ja.length) out.push(p(`${ja.length > 1 ? 'Já estavam resolvidas' : 'Já estava resolvida'} na revisão anterior: ${lista(ja.map(n => nums[n.id]))}.`));
   const g = { C: [], NC: [], IN: [], NA: [], '': [] }; r.novas.forEach(n => g[R.antesDe(v, n)].push(nums[n.id]));
-  const el = caut(v) || v.tipoLaudo === 'patologia' ? 'elemento' : 'item', bom = v.tipoLaudo === 'patologia' ? 'sem dano aparente' : caut(v) || v.tipoLaudo === 'inspecao' ? 'sem anomalia aparente' : 'conforme';
+  const el = caut(v) || v.tipoLaudo === 'patologia' ? 'elemento' : 'item', bom = v.tipoLaudo === 'patologia' ? 'sem dano aparente' : caut(v) || v.tipoLaudo === 'inspecao' ? 'sem anomalia aparente' : v.tipoLaudo === 'compra' ? 'sem problema aparente' : 'conforme';
   if (q) out.push(p(`${q > 1 ? `As ${q} fichas novas foram constatadas` : 'A ficha nova foi constatada'} pela primeira vez na ${visita(v)}. Situação do ${el} na vistoria anterior: ${[g.C.length && `${bom} (${lista(g.C)})`, g.NC.length && `já com outro registro (${lista(g.NC)})`, g.NA.length && `não verificado, sem como dizer quando surgiu (${lista(g.NA)})`, g.IN.length && `dado como inexistente (${lista(g.IN)})`, g[''].length && `local que não fazia parte da vistoria (${lista(g[''])})`].filter(Boolean).join('; ')}.`));
   return out;
 }

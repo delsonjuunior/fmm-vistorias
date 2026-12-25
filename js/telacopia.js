@@ -8,7 +8,7 @@ import { chave, ligarCampos } from './campos.js';
 import { andamento } from './guarda.js';
 import { plural, listaTxt } from './analise.js';
 
-const NOMES = { vistorias: ['laudo ou croqui', 'laudos e croquis'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'], demandas: ['demanda', 'demandas'], visitas: ['visita técnica', 'visitas técnicas'] };
+const NOMES = { vistorias: ['trabalho', 'trabalhos'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'], demandas: ['demanda', 'demandas'], visitas: ['visita técnica', 'visitas técnicas'] };
 const dias = iso => Math.floor((Date.now() - new Date(iso)) / 864e5), n2 = x => String(x).padStart(2, '0'), hora = d => `${n2(d.getHours())}:${n2(d.getMinutes())}`;
 const dataH = iso => { const d = new Date(iso); return `${n2(d.getDate())}/${n2(d.getMonth() + 1)}/${d.getFullYear()} às ${hora(d)}`; };
 export const mb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`).replace('.', ',');
@@ -57,7 +57,7 @@ export async function telaCopia(C) {
     <p class="mini">Nada é apagado. O app junta os dados: traz o que falta aqui e, quando o mesmo trabalho existe nos dois, fica com a versão mais recente. Se a cópia tem mais de um arquivo, escolha todos de uma vez.</p>
     <h2>Só os dados da empresa</h2>
     <button class="btn sec" data-cp="empresa">Copiar só os dados da empresa</button>
-    <p class="mini">Logo, equipe, assinaturas, equipamentos, layouts e modelos de texto, para deixar outro aparelho igual a este. Para enviar um laudo só, abra o laudo e use "Salvar uma cópia deste laudo".</p>
+    <p class="mini">Logo, equipe, assinaturas, equipamentos, layouts e modelos de texto, para deixar outro aparelho igual a este. Para enviar um trabalho só, abra-o e use "Salvar uma cópia".</p>
     <h2>Armazenamento</h2>
     <div class="cartao"><b>${est ? `${mb(est.usage || 0)} em uso, contando o próprio app` : 'Este navegador não informa o espaço usado'}</b><span>${est?.quota ? `O navegador deixa o app usar até ${mb(est.quota)}, se o aparelho tiver esse espaço livre. ` : ''}${fixo ? 'O navegador está avisado para não apagar os dados do app.' : 'Quando falta espaço, o navegador pode apagar os dados de sites pouco usados.'}</span></div>
     ${fixo || !navigator.storage?.persist ? '' : '<button class="btn sec" id="fixar">Pedir ao navegador para não apagar</button>'}

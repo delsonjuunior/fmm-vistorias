@@ -7,7 +7,7 @@ import { verificando, dataRef } from './revisao.js';
 import { esc } from './campos.js';
 import { naTela } from './guarda.js';
 import { plural, listaTxt } from './analise.js';
-import { TIPOS_LAUDO } from './roteiro.js';
+import { nomeTipo } from './parecer.js';
 
 const { cheio } = R;
 
@@ -27,7 +27,7 @@ export function doDia(D, nomeTrab, h = G.hojeISO()) {
   // laudo preparado antes, com a vistoria para hoje ou amanhã. O que foi aberto no próprio dia já está no alto da lista
   for (const v of D.vistorias) {
     const d = dataRef(v); if (v.tipoLaudo === 'croqui' || v.emitidoEm || (d !== h && d !== am) || G.diaDe(v.criadoEm) >= d || serv(v.servicoId)?.vistoria === d) continue;
-    l.push({ id: `l-${v.id}`, k: 'vistoria', d, hora: '', t: verificando(v) ? 'Revistoria' : 'Vistoria', s: [cheio(v.cliente.nome) ? v.cliente.nome.trim() : nomeTrab(v), TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome].filter(Boolean).join(' · '), h: `#/v/${v.id}`, local: cheio(v.imovel.endereco) ? v.imovel : null, tel: v.cliente.telefone, nome: '' });
+    l.push({ id: `l-${v.id}`, k: 'vistoria', d, hora: '', t: verificando(v) ? 'Revistoria' : 'Vistoria', s: [cheio(v.cliente.nome) ? v.cliente.nome.trim() : nomeTrab(v), nomeTipo(v)].filter(Boolean).join(' · '), h: `#/v/${v.id}`, local: cheio(v.imovel.endereco) ? v.imovel : null, tel: v.cliente.telefone, nome: '' });
   }
   for (const a of D.atividades) if (!a.feitoEm && a.data) {
     const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId);

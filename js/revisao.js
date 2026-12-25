@@ -1,7 +1,7 @@
 // Revisões do laudo (R01, R02…): por que a revisão foi feita, o resultado de cada ficha e a comparação com a vistoria anterior.
 // v.revistoria guarda a última volta ao local. A revisão que só corrige o texto (revistoria.comp) continua mostrando o resultado dela.
 // Usado nas telas, nas pendências, na planilha e no PDF. Não depende da tela.
-import { numerarNCs, porNum } from './laudo.js';
+import { numerarNCs, porNum, palavra } from './laudo.js';
 import { lerNum } from './numero.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
@@ -19,18 +19,19 @@ export const dataRef = v => (comVisita(v) && v.revistoria?.data) || v.vistoria?.
 
 // por que fazer a revisão: [chave, botão, explicação]
 export function motivos(v) {
-  const t = v.tipoLaudo;
+  const t = v.tipoLaudo, so = [['comp', `${t === 'parecer' ? 'Preciso' : 'Só preciso'} corrigir ou completar o ${palavra(v)}`, `${t === 'parecer' ? '' : 'Sem nova vistoria. '}Você escreve o que mudou, e isso sai no histórico de revisões.`]];
+  if (t === 'parecer') return so;   // documento livre: nova ida ao local pede um documento novo
   const rep = t === 'cautelar' ? ['Vistoriei o local de novo', 'Compare cada anomalia com a vistoria anterior: sem alteração, evoluiu ou reparada.']
     : t === 'inspecao' ? ['Voltei para conferir os serviços', 'Marque o que foi resolvido. O plano de ação fica só com o que falta.']
     : t === 'patologia' ? ['Voltei depois do reparo', 'Marque se cada dano foi resolvido ou se voltou.']
+    : t === 'compra' ? ['Voltei ao imóvel', 'Marque o que foi resolvido. A lista de reparos fica só com o que falta.']
     : ['Voltei depois dos reparos', 'Marque cada não conformidade: corrigida, corrigida em parte ou não corrigida.'];
-  return [['rep', ...rep], ...(t === 'patologia' ? [['ens', 'Tenho ensaio ou medição nova', 'Registre os resultados, compare cada dano e atualize as causas.']] : []),
-    ['comp', 'Só preciso corrigir ou completar o laudo', 'Sem nova vistoria. Você escreve o que mudou, e isso sai no histórico de revisões.']];
+  return [['rep', ...rep], ...(t === 'patologia' ? [['ens', 'Tenho ensaio ou medição nova', 'Registre os resultados, compare cada dano e atualize as causas.']] : []), ...so];
 }
 
 // ---------- resultado de cada ficha ----------
 // cor: o reparo foi feito? · tec: também registra o que piorou · cmp: só compara com a vistoria anterior, sem falar em reparo pedido
-export const modo = v => (v.tipoLaudo === 'cautelar' || v.revistoria?.tipo === 'ens' ? 'cmp' : v.tipoLaudo === 'inspecao' || v.tipoLaudo === 'patologia' ? 'tec' : 'cor');
+export const modo = v => (v.tipoLaudo === 'cautelar' || v.revistoria?.tipo === 'ens' ? 'cmp' : ['inspecao', 'patologia', 'compra'].includes(v.tipoLaudo) ? 'tec' : 'cor');
 const X = ['Não verificada', 'não verificada', 'não verificadas', 'não pôde ser verificada', 'não puderam ser verificadas'];
 // [botão, contagem no singular, no plural, frase no singular, frase no plural]
 const RES = {

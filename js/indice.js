@@ -6,7 +6,7 @@ const ro = new ResizeObserver(() => { if (visto?.isConnected) document.documentE
 new MutationObserver(() => { const t = raiz.querySelector('.topo'); if (t && t !== visto) { ro.disconnect(); visto = t; ro.observe(t); } }).observe(raiz, { childList: true });
 
 const CURTOS = { 'Pacotes de itens': 'Pacotes', 'Opcionais do laudo': 'Opcionais', 'Número e opcionais do laudo': 'Número e opcionais', 'Documentos recebidos': 'Documentos', 'Equipamentos usados': 'Equipamentos', 'Quem fez a vistoria e o laudo': 'Responsável', 'Descrição do imóvel': 'Descrição', 'Descrição da via': 'Descrição', 'Proprietário ou ocupante': 'Ocupante', 'Quem acompanhou pela via (opcional)': 'Acompanhante', 'Edificação vistoriada': 'Edificação', 'Via pública vistoriada': 'Via', 'Nível da vistoria': 'Nível', 'O que será investigado': 'Temas', 'Pedido e relato': 'Pedido', 'Causas que combinam com o relato': 'Causas', 'Sintoma em detalhe': 'Sintoma' };
-const curto = t => CURTOS[t] || t.replace(/: triagem$/, '');
+const curto = t => (/^Quem fez o /.test(t) ? 'Responsável' : 0) || CURTOS[t] || CURTOS[t.replace(/(parecer|relatório|documento)$/, 'laudo')] || t.replace(/: triagem$/, '');
 export const partesDosTitulos = (cx = raiz) => [...cx.querySelectorAll('main h2')].map(el => ({ el, t: curto([...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim()) })).filter(p => p.t);
 
 // partes: [{ el, t: nome, n: '3/9', ok: tudo pronto }]; frente: botão fixo à esquerda { t, ok, f }; min: com menos partes que isso, a barra não aparece

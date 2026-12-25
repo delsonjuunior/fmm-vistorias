@@ -57,7 +57,7 @@ export async function folhasNaTela(arquivo, box) {
     if (el.firstChild || el.dataset.vez) return; el.dataset.vez = 1;
     const cv = await pdf.pagina(+el.dataset.p, larg()).catch(() => null); el.dataset.vez = '';
     if (cv && el.dataset.perto) el.replaceChildren(cv);
-  }), { rootMargin: '120% 0px' });
+  }), { root: box.closest('.tc-corpo'), rootMargin: '120% 0px' });   // na tela cheia, quem rola é o corpo dela: a margem só vale para ele
   box.replaceChildren(...Array.from({ length: pdf.n }, (_, i) => { const d = document.createElement('div'); d.className = 'folha-v'; d.style.aspectRatio = String(prop[i]); d.dataset.p = i + 1; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `Folha ${i + 1} de ${pdf.n}`); return d; }));
   [...box.children].forEach(d => olho.observe(d));
   addEventListener('hashchange', () => { olho.disconnect(); pdf.fechar(); }, { once: true });

@@ -8,6 +8,7 @@ import { esc, campo, area, chips, dinheiro, escolha, chave, ligarCampos, janela 
 import { colunasMes, barras, CORES } from './graficos.js';
 import { emAberto, naHora, janelaCobrar } from './cobrar.js';
 import { eventosAssess } from './assessoria.js';
+import { linkTudo } from './menu.js';
 
 const { cheio } = R;
 let C = null, D = null;
@@ -122,9 +123,9 @@ export async function telaServicos(ctx) {
   if (!GR.some(g => g[0] === f && g[3])) f = 'aberto';
   app.innerHTML = `${C.topo('Serviços')}<main class="pad gest larga"><a class="btn prim grande" href="#/gestao/novo">+ Novo serviço</a>
     ${l.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Cliente, endereço ou nº" aria-label="Procurar serviço por cliente, endereço ou número da proposta">' : ''}
-    ${GR.filter(g => g[3]).length > 1 ? `<div class="chips filtros">${GR.filter(g => g[3]).map(([k, t, , n]) => `<button class="chip ${f === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}${l.length ? olho() : ''}<div id="srvs"></div></main>`;
+    ${GR.filter(g => g[3]).length > 1 ? `<div class="chips filtros">${GR.filter(g => g[3]).map(([k, t, , n]) => `<button class="chip ${f === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('')}</div>` : ''}${l.length ? olho() : ''}<div id="srvs"></div><div id="tudo" hidden>${linkTudo}</div></main>`;
   const txt = s => { const c = cli(s.clienteId), e = c?.edifs.find(x => x.id === s.edId); return R.simples([G.tipoServ(s.tipo).t, s.titulo, s.numero, c?.nome, e?.nome, e?.unidade, e?.endereco, ...(c?.contatos || []).map(k => k.nome)].join(' ')); };
-  const des = () => { const ps = R.simples(busca).split(' ').filter(Boolean), v = l.filter(s => GR.find(g => g[0] === f)[2](s) && ps.every(p => txt(s).includes(p)));
+  const des = () => { const ps = R.simples(busca).split(' ').filter(Boolean), v = l.filter(s => GR.find(g => g[0] === f)[2](s) && ps.every(p => txt(s).includes(p))); $('#tudo').hidden = !ps.length;
     $('#srvs').innerHTML = !v.length ? `<p class="vazio">${l.length ? 'Nenhum serviço aqui.' : 'Nenhum serviço ainda. Comece pelo próximo pedido de cliente.'}</p>` : f !== 'aberto' ? `<div class="lista grade">${v.map(s => cartaoServ(s, av)).join('')}</div>`
       : `<div class="quadro">${G.ETAPAS.slice(0, 5).map(([k, t, d]) => { const x = v.filter(s => s.etapa === k); return `<section class="${x.length ? '' : 'sem'}"><h2>${t} <small>${x.length}</small></h2><p class="mini">${G.soma(x) ? rs0(G.soma(x)) : d}</p>${x.map(s => cartaoServ(s, av)).join('')}</section>`; }).join('')}</div>`; };
   des(); app.querySelectorAll('[data-gr]').forEach(b => { b.onclick = () => { f = b.dataset.gr; sessionStorage.setItem('fmm-filtro-serv', f); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); des(); }; });
@@ -169,7 +170,7 @@ export async function telaNovoServico(ctx, cliId, edId) {
 // ---------- agenda ----------
 export function eventos(D, h = G.hojeISO()) {   // vistorias e entregas marcadas nos serviços, visitas e demandas da assessoria
   const l = []; for (const s of D.servicos) { if (!['fechado', 'execucao', 'contato', 'proposta'].includes(s.etapa)) continue; const c = D.clientes.find(x => x.id === s.clienteId), e = c?.edifs.find(x => x.id === s.edId), nome = `${c ? R.nomeCli(c) : 'Cliente'} · ${G.tipoServ(s.tipo).t}`, local = e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '';
-    if (s.vistoria && s.vistoria >= h) l.push({ id: `v-${s.id}`, t: 'Vistoria', s: nome, data: s.vistoria, hora: s.hora, min: 180, h: `#/s/${s.id}`, local, tel: c?.telefone }); if (s.entrega && ['fechado', 'execucao'].includes(s.etapa)) l.push({ id: `e-${s.id}`, t: G.tipoServ(s.tipo).laudo || !G.tipoServ(s.tipo).mensal ? 'Entregar o laudo' : 'Prazo do serviço', s: nome, data: s.entrega, h: `#/s/${s.id}`, k: 'entrega' }); } return [...l, ...eventosAssess(D, h)];
+    if (s.vistoria && s.vistoria >= h) l.push({ id: `v-${s.id}`, t: 'Vistoria', s: nome, data: s.vistoria, hora: s.hora, min: 180, h: `#/s/${s.id}`, local, tel: c?.telefone }); if (s.entrega && ['fechado', 'execucao'].includes(s.etapa)) l.push({ id: `e-${s.id}`, t: G.tipoServ(s.tipo).mensal ? 'Prazo do serviço' : `Entregar o ${G.nomeDoc(s.tipo)}`, s: nome, data: s.entrega, h: `#/s/${s.id}`, k: 'entrega' }); } return [...l, ...eventosAssess(D, h)];
 }
 // leva para o calendário do aparelho, tudo ou um compromisso só. l: o que vem de eventos() ou de tarefaEv()
 const tarefaEv = a => ({ id: a.id, t: [a.titulo || a.tipo, cli(a.clienteId) && R.nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), data: a.data, hora: a.hora, obs: a.obs });

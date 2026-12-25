@@ -2,7 +2,9 @@
 import { guardarVoltar } from './seguro.js';
 
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const LUPA = ic('<circle cx="10.5" cy="10.5" r="6.500"/><path d="M15.500 15.500 21 21"/>');
 const AREAS = [
+  { k: 'busca', t: 'Procurar em tudo', h: '#/busca', ic: LUPA },
   { k: 'laudos', t: 'Laudos e vistorias', h: '#/', ic: ic('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>') },
   { k: 'clientes', t: 'Clientes', h: '#/clientes', ic: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.9c2 .7 3.2 2.4 3.5 5.1"/>') },
   { k: 'gestao', t: 'Gestão', h: '#/gestao', ic: ic('<path d="M4 20V10M10 20V4M16 20v-7M21.500 20H2.500"/>'), sub: [['#/gestao', 'Painel'], ['#/gestao/servicos', 'Serviços'], ['#/gestao/assessoria', 'Assessoria condominial'], ['#/gestao/agenda', 'Agenda'], ['#/gestao/financeiro', 'Financeiro'], ['#/gestao/precos', 'Preços e propostas']] },
@@ -10,7 +12,7 @@ const AREAS = [
   { k: 'copia', t: 'Cópia de segurança', h: '#/copia', ic: ic('<path d="M12 3v11M8 10.5l4 4 4-4M4 15v5h16v-5"/>') },
   { k: 'aparelho', t: 'Este aparelho', h: '#/aparelho', ic: ic('<rect x="6.5" y="2.500" width="11" height="19" rx="2.2"/><path d="M10 18.300h4M9.500 10.500l1.800 1.800 3.400-3.600"/>') },
 ];
-const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' || p === 'a' ? 'gestao' : p === 'empresa' || p === 'copia' || p === 'aparelho' ? p : 'laudos'; };
+const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' || p === 'a' ? 'gestao' : ['empresa', 'copia', 'aparelho', 'busca'].includes(p) ? p : 'laudos'; };
 
 let nav = null, soltar = null, quem = null;
 const aberta = () => document.body.classList.contains('menu-on');
@@ -21,6 +23,9 @@ export function abrirMenu() {
 }
 export function fecharMenu() { if (!aberta()) return; document.body.classList.remove('menu-on'); soltar?.(); soltar = null; quem?.isConnected && quem.focus?.({ preventScroll: true }); }
 export const botaoMenu = () => '<button class="menu-bt" type="button" data-menu aria-label="Abrir o menu" aria-controls="menu"><img src="assets/fmm-logo-simbolo-terracota.svg" class="logo" alt=""><i></i></button>';
+export const botaoBusca = () => `<a class="lupa" href="#/busca" aria-label="Procurar em tudo">${LUPA}</a>`;
+// na busca de uma lista: leva o que já foi escrito ali para a busca única (telabusca.js)
+export const linkTudo = '<a class="btn link" href="#/busca" data-levar>Procurar isto em tudo ›</a>';
 export const menuVisto = () => !!localStorage.getItem('fmm-menu-visto');
 
 export function montarMenu(rodape) {

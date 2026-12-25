@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 4.0
+# FMM Vistorias — versão 4.1
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -13,6 +13,8 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - inspeção predial;
    - vistoria cautelar de vizinhança;
    - investigação de manifestações patológicas;
+   - vistoria para compra de imóvel usado (item 34);
+   - parecer técnico, com seis tipos de documento (item 34);
    - só o croqui, sem laudo.
 2. Tela **Empresa** (no menu), com:
    - os dados da empresa e o texto da apresentação;
@@ -87,7 +89,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - botão da S Pen: no Android o navegador trata o traço com o botão como seleção de texto e não entrega o toque ao app. Uma camada transparente (js/caneta.js) lê essa seleção e apaga por onde a caneta passa (croqui e fotos);
    - testes automáticos das cotas em dev/croqui_cotas.html (chamar testar()).
 16. Croqui avulso, sem laudo (1.9):
-   - em "Nova vistoria ou croqui", opção "Só o croqui (sem laudo)": um ou mais desenhos (pavimentos, cobertura, detalhes), com planta de fundo opcional;
+   - em "Novo trabalho", opção "Só o croqui (sem laudo)": um ou mais desenhos (pavimentos, cobertura, detalhes), com planta de fundo opcional;
    - folha em PDF com a identidade da empresa (A4 ou A3, deitada ou em pé, em escala técnica ou ocupando a folha), arquivo DXF para CAD (metros, com camadas) e imagem PNG;
    - o DWG é um formato fechado: abra o DXF no AutoCAD e use "Salvar como". Conferência visual do DXF em dev/ver_dxf.html.
 17. Ajustes após o uso (2.0):
@@ -203,7 +205,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **laudo emitido que muda**: o app avisa e pergunta se é para corrigir ou criar a revisão. O laudo que o cliente recebeu continua como foi;
    - **número do laudo**: o PDF final não sai com 000. O app sugere o próximo número na hora de gerar;
    - **duas janelas**: o app avisa quando o mesmo laudo está aberto em outra janela e não grava uma versão por cima da outra;
-   - **compra de imóvel usado**: ainda não há modelo próprio, e o app avisa antes de abrir o de recebimento;
+   - **compra de imóvel usado**: o app avisava antes de abrir o modelo de recebimento. Desde a 4.1 há modelo próprio (item 34);
    - **textos do laudo** revistos para nenhum, um ou vários itens e para campo vazio, em todos os tipos e nas revistorias. Com menos unidades vistoriadas do que a amostra mínima, o laudo de áreas comuns diz isso;
    - correções: datas que mudavam de dia depois das 21 h, título "Vistoria ·" sem o nome, nome repetido em "Qual laudo?" e o texto sobre a cópia da foto (até 2.000 pixels).
 30. Uso em campo (3.5):
@@ -252,6 +254,19 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - a 4.0 cria as gavetas das demandas e das visitas no aparelho, sem mexer no resto. Depois disso, a versão 3.7.1 não abre mais neste aparelho: faça uma cópia completa antes de atualizar;
    - correção de um defeito das versões anteriores: o que era digitado logo antes de fechar ou recarregar o app, ou enquanto a gravação falhava, podia se perder. Agora volta na próxima abertura;
    - ao tocar em **Atualizar**, as outras janelas abertas do app também passam para a versão nova.
+
+34. Compra de imóvel usado, parecer técnico e busca única (4.1). O botão do início passa a se chamar **Novo trabalho**:
+   - **vistoria para compra de imóvel usado**: lista própria por cômodo, sem construtora nem termo de recebimento. Cada ocorrência recebe quando resolver (antes de ocupar, no primeiro ano ou pode ser programado) e o tamanho do serviço (reparo pontual, reforma de uma parte, troca do sistema, investigar antes ou regularizar). A faixa de custo é opcional e digitada por vocês;
+   - o laudo da compra também compara o imóvel com os documentos e as áreas, mostra a situação de cada sistema, diz o que não foi possível verificar e como completar, responde às mudanças que o comprador pretende fazer e termina com a lista **Antes de assinar**. Não avalia o preço nem a parte jurídica, e não recomenda comprar nem desistir;
+   - o documento da compra pode se chamar laudo técnico ou parecer técnico. Aberto por um serviço da Gestão, segue o nome que está na proposta;
+   - **parecer técnico**, com seis documentos: parecer técnico, parecer do assistente técnico, laudo pericial, laudo de constatação, relatório técnico e quesitos. Cada um começa com os capítulos mais comuns, e vocês escrevem, mudam a ordem, tiram e acrescentam;
+   - **texto dos capítulos**: subtítulo, lista e negrito. As fotos e as fichas são citadas pelo número, e o app corrige o número no texto quando a ordem muda;
+   - **quesitos**: um por um ou colados de uma lista, separados por quem perguntou. No parecer do assistente técnico, cada resposta do perito recebe concorda, concorda em parte ou discorda. A anotação "Por que perguntar" é interna e só sai no documento se vocês ligarem;
+   - **peças de processo** (quesitos, parecer do assistente técnico e laudo pericial) não entram na lista de documentos que o condomínio recebe na assessoria;
+   - **busca única**: em **Procurar em tudo**, no menu, na lupa do topo ou no link que aparece ao procurar em uma lista. Acha trabalhos, fichas, clientes, serviços, demandas, tarefas, lançamentos, modelos, excluídos e telas do app por nome, endereço, telefone, número, mês ou palavra do texto. Olha só o que está neste aparelho e não guarda o que foi digitado;
+   - **Gestão**: serviços novos "Parecer técnico" e "Vistoria de constatação". Os serviços de perícia, assistência técnica e assessoria agora abrem o documento certo;
+   - a troca do tipo do trabalho e a cópia de dados entre trabalhos também valem para os documentos novos;
+   - correções: na tela cheia, a folha seguinte do PDF já aparece pronta; um contrato mensal com documento emitido não pede mais o registro da entrega; a seta de voltar leva à tela de onde o trabalho foi aberto por último; os links de **Antes de sair do local** e de **Para emitir** chegam ao campo certo também em aparelho lento.
 
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -327,6 +342,9 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/roteiro-inspecao.js` e `js/roteiro-investigacao.js`: itens por local, documentos, prioridades, prazos e leis;
   - `js/normas.js`: título e ano das normas citadas;
   - `js/pdftec.js`, `js/pdfinspecao.js` e `js/pdfinvestigacao.js`: os dois laudos em PDF;
+  - `js/roteiro-compra.js`, `js/compra.js`, `js/telacompra.js` e `js/pdfcompra.js`: itens, regras, telas e laudo da compra de imóvel usado;
+  - `js/parecer.js`, `js/telaparecer.js` e `js/pdfparecer.js`: regras, telas e PDF do parecer técnico e dos documentos de perícia;
+  - `js/busca.js` e `js/telabusca.js`: regras e tela da busca única;
   - `js/revisao.js`, `js/telarevisao.js` e `js/pdfrevisao.js`: regras, telas e páginas da revistoria;
   - `js/telanormas.js`: tela Normas citadas;
   - `js/ia.js` e `js/telaia.js`: apoio de IA (pedido sem dados pessoais, leitura e conferência da resposta) e as telas;
@@ -349,9 +367,10 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v36.html`: confere as fotos gerais, os documentos da inspeção e a leitura do PDF assinado (`regras()`) e gera laudos com 1 a 7 fotos por ambiente (`pdfs()`).
 - `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`), cópia em pasta (`pastas()`) e a área do croqui no laudo (`areaNoLaudo()`). Esvazia e restaura os dados: só roda no endereço local.
 - `dev/teste_v40.js`: cria um prédio fictício com assessoria (`semear()`, `limpar()`) e confere as regras (`regras()`), o relatório, em que nenhum texto interno pode aparecer (`sigilo()`, `casos()`), a cópia e o banco (`copia()`, `banco()`), as telas (`telaDemandas()`, `telaVisitas()`, `telaEnvio()`, `portas()`, `larguras()`), a saída do app no meio da gravação (`saida()`) e o que costuma quebrar: falta de espaço, toque duplo, código dentro do texto e 400 demandas (`extremos()`).
+- `dev/teste_v41.js`: cria uma compra e um documento de cada tipo com dados fictícios (`compra()`, `parecer(tipo)`, `gravar()`, `limpar()`), mostra as folhas do PDF (`pdf()`, `verFolhas()`, `verPagina()`) e confere a busca (`busca()`), a troca de tipo e a cópia entre trabalhos (`trocas()`), a cópia de segurança, o arquivo e a lixeira (`guardar()`) e o cadastro (`cadastro()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
-- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 3.7.
+- `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 4.1.
 - `dev/croqui_cotas.html` e `dev/croqui_tela.js`: conferem as cotas e a imagem do croqui.
 - `dev/fotos_teste.html`: abre a marcação da foto com uma imagem de teste.
 - `dev/ajuda.js`: atalhos para testar as telas pelo console.

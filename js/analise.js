@@ -3,16 +3,19 @@
 import { manif, constatou, minuscula, tituloDe, SISTEMAS } from './catalogo.js';
 import { terapia } from './terapias.js';
 import { ensaio } from './ensaios.js';
-import { numerarNCs, ambientesOrdenados, contarItens, listaClara } from './laudo.js';
+import { numerarNCs, ambientesOrdenados, contarItens, listaClara, palavra } from './laudo.js';
 import { comVisita, resolvida, resultado, resultados, fraseResultado, dataRef, revisaoBase, emissaoPrazo, modo } from './revisao.js';
 import { gruposDoAmbiente, grupoDoItem, acharItem } from './roteiro.js';
 import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INSP, situacaoDoc, MANUT, sistemasDoLaudo, leiLocal, textoMeses } from './roteiro-inspecao.js';
 import { ORIGENS_INV, NATUREZAS, SITUACAO_HIP } from './roteiro-investigacao.js';
+import { conclusaoCompra } from './compra.js';
 import { lerNum } from './numero.js';
 
 export const ehInsp = v => v?.tipoLaudo === 'inspecao';
 export const ehInv = v => v?.tipoLaudo === 'patologia';
-export const ehTec = v => ehInsp(v) || ehInv(v);
+export const ehCompra = v => v?.tipoLaudo === 'compra';
+export const ehTec = v => ehInsp(v) || ehInv(v) || ehCompra(v);   // laudos com análise técnica em cada ficha (n.tec)
+export const comPlano = v => ehInsp(v) || ehCompra(v);            // prioridade e tratamento ficam na ficha; na investigação, ficam no laudo
 
 const cheio = s => String(s ?? '').trim() !== '';
 const dataBR = d => (d ? String(d).split('-').reverse().join('/') : '');
@@ -45,8 +48,8 @@ export function aplicarManif(n, id, v) {
   if (t.man !== id) { t.vs = []; t.causas = []; t.ok = false; }
   if (!n.titManual) n.titulo = tituloFicha(id, t.vs, v);
   troca(t, 'conseq', m.q || '', a?.q || '', ''); troca(t, 'imed', m.i || '', a?.i || '', '');
-  if (ehInsp(v)) {
-    troca(t, 'pc', m.p || '', a?.p || '', ''); troca(t, 'gut', [...(m.g || [0, 0, 0])], a?.g || [0, 0, 0], [0, 0, 0]);
+  if (comPlano(v)) {
+    troca(t, 'pc', m.p || '', a?.p || '', ''); if (ehInsp(v)) troca(t, 'gut', [...(m.g || [0, 0, 0])], a?.g || [0, 0, 0], [0, 0, 0]);
     troca(t, 'trs', [...(m.tr || [])], a?.tr || [], []); troca(t, 'ens', [...(m.en || [])], a?.en || [], []);
     troca(n, 'requisito', m.n || '', a?.n || '', '');
   }
@@ -144,7 +147,7 @@ export function oQueVerificou(v, um, varias) {
 // primeiro parágrafo das revisões: o resultado da volta ao local
 export function paragrafoRev(v, um, varias) {
   const R = resultado(v), nums = numerarNCs(v), b = revisaoBase(v), q = R.agora.length, ja = R.ant.length - q, com = l => l.map(n => ({ n, num: nums[n.id] })), ens = v.revistoria?.tipo === 'ens', d = dataBR(dataRef(v)), vis = ens ? 'a nova medição' : 'a revistoria';
-  const t = modo(v) === 'cmp' ? 'em acompanhamento' : q > 1 ? 'pendentes' : 'pendente', laudo = `${ja ? ` que continuava${q > 1 ? 'm' : ''} ${t} no` : ' do'} laudo ${b.rev}`;
+  const t = modo(v) === 'cmp' ? 'em acompanhamento' : q > 1 ? 'pendentes' : 'pendente', laudo = `${ja ? ` que continuava${q > 1 ? 'm' : ''} ${t} no` : ' do'} ${palavra(v)} ${b.rev}`;
   return [!q ? `A${vis.slice(1)} foi feita em ${d}.` : `N${vis} de ${d}, ${q > 1 ? `das ${q} ${varias}${laudo}, ${fraseAgora(v)}` : `a ${ja ? 'única ' : ''}${um}${laudo} ${fraseAgora(v).replace(/^ela /, '')}`}.`,
     ja && `${ja > 1 ? `Outras ${ja} já estavam resolvidas` : 'Outra já estava resolvida'} na revisão anterior.`,
     R.a.length && modo(v) === 'tec' && `${R.a.length > 1 ? 'Agravaram-se' : 'Agravou-se'}: ${cita(com(R.a))}.`,
@@ -211,8 +214,8 @@ export const fraseManut = (ok, tot) => (tot === 1 ? `${ok ? 'atende' : 'não ate
 // a conclusão só manda ler a investigação complementar quando ela está no laudo (item 11)
 export const temCompl = v => !!v.invest?.inv?.length || cheio(v.invest?.invExtra);
 const compl = v => (temCompl(v) ? 'da investigação complementar indicada neste laudo' : 'de investigação complementar');
-export const conclusaoAuto = v => (ehInsp(v) ? conclusaoInsp(v) : conclusaoInv(v));
-export const conclusaoDe = v => { const t = (ehInsp(v) ? v.inspecao?.conc : v.invest?.conc) || ''; return cheio(t) ? t.split(/\n+/).map(s => s.trim()).filter(Boolean) : conclusaoAuto(v); };
+export const conclusaoAuto = v => (ehInsp(v) ? conclusaoInsp(v) : ehCompra(v) ? conclusaoCompra(v) : conclusaoInv(v));
+export const conclusaoDe = v => { const t = (ehInsp(v) ? v.inspecao?.conc : ehCompra(v) ? v.compra?.conc : v.invest?.conc) || ''; return cheio(t) ? t.split(/\n+/).map(s => s.trim()).filter(Boolean) : conclusaoAuto(v); };
 
 // Nome curto do ensaio e fichas ligadas, na ordem do laudo
 export const nomeEnsaio = e => e.nome || ensaio(e.tp)?.t || 'Ensaio';

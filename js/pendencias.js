@@ -1,18 +1,90 @@
 // O que falta para emitir o laudo, com o endereço da tela e do campo que resolvem cada ponto.
 // g: 'r' = faz falta no laudo; 'a' = vale conferir. O app avisa, mas quem decide emitir é o profissional.
-import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra } from './laudo.js';
+import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra, palavra } from './laudo.js';
 import { docsDe, acharItem, instrumento, FISSUROMETRO, COM_MEDIDA } from './roteiro.js';
-import { ehInsp, ehInv, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
+import { ehInsp, ehInv, ehCompra, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
 import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
+import { porteDe, compararAreas } from './compra.js';
 import { verificando, soTexto, resolvida, resultados, contradiz } from './revisao.js';
 import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
 import { classeFissura, acharAnom } from './roteiro-cautelar.js';
 import { abertosDaFicha, temAberto, semConferir } from './ia.js';
 import { fotosGerais, semFotoDe, nomesPartes } from './fotosgerais.js';
+import { ehPar, especie, usaProcesso, temVistoria, respondido, capPronto, capVazio, capFichas, titCap, semCitas, quesitosPorGrupo, processoConfere, normasSemLista } from './parecer.js';
 
-export const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
+const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
+const SEC_PAR = [['dados', 'Dados'], ['tec', 'Capítulos'], ['fichas', 'Fichas'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];   // o parecer não tem checklist
+export const secoesDe = v => (ehPar(v) ? SEC_PAR : SECOES);
+
+// o que falta na vistoria para compra: negócio, documentos, áreas, mudanças e limites
+function daCompra(v, por, UMA) {
+  const K = v.compra, vazio = s => !String(s || '').trim(), algum = o => Object.values(o || {}).some(s => !vazio(s));
+  if (!K.fase) por('dados', 'a', 'Fase da compra', 'negocio/compra.fase', 'muda as recomendações do fim');
+  if (!K.ocup) por('dados', 'a', 'Como estava o imóvel', 'negocio/compra.ocup', 'vazio, com móveis ou habitado', UMA);
+  if (!algum(K.anam)) por('dados', 'a', 'Histórico informado', 'negocio/compra.anam.tempo', 'pergunte ao vendedor, ao morador ou ao corretor', UMA);
+  else if (vazio(K.inf)) por('dados', 'a', 'Quem informou o histórico', 'negocio/compra.inf');
+  if (!algum(K.areas)) por('dados', 'a', 'Áreas', 'confronto/compra.areas.mat', 'nenhuma área digitada', UMA); else if (!compararAreas(v).length) por('dados', 'a', 'Áreas', 'confronto/compra.areas.mat', 'com uma área só, não há comparação');
+  K.conf.forEach((x, i) => { const f = [vazio(x.o) && 'o que é diferente', vazio(x.d) && 'o que há nos documentos', vazio(x.l) && 'o que há no local'].filter(Boolean); if (f.length) por('dados', vazio(x.o) ? 'r' : 'a', vazio(x.o) ? `Diferença ${i + 1}` : x.o, `confronto/${x.id}`, `falta ${listaTxt(f)}`); });
+  K.nver.forEach((x, i) => { if (vazio(x.t) || vazio(x.m)) por('tec', vazio(x.t) ? 'r' : 'a', vazio(x.t) ? `Ponto ${i + 1} sem verificar` : x.t, `limites/${x.id}`, vazio(x.t) ? 'sem dizer o que é' : 'sem o motivo'); });
+  K.mud.forEach((x, i) => { const f = [vazio(x.t) && 'sem dizer qual é', !x.r && 'sem resposta', vazio(x.j) && 'sem a explicação'].filter(Boolean); if (f.length) por('tec', vazio(x.t) || !x.r ? 'r' : 'a', vazio(x.t) ? `Mudança ${i + 1}` : x.t, `mudancas/${x.id}`, f.join('; ')); });
+}
+
+// o que falta no parecer técnico. Só os pontos do local dependem de ter havido vistoria
+const CAUSA = /\b(?:causad[oa]s? por|por causa d|provocad[oa]s? por|decorrentes? d|devido a|em raz[ãa]o d|recomenda-se|dever[áa] ser (?:refeit|trocad|reparad|substitu[ií]d))/i;   // no laudo de constatação, não cabe
+function doParecer(v, x, por) {
+  const P = v.parecer, E = especie(v), q = P.proc, doc = palavra(v), im = v.imovel, vi = v.vistoria, vist = temVistoria(v), vazio = s => !String(s || '').trim(), g0 = E.jud ? 'r' : 'a';
+  const gAb = v.ia?.usos?.length ? 'r' : 'a', aberto = s => { const t = temAberto(semCitas(v, s)); return !t ? null : /excluída\]$/.test(t) ? ['r', `cita algo que foi excluído: ${t.slice(1, -1)}`] : [gAb, `falta completar ${t}`]; };
+  const linha = (t, link, l) => { l = l.filter(Boolean); if (l.length) por('tec', l.some(x => x[0] === 'r') ? 'r' : 'a', t, link, l.map(x => x[1]).join('; ')); };
+  if (vazio(v.cliente.nome) && P.doc !== 'per') por('dados', 'r', 'Nome do contratante', 'dados/cliente.nome');
+  if (/\((a|ra)\)/.test(v.cliente.repr || '') && ['Empresa', 'Condomínio'].includes(v.cliente.tratamento)) por('dados', 'a', 'Representante do contratante', 'dados/cliente.repr', 'escreva a função sem o "(a)"');
+  if (!vazio(v.cliente.nome) && vazio(v.cliente.tratamento)) por('dados', 'a', 'Tratamento do contratante', 'dados/trat', `Sr., Sra., Empresa ou Condomínio; enquanto faltar, o ${doc} usa só o nome`);
+  if (x.docRuim) por('dados', 'a', 'CPF ou CNPJ', 'dados/cliente.cpf', 'os dígitos não conferem');
+  if (soTexto(v) && vazio(v.revistoria.comp.desc)) por('dados', 'r', `O que mudou na revisão ${v.revisao}`, 'rev', `sai no histórico do ${doc}`);
+  if (vazio(P.assunto)) por('dados', 'r', 'Assunto', 'assunto/parecer.assunto', 'sai na capa e na identificação');
+  if (usaProcesso(v)) {
+    if (vazio(q.num)) por('dados', g0, 'Número do processo', 'assunto/parecer.proc.num'); else if (processoConfere(q.num) === false) por('dados', 'a', 'Número do processo', 'assunto/parecer.proc.num', 'o dígito não confere');
+    if (vazio(q.vara)) por('dados', 'a', 'Vara e comarca', 'assunto/parecer.proc.vara');
+    if (vazio(q.autor) || vazio(q.reu)) por('dados', 'a', 'Partes do processo', `assunto/parecer.proc.${vazio(q.autor) ? 'autor' : 'reu'}`);
+    if (E.jud && P.doc !== 'per' && vazio(q.parte)) por('dados', P.doc === 'ass' ? 'r' : 'a', 'Parte para quem vocês trabalham', 'assunto/parecer.proc.parte');
+    if (P.doc === 'ass') { if (vazio(q.perito)) por('dados', 'a', 'Perito do juízo', 'assunto/parecer.proc.perito'); if (vazio(q.laudo)) por('dados', 'a', 'Laudo analisado', 'assunto/parecer.proc.laudo', 'data e folhas'); }
+  }
+  if (!P.vist) por('dados', 'r', 'Houve vistoria do local?', 'dados/parecer.vist', `o ${doc} precisa dizer se você foi ao local`);
+  if (vist) {
+    if (vazio(vi.data)) por('dados', 'r', 'Data da vistoria', 'dados/vistoria.data');
+    if (vazio(im.endereco)) por('dados', 'a', 'Endereço do local', 'dados/imovel.endereco');
+    if (vazio(vi.acompanhantes)) por('dados', 'a', 'Quem acompanhou a vistoria', 'dados/vistoria.acompanhantes', 'se ninguém acompanhou, escreva isso', AQUI);
+  }
+  // capítulos: o que ficou vazio não sai no documento
+  if (nadaVerificado(v)) por('tec', 'r', 'Nenhum capítulo escrito', '', 'sem isso não há conclusão, e o app gera só a prévia');
+  if (P.doc === 'per') [['met', 'Método'], ['ana', 'Análise técnica']].forEach(([m, t]) => { if (!P.caps.some(c => c.m === m)) por('tec', 'a', t, '', 'o Código de Processo Civil (art. 473) pede no laudo pericial; confira se está em outro capítulo'); });
+  for (const c of P.caps) {
+    const cap = `cap/${c.id}`, pede = P.doc === 'per' && ['met', 'ana'].includes(c.m), mudas = c.fotos.filter(f => vazio(f.leg)).length;
+    if (vazio(c.t) && !capVazio(v, c)) por('tec', 'r', 'Capítulo sem título', cap);
+    if (c.k === 'txt') linha(titCap(c), `${cap}/${vazio(c.txt) || !mudas ? 'txt' : 'fotos'}`, [vazio(c.txt) && [pede ? 'r' : 'a', c.fotos.length ? 'tem fotos, mas não tem texto' : pede ? 'o Código de Processo Civil (art. 473) pede no laudo pericial' : `vazio: não sai no ${doc}`],
+      aberto(c.txt), mudas && ['a', `${plural(mudas, 'foto', 'fotos')} sem legenda`], P.doc === 'con' && CAUSA.test(c.txt) && ['a', 'parece falar de causa ou de solução, que não cabem no laudo de constatação']]);
+    if (c.k === 'ques') {
+      if (!P.ques.length) por('tec', ['per', 'que'].includes(P.doc) ? 'r' : 'a', titCap(c), cap, P.doc === 'per' ? 'copie os quesitos do processo; se não houver, remova o capítulo' : `nenhum quesito: não sai no ${doc}`);
+      const gs = quesitosPorGrupo(v); gs.forEach(g => g.l.forEach(({ q: x, n }) => linha(`${gs.length > 1 ? `${g.t}, nº` : 'Quesito'} ${n}`, `${cap}/${x.id}`, [vazio(x.p) && ['r', 'sem a pergunta'], !vazio(x.p) && !respondido(v, x) && [P.doc === 'ass' ? 'a' : 'r', P.doc === 'ass' ? 'sem a posição e sem comentário' : 'sem resposta'], aberto(x.r)])));
+    }
+    if (c.k === 'fichas') linha(titCap(c), cap, [!v.ncs.length && [P.doc === 'con' ? 'r' : 'a', vazio(c.txt) ? `nenhuma ficha: não sai no ${doc}` : 'nenhuma ficha'], aberto(c.txt)]);
+  }
+  linha('Objetivo', 'assunto/obj', [aberto(P.obj)]); linha('Limites', 'assunto/parecer.lim', [aberto(P.lim)]);
+  if (E.conc) linha('Conclusão', 'conc/txt', [vazio(P.conc) && E.conc === 'r' && ['r', 'sem texto'], aberto(P.conc), P.doc === 'con' && CAUSA.test(P.conc) && ['a', 'parece falar de causa ou de solução, que não cabem no laudo de constatação']]);
+  if (['ass', 'per'].includes(P.doc) && vazio(P.docs)) por('tec', 'a', 'Documentos analisados', 'refs/docs', 'a lista está vazia');
+  const fora = normasSemLista(v); if (fora.length) por('tec', 'a', fora.length > 1 ? 'Normas fora da lista' : 'Norma fora da lista', 'refs/refs', `${listaTxt(fora)}: ${fora.length > 1 ? 'citadas' : 'citada'} no texto`);
+  // fichas
+  const nums = numerarNCs(v), croqui = v.opcionais.croqui && capFichas(v), pl = v.planta || (v.pavs || []).some(p => p.planta), qIA = semConferir(v); if (qIA) por('tec', 'a', 'Textos com apoio de IA', 'ia', `${qIA} ainda não ${qIA > 1 ? 'conferidos' : 'conferido'}`);
+  for (const n of [...v.ncs].sort((a, b) => parseInt(nums[a.id].slice(3), 10) - parseInt(nums[b.id].slice(3), 10))) {
+    const t = `${nums[n.id]} · ${n.titulo || 'sem título'}`, ab = abertosDaFicha(n)[0], l = [vazio(n.titulo) && ['r', 'titulo', 'sem título'], !n.fotos.length && ['r', 'fotos', 'sem foto', vist], vazio(n.local) && ['a', 'local', 'sem o local exato', vist], ab && [gAb, ab[0], `falta completar ${ab[1]}`],
+      P.doc === 'con' && CAUSA.test(n.descricao) && ['a', 'descricao', 'parece falar de causa ou de solução, que não cabem no laudo de constatação']].filter(Boolean).sort((x, y) => (y[0] === 'r') - (x[0] === 'r'));
+    const um = (q2, loc) => (q2.length ? por('fichas', q2[0][0], t, `nc/${n.id}/${q2[0][1]}`, q2.map(x => x[2]).join('; '), loc) : {});
+    um(l); Object.assign(um(l.filter(x => x[3]), AQUI), { so: true, nc: n.id });
+    if (croqui && pl && !n.croqui) por('croqui', 'a', t, `nc/${n.id}/croqui`, 'sem marcação na planta', vist);
+  }
+  if (croqui && !pl) por('croqui', 'r', 'Planta ou croqui', 'planta', 'a opção está ligada, mas não há planta', vist);
+}
 
 // x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva; numRep: outro laudo com o mesmo número; eqs: lista de equipamentos da empresa }
 export const pendencias = (v, x = {}) => coletar(v, x).filter(p => !p.so);
@@ -27,14 +99,15 @@ export function noLocal(v) {
 const AQUI = true;   // marca o que se resolve no local. p.so: aparece só na lista de antes de sair
 function coletar(v, x = {}) {
   const out = [], raiz = `#/v/${v.id}`, por = (sec, g, t, link, det = '', loc = false) => { const p = { sec, g, t, link: `${raiz}/${link}`, det, loc }; out.push(p); return p; };
-  const insp = ehInsp(v), inv = ehInv(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = verificando(v);
+  const insp = ehInsp(v), inv = ehInv(v), compra = ehCompra(v), doc = palavra(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = verificando(v);
   const vazio = s => !String(s || '').trim(), UMA = !rev;   // UMA: depende do local só na primeira vistoria. Na revistoria, já veio do laudo anterior
   // dados
-  if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', 'Número do laudo', 'dados/numero', 'ainda está com o número provisório');
-  else if (x.numRep) por('dados', 'a', 'Número do laudo', 'dados/numero', `o mesmo número está em outro laudo: ${x.numRep}`);
+  if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', `Número do ${doc}`, 'dados/numero', 'ainda está com o número provisório');
+  else if (x.numRep) por('dados', 'a', `Número do ${doc}`, 'dados/numero', `o mesmo número está em outro trabalho: ${x.numRep}`);
+  if (ehPar(v)) { doParecer(v, x, por); equipamentos(v, x, out); fim(v, x, por, out, temVistoria(v)); return out; }
   if (vazio(v.cliente.nome)) por('dados', 'r', 'Nome do contratante', 'dados/cliente.nome');
   if (/\((a|ra)\)/.test(v.cliente.repr || '') && ['Empresa', 'Condomínio'].includes(v.cliente.tratamento)) por('dados', 'a', 'Representante do contratante', 'dados/cliente.repr', 'escreva a função sem o "(a)"');
-  if (vazio(v.cliente.tratamento)) por('dados', 'a', 'Tratamento do contratante', 'dados/trat', 'Sr., Sra., Empresa ou Condomínio; enquanto faltar, o laudo usa só o nome');
+  if (vazio(v.cliente.tratamento)) por('dados', 'a', 'Tratamento do contratante', 'dados/trat', `Sr., Sra., Empresa ou Condomínio; enquanto faltar, o ${doc} usa só o nome`);
   if (vazio(im.endereco)) por('dados', 'r', via ? 'Logradouro e trecho' : 'Endereço do imóvel', 'dados/imovel.endereco');
   if (vazio(vi.data)) por('dados', 'r', 'Data da vistoria', 'dados/vistoria.data');
   if (vazio(im.cidade)) por('dados', 'a', 'Cidade e estado', 'dados/imovel.cidade');
@@ -42,13 +115,9 @@ function coletar(v, x = {}) {
   if (!caut && v.tipoLaudo === 'recebimento' && vazio(im.unidade)) por('dados', 'a', 'Unidade', 'dados/imovel.unidade');
   // respostas que só quem esteve no local pode dar: o app não marca nada sozinho
   const sf = semForn(v); if (sf.length) { const t = listaTxt(sf); por('dados', 'r', `${t.charAt(0).toUpperCase()}${t.slice(1)} no dia da vistoria`, 'dados/forn', `diga se ${sf.length > 1 ? 'estavam ligados' : 'havia ou não'}`, UMA); }
-  if (!insp && docsDe(v).length && !docsRespondidos(v)) por('dados', 'a', 'Documentos recebidos', 'dados/docsrec', 'marque os recebidos ou "Nenhum documento"');
+  if (!insp && docsDe(v).length && !docsRespondidos(v)) por('dados', 'a', 'Documentos recebidos', compra ? 'confronto/docsrec' : 'dados/docsrec', 'marque os recebidos ou "Nenhum documento"');
   if (preMarcadas(v).length) out.push({ sec: 'dados', g: 'a', t: 'Respostas que já vinham marcadas', det: 'este laudo começou numa versão que marcava algumas sozinha; confira', acao: 'conf' });
-  if (!v.emitidoEm && !v.eqOk) {   // o laudo só cita o instrumento da medida se ele estiver marcado
-    const eqs = x.eqs || [], usa = eqs.filter(e => v.equipamentos.includes(e.id)), med = v.ncs.flatMap(n => [!vazio(n.medida) && acharItem(n.itemId), caut && !vazio(n.abertura) && FISSUROMETRO]);
-    const falta = [...new Set(med.filter(it => it?.ins && instrumento(it, eqs) && !instrumento(it, usa)).map(it => it.instr))];
-    out.push({ sec: 'dados', g: 'a', t: 'Equipamentos usados', det: falta.length ? `há medida que costuma pedir ${listaTxt(falta)}; marque o que foi usado` : 'confirme a lista que sai no laudo', acao: 'eq' });
-  }
+  equipamentos(v, x, out);
   if (caut) {   // o que a NBR 13752 (7.3.3.2) e a norma do IBAPE/SP pedem no laudo cautelar
     const K = v.cautelar, o = K.obra, n = nivelDe(v), am = new Set(v.ambientes.map(a => a.tipo)), junta = l => l.filter(Boolean).join(', ');
     if (vazio(o.desc)) por('dados', 'a', 'Obra vizinha: o que será executado', 'dados/cautelar.obra.desc');
@@ -74,7 +143,7 @@ function coletar(v, x = {}) {
   }
   if (rev && vazio(v.revistoria?.data)) por('dados', 'r', caut ? 'Data da nova vistoria' : 'Data da revistoria', 'rev');
   if (rev && caut && !v.revistoria?.fase) por('dados', 'a', 'Fase da obra vizinha', 'rev', 'durante ou depois da obra', AQUI);
-  if (soTexto(v) && vazio(v.revistoria.comp.desc)) por('dados', 'r', `O que mudou na revisão ${v.revisao}`, 'rev', 'sai no histórico do laudo');
+  if (soTexto(v) && vazio(v.revistoria.comp.desc)) por('dados', 'r', `O que mudou na revisão ${v.revisao}`, 'rev', `sai no histórico do ${doc}`);
   if (insp) {
     const I = v.inspecao, D = resumoDocs(v), M = resumoManut(v), tp = Object.values(I.tip).filter(l => l?.length).length, an = Object.values(I.anam).filter(s => !vazio(s)).length;
     if (vazio(I.resp.nome)) por('dados', 'r', 'Responsável legal pela edificação', 'edif/inspecao.resp.nome');
@@ -93,6 +162,7 @@ function coletar(v, x = {}) {
     const nao = naoInspecionados(v).filter(s => !s.motivos.length && vazio(I.sisObs[s.sis])); if (nao.length) por('tec', 'a', 'Sistemas não inspecionados', 'conc', `falta o motivo em ${nao.length}`);
     if (!op.art) por('anexos', 'r', 'ART ou RRT', 'dados/opcionais.art', 'exigida na inspeção predial; ligue a opção e anexe');
   }
+  if (compra) daCompra(v, por, UMA);
   if (inv) {
     const J = v.invest, at = J.hip.filter(h => h.st !== 'desc');
     if (!J.temas.length) por('dados', 'r', 'O que será investigado', 'relato/temas');
@@ -122,17 +192,17 @@ function coletar(v, x = {}) {
     J.ques.forEach((q, i) => { if (vazio(q.r) || temAberto(q.r)) por('tec', 'r', `Quesito ${i + 1}`, `conc/invest.ques.${i}.r`, vazio(q.r) ? 'sem resposta' : `falta completar ${temAberto(q.r)}`); });
   }
   // trecho entre colchetes não pode ir para o laudo; texto que veio da IA precisa de conferência
-  const gAb = v.ia?.usos?.length ? 'r' : 'a', cAb = temAberto((v.inspecao || v.invest)?.conc), qIA = semConferir(v);
+  const gAb = v.ia?.usos?.length ? 'r' : 'a', cAb = temAberto((v.inspecao || v.invest || v.compra)?.conc), qIA = semConferir(v);
   if (cAb) por('tec', gAb, 'Conclusão', 'conc', `falta completar ${cAb}`);
   if (qIA) por('fichas', 'a', 'Textos com apoio de IA', 'ia', `${qIA} ainda não ${qIA > 1 ? 'conferidos' : 'conferido'}`);
   // checklist
   if (nadaVerificado(v)) { const it = !contarItens(v).ver; por(it ? 'itens' : 'fichas', 'r', it ? 'Nenhum item verificado' : 'Resultado da nova vistoria', it ? '' : 'rev', 'sem isso não há conclusão, e o app gera só a prévia'); }
-  if (!v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P')) por('itens', 'r', via ? 'Nenhum trecho cadastrado' : insp || inv ? 'Nenhum local cadastrado' : 'Nenhum ambiente cadastrado', '', 'adicione na lista da vistoria', AQUI);
+  if (!v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P')) por('itens', 'r', via ? 'Nenhum trecho cadastrado' : insp || inv || compra ? 'Nenhum local cadastrado' : 'Nenhum ambiente cadastrado', '', 'adicione na lista da vistoria', AQUI);
   for (const a of ambientesOrdenados(v)) {
     const p = progressoAmbiente(a, v), falta = p.total - p.feitos;
     if (falta) por('itens', 'r', nomeAmb(v, a), `a/${a.id}/itens`, `${falta} ${falta > 1 ? 'itens' : 'item'} sem resposta`, AQUI);
     const naoAv = Object.values(a.itens || {}).filter(i => i?.s === 'NA'), semMot = naoAv.filter(i => vazio(i.motivo)).length, contra = naoAv.filter(i => motivoContra(v, i.motivo));
-    if (semMot) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(semMot, 'item não avaliado', 'itens não avaliados')} sem o motivo`, AQUI);
+    if (semMot) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${compra ? plural(semMot, 'item não verificado', 'itens não verificados') : plural(semMot, 'item não avaliado', 'itens não avaliados')} sem o motivo`, AQUI);
     if (contra.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(contra.length, 'item está', 'itens estão')} como "${contra[0].motivo}", mas em Dados consta que havia`, AQUI);
     if (a.tipo !== 'G' && a.tipo !== 'P') {   // ambiente em que nada pôde ser verificado (sem acesso) também não tem o que fotografar
       const visto = !!falta || Object.values(a.itens || {}).some(i => ['C', 'NC'].includes(i?.s)), sf = v.emitidoEm ? [] : semFotoDe(v, a);
@@ -149,7 +219,7 @@ function coletar(v, x = {}) {
     const a = v.ambientes.find(y => y.id === n.ambId), t = `${nums[n.id]} · ${n.titulo || nomeAmb(v, a)}`;
     const l = [], pf = (g, alvo, det, loc = false, so = false) => l.push({ g, alvo, det, loc, so });   // uma linha por ficha, com tudo o que falta nela
     const fim = resolvida(v, n);   // já resolvida: a análise e as providências não saem mais no laudo
-    if (vazio(n.titulo)) pf('r', 'titulo', 'sem título'); else if ((insp || inv) && !n.titManual && !n.doc && tituloGeral(n.tec?.man, n.tec?.vs)) pf('a', 'vistos', 'título geral, marque o que foi visto', UMA || n.novaRev);
+    if (vazio(n.titulo)) pf('r', 'titulo', 'sem título'); else if ((insp || inv || compra) && !n.titManual && !n.doc && tituloGeral(n.tec?.man, n.tec?.vs)) pf('a', 'vistos', 'título geral, marque o que foi visto', UMA || n.novaRev);
     if (!n.fotos.length && !n.doc) pf('r', 'fotos', 'sem foto', UMA || n.novaRev);   // ficha aberta por documento pendente não precisa de foto
     if (!caut && !fim && !n.doc && (!rev || n.novaRev) && vazio(n.medida)) { const it = acharItem(n.itemId); if (it?.medida) pf('a', 'medida', `sem a medida${it.instr ? ` (${it.instr})` : ''}`, AQUI, true); }
     if (insp && !fim) {
@@ -158,6 +228,13 @@ function coletar(v, x = {}) {
       if (!p) pf('r', 'prioridade', 'sem a prioridade'); else if (prazoDe(n) === '') pf('r', 'prioridade', 'sem o prazo'); else if (acimaDoTeto(n)) pf('a', 'prioridade', 'prazo acima do limite da prioridade');
       if (!k.trs?.length && !k.ens?.length && vazio(k.rec)) pf('r', 'trat', 'sem recomendação');
       if (!k.causas?.length && vazio(k.causaTxt)) pf('a', 'causas', 'sem causa provável');
+      if (!k.ok) pf('a', 'conferi', 'análise ainda não conferida');
+    }
+    if (compra && !fim) {
+      const k = n.tec || {}, p = patamar(n);
+      if (!p) pf('r', 'quando', 'sem dizer quando resolver');
+      if (!k.trs?.length && !k.ens?.length && vazio(k.rec)) pf('r', 'trat', 'sem recomendação');
+      if (!porteDe(n)) pf('a', 'porte', 'sem o tamanho do serviço');
       if (!k.ok) pf('a', 'conferi', 'análise ainda não conferida');
     }
     if (inv && !fim && vazio(n.tec?.conseq)) pf('a', 'efeito', 'sem a consequência');
@@ -176,21 +253,42 @@ function coletar(v, x = {}) {
     if (op.croqui && a && plantaDoAmb(v, a) && !n.croqui && !n.doc) por('croqui', 'a', t, `nc/${n.id}/croqui`, 'sem marcação na planta', UMA || n.novaRev);
   }
   if (op.croqui && !temPlanta) por('croqui', 'r', 'Planta ou croqui', 'planta', 'a opção está ligada, mas não há planta', UMA);
-  // ART e fotos do imóvel. Todo contrato de serviço de engenharia, até o verbal, precisa de ART (Lei 6.496/1977, arts. 1º a 3º)
-  if (!op.art && !insp && !caut) por('anexos', 'a', 'ART ou RRT', 'dados/opcionais.art', 'a lei pede ART em todo serviço de engenharia; para sair no laudo, ligue a opção');
-  if (op.art && vazio(v.responsavel.art)) por('anexos', 'r', 'Número da ART', 'art');
-  if (op.art && !v.artFotos.length) por('anexos', 'r', 'PDF da ART', 'art', 'não foi enviado');
-  if (op.fotosImovel && !v.fotosImovel.length) por('anexos', 'a', `Fotos gerais d${via ? 'a via' : v.tipoLaudo === 'inspecao' ? 'a edificação' : 'o imóvel'}`, 'fotos', 'a opção está ligada, mas não há foto', UMA);
-  (v.anexos || []).forEach((a, i) => { const nome = vazio(a.t) ? `${i + 1}º anexo` : `Anexo "${a.t}"`; if (!a.pags.length) por('anexos', 'a', nome, 'anexos', 'sem páginas: não sai no laudo'); else if (vazio(a.t)) por('anexos', 'r', nome, 'anexos', 'sem título'); });
-  // assinatura: não tem tela própria, é resolvida na tela de emissão
-  if (!v.assinatura) out.push({ sec: 'ass', g: 'r', t: 'Assinatura do laudo', det: 'você assina ao gerar o PDF', acao: 'assinar' });
-  if (x.rt) out.push({ sec: 'ass', g: 'a', t: `Assinatura de ${x.rt}`, det: 'responsável técnico, sem assinatura salva', acao: 'rt' });
-  return out;
+  fim(v, x, por, out, UMA); return out;
 }
 
+// o laudo só cita o instrumento da medida se ele estiver marcado
+function equipamentos(v, x, out) {
+  if (v.emitidoEm || v.eqOk || (ehPar(v) && !temVistoria(v))) return;
+  const vazio = s => !String(s || '').trim(), eqs = x.eqs || [], usa = eqs.filter(e => v.equipamentos.includes(e.id)), med = v.ncs.flatMap(n => [!vazio(n.medida) && acharItem(n.itemId), v.tipoLaudo === 'cautelar' && !vazio(n.abertura) && FISSUROMETRO]);
+  const falta = [...new Set(med.filter(it => it?.ins && instrumento(it, eqs) && !instrumento(it, usa)).map(it => it.instr))];
+  out.push({ sec: 'dados', g: 'a', t: 'Equipamentos usados', det: falta.length ? `há medida que costuma pedir ${listaTxt(falta)}; marque o que foi usado` : `confirme a lista que sai no ${palavra(v)}`, acao: 'eq' });
+}
+// ART, fotos gerais, anexos e assinatura: iguais em todos os documentos
+function fim(v, x, por, out, UMA) {
+  const op = v.opcionais || {}, doc = palavra(v), insp = ehInsp(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', vazio = s => !String(s || '').trim();
+  // Todo contrato de serviço de engenharia, até o verbal, precisa de ART (Lei 6.496/1977, arts. 1º a 3º)
+  if (!op.art && !insp && !caut) por('anexos', 'a', 'ART ou RRT', 'dados/opcionais.art', `a lei pede ART em todo serviço de engenharia; para sair no ${doc}, ligue a opção`);
+  if (op.art && vazio(v.responsavel.art)) por('anexos', 'r', 'Número da ART', 'art');
+  if (op.art && !v.artFotos.length) por('anexos', 'r', 'PDF da ART', 'art', 'não foi enviado');
+  if (op.fotosImovel && !v.fotosImovel.length) por('anexos', 'a', `Fotos gerais d${via ? 'a via' : insp ? 'a edificação' : ehPar(v) ? 'o local' : 'o imóvel'}`, 'fotos', 'a opção está ligada, mas não há foto', UMA);
+  (v.anexos || []).forEach((a, i) => { const nome = vazio(a.t) ? `${i + 1}º anexo` : `Anexo "${a.t}"`; if (!a.pags.length) por('anexos', 'a', nome, 'anexos', `sem páginas: não sai no ${doc}`); else if (vazio(a.t)) por('anexos', 'r', nome, 'anexos', 'sem título'); });
+  // assinatura: não tem tela própria, é resolvida na tela de emissão
+  if (!v.assinatura) out.push({ sec: 'ass', g: 'r', t: `Assinatura do ${doc}`, det: 'você assina ao gerar o PDF', acao: 'assinar' });
+  if (x.rt) out.push({ sec: 'ass', g: 'a', t: `Assinatura de ${x.rt}`, det: 'responsável técnico, sem assinatura salva', acao: 'rt' });
+}
+
+// parecer: no lugar do checklist, os capítulos que já têm conteúdo
+function doTexto(v, agora) {
+  const P = v.parecer, cheio = s => String(s || '').trim() !== '', emit = !!v.emitidoEm, pedeConc = especie(v).conc === 'r', falta = P.caps.find(c => !capPronto(v, c));
+  const tot = P.caps.length + (pedeConc ? 1 : 0), ok = P.caps.filter(c => capPronto(v, c)).length + (pedeConc && cheio(P.conc) ? 1 : 0), dados = cheio(P.assunto) && (cheio(v.cliente.nome) || P.doc === 'per');
+  const prox = emit ? '' : !cheio(P.assunto) ? 'escrever o assunto' : !dados ? 'completar os dados' : falta ? (falta.k === 'ques' && P.ques.length ? 'responder os quesitos' : `preencher "${titCap(falta)}"`) : ok < tot ? 'escrever a conclusão' : 'conferir e emitir';
+  return { grupo: emit ? 'emitido' : 'andamento', etapas: [dados ? 2 : 1, tot && ok === tot ? 2 : ok ? 1 : 0, emit ? 2 : 0], abertos: 0, pct: tot ? Math.round(100 * ok / tot) : 0, prox, dias: emit ? 0 : Math.floor((agora - new Date(v.atualizadoEm || v.criadoEm || agora).getTime()) / 864e5),
+    tela: !cheio(P.assunto) ? '/assunto' : !dados ? '/dados' : prox === 'conferir e emitir' ? '/pend' : '' };
+}
 // Situação de um trabalho para a lista do início: etapa atual, o que fazer em seguida e se está parado
 export function situacao(v, agora = Date.now()) {
   if (v.tipoLaudo === 'croqui') return { grupo: 'croqui', etapas: null };
+  if (ehPar(v)) return doTexto(v, agora);
   const tot = v.ambientes.reduce((s, a) => { const p = progressoAmbiente(a, v); return [s[0] + p.feitos, s[1] + p.total]; }, [0, 0]);
   const temAmb = v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P'), rev = verificando(v);
   const dados = !!(String(v.cliente.nome || '').trim() && String(v.imovel.endereco || v.imovel.empreendimento || '').trim());

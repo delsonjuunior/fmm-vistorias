@@ -4,12 +4,13 @@ import { tipoServ } from './gestao.js';
 
 const ART = 'ART do serviço, registrada no CREA.', PDF = 'em PDF, assinado, com fotos';
 const SEM_REPARO = 'Projeto, orçamento, execução ou fiscalização dos reparos.', SEM_ABRIR = 'Ensaios de laboratório, retirada de amostras e abertura de paredes, pisos ou forros. Se algum for necessário, o laudo indica e o orçamento é feito à parte.';
+const SEM_ABRIR_P = SEM_ABRIR.replace('o laudo', 'o parecer'), OCULTOS = 'Defeitos ocultos, que só aparecem com o uso ou com a abertura de paredes e pisos.';
 const RETORNO = 'Nova vistoria depois dos reparos, que pode ser contratada à parte.', ACESSO = 'Acesso liberado aos locais, com alguém para abrir e acompanhar.', LUZ = 'Água e energia ligadas no dia, para os testes de funcionamento.';
 const ETAPAS = ['Aceite da proposta e envio dos documentos', 'Vistoria no local', 'Análise das informações', 'Elaboração e revisão do laudo', 'Entrega do laudo e da ART'];
 const RECEB = {
   obj: 'Verificar as condições de entrega do imóvel antes do recebimento, compará-las com o memorial descritivo e com as normas técnicas, e emitir laudo técnico com as não conformidades encontradas.',
   inc: ['Vistoria de todos os ambientes, item por item: pisos, paredes, forros, esquadrias, bancadas, louças e metais.', 'Testes de uso de tomadas, interruptores, disjuntores, torneiras, descargas e ralos, quando houver água e energia.', 'Medição dos ambientes e comparação com a planta ou o memorial, se forem fornecidos.', 'Registro fotográfico de cada não conformidade, com local exato e norma de referência.'],
-  nao: ['Defeitos ocultos, que só aparecem com o uso ou com a abertura de paredes e pisos.', 'Revisão dos projetos e dos cálculos de estrutura e de fundação.', 'Negociação com a construtora.', RETORNO],
+  nao: [OCULTOS, 'Revisão dos projetos e dos cálculos de estrutura e de fundação.', 'Negociação com a construtora.', RETORNO],
   ent: [`Laudo técnico de vistoria ${PDF}.`, 'Planilha para acompanhar os reparos da construtora.', ART], prec: ['Memorial descritivo, planta e manual do proprietário.', 'Data combinada com a construtora para a vistoria.', LUZ], normas: [13752, 15575, 17170, 14037],
 };
 export const TEXTOS = {
@@ -25,7 +26,7 @@ export const TEXTOS = {
     inc: ['Vistoria das áreas comuns: circulações, garagem, lazer, fachadas, cobertura e casas de máquinas.', 'Verificação visual e de uso dos sistemas do prédio: elétrica, hidráulica, incêndio, bombas e reservatórios.', 'Conferência dos documentos que a construtora deve entregar ao condomínio.', 'Registro fotográfico de cada não conformidade, com local exato e norma de referência.'],
     prec: ['Memorial descritivo, projetos e manual das áreas comuns.', 'Acesso à cobertura, aos reservatórios, às casas de máquinas e aos medidores.', LUZ] },
   obra: { ...RECEB, obj: 'Verificar a obra concluída antes do recebimento, compará-la com o contrato, o projeto e as normas técnicas, e emitir laudo técnico com as não conformidades encontradas.',
-    nao: ['Defeitos ocultos, que só aparecem com o uso ou com a abertura de paredes e pisos.', 'Medição de serviços para pagamento da empresa executora.', 'Revisão dos projetos e dos cálculos de estrutura e de fundação.', RETORNO], prec: ['Contrato da obra, projeto e memorial descritivo.', 'Lista dos serviços executados.', LUZ], normas: [13752, 15575, 17170] },
+    nao: [OCULTOS, 'Medição de serviços para pagamento da empresa executora.', 'Revisão dos projetos e dos cálculos de estrutura e de fundação.', RETORNO], prec: ['Contrato da obra, projeto e memorial descritivo.', 'Lista dos serviços executados.', LUZ], normas: [13752, 15575, 17170] },
   caut: {
     obj: 'Registrar o estado dos imóveis vizinhos antes do início da obra, com fotos, medidas e localização das anomalias que já existem, e emitir um laudo para cada imóvel.',
     inc: ['Vistoria externa e interna de cada imóvel, com autorização do morador.', 'Registro das anomalias existentes: local, tipo, medidas e fotos.', 'Croqui com a posição das anomalias.', 'Assinatura de quem acompanhou a vistoria, quando concordar.'],
@@ -47,11 +48,25 @@ export const TEXTOS = {
     ent: ['Laudo técnico em PDF, assinado, no conteúdo que a lei municipal exige.', 'Plano de ação em planilha, com prioridades e prazos sugeridos.', ART], prec: ['Notificação da prefeitura, se houver.', 'Documentos do prédio, conforme a lista que enviaremos.', 'Acesso à cobertura, aos reservatórios, às casas de máquinas e aos medidores.'], normas: [16747, 5674, 14037],
   },
   compra: {
-    obj: 'Avaliar o estado de conservação do imóvel antes da compra e emitir parecer técnico com os pontos de atenção que podem influenciar a decisão.',
-    inc: ['Vistoria visual dos ambientes, das instalações aparentes e das áreas externas.', 'Procura de sinais de umidade, fissuras, reparos encobertos e problemas de segurança.', 'Indicação do que precisa de reparo logo e do que pode esperar.'],
-    nao: ['Avaliação do valor de mercado do imóvel.', 'Análise jurídica da matrícula, de dívidas e do contrato.', SEM_ABRIR, 'Orçamento dos reparos.'],
-    ent: ['Parecer técnico em PDF, assinado, com fotos.', 'Conversa para tirar dúvidas depois da entrega.', ART], prec: ['Endereço e contato de quem mostra o imóvel.', 'Planta e documentos de reformas, se houver.', LUZ], normas: [13752, 16747, 15575],
-    et: ['Aceite da proposta', 'Vistoria no imóvel', 'Elaboração e revisão do parecer', 'Entrega do parecer e conversa final'],
+    obj: 'Avaliar o estado de conservação do imóvel usado antes da compra e emitir laudo técnico com os pontos de atenção que podem influenciar a decisão, a prioridade dos reparos e o que não foi possível verificar.',
+    inc: ['Vistoria visual dos ambientes, das instalações aparentes e das áreas externas.', 'Procura de sinais de umidade, fissuras, reparos encobertos e problemas de segurança.', 'Comparação do que existe no imóvel com a matrícula, o IPTU e a planta, se forem fornecidos.', 'Lista dos reparos por prioridade, com o tamanho de cada serviço.', 'Relação do que não foi possível verificar e dos documentos que faltaram.'],
+    nao: ['Avaliação do valor de mercado do imóvel.', 'Análise jurídica da matrícula, de dívidas e do contrato.', 'Recomendação de comprar ou de desistir da compra.', OCULTOS, SEM_ABRIR, 'Orçamento dos reparos.'],
+    ent: [`Laudo técnico ${PDF}.`, 'Lista de reparos em planilha.', 'Conversa para tirar dúvidas depois da entrega.', ART], prec: ['Endereço e contato de quem mostra o imóvel.', 'Matrícula, IPTU, planta e documentos de reformas, se houver.', LUZ], normas: [13752, 16747, 15575],
+    et: ['Aceite da proposta', 'Vistoria no imóvel', 'Elaboração e revisão do laudo', 'Entrega do laudo e conversa final'],
+  },
+  parecer: {
+    obj: 'Analisar a questão técnica apresentada pelo contratante e emitir parecer técnico fundamentado, com a resposta e as recomendações.',
+    inc: ['Estudo do histórico, das fotos e dos documentos enviados.', 'Vistoria no local, com fotos e medições, quando combinada nesta proposta.', 'Análise técnica com base nas evidências, nos documentos e nas normas.', 'Conclusão em linguagem clara, com o que fazer depois.'],
+    nao: ['Questões novas depois da entrega, que são combinadas à parte.', SEM_ABRIR_P, SEM_REPARO, 'Orientação jurídica.'],
+    ent: [`Parecer técnico ${PDF}.`, ART], prec: ['A dúvida por escrito, com o histórico do problema.', 'Projetos, documentos e fotos sobre o assunto, se houver.', ACESSO], normas: [13752],
+    et: ['Aceite da proposta e envio dos documentos', 'Estudo do caso', 'Vistoria, se combinada', 'Análise e elaboração do parecer', 'Entrega do parecer e da ART'],
+  },
+  const: {
+    obj: 'Registrar o estado do imóvel na data da vistoria, com descrição, medidas e fotos do que for encontrado, e emitir laudo de constatação.',
+    inc: ['Vistoria visual dos locais combinados.', 'Registro fotográfico de cada ponto, com local exato e medidas.', 'Descrição objetiva do que foi encontrado.', 'Relação do que não foi possível examinar, com o motivo.'],
+    nao: ['Investigação das causas, definição de responsáveis e indicação de reparos.', SEM_ABRIR, 'Avaliação do valor do imóvel ou dos danos.', 'Nova vistoria para comparar o estado do local, que pode ser contratada à parte.'],
+    ent: [`Laudo de constatação ${PDF}.`, ART], prec: ['Lista dos locais e dos pontos que precisam ser registrados.', ACESSO], normas: [13752],
+    et: ['Aceite da proposta', 'Vistoria no local', 'Elaboração e revisão do laudo', 'Entrega do laudo e da ART'],
   },
   pericia: {
     obj: 'Realizar perícia de engenharia sobre os fatos descritos pelo contratante e emitir laudo pericial fundamentado, com resposta aos quesitos apresentados.',
@@ -86,8 +101,10 @@ export const doApp = (tipo, k) => { const t = TEXTOS[tipo] || TEXTOS.outro; retu
 export const daEmpresa = (E, tipo, k) => E.propostas?.[tipo]?.[k] ?? doApp(tipo, k);
 // proposta já enviada guarda os textos com que saiu (enviado.tx): mudar o modelo depois não a altera
 export const textoDe = (E, s, k) => s.prop?.[k] ?? baseDe(E, s, k);
-export const baseDe = (E, s, k) => s.enviado?.tx?.[k] ?? (k === 'geral' ? geralDe(E) : daEmpresa(E, s.tipo, k));
-export const geralDe = E => E.propostas?.geral ?? GERAL.join('\n');
+export const baseDe = (E, s, k) => s.enviado?.tx?.[k] ?? (k === 'geral' ? geralDe(E, s.tipo) : daEmpresa(E, s.tipo, k));
+// no texto do app, "laudo" vira o nome do que o serviço entrega; o texto escrito pela empresa sai como está
+const ENTREGA = { parecer: 'parecer', assist: 'documento', assess: 'relatório', outro: 'documento' };
+export const geralDe = (E, tipo) => E.propostas?.geral ?? GERAL.join('\n').replace(/laudo/g, ENTREGA[tipo] || 'laudo');
 export const textosDe = (E, s) => Object.fromEntries([...PARTES.map(p => p[0]), 'geral'].map(k => [k, textoDe(E, s, k)]));
 export const linhas = t => String(t || '').split('\n').map(x => x.replace(/^[-•*\s]+/, '').trim()).filter(Boolean);
 export const tituloProp = s => `Proposta de ${tipoServ(s.tipo).id === 'outro' ? s.titulo || 'serviço de engenharia' : tipoServ(s.tipo).t.replace(/^./, c => c.toLowerCase())}`;

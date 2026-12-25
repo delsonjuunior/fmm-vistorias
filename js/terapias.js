@@ -61,6 +61,9 @@ const TERAPIAS1 = {
   reforma: { t: 'Regularizar a reforma', tp: 'reg', qm: 'eng', q: 'Obra feita ou em andamento sem comprovação de responsável técnico.',
     ps: ['Suspender a obra até a apresentação dos documentos.', 'Pedir o plano da reforma, o projeto e a ART ou RRT.', 'Avaliar os efeitos sobre estrutura, impermeabilização, instalações e segurança contra incêndio.', 'Corrigir o que estiver em desacordo.', 'Arquivar os documentos com os do prédio.'],
     cu: 'Em prédio de alvenaria estrutural, nenhuma parede sai sem projeto.', ac: 'Documentos arquivados e parecer do responsável técnico.', n: 'ABNT NBR 16280' },
+  regulariza: { t: 'Regularizar a área construída ou a alteração', tp: 'reg', qm: 'eng', q: 'Imóvel diferente da planta aprovada, do IPTU ou da matrícula.',
+    ps: ['Levantar as medidas e comparar com a planta aprovada.', 'Avaliar a segurança do que foi ampliado ou alterado.', 'Preparar o projeto de regularização, com ART ou RRT.', 'Pedir a regularização na prefeitura e, em condomínio, a autorização dele.', 'Averbar a nova situação na matrícula do imóvel.'],
+    cu: 'Nem toda ampliação pode ser regularizada: consultar antes o zoneamento, os recuos e a convenção.', ac: 'Planta, cadastro da prefeitura e matrícula com a mesma área.', n: 'Código de obras municipal' },
 
   // ---------- paredes ----------
   verga: { t: 'Reforçar o canto do vão com verga ou contraverga', tp: 'rep', qm: 'cap', q: 'Fissura inclinada em canto de porta ou janela, com verga ausente ou curta.',

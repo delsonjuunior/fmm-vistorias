@@ -5,8 +5,8 @@ import * as cfg from './config.js';
 import * as Cp from './copia.js';
 import * as Em from './emissao.js';
 import { mb, nomeArq, progresso } from './telacopia.js';
-import { rotuloNum, todasFotos } from './laudo.js';
-import { TIPOS_LAUDO } from './roteiro.js';
+import { rotuloNum, todasFotos, palavra, Palavra } from './laudo.js';
+import { nomeTipo } from './parecer.js';
 import { jogarFora, DIAS } from './lixeira.js';
 import { hojeISO, maisDias, dataBR } from './gestao.js';
 import { plural } from './analise.js';
@@ -44,7 +44,7 @@ export async function telaArquivar(C) {
   app.innerHTML = `${topo('Arquivar laudos antigos', '#/copia')}<main class="pad form ficha">
     <p class="mini">As fotos são o que mais ocupa espaço. Aqui você guarda laudos já emitidos em um arquivo e libera as fotos deste aparelho. Cada laudo continua na lista, com os dados, os croquis e o PDF. Se um dia precisar mudar ou revisar, é só trazer as fotos de volta do arquivo.</p>
     <h2>1. Escolha e guarde</h2>
-    ${l.length ? `<div class="opcoes arq-l">${l.map(v => `<label class="chk"><input type="checkbox" data-ar="${esc(v.id)}" ${sel.has(v.id) ? 'checked' : ''}> <span>${esc(C.nomeTrab(v) || 'Sem nome')}<small class="mini"> laudo ${esc(rotuloNum(v))} ${esc(v.revisao)} · emitido em ${dataBR(v.emitidoEm)} · ${plural(nf(v), 'foto', 'fotos').replace(' ', '&nbsp;')}</small></span></label>`).join('')}</div>
+    ${l.length ? `<div class="opcoes arq-l">${l.map(v => `<label class="chk"><input type="checkbox" data-ar="${esc(v.id)}" ${sel.has(v.id) ? 'checked' : ''}> <span>${esc(C.nomeTrab(v) || 'Sem nome')}<small class="mini"> ${palavra(v)} ${esc(rotuloNum(v))} ${esc(v.revisao)} · emitido em ${dataBR(v.emitidoEm)} · ${plural(nf(v), 'foto', 'fotos').replace(' ', '&nbsp;')}</small></span></label>`).join('')}</div>
     <p class="mini">${sel.size ? 'Os marcados foram emitidos há mais de 6 meses.' : 'Nenhum foi emitido há mais de 6 meses. Marque os que quiser arquivar.'}</p>
     <button type="button" class="btn prim grande" id="arg"></button>` : '<p class="vazio">Nenhum laudo pronto para arquivar.</p>'}
     ${semPdf ? `<p class="mini">${plural(semPdf, 'laudo emitido em versão antiga do app não tem', 'laudos emitidos em versões antigas do app não têm')} o PDF guardado. Para arquivar, abra o laudo e gere o PDF de novo.</p>` : ''}
@@ -52,7 +52,7 @@ export async function telaArquivar(C) {
     <h2>2. Confira e libere</h2>
     <p class="mini">Depois de guardar o arquivo fora do aparelho, escolha-o aqui. O app compara cada foto com a do arquivo e só então pergunta se pode liberar o espaço. Também serve uma cópia de segurança completa: nesse caso, valem os laudos marcados acima.</p>
     <label class="btn sec">Escolher o arquivo guardado<input type="file" accept=".zip,application/zip" id="arc" multiple hidden></label>
-    ${ja.length ? `<h2>Já arquivados <small>${ja.length}</small></h2><div class="pends">${ja.sort((a, b) => b.arq.em.localeCompare(a.arq.em)).map(v => `<a class="pend" href="#/v/${v.id}"><i class="p-v"></i><span><b>${esc(C.nomeTrab(v) || 'Sem nome')}</b><small>laudo ${esc(rotuloNum(v))} ${esc(v.revisao)} · ${plural(v.arq.n, 'foto', 'fotos')} em ${esc(v.arq.nome)}</small></span><em>›</em></a>`).join('')}</div>` : ''}</main>`;
+    ${ja.length ? `<h2>Já arquivados <small>${ja.length}</small></h2><div class="pends">${ja.sort((a, b) => b.arq.em.localeCompare(a.arq.em)).map(v => `<a class="pend" href="#/v/${v.id}"><i class="p-v"></i><span><b>${esc(C.nomeTrab(v) || 'Sem nome')}</b><small>${palavra(v)} ${esc(rotuloNum(v))} ${esc(v.revisao)} · ${plural(v.arq.n, 'foto', 'fotos')} em ${esc(v.arq.nome)}</small></span><em>›</em></a>`).join('')}</div>` : ''}</main>`;
   const anda = progresso(app.querySelector('main')), erro = e => { console.error(e); anda(''); modal(`<p>${esc(e.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); };
   const conta = () => { const b = $('#arg'), f = l.filter(v => sel.has(v.id)).reduce((n, v) => n + nf(v), 0); if (b) { b.disabled = !sel.size; b.textContent = sel.size ? `Guardar ${plural(sel.size, 'laudo', 'laudos')} em um arquivo (cerca de ${mb(f * media)})` : 'Marque pelo menos um laudo'; } return f * media; };
   app.querySelectorAll('[data-ar]').forEach(c => { c.onchange = () => { if (c.checked) sel.add(c.dataset.ar); else sel.delete(c.dataset.ar); conta(); }; }); conta();
@@ -80,25 +80,25 @@ export async function telaArquivar(C) {
 export const selo = v => (v.arq ? ' · <b class="t">arquivado</b>' : '');
 export function telaArquivado(C, volta) {
   const v = C.v(), { app, $, topo, modal, toast } = C, a = v.arq;
-  app.innerHTML = `${topo(C.nomeTrab(v) || 'Laudo', volta)}<main class="pad form">
-    <div class="cartao"><span class="mini t">${esc(TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome)}</span><b>Laudo ${esc(rotuloNum(v))} ${esc(v.revisao)}</b><span>${esc([v.cliente.nome, [v.imovel.endereco, v.imovel.cidade].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</span><span class="mini">Vistoria em ${dataBR(v.revistoria?.data || v.vistoria.data)} · ${plural(v.ncs.length, 'ficha', 'fichas')} · PDF gerado em ${dataBR(v.emitidoEm)}</span></div>
+  app.innerHTML = `${topo(C.nomeTrab(v) || Palavra(v), volta)}<main class="pad form">
+    <div class="cartao"><span class="mini t">${esc(nomeTipo(v))}</span><b>${Palavra(v)} ${esc(rotuloNum(v))} ${esc(v.revisao)}</b><span>${esc([v.cliente.nome, [v.imovel.endereco, v.imovel.cidade].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</span><span class="mini">${v.revistoria?.data || v.vistoria.data ? `Vistoria em ${dataBR(v.revistoria?.data || v.vistoria.data)} · ` : ''}${v.parecer && !v.ncs.length ? '' : `${plural(v.ncs.length, 'ficha', 'fichas')} · `}PDF gerado em ${dataBR(v.emitidoEm)}</span></div>
     <div class="aviso"><b>Arquivado em ${dia(a.em)}.</b> ${a.n > 1 ? `As ${a.n} fotos estão` : 'A foto está'} no arquivo "${esc(a.nome)}", que você guardou. Os dados, os croquis e o PDF continuam aqui.</div>
     <h2>PDF</h2><div class="pends">${Em.linhasPdf(v)}</div>
-    <h2>Mudar, revisar ou fazer a revistoria</h2>
-    <p class="mini">Primeiro traga as fotos de volta. Escolha o arquivo em que elas foram guardadas, ou uma cópia de segurança que tenha este laudo.</p>
+    <h2>${v.parecer ? 'Mudar ou revisar' : 'Mudar, revisar ou fazer a revistoria'}</h2>
+    <p class="mini">Primeiro traga as fotos de volta. Escolha o arquivo em que elas foram guardadas, ou uma cópia de segurança que tenha este ${palavra(v)}.</p>
     <label class="btn prim grande">Trazer as fotos de volta<input type="file" accept=".zip,application/zip" id="arv" multiple hidden></label>
-    <button type="button" class="btn link" id="arx">Excluir este laudo</button></main>`;
+    <button type="button" class="btn link" id="arx">Excluir este ${palavra(v)}</button></main>`;
   Em.ligarPdfs(C, v);
   const anda = progresso(app.querySelector('main'));
-  $('#arx').onclick = () => C.confirmar(`Excluir este laudo? Ele fica ${DIAS} dias em "Excluídos". O arquivo que você guardou não muda.`, 'Excluir', () => jogarFora(C, v));
+  $('#arx').onclick = () => C.confirmar(`Excluir este ${palavra(v)}? Ele fica ${DIAS} dias em "Excluídos". O arquivo que você guardou não muda.`, 'Excluir', () => jogarFora(C, v));
   $('#arv').onchange = async e => {
     const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
     try {
       anda('Lendo o arquivo…'); const r = await Cp.lerArquivos(fs), tem = new Set(await db.chavesFotos()), faltam = todasFotos(v).filter(id => !tem.has(id)), ha = faltam.filter(id => r.z.has(`arquivos/${id}`));
-      if (faltam.length && !ha.length) throw new Error(`Este arquivo não tem as fotos deste laudo. Procure por "${a.nome}".`);
+      if (faltam.length && !ha.length) throw new Error(`Este arquivo não tem as fotos deste ${palavra(v)}. Procure por "${a.nome}".`);
       await Cp.trazerFotos(r, ha, (i, n) => anda(`Trazendo as fotos: ${i} de ${n}`)); await Cp.conferirArquivados(); anda('');
       const novo = await db.lerVistoria(v.id); if (novo.arq) return void modal(`<h2>Ainda faltam fotos</h2><p>Vieram ${ha.length} de ${faltam.length}. As outras estão em outro arquivo.</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]);
-      toast('As fotos voltaram. O laudo está completo de novo.', 4000); C.reabrir(v.id);
+      toast(`As fotos voltaram. O ${palavra(v)} está completo de novo.`, 4000); C.reabrir(v.id);
     } catch (x) { console.error(x); anda(''); modal(`<p>${esc(/quota/i.test(x.name + x.message) ? 'Falta espaço neste aparelho para as fotos.' : x.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); }
   };
 }

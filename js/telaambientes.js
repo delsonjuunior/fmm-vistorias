@@ -10,11 +10,13 @@ const PELO_NOME = {
   caut: [['X', /fachada|muro|calcada|portao|quintal|jardim|extern|corredor lateral|piscina/], ['T', /telhado|cobertura|laje|atico/]],
   insp: [['m', /elevador|casa de maquinas/], ['d', /gerador/], ['j', /lixo/], ['g', /\bgas\b/], ['k', /quadro|medidor|eletric|energia|subestacao/], ['r', /reservat|bomba|barrilete|caixa d/], ['l', /piscina|lazer|churrasq|playground|quadra|sauna/], ['s', /garage|subsolo|doca|estacionamento/], ['e', /escada|rampa|fuga/], ['f', /fachada|empena/],
     ['t', /telhado|cobertura|laje|atico/], ['x', /muro|calcada|jardim|extern|patio|portao|quintal/], ['u', /unidade|\bapto\b|apartamento/]],
+  compra: [['a', /comum|comuns|condominio|\bhall\b|portaria/], ['k', /quadro|medidor|eletric|energia/], ['r', /reservat|bomba|caixa d/], ['l', /piscina|lazer|churrasq|sauna|quadra/], ['g', /garage|\bvaga|\bbox\b|doca/], ['e', /escada/], ['b', /banh|\bwc\b|sanit|vestiario|lavabo/], ['c', /cozinha|copa|servico|lavanderia/], ['v', /varanda|sacada/], ['f', /fachada|empena|parede externa/],
+    ['t', /telhado|cobertura|laje|atico|terraco|calha/], ['x', /muro|calcada|jardim|extern|patio|portao|quintal/]],
   inv: [['n', /entorno|junto a/], ['y', /piscina|reservat|tubula|caixa d|bomba|casa de maquinas/], ['z', /muro|terreno|fundac|divisa|talude/], ['h', /telhado|cobertura|laje|atico|terraco/], ['b', /vizinh|de cima|de baixo|do lado|acima|abaixo/], ['n', /fachada|calcada|jardim|extern|patio|quintal|sacada/], ['c', /hall|garage|comum|corredor|escada|portaria/]],
 };
 // comum: a letra que vale quando o nome não diz nada (ex.: "Sala")
 export function tipoPeloNome(nome, tipos, comum) {
-  const n = limpo(nome), fam = tipos.X ? 'caut' : tipos.u ? 'insp' : tipos.y ? 'inv' : 'rec', a = PELO_NOME[fam].find(([k, re]) => tipos[k] && re.test(n));
+  const n = limpo(nome), fam = tipos.X ? 'caut' : tipos.u ? 'insp' : tipos.q ? 'compra' : tipos.y ? 'inv' : 'rec', a = PELO_NOME[fam].find(([k, re]) => tipos[k] && re.test(n));
   return a ? a[0] : tipos[comum] ? comum : Object.keys(tipos)[0];
 }
 // sigla do croqui: até 8 letras, com o número do nome ("Varanda 2" = VAR. 2) e sem repetir as que já existem

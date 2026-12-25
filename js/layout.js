@@ -27,7 +27,9 @@ export const modelos = (E = cfg.ler()) => [...PRONTOS, ...(E.layouts || [])];
 export const acharModelo = (id, E = cfg.ler()) => modelos(E).find(m => m.id === id) || null;
 export const padraoDaEmpresa = (E = cfg.ler()) => acharModelo(E.layoutPadrao, E) || PRONTOS[0];
 // layout de um laudo: o escolhido nele; se foi excluído ou nunca escolhido, o padrão da empresa
-export const doLaudo = (v, E = cfg.ler()) => completo((v?.layoutId && acharModelo(v.layoutId, E)) || padraoDaEmpresa(E));
+// O documento de quesitos tem poucas folhas: sem layout escolhido nele, sai sem apresentação, sumário e legenda, com os itens um depois do outro
+export const ehCurto = v => v?.tipoLaudo === 'parecer' && v.parecer?.doc === 'que';
+export function doLaudo(v, E = cfg.ler()) { const m = v?.layoutId && acharModelo(v.layoutId, E), l = completo(m || padraoDaEmpresa(E)); return !m && ehCurto(v) ? { ...l, apresentacao: false, sumario: false, legenda: false, partes: 'livre' } : l; }
 export const completo = m => ({ ...PADRAO, ...(m || {}) });
 
 export function copiar(m, nome, E = cfg.ler()) {
@@ -134,7 +136,7 @@ export function arranjoFicha(fotos, L, LI, tec) {
 
 // ---------- textos próprios ----------
 // { id, tit, txt, onde: 'ini' (depois da apresentação) | 'fim' (antes do encerramento), tipos: [] (vazio = todos os laudos) }
-export const CAMPOS_TXT = [['contratante', 'Contratante'], ['imóvel', 'Imóvel'], ['endereço', 'Endereço'], ['número', 'Nº do laudo'], ['revisão', 'Revisão'], ['data da vistoria', 'Data da vistoria'], ['data de emissão', 'Data de emissão'], ['quem elaborou', 'Quem elaborou'], ['responsável técnico', 'Responsável técnico'], ['ART', 'Nº da ART'], ['empresa', 'Empresa'], ['cidade', 'Cidade']];
+export const CAMPOS_TXT = [['contratante', 'Contratante'], ['imóvel', 'Imóvel'], ['endereço', 'Endereço'], ['número', 'Nº do documento'], ['revisão', 'Revisão'], ['data da vistoria', 'Data da vistoria'], ['data de emissão', 'Data de emissão'], ['quem elaborou', 'Quem elaborou'], ['responsável técnico', 'Responsável técnico'], ['ART', 'Nº da ART'], ['empresa', 'Empresa'], ['cidade', 'Cidade']];
 export const secoesDe = (L, tipo, onde) => (L.secoes || []).filter(s => s.tit?.trim() && s.txt?.trim() && s.onde === onde && (!s.tipos?.length || s.tipos.includes(tipo)));
 // troca {campo} pelo valor; campo sem valor vira um traço para completar, e campo que não existe fica como foi escrito
 export const preencher = (txt, dados) => String(txt || '').replace(/\{([^{}]+)\}/g, (m, k) => { k = k.trim().toLowerCase(); const c = CAMPOS_TXT.find(([x]) => x.toLowerCase() === k); return c ? (String(dados[c[0]] ?? '').trim() || '__________') : m; });

@@ -2,10 +2,11 @@
 // Respostas, fichas, fotos, medidas e datas não vêm. Depois de copiar, o aviso traz "Desfazer".
 import * as db from './db.js';
 import * as cfg from './config.js';
-import { levarEstrutura, copiarPlanta, resumoEstrutura, rotLocal } from './clientes.js';
-import { idsPlanta, rotuloNum } from './laudo.js';
+import { levarEstrutura, copiarPlanta, resumoEstrutura, rotLocal, condicaoNo } from './clientes.js';
+import { idsPlanta, rotuloNum, palavra } from './laudo.js';
 import { plural } from './analise.js';
-import { CONDICOES, TIPOS_LAUDO, pacote } from './roteiro.js';
+import { CONDICOES, pacote } from './roteiro.js';
+import { ehPar, nomeTipo, capVazio, titCap, novoCap } from './parecer.js';
 import { PACOTES_PADRAO } from './pacotes.js';
 import { ambVazio, sairam, voltaram, TEMPO } from './desfazer.js';
 import { andamento, noTrabalho } from './guarda.js';
@@ -17,16 +18,19 @@ const familia = v => (REC.includes(v.tipoLaudo) ? 'rec' : caut(v) ? `caut-${v.ca
 const locais = v => v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P');
 const mesmoImovel = (a, b) => ['empreendimento', 'endereco'].some(k => cheio(a.imovel?.[k]) && limpo(a.imovel[k]) === limpo(b.imovel?.[k])) || (caut(a) && caut(b) && cheio(a.cautelar.obra?.endereco) && limpo(a.cautelar.obra.endereco) === limpo(b.cautelar?.obra?.endereco));
 
-export const rotulo = v => (v.tipoLaudo === 'recebimento' ? 'Copiar de outra unidade' : caut(v) ? `Copiar de outr${via(v) ? 'a vistoria' : 'o vizinho'} da mesma obra` : 'Copiar de outro laudo');
+const curto = v => ['compra', 'parecer'].includes(v.tipoLaudo);   // não perguntam a construtora
+// peças do mesmo processo: quesitos, relatório e parecer levam os mesmos dados
+const mesmoProcesso = (a, b) => ehPar(a) && ehPar(b) && cheio(a.parecer.proc.num) && limpo(a.parecer.proc.num) === limpo(b.parecer.proc.num);
+export const rotulo = v => (ehPar(v) ? 'Copiar de outro trabalho' : v.tipoLaudo === 'recebimento' ? 'Copiar de outra unidade' : caut(v) ? `Copiar de outr${via(v) ? 'a vistoria' : 'o vizinho'} da mesma obra` : 'Copiar de outro laudo');
 // a estrutura só é trocada enquanto ninguém respondeu, fotografou ou mediu nada
-const semResposta = v => !v.ncs.length && !v.emitidoEm && v.ambientes.every(ambVazio);
+const semResposta = v => !v.ncs.length && !v.emitidoEm && v.ambientes.every(ambVazio) && !(ehPar(v) && v.parecer.caps.some(c => !capVazio(v, c)));
 export const pode = v => v.revisao === 'R00' && (!cheio(v.cliente.nome) || (semResposta(v) && !locais(v).length));
-export const serve = x => x.tipoLaudo !== 'croqui' && (cheio(x.cliente?.nome) || cheio(x.imovel?.endereco) || cheio(x.imovel?.empreendimento) || locais(x).length > 0);
+export const serve = x => x.tipoLaudo !== 'croqui' && (cheio(x.cliente?.nome) || cheio(x.imovel?.endereco) || cheio(x.imovel?.empreendimento) || cheio(x.parecer?.proc?.num) || cheio(x.parecer?.assunto) || locais(x).length > 0);
 
 export function escolher(C, todos, refazer) {
-  const v = C.v(), { esc, dataBR } = C, pt = x => (mesmoImovel(v, x) ? 4 : 0) + (x.tipoLaudo === v.tipoLaudo ? 2 : 0) + (familia(x) === familia(v) ? 1 : 0);
+  const v = C.v(), { esc, dataBR } = C, pt = x => (mesmoProcesso(v, x) ? 8 : 0) + (mesmoImovel(v, x) ? 4 : 0) + (x.tipoLaudo === v.tipoLaudo ? 2 : 0) + (familia(x) === familia(v) ? 1 : 0);
   const l = todos.map(x => [x, pt(x)]).sort((a, b) => b[1] - a[1] || (b[0].atualizadoEm || '').localeCompare(a[0].atualizadoEm || '')).map(x => x[0]);
-  const linha = (x, i) => `<button class="btn sec" data-ap="${i}">${esc(C.nomeTrab(C.normalizar(x)))}<small>${x.tipoLaudo === v.tipoLaudo ? '' : `${esc(TIPOS_LAUDO.find(t => t.id === x.tipoLaudo)?.nome)} · `}${dataBR(x.vistoria?.data)} · ${esc(resumoEstrutura(x) || 'sem ambientes')}</small></button>`;
+  const linha = (x, i) => `<button class="btn sec" data-ap="${i}">${esc(C.nomeTrab(C.normalizar(x)))}<small>${esc([(x.tipoLaudo !== v.tipoLaudo || ehPar(x)) && nomeTipo(x), dataBR(x.vistoria?.data), ehPar(x) ? plural(x.parecer.caps.length, 'capítulo', 'capítulos') : resumoEstrutura(x) || 'sem ambientes'].filter(Boolean).join(' · '))}</small></button>`;
   const m = C.modal(`<h2>${rotulo(v)}</h2><p class="mini">Escolha de onde copiar. Depois você marca o que vem.</p>${l.length > 8 ? '<label class="fld">Procurar<input id="apq" type="search" placeholder="nome, endereço, unidade ou cliente"></label>' : ''}<div class="opcoes esq rola" id="aplis"></div>`, [{ t: 'Cancelar', f: () => {} }]);
   const cx = m.querySelector('#aplis'), q = m.querySelector('#apq');
   const lista = () => {
@@ -42,13 +46,17 @@ function marcar(C, o, volta, refazer) {
   const v = C.v(), { esc } = C, fam = familia(o) === familia(v), livre = fam && semResposta(v), im = o.imovel, tem = locais(v).length, est = livre ? resumoEstrutura({ ...o, planta: null, pavs: (o.pavs || []).map(p => ({ ...p, planta: null })) }) : '';
   const plantas = livre ? (o.planta ? 1 : 0) + (o.pavs || []).filter(p => p.planta).length : 0, igual = v.tipoLaudo === 'recebimento' || mesmoImovel(v, o), rec = fam && REC.includes(v.tipoLaudo);
   const txt = l => esc(l.filter(x => x && cheio(x)).join(' · ')), op = OPC.filter(([k]) => o.opcionais[k]).map(x => x[1]);
+  const P = ehPar(o) && ehPar(v) ? o.parecer : null, proc = P && Object.values(P.proc).some(cheio), caps = P && livre ? P.caps.map(titCap) : [];
   const L = [
+    P && (proc || cheio(P.assunto)) && ['proc', proc ? 'Assunto e dados do processo' : 'Assunto', txt([P.assunto, P.proc.num, P.proc.vara]), true],
+    P && (cheio(P.docs) || cheio(P.refs)) && ['refs', 'Documentos analisados e normas da lista', 'confira se valem para este documento', mesmoProcesso(v, o) || !cheio(v.parecer.proc.num)],
+    caps.length > 0 && ['caps', 'Capítulos, só os títulos', txt(caps), P.doc === v.parecer.doc],
     caut(v) && fam && cheio(o.cautelar.obra.desc) && ['obra', 'Obra vizinha e nível da vistoria', txt([o.cautelar.obra.desc, o.cautelar.obra.endereco, o.cautelar.nivel && `nível ${o.cautelar.nivel}`]), true],
-    !caut(v) && ['imovel', v.tipoLaudo === 'inspecao' ? 'Edificação: nome, endereço, porte e idade' : 'Empreendimento, endereço e construtora', txt([im.empreendimento, im.endereco, im.construtora]) || 'não preenchidos neste laudo', cheio(im.empreendimento) || cheio(im.endereco)],
+    !caut(v) && ['imovel', v.tipoLaudo === 'inspecao' ? 'Edificação: nome, endereço, porte e idade' : curto(v) ? 'Nome e endereço do imóvel' : 'Empreendimento, endereço e construtora', txt([im.empreendimento, im.endereco, !curto(v) && im.construtora]) || `não preenchidos nesse ${palavra(o)}`, cheio(im.empreendimento) || cheio(im.endereco)],
     est && ['est', est.charAt(0).toUpperCase() + est.slice(1), `só a lista, sem respostas, fotos nem medidas${tem ? `; troca ${tem > 1 ? `os ${tem} que já estão` : 'o que já está'} aqui` : ''}`, igual],
     plantas && ['pla', plantas > 1 ? `${plantas} plantas ou croquis` : 'Planta ou croqui', 'sem as marcações das fichas', igual],
     fam && ['opc', rec ? 'Pacotes, opcionais e equipamentos' : 'Opcionais e equipamentos', txt([rec && (o.pacotes.map(k => pacote(k)?.nome).filter(Boolean).join(', ') || 'nenhum pacote'), op.join(', ') || 'sem opcionais']), true],
-    cheio(o.cliente.nome) && ['cli', `Contratante: ${esc(o.cliente.nome)}`, 'nome, documento e contatos', caut(v)],
+    cheio(o.cliente.nome) && ['cli', `Contratante: ${esc(o.cliente.nome)}`, 'nome, documento e contatos', caut(v) || !!proc],
   ].filter(Boolean);
   const m = C.modal(`<h2>${esc(C.nomeTrab(o))}</h2><p class="mini">Marque o que deve vir. Nos dados, só os campos vazios são preenchidos.</p><div class="opcoes">${L.map(([k, t, s, on]) => `<label class="chk"><input type="checkbox" data-lev="${k}" ${on ? 'checked' : ''}> <span>${t}<small class="mini">${s}</small></span></label>`).join('')}</div>`, [{ t: 'Voltar', f: volta }, { t: 'Copiar', prim: true, f: () => copiar(C, o, new Set(L.map(x => x[0]).filter(k => m.querySelector(`[data-lev="${k}"]`)?.checked)), refazer) }]);
   const ok = m.querySelector('.mbot .prim'), ver = () => { ok.disabled = !m.querySelector('[data-lev]:checked'); }; m.querySelectorAll('[data-lev]').forEach(i => { i.onchange = ver; }); ver();
@@ -60,12 +68,15 @@ async function copiar(C, o, q, refazer) {
   try {
     if (q.has('imovel')) {
       const novo = !cheio(v.imovel.empreendimento) && !cheio(v.imovel.endereco);
-      leva(o.imovel, v.imovel, ['empreendimento', 'endereco', 'cidade', 'construtora']);
+      leva(o.imovel, v.imovel, ['empreendimento', 'endereco', 'cidade', ...(curto(v) ? [] : ['construtora'])]);
       if (novo && familia(o) === familia(v) && o.imovel.tipo !== v.imovel.tipo) { v.imovel.tipo = o.imovel.tipo; if (REC.includes(v.tipoLaudo) && !q.has('opc')) v.pacotes = [...new Set([...v.pacotes, ...(PACOTES_PADRAO[o.imovel.tipo] || [])])]; }
       if (v.inspecao && o.inspecao) { leva(o.imovel, v.imovel, ['areaMemorial']); leva(o.inspecao, v.inspecao, ['ocup', 'habite', 'nPav', 'nTipo', 'nSub', 'nUn', 'vagas', 'nElev', 'expo', 'tipObs']); if (!Object.keys(v.inspecao.tip).length) v.inspecao.tip = JSON.parse(JSON.stringify(o.inspecao.tip || {})); }
     }
+    if (q.has('proc')) { leva(o.parecer, v.parecer, ['assunto']); leva(o.parecer.proc, v.parecer.proc, Object.keys(v.parecer.proc)); }
+    if (q.has('refs')) leva(o.parecer, v.parecer, ['docs', 'refs']);
+    if (q.has('caps')) v.parecer.caps = o.parecer.caps.map(c => ({ ...novoCap(c.m), k: c.k, t: c.t }));
     if (q.has('obra')) { leva(o.imovel, v.imovel, ['cidade']); leva(o.cautelar.obra, v.cautelar.obra, ['desc', 'executora', 'endereco', 'inicio', 'situacao', 'area']); leva(o.cautelar, v.cautelar, ['nivel']); }
-    if (q.has('cli')) { const sem = !cheio(v.cliente.nome); leva(o.cliente, v.cliente, ['nome', 'cpf', 'telefone', 'email', 'repr']); if (sem) { v.cliente.tratamento = o.cliente.tratamento || ''; if (!caut(v) && CONDICOES.some(c => c.id === o.cliente.condicao)) v.cliente.condicao = o.cliente.condicao; v.clienteId ??= o.clienteId; } }   // o tratamento acompanha o nome
+    if (q.has('cli')) { const sem = !cheio(v.cliente.nome); leva(o.cliente, v.cliente, ['nome', 'cpf', 'telefone', 'email', 'repr']); if (sem) { v.cliente.tratamento = o.cliente.tratamento || ''; if (!caut(v) && CONDICOES.some(c => c.id === o.cliente.condicao)) v.cliente.condicao = condicaoNo(v, o.cliente); v.clienteId ??= o.clienteId; } }   // o tratamento acompanha o nome
     if (q.has('opc')) {
       for (const k of ['art', 'croqui', 'fotosImovel', 'areas', 'tolDim', 'passos', 'fotoHora', 'fotoLocal']) if (o.opcionais[k] !== undefined) v.opcionais[k] = o.opcionais[k];
       v.cliente.exibirCpf = !!o.cliente.exibirCpf; if (o.layoutId) v.layoutId = o.layoutId;

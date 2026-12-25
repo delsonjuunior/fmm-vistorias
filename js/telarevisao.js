@@ -1,9 +1,9 @@
 // Telas das revisões do laudo: criar a revisão, marcar o resultado de cada ficha e medir de novo.
 // Recebe do app o mesmo contexto das outras telas (C). As regras ficam em revisao.js.
 import * as db from './db.js';
-import { nomeAmb, numerarNCs, porNum, todasFotos, fotoLaudo, ambientesOrdenados, prefixo } from './laudo.js';
+import { nomeAmb, numerarNCs, todasFotos, fotoLaudo, ambientesOrdenados, prefixo, palavra } from './laudo.js';
 import { gruposDoAmbiente } from './roteiro.js';
-import { plural, prazoDe, ehInsp, ehInv, resumoDocs, resumoManut } from './analise.js';
+import { plural, prazoDe, ehInsp, ehInv, ehCompra, resumoDocs, resumoManut } from './analise.js';
 import * as R from './revisao.js';
 import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
 
@@ -13,13 +13,13 @@ const caut = v => v.tipoLaudo === 'cautelar';
 export const nomeVisita = v => (caut(v) ? 'Nova vistoria' : v.revistoria?.tipo === 'ens' ? 'Nova medição' : 'Revistoria');
 
 // ---------- criar ----------
-export const rotuloCriar = v => (R.ehRev(v) ? `Fazer outra revisão (${R.proxRev(v.revisao)})` : `${caut(v) ? 'Vistoriar de novo' : 'Fazer a revistoria'} ou corrigir o laudo (R01)`);
+export const rotuloCriar = v => (R.ehRev(v) ? `Fazer outra revisão (${R.proxRev(v.revisao)})` : v.tipoLaudo === 'parecer' ? `Corrigir ou completar o ${palavra(v)} (R01)` : `${caut(v) ? 'Vistoriar de novo' : 'Fazer a revistoria'} ou corrigir o ${palavra(v)} (R01)`);
 export function criarRevisao(C) {
   const v = C.v(), prox = R.proxRev(v.revisao);
-  const m = C.modal(`<h2>Revisão ${prox} ${C.btnI('revisao')}</h2><p>O app faz uma cópia do laudo, e o ${v.revisao} fica guardado como está. Por que fazer a revisão?</p>
-    ${v.emitidoEm ? '' : `<div class="aviso">O PDF do ${v.revisao} ainda não foi gerado. Se o laudo não foi entregue, corrija este mesmo, sem criar uma revisão.</div>`}
+  const m = C.modal(`<h2>Revisão ${prox} ${C.btnI('revisao')}</h2><p>O app faz uma cópia do ${palavra(v)}, e o ${v.revisao} fica guardado como está. Por que fazer a revisão?</p>
+    ${v.emitidoEm ? '' : `<div class="aviso">O PDF do ${v.revisao} ainda não foi gerado. Se o ${palavra(v)} não foi entregue, corrija este mesmo, sem criar uma revisão.</div>`}
     <div class="esc-l">${R.motivos(v).map(([k, t, d]) => `<button class="btn sec" data-mt="${k}">${t}<small>${d}</small></button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
-  m.querySelectorAll('[data-mt]').forEach(b => b.onclick = async () => { m.remove(); C.toast('Copiando o laudo e as fotos…', 6000); const n = await copiarRevisao(v, b.dataset.mt); C.toast(`Revisão ${n.revisao} criada. O laudo anterior continua guardado.`); location.hash = `#/v/${n.id}/rev`; });
+  m.querySelectorAll('[data-mt]').forEach(b => b.onclick = async () => { m.remove(); C.toast(`Copiando o ${palavra(v)} e as fotos…`, 6000); const n = await copiarRevisao(v, b.dataset.mt); C.toast(`Revisão ${n.revisao} criada. O ${palavra(v)} anterior continua guardado.`); location.hash = `#/v/${n.id}/rev`; });
 }
 // grava a revisão nova, com cópia só das fotos que ela usa
 export async function copiarRevisao(v, tipo, hoje = hojeISO()) {
@@ -32,10 +32,10 @@ export async function copiarRevisao(v, tipo, hoje = hojeISO()) {
 // ---------- painel ----------
 export function cartaoRevisao(C) {
   const v = C.v(), { esc } = C; if (!R.ehRev(v)) return '';
-  if (R.soTexto(v)) return `<a class="cartao fino destaque-rev" href="#/v/${v.id}/rev"><b>Revisão ${esc(v.revisao)}: correção do laudo ${C.btnI('revisao')}</b><span>${cheio(v.revistoria.comp.desc) ? esc(v.revistoria.comp.desc) : '<b class="t">escreva o que mudou</b>'}</span></a>`;
+  if (R.soTexto(v)) return `<a class="cartao fino destaque-rev" href="#/v/${v.id}/rev"><b>Revisão ${esc(v.revisao)}: correção do ${palavra(v)} ${C.btnI('revisao')}</b><span>${cheio(v.revistoria.comp.desc) ? esc(v.revistoria.comp.desc) : '<b class="t">escreva o que mudou</b>'}</span></a>`;
   const r = R.resultado(v), falta = r.ant.filter(n => !n.rev?.s).length, T = R.resultados(v);
   const l = [...Object.entries(T).filter(([k]) => k !== 'x' && r[k].length).map(([k, t]) => plural(r[k].length, t[1], t[2])), r.x.length - falta > 0 && plural(r.x.length - falta, T.x[1], T.x[2]), r.novas.length && plural(r.novas.length, 'nova', 'novas'), falta && `<b class="t">${falta} a verificar</b>`].filter(Boolean);
-  return `<a class="cartao fino destaque-rev" href="#/v/${v.id}/rev"><b>${nomeVisita(v)} ${esc(v.revisao)} ${C.btnI('revisao')}</b><span>${l.join(' · ') || 'nenhuma ficha do laudo anterior'}</span></a>`;
+  return `<a class="cartao fino destaque-rev" href="#/v/${v.id}/rev"><b>${nomeVisita(v)} ${esc(v.revisao)} ${C.btnI('revisao')}</b><span>${l.join(' · ') || `nenhuma ficha do ${palavra(v)} anterior`}</span></a>`;
 }
 // resultado da ficha, para as listas
 export function etiqueta(v, n) {
@@ -56,9 +56,9 @@ export function telaRevisao(C) {
   if (R.soTexto(v)) {
     app.innerHTML = `${C.topo(`Revisão ${v.revisao}`, `#/v/${v.id}`)}
     <main class="pad form">
-      <p>Corrija o que for preciso em qualquer parte do laudo. Depois, escreva aqui o que mudou.</p>
-      <label class="fld"><span class="rot">O que mudou neste laudo ${C.btnI('revisao')}</span><textarea data-c="revistoria.comp.desc" rows="3" placeholder="ex.: corrigido o número da unidade e incluída a ART">${esc(v.revistoria.comp.desc)}</textarea></label>
-      <p class="mini">O texto sai no histórico de revisões e na apresentação do laudo.${cheio(v.revistoria.data) ? ` O resultado da vistoria de ${dataBR(v.revistoria.data)} continua neste laudo.` : ''}</p>
+      <p>Corrija o que for preciso em qualquer parte do ${palavra(v)}. Depois, escreva aqui o que mudou.</p>
+      <label class="fld"><span class="rot">O que mudou neste ${palavra(v)} ${C.btnI('revisao')}</span><textarea data-c="revistoria.comp.desc" rows="3" placeholder="ex.: corrigido o número da unidade e incluída a ART">${esc(v.revistoria.comp.desc)}</textarea></label>
+      <p class="mini">O texto sai no histórico de revisões e na apresentação do ${palavra(v)}.${cheio(v.revistoria.data) ? ` O resultado da vistoria de ${dataBR(v.revistoria.data)} continua neste ${palavra(v)}.` : ''}</p>
       ${fim}
     </main>`;
     ligar(); return;
@@ -71,15 +71,16 @@ export function telaRevisao(C) {
   const semVer = ambientesOrdenados(v).map(a => ({ a, q: gruposDoAmbiente(a, v).flatMap(g => g.itens).filter(i => a.antes && ['NA', undefined, ''].includes(a.antes[i.id]) && ['NA', undefined, ''].includes(a.itens[i.id]?.s)).length })).filter(x => x.q);
   const D = ehInsp(v) && resumoDocs(v), M = ehInsp(v) && resumoManut(v), cart = (rota, t, s) => `<a class="cartao fino" href="#/v/${v.id}/${rota}"><b>${t}</b><span>${s}</span></a>`;
   const mais = ehInsp(v) ? [cart('docs', 'Documentos', D.pend.length ? `${plural(D.pend.length, 'pendente', 'pendentes')}: veja o que já foi entregue` : 'nenhum pendente'), cart('manut', 'Manutenção e uso', M.N.length ? `${plural(M.N.length, 'aspecto não atendia', 'aspectos não atendiam')}` : 'confira se nada mudou'), cart('conc', 'Conclusão', 'condição da edificação e próxima inspeção')]
-    : ehInv(v) ? [cart('ensaios', 'Ensaios e medições', 'registre os novos'), cart('causas', 'Causas', 'mude a situação do que foi confirmado ou descartado'), cart('terapia', 'Recuperação', 'ajuste o que falta fazer')] : [];
+    : ehInv(v) ? [cart('ensaios', 'Ensaios e medições', 'registre os novos'), cart('causas', 'Causas', 'mude a situação do que foi confirmado ou descartado'), cart('terapia', 'Recuperação', 'ajuste o que falta fazer')]
+    : ehCompra(v) ? [cart('confronto', 'Documentos e áreas', 'marque o que chegou depois da vistoria anterior'), cart('limites', 'O que não foi verificado', 'veja se agora deu para verificar'), cart('conc', 'Passos e conclusão', 'o texto muda com o resultado')] : [];
   app.innerHTML = `${C.topo(`${nomeVisita(v)} ${v.revisao}`, `#/v/${v.id}`)}
   <main class="pad form">
-    <p>${cmp ? `Compare cada ficha com a vistoria de ${dataBR(base.vistoria)} (${esc(base.rev)})` : `Verifique cada ficha do laudo de ${dataBR(base.vistoria)} (${esc(base.rev)})`} e toque no resultado. Abra a ficha para medir, fotografar e anotar.</p>
+    <p>${cmp ? `Compare cada ficha com a vistoria de ${dataBR(base.vistoria)} (${esc(base.rev)})` : `Verifique cada ficha do ${palavra(v)} de ${dataBR(base.vistoria)} (${esc(base.rev)})`} e toque no resultado. Abra a ficha para medir, fotografar e anotar.</p>
     ${campo(caut(v) ? 'Data da nova vistoria' : v.revistoria.tipo === 'ens' ? 'Data da nova medição' : 'Data da revistoria', 'revistoria.data', 'date')}
     ${caut(v) ? `<div class="fld"><span>Fase da obra vizinha</span><div class="chips">${['Durante a obra', 'Depois da obra'].map(x => `<button class="chip ${v.revistoria.fase === x ? 'on' : ''}" data-fase="${x}">${x}</button>`).join('')}</div></div>` : ''}
     ${campo('Quem acompanhou', 'revistoria.acompanhantes')}
     ${v.tipoLaudo === 'obra' || v.tipoLaudo === 'recebimento' || v.tipoLaudo === 'areas' ? campo(v.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'revistoria.representante') : ''}
-    <h2>Fichas do laudo anterior <small>${agora.length}</small></h2>
+    <h2>Fichas do ${palavra(v)} anterior <small>${agora.length}</small></h2>
     <div class="lista">${agora.map(linha).join('') || '<p class="vazio">Nenhuma ficha para verificar.</p>'}</div>
     ${antigas.length ? `<details class="cfg"><summary>Já ${T(v, 'c', antigas.length)} antes (${antigas.length})</summary><div class="form"><p class="mini">Só mude se o problema voltou.</p><div class="lista">${antigas.map(linha).join('')}</div></div></details>` : ''}
     <h2>Algo novo <small>${r.novas.length}</small></h2>
@@ -101,7 +102,7 @@ const PH = { cor: 'ex.: piso refeito; caimento conferido com água', tec: 'ex.: 
 export function blocoFicha(C, n, op = {}) {
   const v = C.v(), { esc } = C, u = (n.revs || []).at(-1), base = R.revisaoBase(v), ms = R.medidasRev(n, op), dono = n.desde && n.desde !== 'R00' ? n.desde : 'R00';
   return `<div class="bloco rev-bloco"><span class="rot"><span>${nomeVisita(v)} ${esc(v.revistoria?.rev || v.revisao)}</span> ${C.btnI('revisao')}</span>
-    <p class="mini">Ficha do laudo ${esc(dono)}${u?.s ? `. Na ${esc(u.rev)}: <b>${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}</b>${cheio(u.obs) ? ` (${esc(u.obs)})` : ''}` : `, vistoria de ${C.dataBR(base.vistoria)}`}.</p>
+    <p class="mini">Ficha do ${palavra(v)} ${esc(dono)}${u?.s ? `. Na ${esc(u.rev)}: <b>${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}</b>${cheio(u.obs) ? ` (${esc(u.obs)})` : ''}` : `, vistoria de ${C.dataBR(base.vistoria)}`}.</p>
     ${n.fotos.length ? `<div class="tira">${n.fotos.slice(0, 6).map((f, i) => `<img data-foto="${fotoLaudo(f)}" alt="Foto anterior ${i + 1}">`).join('')}</div><p class="mini">Fotos anteriores: repita o mesmo ponto e o mesmo ângulo.</p>` : ''}
     <div class="linha2"><label class="btn prim">Tirar foto<input type="file" accept="image/*" capture="environment" id="rcam" hidden></label><label class="btn sec">Da galeria<input type="file" accept="image/*" multiple id="rgal" hidden></label></div>
     ${n.rev?.fotos?.length ? `<div class="fotos">${n.rev.fotos.map((f, i) => C.figFoto(f, i, 'Legenda (opcional)', `Foto nova ${i + 1}`, 'r')).join('')}</div>${botaoArrumar(C, `rev-${n.id}`, n.rev.fotos.length)}` : ''}

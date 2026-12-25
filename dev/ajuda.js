@@ -18,7 +18,7 @@ if (!w.erros) { w.erros = []; addEventListener('error', e => w.erros.push(e.mess
 // em: '2026:12:20 10:32:00' · gps: [latitude, longitude, erro em metros] · mod: data do arquivo
 export async function fotoTeste({ em = '', gps = null, cor = '#b08968', t = 'TESTE', w = 1600, h = 1200, nome = 'foto.jpg', mod = Date.now() } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-  x.fillStyle = cor; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = `700 ${h / 8}px sans-serif`; x.fillText(t, w * 0.08, h / 2);
+  x.fillStyle = cor; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = `700 ${h / 8}px sans-serif`; x.font = `700 ${h / 8 * Math.min(1, w * 0.84 / x.measureText(t).width)}px sans-serif`; x.fillText(t, w * 0.08, h / 2);
   const jpg = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85))).arrayBuffer());
   const u16 = n => [(n >> 8) & 255, n & 255], u32 = n => [(n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255], tx = s => [...s].map(k => k.charCodeAt(0)).concat(0);
   const quadro = (base, l) => {   // l: [código, tipo, quantidade, bytes]; o que passa de 4 bytes vai para depois do quadro

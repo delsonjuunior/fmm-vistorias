@@ -63,7 +63,7 @@ export const ENSAIOS = {
     } },
   nivel: { t: 'Medição de nível', ins: 'incl', on: 've', p: 'Mostra se o piso, a viga ou a edificação cedeu de um lado.',
     c: ['Escolher uma referência fixa.', 'Medir pontos alinhados com nível a laser ou mangueira de nível.', 'Anotar a diferença e a distância entre os pontos.', 'Repetir depois de semanas, nos mesmos pontos.'],
-    r: 'A literatura de fundações (Bjerrum, 1963) associa desníveis perto de 1/300 do vão a fissuras em paredes e perto de 1/150 a danos na estrutura.', l: 'Uma medida isolada pode mostrar imperfeição da obra. O recalque se confirma com repetição.', n: 'ABNT NBR 6122',
+    r: 'A literatura de fundações (Bjerrum, 1963) associa desníveis perto de 1/300 do vão a fissuras em paredes e perto de 1/150 a danos na estrutura.', l: 'Uma medida isolada pode mostrar imperfeição da obra. O recalque se confirma com repetição.', n: '',
     cols: [['p', 'Trecho'], ['v', 'Desnível (mm)', 'n'], ['d', 'Distância (m)', 'n', 2], ['o', 'Observação']],
     calc: r => { const v = N(r.v), d = N(r.d); return !v || !d ? null : { t: `Relação de 1/${Math.round((d * 1000) / Math.abs(v))}`, s: (d * 1000) / Math.abs(v) <= 300 ? 'al' : '' }; } },
   prumo: { t: 'Medição do prumo', ins: 'incl', on: 'v', p: 'Mostra a inclinação de muro, parede ou pilar.',

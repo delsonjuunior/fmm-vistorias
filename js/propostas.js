@@ -1,6 +1,8 @@
 // Textos-padrão da proposta, por tipo de serviço. São um ponto de partida: a empresa troca em Gestão › Preços › Textos da proposta, e cada proposta pode ser ajustada sozinha.
+import * as cfg from './config.js';
 import { nomeNorma, OUTRAS } from './normas.js';
-import { tipoServ } from './gestao.js';
+import { tipoServ, brl, n1, r2, hojeISO } from './gestao.js';
+import * as K from './cartao.js';
 
 const ART = 'ART do serviço, registrada no CREA.', PDF = 'em PDF, assinado, com fotos';
 const SEM_REPARO = 'Projeto, orçamento, execução ou fiscalização dos reparos.', SEM_ABRIR = 'Ensaios de laboratório, retirada de amostras e abertura de paredes, pisos ou forros. Se algum for necessário, o laudo indica e o orçamento é feito à parte.';
@@ -89,22 +91,146 @@ export const TEXTOS = {
     ent: ['Relatório técnico mensal em PDF.', ART], prec: ['Documentos do prédio e contratos de manutenção.', 'Uma pessoa de contato no condomínio.'], normas: [5674, 16280, 14037],
     et: ['Aceite da proposta e reunião inicial', 'Levantamento dos documentos', 'Visita e relatório de cada mês'],
   },
+  visita: {
+    obj: 'Conhecer o local e o problema antes de propor o serviço, para que a proposta seguinte tenha o escopo, o prazo e o valor adequados ao caso.',
+    inc: ['Conversa antes da visita, por telefone ou mensagem, sobre o que está acontecendo e o que já foi feito.', 'Visita ao local, com duração prevista de até 2 horas.', 'Reconhecimento dos pontos indicados, das condições de acesso e do que será necessário para o serviço.', 'Fotos dos pontos principais, para o planejamento.'],
+    nao: ['Emissão de laudo, parecer ou relatório técnico.', 'Ensaios e medições detalhadas.', 'Indicação de causa ou de reparo antes da investigação.'],
+    ent: ['Proposta técnica do serviço recomendado, com escopo, prazo e valor.'], prec: ['Endereço completo e contato de quem acompanha a visita.', 'Fotos e documentos sobre o problema, se houver.', ACESSO], normas: [],
+    et: ['Conversa inicial', 'Visita ao local', 'Envio da proposta do serviço'],
+  },
   outro: { obj: '', inc: [], nao: [], ent: [ART], prec: [], normas: [] },
 };
-export const GERAL = ['Se o acesso a algum local for impedido, o laudo registra o fato. Uma nova visita pode ser cobrada à parte.', 'O laudo descreve o que foi possível observar na data da vistoria.', 'Os dados pessoais são usados só para este serviço, conforme a Lei 13.709/2018 (LGPD).'];
-export const PARTES = [['obj', 'Objeto', 'o que será feito, em um parágrafo'], ['inc', 'O que está incluído', 'um item por linha'], ['nao', 'O que não está incluído', 'um item por linha'], ['ent', 'O que o cliente recebe', 'um item por linha'], ['et', 'Etapas', 'uma por linha, na ordem'], ['prec', 'O que precisamos do cliente', 'um item por linha'], ['normas', 'Normas de referência', 'uma por linha; o ano entra sozinho']];
+// ---------- só na proposta completa ----------
+// sub: linha abaixo do título da capa; fins: finalidades; met: as fases, no formato "Fase: o que acontece"; comp: o que o valor inclui
+const MET = ['Preparação: os documentos e o relato do contratante mostram o que observar com mais atenção.', 'Vistoria: exame do local, com testes, medições e registro com foto.', 'Análise: as informações são comparadas com os documentos e com as normas técnicas.', 'Entrega: o laudo é escrito, revisado e enviado em PDF, com a ART.'];
+const COMP = ['Vistoria no local, com registro fotográfico', 'Equipamentos e testes não destrutivos', 'Laudo técnico em PDF, assinado', 'ART, com a taxa do CREA', 'Esclarecimento de dúvidas por 30 dias'];
+const MET_RECEB = ['Documentos: memorial descritivo, planta e manual mostram o que deve ser entregue.', 'Vistoria: cada ambiente é percorrido, com testes de uso e medições.', 'Registro: cada não conformidade é fotografada, localizada e descrita em linguagem clara.', 'Entrega: o laudo é revisado e enviado em PDF, com a ART, para o pedido de reparo.'];
+const COMPLETA = {
+  insp: { sub: 'Estado de conservação do prédio, com prioridades e recomendações', fins: ['Conhecer o estado do prédio e o que precisa ser feito primeiro.', 'Planejar a manutenção e o orçamento.', 'Reduzir o risco de acidentes e de reparos de urgência.', 'Dar base técnica às decisões da assembleia.'],
+    met: ['Preparação: os documentos e a conversa com o síndico mostram o histórico do prédio e onde olhar primeiro.', 'Vistoria: o prédio é percorrido por pavimento e por sistema, com testes não destrutivos quando necessários.', 'Classificação: cada irregularidade é registrada, localizada e classificada pela origem e pela prioridade.', 'Entrega: o laudo organiza as recomendações pela ordem do que fazer primeiro e é enviado em PDF, com a ART.'], comp: ['Análise dos documentos do prédio', ...COMP] },
+  receb: { sub: 'Conferência do imóvel antes do recebimento', fins: ['Registrar os defeitos antes do recebimento do imóvel.', 'Dar base técnica ao pedido de reparo à construtora.', 'Acompanhar, item por item, o que foi corrigido.'], met: MET_RECEB },
+  areas: { sub: 'Conferência das áreas comuns antes do recebimento pelo condomínio', fins: ['Registrar os defeitos das áreas comuns no momento da entrega.', 'Dar base técnica ao pedido de reparo à construtora.', 'Orientar a decisão do condomínio sobre o recebimento.'], met: MET_RECEB },
+  obra: { sub: 'Conferência dos serviços executados antes do recebimento', fins: ['Conferir se o que foi contratado foi executado.', 'Registrar o que precisa ser corrigido antes do pagamento final.', 'Documentar o estado da obra na data da entrega.'], met: ['Documentos: contrato, projeto e memorial mostram o que deve ser entregue.', ...MET_RECEB.slice(1)] },
+  caut: { sub: 'Registro do estado dos imóveis vizinhos antes do início da obra', fins: ['Registrar o que já existe em cada imóvel antes da obra.', 'Evitar dúvidas, no futuro, sobre a origem de um dano.', 'Dar o mesmo tratamento a todos os vizinhos, com registros comparáveis.'],
+    met: ['Preparação: a lista de imóveis é conferida, e as visitas são combinadas com os vizinhos.', 'Vistorias: cada imóvel é registrado por fora e por dentro, com medidas, fotos e croqui.', 'Organização: os registros são reunidos por imóvel, com a posição de cada anomalia.', 'Entrega: os laudos são revisados e enviados em PDF, com a ART.'], comp: ['Contato e agendamento com os vizinhos', 'Vistoria de cada imóvel, com fotos e medidas', 'Croqui com a posição das anomalias', 'Um laudo técnico por imóvel, em PDF, assinado', 'ART, com a taxa do CREA'] },
+  invest: { sub: 'Identificação das causas e recomendações de reparo', fins: ['Descobrir por que o problema acontece, e não só tratar o efeito.', 'Definir o reparo adequado e a ordem de execução.', 'Pedir orçamentos de reparo com escopo definido.', 'Esclarecer a situação com os envolvidos.'],
+    met: ['Histórico: reformas, reparos e datas ajudam a entender quando e como o problema apareceu.', 'Vistoria: as áreas afetadas são mapeadas e medidas com instrumentos, sem quebrar o que não precisa.', 'Análise: cada causa possível é testada, com o que a confirma e o que a descarta.', 'Entrega: o laudo mostra as causas e a correção recomendada, e é enviado em PDF, com a ART.'] },
+  auto: { sub: 'Atendimento à lei municipal de vistoria periódica', fins: ['Atender à lei municipal.', 'Conhecer o que precisa ser corrigido e em que ordem.', 'Manter em dia a documentação do prédio.'], met: ['Preparação: a lei do município e os documentos do prédio definem o que o laudo precisa conter.', ...MET.slice(1)], comp: ['Análise dos documentos e das exigências da lei municipal', ...COMP] },
+  compra: { sub: 'Avaliação do estado do imóvel antes da compra', fins: ['Conhecer os problemas do imóvel antes de decidir.', 'Saber quais reparos são urgentes.', 'Ter base técnica para negociar preço e condições.'],
+    met: ['Informações: anúncio, documentos e relato do vendedor mostram o que observar com mais atenção.', 'Vistoria: todos os ambientes acessíveis são percorridos, com testes de uso e medições.', 'Registro: cada ponto de atenção é fotografado, localizado e descrito em linguagem clara.', 'Entrega: o laudo reúne os pontos por prioridade e é enviado em PDF, com a ART, a tempo da decisão.'] },
+  parecer: { sub: 'Resposta técnica à questão apresentada', fins: ['Esclarecer a dúvida com base em evidências e normas.', 'Apoiar a decisão do contratante.', 'Servir de documento técnico em conversas com terceiros.'],
+    met: ['Estudo: o histórico, as fotos e os documentos definem o que precisa ser respondido.', 'Verificação: a vistoria, quando combinada, confirma as informações no local.', 'Análise: a questão é examinada com base nas evidências e nas normas.', 'Entrega: o parecer é escrito, revisado e enviado em PDF, com a ART.'], comp: ['Estudo dos documentos e do histórico', 'Vistoria no local, se combinada', 'Parecer técnico em PDF, assinado', 'ART, com a taxa do CREA', 'Esclarecimento de dúvidas por 30 dias'] },
+  const: { sub: 'Registro do estado do imóvel na data da vistoria', fins: ['Registrar o estado do local em uma data certa.', 'Guardar o registro antes de reparos, mudanças ou devolução do imóvel.'], met: ['Preparação: os locais e os pontos a registrar são combinados com o contratante.', 'Vistoria: cada ponto é fotografado, medido e localizado.', 'Registro: o que foi encontrado é descrito de forma objetiva.', 'Entrega: o laudo é revisado e enviado em PDF, com a ART.'], comp: ['Vistoria dos locais combinados', 'Registro fotográfico, com medidas e localização', 'Laudo de constatação em PDF, assinado', 'ART, com a taxa do CREA'] },
+  pericia: { sub: 'Análise técnica dos fatos e resposta aos quesitos', fins: ['Esclarecer tecnicamente os fatos em discussão.', 'Responder aos quesitos com fundamento.'], met: ['Estudo: os documentos e os quesitos definem o que será examinado.', 'Vistoria: o local é examinado, com medições e registro fotográfico.', 'Análise: os fatos são comparados com as normas e com a literatura técnica.', 'Entrega: o laudo, com a resposta aos quesitos, é revisado e enviado em PDF, com a ART.'], comp: ['Estudo dos documentos e dos quesitos', 'Vistoria no local, com fotos e medições', 'Laudo pericial em PDF, assinado', 'ART, com a taxa do CREA'] },
+  assist: { sub: 'Apoio técnico à parte, do estudo do processo ao parecer', fins: ['Levar ao processo as questões técnicas que importam para a parte.', 'Acompanhar a perícia do juízo.', 'Apresentar o parecer técnico no prazo.'], met: ['Estudo do processo: leitura dos autos e definição das questões técnicas.', 'Quesitos: elaboração em conjunto com o advogado.', 'Perícia: acompanhamento da vistoria do perito do juízo.', 'Parecer: análise do laudo pericial e entrega do parecer técnico.'], comp: ['Estudo do processo', 'Elaboração dos quesitos', 'Acompanhamento da perícia', 'Parecer técnico em PDF, assinado', 'ART, com a taxa do CREA'] },
+  assess: { sub: 'Acompanhamento técnico mensal do condomínio', fins: ['Dar segurança técnica às decisões do síndico.', 'Acompanhar a manutenção e os vencimentos antes que virem urgência.', 'Contratar obras com escopo claro e propostas que possam ser comparadas.'], met: ['Início: reunião com o síndico e levantamento dos documentos do prédio.', 'Visita: verificação mensal das áreas comuns e das pendências.', 'Apoio: orientação técnica nas decisões, nos prazos e nas contratações.', 'Relatório: resumo do mês, com o que foi feito e o que falta.'], comp: ['Visita técnica mensal', 'Acompanhamento das pendências e dos vencimentos', 'Relatório mensal em PDF', 'ART, com a taxa do CREA'] },
+  visita: { sub: 'Levantamento no local antes da proposta do serviço', fins: [], met: ['Conversa: o que está acontecendo, desde quando e o que já foi feito.', 'Visita: o local, os acessos e os pontos indicados são vistos e fotografados.', 'Proposta: o serviço recomendado é enviado em PDF, com escopo, prazo e valor.'], comp: ['Conversa inicial sobre o caso', 'Visita ao local, com fotos', 'Proposta técnica do serviço recomendado'] },
+  outro: { sub: '', fins: [], met: [], comp: [] },
+};
+const GERAL = ['Se o acesso a algum local for impedido, o laudo registra o fato. Uma nova visita pode ser cobrada à parte.', 'O laudo descreve o que foi possível observar na data da vistoria.', 'Os dados pessoais são usados só para este serviço, conforme a Lei 13.709/2018 (LGPD).'];
+// textos iguais para todos os serviços. Os do app falam em "laudo", que vira o nome do que o serviço entrega; o texto escrito pela empresa sai como está
+const APRES = 'Agradecemos a oportunidade de apresentar esta proposta de {serviço}.\n{apresentação}\nNas próximas páginas estão o objetivo do trabalho, o que está incluído, como ele é feito, o prazo, o valor e as condições.';
+const ESPERA = 'Linguagem clara, visita no horário combinado, registro com foto do que for encontrado e resposta às suas dúvidas antes e depois da entrega.';
+const REC = 'Estes são alguns dos recursos que podem ser usados, conforme a necessidade encontrada no local. Eles mostram o que a inspeção visual não alcança, sem quebrar nem danificar o imóvel.';
+const PRZ = 'A vistoria é marcada depois do aceite desta proposta, em data combinada com o contratante. O laudo é entregue em até {prazo}, contados {conta}.';
+// condições da proposta completa. fora: serviços em que a condição não se aplica; so: os únicos em que se aplica
+const COND = [
+  ['Responsabilidade técnica: o serviço tem Anotação de Responsabilidade Técnica (ART), registrada no CREA em nome do responsável indicado nesta proposta.', { fora: ['visita'] }],
+  ['Base do trabalho: o laudo usa o que puder ser visto e medido na data da vistoria, os documentos recebidos e as informações do contratante, que responde por elas.', { fora: ['visita'] }],
+  ['Ensaios e aberturas: não estão incluídos ensaios destrutivos ou de laboratório, nem a abertura de paredes, pisos e forros. Se algum for necessário, o laudo indica e o orçamento é feito à parte.', { fora: ['visita'] }],
+  ['Locais sem acesso: o que não puder ser examinado fica fora das conclusões e é informado no laudo, com o motivo.', { fora: ['visita'] }],
+  ['Problemas fora do escopo: se algo importante para a segurança for percebido fora do que foi contratado, o laudo avisa e indica a avaliação adequada.', { fora: ['visita', 'assist'] }],
+  ['Data de referência: as conclusões valem para o estado do local no dia da vistoria.', { fora: ['visita'] }],
+  ['Acesso e documentos: o contratante libera o acesso na data combinada e envia os documentos pedidos. Atraso nessa parte muda o prazo de entrega.'],
+  ['Mudança de data: a visita pode ser remarcada sem custo com 48 horas de antecedência. Se não houver acesso no dia, a nova visita pode ser cobrada.'],
+  ['Dúvidas: por 30 dias depois da entrega, o contratante pode pedir esclarecimentos sobre o laudo ou uma reunião on-line. Novas vistorias e análises são combinadas à parte.', { fora: ['visita', 'assess'] }],
+  ['Entrega: concluído o trabalho, o contratante é avisado. O laudo e a ART são enviados depois do pagamento integral.', { fora: ['visita', 'assess'] }],
+  ['Limites do documento: o laudo não é certificado de qualidade do imóvel nem garantia de que não existam defeitos ocultos.', { fora: ['visita', 'assist'] }],
+  ['Perícia: o laudo pode ser usado como documento técnico, mas não substitui a perícia judicial. A atuação como assistente técnico é contratada à parte.', { fora: ['visita', 'pericia', 'assist', 'assess'] }],
+  ['Reparos: contratar, executar e fiscalizar os reparos cabe ao contratante ou ao responsável pelo imóvel.', { fora: ['visita', 'assist'] }],
+  ['Uso do documento: o laudo é feito para o contratante e para a finalidade desta proposta. Só deve ser reproduzido por inteiro.', { fora: ['visita'] }],
+  ['Dados pessoais e imagens: os dados são usados só neste serviço, conforme a Lei 13.709/2018 (LGPD). Fotos do trabalho só são usadas em divulgação com autorização do contratante.'],
+  ['Abatimento: se o serviço proposto depois desta visita for contratado, o valor da visita é abatido do preço dele.', { so: ['visita'] }],
+  ['Encerramento: qualquer das partes pode encerrar o contrato com aviso por escrito de 30 dias.', { so: ['assess'] }],
+  ['Desistência: antes da vistoria, são devidas as despesas já feitas. Depois dela, é devido o valor das etapas já executadas.', { fora: ['assess'] }],
+];
+const GERAL_VIS = 'Se não houver acesso no dia marcado, a nova visita pode ser cobrada.\nEsta visita não inclui laudo, parecer nem ensaios.\nSe o serviço proposto depois dela for contratado, o valor da visita é abatido do preço dele.\nOs dados pessoais são usados só para este serviço, conforme a Lei 13.709/2018 (LGPD).';
+const COMUNS = { geral: GERAL.join('\n'), apres: APRES, espera: ESPERA, recI: REC, prz: PRZ };
+// VARIAM: as que um serviço pode ter do jeito dele. PROPRIAS: já vêm do app com texto só do serviço, e o texto geral da empresa não entra nelas
+export const VARIAM = ['espera', 'prz', 'cond', 'geral'];
+const PROPRIAS = { visita: ['prz', 'cond', 'geral'], assist: ['prz', 'cond'], assess: ['prz', 'cond'] };
+export const ehPropria = (tipo, k) => !!PROPRIAS[tipo]?.includes(k);
+export const EM_TODAS = [['apres', 'Apresentação', 'um parágrafo por linha', 'c'], ['espera', 'O que o cliente pode esperar', 'um parágrafo, em destaque', 'c'], ['recI', 'Recursos técnicos: texto de abertura', 'um parágrafo', 'c'], ['prz', 'Prazo', 'um parágrafo', 'c'], ['cond', 'Condições gerais da proposta completa', 'uma por linha: assunto, dois-pontos e o texto', 'c'], ['geral', 'Condições gerais da proposta resumida', 'uma por linha', 'r']];
+// [chave, título, explicação, onde aparece: '' nas duas, 'c' só na completa, 'r' só na resumida]
+export const PARTES = [['obj', 'Objeto', 'o que será feito, em um parágrafo', ''], ['fins', 'Finalidades', 'uma por linha', 'c'], ['inc', 'O que está incluído', 'um item por linha', ''], ['nao', 'O que não está incluído', 'um item por linha', ''], ['obs', 'Observações sobre o escopo', 'uma por linha; vazio, não aparece', 'c'], ['ent', 'O que o cliente recebe', 'um item por linha', ''], ['met', 'Como o trabalho é feito', 'uma etapa por linha: nome da fase, dois-pontos e o que acontece', 'c'], ['et', 'Etapas', 'uma por linha, na ordem', 'r'], ['prec', 'O que precisamos do cliente', 'um item por linha', ''], ['normas', 'Normas de referência', 'uma por linha; o ano entra sozinho', ''], ['lei', 'O que diz a lei', 'uma orientação por linha; vazio, não aparece', 'c'], ['comp', 'O que o valor inclui', 'um item por linha', 'c'], ['sub', 'Linha abaixo do título da capa', 'uma frase curta', 'c']];
+const UMA = ['obj', 'sub', 'apres', 'espera', 'recI', 'prz'];   // texto corrido, e não lista
+export const ehTexto = k => UMA.includes(k);
+// 'c' completa (capa e capítulos) ou 'r' resumida (duas folhas). As que já tinham sido enviadas antes da versão 4.2 continuam resumidas
+export const modoDe = s => s.prop?.modo || s.enviado?.modo || (s.enviado || s.propEm ? 'r' : s.tipo === 'visita' ? 'r' : 'c');
+export const partesDe = s => { const m = modoDe(s); return [...PARTES, ...EM_TODAS].filter(p => !p[3] || p[3] === m); };
 
 // "NBR 5674" ou "5674" vira o nome completo, com o ano em vigor
 export const nomeDaNorma = l => { const m = String(l).trim().match(/^(?:ABNT )?(?:NBR )?(?:ISO |NM |IEC )?(\d{3,5})$/i); return m ? nomeNorma(m[1]) : OUTRAS.find(x => x[0].test(String(l).trim()))?.[1] || String(l).trim(); };
 // texto de uma parte: o da proposta, senão o da empresa, senão o do app. Listas viram linhas
-export const doApp = (tipo, k) => { const t = TEXTOS[tipo] || TEXTOS.outro; return k === 'obj' ? t.obj : k === 'et' ? (t.et || ETAPAS).join('\n') : k === 'normas' ? t.normas.map(n => (typeof n === 'number' ? `NBR ${n}` : n)).join('\n') : (t[k] || []).join('\n'); };
-export const daEmpresa = (E, tipo, k) => E.propostas?.[tipo]?.[k] ?? doApp(tipo, k);
+const COMPL = { sub: '', fins: [], obs: [], lei: [], met: MET, comp: COMP };
+export function doApp(tipo, k) {
+  const t = TEXTOS[tipo] || TEXTOS.outro, c = { ...COMPL, ...(COMPLETA[tipo] || COMPLETA.outro) };
+  if (k === 'cond' || k in COMUNS) return comumDoApp(tipo, k); if (k in COMPL) return [c[k]].flat().join('\n');
+  return k === 'obj' ? t.obj : k === 'et' ? (t.et || ETAPAS).join('\n') : k === 'normas' ? t.normas.map(n => (typeof n === 'number' ? `NBR ${n}` : n)).join('\n') : (t[k] || []).join('\n');
+}
+const ENTREGA = { parecer: 'parecer', assist: 'documento', assess: 'relatório', outro: 'documento', visita: 'documento' };
+const NAO_VIST = { assist: 'O trabalho começa depois do aceite desta proposta, com o estudo do processo. O parecer é entregue no prazo fixado pelo juiz.', assess: 'O acompanhamento começa depois do aceite desta proposta, com uma reunião inicial, e segue mês a mês.', visita: 'A visita é marcada depois do aceite desta proposta, em data combinada com o contratante.' };   // serviços em que o prazo não conta da vistoria
+export const docDe = tipo => ENTREGA[tipo] || 'laudo';
+// tipo vazio: o texto geral, como aparece na tela dos modelos
+export function comumDoApp(tipo, k) {
+  if (k === 'prz' && NAO_VIST[tipo]) return NAO_VIST[tipo]; if (k === 'geral' && tipo === 'visita') return GERAL_VIS;
+  const t = k === 'cond' ? COND.filter(([, o = {}]) => (tipo ? !o.fora?.includes(tipo) && (!o.so || o.so.includes(tipo)) : !o.so)).map(x => x[0]).join('\n') : COMUNS[k] || ''; return t.replace(/laudo/g, tipo ? docDe(tipo) : 'laudo');
+}
+// geralDe: sem o texto que a empresa fez só para o serviço
+export const geralDe = (E, tipo, k) => ((k === 'cond' || k in COMUNS) && !ehPropria(tipo, k) ? E.propostas?.[k] : undefined) ?? doApp(tipo, k);
+export const daEmpresa = (E, tipo, k) => E.propostas?.[tipo]?.[k] ?? geralDe(E, tipo, k);
+// o que o app completa sozinho no texto: o serviço, a apresentação da empresa, o prazo, de quando ele conta e o nome do que é entregue. Sem prazo informado, a frase dele não sai
+const nomeServ = s => (tipoServ(s.tipo).id === 'outro' ? s.titulo || 'serviço de engenharia' : tipoServ(s.tipo).t.replace(/^./, c => c.toLowerCase()));
+export function completar(t, E, s) {
+  if (!/\{/.test(t)) return t; const pz = String(s.prazo || '').trim(), rt = E.engenheiros?.find(e => e.id === E.rtId) || E.engenheiros?.[0]; if (!pz) t = t.split('\n').map(l => l.replace(/[^.]*\{prazo\}[^.]*\.?/g, '').trim()).join('\n');
+  const v = { 'serviço': nomeServ(s), 'apresentação': /\{apresentação\}/.test(t) ? cfg.textoApresentacao(E, rt) : '', prazo: /^\d+$/.test(pz) ? `${pz} ${+pz === 1 ? 'dia útil' : 'dias úteis'}` : pz, conta: E.prazoDe === 'aceite' ? 'do aceite desta proposta' : 'da vistoria e do recebimento dos documentos', empresa: E.nome || '', documento: docDe(s.tipo) };
+  return t.replace(/\{([a-zçã]+)\}/gi, (x, k) => v[k] ?? x);
+}
 // proposta já enviada guarda os textos com que saiu (enviado.tx): mudar o modelo depois não a altera
+const cru = (E, s, k) => s.enviado?.tx?.[k] ?? daEmpresa(E, s.tipo, k);
+export const baseDe = (E, s, k) => completar(cru(E, s, k), E, s);
 export const textoDe = (E, s, k) => s.prop?.[k] ?? baseDe(E, s, k);
-export const baseDe = (E, s, k) => s.enviado?.tx?.[k] ?? (k === 'geral' ? geralDe(E, s.tipo) : daEmpresa(E, s.tipo, k));
-// no texto do app, "laudo" vira o nome do que o serviço entrega; o texto escrito pela empresa sai como está
-const ENTREGA = { parecer: 'parecer', assist: 'documento', assess: 'relatório', outro: 'documento' };
-export const geralDe = (E, tipo) => E.propostas?.geral ?? GERAL.join('\n').replace(/laudo/g, ENTREGA[tipo] || 'laudo');
-export const textosDe = (E, s) => Object.fromEntries([...PARTES.map(p => p[0]), 'geral'].map(k => [k, textoDe(E, s, k)]));
+export const textosDe = (E, s) => Object.fromEntries([...PARTES, ...EM_TODAS].map(([k]) => [k, s.prop?.[k] ?? cru(E, s, k)]));
+// ---------- composição do valor ----------
+// linhas do quadro: { t texto, k: '' incluso, 'val' valor, 'abat' abatimento, v }. Sem mudança na proposta, são os itens do modelo, todos inclusos
+export const compDe = (E, s) => s.prop?.comp || s.enviado?.comp || linhas(textoDe(E, s, 'comp')).map(t => ({ t, k: '', v: 0 }));
+// soma das linhas com valor. null: nenhuma tem valor próprio, e só o total aparece
+export const somaComp = l => (l.some(x => x.k === 'val') ? r2(l.reduce((a, x) => a + (x.k === 'val' ? x.v || 0 : x.k === 'abat' ? -(x.v || 0) : 0), 0)) : null);
+// o preço mudou depois de montado o quadro: a diferença entra como abatimento, e a soma continua batendo
+export function abaterNaComp(s, texto, v) { const l = s.prop?.comp; if (l && somaComp(l) !== null) l.push({ t: texto, k: 'abat', v: r2(v) }); }
+// o preço mudou por dentro (taxa embutida): os itens com valor acompanham na mesma proporção. Os centavos que sobram ficam no primeiro
+export function reajustarComp(s, novo) {
+  const l = s.prop?.comp; if (!l || somaComp(l) === null) return; const vs = l.filter(x => x.k === 'val' && x.v > 0), bruto = r2(vs.reduce((a, x) => a + x.v, 0)), ab = r2(bruto - somaComp(l)), f = (novo + ab) / bruto; if (!vs.length || !(f > 0)) return;
+  vs.forEach(x => { x.v = r2(x.v * f); }); vs[0].v = r2(vs[0].v + novo - somaComp(l));
+}
+// ---------- formas de pagamento ----------
+// A empresa paga a taxa do cartão até o limite dela (Preços). Acima disso, quem paga é o cliente, e a opção só entra na proposta quando é negociada (c12).
+// cn: em quantas vezes; cm e cb: maquininha ou link, e a bandeira usada na conta
+// ca: acima do limite, o cliente paga a taxa inteira ou só a diferença
+export const pagDe = (s, P) => { const m = !!tipoServ(s.tipo).mensal; return { pix: !m, duas: !m, cartao: !m, c12: false, cn: 12, cm: 'maq', cb: 'vm', ca: P.acima || 'cheia', ...(s.prop?.pag || {}) }; };
+// parte do valor que já é taxa de cartão. A marca vale só para o valor com que foi feita: mudou o preço à mão, o app pergunta de novo
+export const jaNoPreco = s => (s.txEmb > 0 && r2(s.txEmbV) === r2(s.valor) ? s.txEmb : 0);
+export const opcoesDe = (s, P, valor = s.valor || 0, { meio, band, acima } = {}) => { const p = pagDe(s, P); return K.opcoes({ ...P, acima: acima || p.ca }, valor, { meio: meio || p.cm, band: band || p.cb, ja: jaNoPreco(s) }); };
+// nova revisão de uma proposta já enviada: a anterior fica no histórico
+export function novaRevisao(s) { (s.revs ||= []).push({ rev: s.rev || 0, em: s.propEm, valor: s.enviado?.valor ?? s.valor }); s.rev = (s.rev || 0) + 1; s.revEm = hojeISO(); s.propEm = ''; s.validade = ''; return s; }
+// valor da primeira de duas parcelas: metade, ou a entrada combinada
+export const entradaDe = (p, v) => (p.ent > 0 && p.ent < v ? r2(p.ent) : r2(v / 2));
+export function formasDe(s, P) {
+  const t = tipoServ(s.tipo), v = s.valor || 0, p = pagDe(s, P), out = [], doc = docDe(s.tipo), x = (n, q) => (n > 1 ? `${n} × ${brl(q)}` : brl(q)); if (t.mensal) return [{ k: 'mes', f: 'PIX mensal', c: 'Pagamento por mês, na data combinada', v: `${brl(v)} por mês`, total: v }];
+  if (p.pix) { const q = r2(v * (1 - P.pix)); out.push({ k: 'pix', cond: 'avista', f: 'PIX à vista', c: `Pagamento único, na contratação${P.pix ? `, com ${n1(P.pix * 100)}% de desconto` : ''}`, v: brl(q), n: 1, total: q }); }
+  if (p.duas) { const vis = s.tipo === 'visita', e1 = entradaDe(p, v), e2 = r2(v - e1), meio = Math.abs(e1 - e2) < 0.02, a = vis ? 'no agendamento, para reservar a data' : 'na contratação', b = vis ? 'no dia da visita' : `na conclusão do ${doc}, antes do envio`; const e = vis ? ', e' : ' e'; out.push({ k: 'duas', cond: 'duas', f: 'PIX em 2 parcelas', c: meio ? `50% ${a}${e} 50% ${b}` : `${brl(e1)} ${a}${e} ${brl(e2)} ${b}`, v: meio ? x(2, r2(v / 2)) : `${brl(e1)} + ${brl(e2)}`, n: 2, total: v }); }
+  if (p.cartao) { const n = K.semJuros(P); out.push({ k: 'cartao', cond: 'cartao', f: 'Cartão de crédito', c: n > 1 ? `Em até ${n} vezes, sem juros, com pagamento na contratação` : 'À vista no cartão, na contratação', v: x(n, r2(v / n)), n, total: v }); }
+  if (p.c12) { const o = opcoesDe(s, P)[Math.min(K.MAX, Math.max(1, p.cn)) - 1]; if (o.nosso || !o.sem) out.push({ k: 'c12', cond: 'cartao', f: 'Cartão de crédito, parcelamento maior', c: `Em até ${o.n} vezes, com a taxa do cartão por conta do contratante`, v: `${x(o.n, o.parcela)} (total de ${brl(o.total)})`, n: o.n, total: o.total }); }
+  return out;
+}
 export const linhas = t => String(t || '').split('\n').map(x => x.replace(/^[-•*\s]+/, '').trim()).filter(Boolean);
-export const tituloProp = s => `Proposta de ${tipoServ(s.tipo).id === 'outro' ? s.titulo || 'serviço de engenharia' : tipoServ(s.tipo).t.replace(/^./, c => c.toLowerCase())}`;

@@ -38,7 +38,7 @@ function ligar(cx, o, refazer) {
   if (!cx) return;
   ligarCampos(cx, o, guardar); cx.querySelectorAll('[data-fc]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); refazer(); }; });
   const consulta = (sel, nome, f) => { const b = cx.querySelector(sel); if (b) b.onclick = async () => { const t = b.textContent; b.disabled = true; b.textContent = 'Buscando…'; try { if (!navigator.onLine) throw new Error('sem internet agora'); await f(); guardar(); refazer(); } catch (e) { C.toast(`${nome}: ${e.name === 'AbortError' ? 'o serviço demorou a responder' : e.message === 'Failed to fetch' ? 'sem resposta do serviço' : e.message}. Preencha à mão.`, 4500); if (b.isConnected) { b.disabled = false; b.textContent = t; } } }; };
-  consulta('[data-cep]', 'CEP', async () => { const r = await R.buscarCep(o.cep), num = (String(o.endereco || '').match(/,\s*(\d+\w?)/) || [])[1]; o.endereco = [[r.rua, num].filter(Boolean).join(', '), r.bairro].filter(Boolean).join(' - '); o.cidade = r.cidade; C.toast(num ? 'Endereço preenchido.' : 'Endereço preenchido. Falta o número.'); });
+  consulta('[data-cep]', 'CEP', async () => { C.toast(await R.preencherCep(o) ? 'Endereço preenchido.' : 'Endereço preenchido. Falta o número.'); });
   consulta('[data-cnpj]', 'CNPJ', async () => {
     const r = await R.buscarCnpj(o.doc), alvo = o.perfil === 'cond' ? (o.edifs[0] ||= R.edNova({ tipo: 'edificio' })) : o;
     if (!cheio(o.nome)) o.nome = r.nome; for (const k of ['endereco', 'cidade', 'cep']) if (!cheio(alvo[k])) alvo[k] = r[k]; if (alvo !== o && !cheio(alvo.nome)) alvo.nome = o.nome;
@@ -113,7 +113,7 @@ export async function telaCliente(ctx, id, aba = '', sub = '', doServ = '') {
 function pagina(aba, corpo, titulo = R.nomeCli(c), voltar = '#/clientes') {
   const h = hojeISO(), dv = c.edifs.reduce((n, e) => n + R.resumoDocsEd(e, h).venc.length, 0);
   const A = [['', 'Dados'], ['imoveis', 'Imóveis', c.edifs.length], ['docs', 'Documentos', dv, dv > 0], ['laudos', 'Laudos', vs.length], ['servicos', 'Serviços', servs.length], ['contatos', 'Contatos e acesso', c.contatos.length]];
-  C.app.innerHTML = `${C.topo(titulo, voltar)}<nav class="abas" aria-label="Partes da ficha">${A.map(([k, t, n, al]) => `<a href="#/c/${c.id}${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}${n ? ` <small class="${al ? 'al' : ''}">${n}</small>` : ''}</a>`).join('')}</nav><main class="pad form ficha">${corpo}</main>`;
+  C.app.innerHTML = `${C.topo(titulo, voltar === '#/clientes' ? C.volta(`#/c/${c.id}`, voltar) : voltar)}<nav class="abas" aria-label="Partes da ficha">${A.map(([k, t, n, al]) => `<a href="#/c/${c.id}${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}${n ? ` <small class="${al ? 'al' : ''}">${n}</small>` : ''}</a>`).join('')}</nav><main class="pad form ficha">${corpo}</main>`;
   const n = C.app.querySelector('.abas'), on = n.querySelector('.on'); if (on) n.scrollLeft = on.offsetLeft - (n.clientWidth - on.clientWidth) / 2;
   fotos();
 }
@@ -144,7 +144,7 @@ function abaDados() {
     ${av.length ? `<div class="aviso">${av.slice(0, 4).map(a => `<div><b class="t">${esc(textoAviso(a))}</b>${c.edifs.length > 1 ? ` · ${esc(R.nomeEd(a.ed))}` : ''}</div>`).join('')}${av.length > 4 ? `<div>e mais ${av.length - 4}</div>` : ''}</div>` : ''}
     <button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>
     <div id="fcli" class="form"><h2>Dados do cliente</h2>
-      ${chips(c, 'perfil', 'Tipo', R.PERFIS)}
+      ${chips(c, 'perfil', 'Tipo', R.PERFIS, true)}
       ${c.perfil === 'pessoa' ? chips(c, 'trat', `Tratamento ${sai}`, [['Sr.', 'Sr.'], ['Sra.', 'Sra.']]) + (c.trat ? '' : '<p class="mini"><b class="t">Escolha o tratamento.</b> O laudo usa para escrever "o Sr." ou "a Sra.". Enquanto faltar, sai só o nome.</p>') : ''}
       ${campo(c, 'nome', `${{ cond: 'Nome do condomínio', empresa: 'Razão social' }[c.perfil] || 'Nome completo'} ${sai}`)}
       ${doc(c, c.perfil === 'pessoa' ? 'CPF' : 'CNPJ', c.perfil !== 'pessoa')}
@@ -187,7 +187,7 @@ function abaImovel(edId) {
     <div class="cli-cab"><label class="av-l" title="Trocar a foto"><span class="av g">${e.fotoId ? `<img data-foto="${e.fotoId}" alt="">` : esc(iniciais(R.nomeEd(e)))}</span><input type="file" accept="image/*" id="efoto" hidden><small>${e.fotoId ? 'trocar' : '+ foto'}</small></label><div><b>${esc(R.nomeEd(e))}</b><span>${esc(R.nomeCli(c))}</span>${rapidos({}, e)}</div></div>
     <div class="linha2 bts"><button class="btn prim" id="novol">+ Novo laudo</button><a class="btn sec" href="#/c/${c.id}/docs/${e.id}">Documentos${D.tem ? ` <small>${D.tem}</small>` : ''}</a></div>
     <div id="fed" class="form"><h2>Identificação</h2>
-      ${chips(e, 'tipo', 'Tipo', R.TIPOS_ED)}
+      ${chips(e, 'tipo', 'Tipo', R.TIPOS_ED, true)}
       ${campo(e, 'nome', `${obra ? 'O que será executado (ex.: edifício de 12 pavimentos, com subsolo)' : pred ? 'Nome do edifício ou condomínio' : 'Empreendimento ou condomínio (se houver)'} ${sai}`)}
       ${pred || obra ? '' : campo(e, 'unidade', `Unidade ou complemento ${sai}`, 'placeholder="ex.: Apto 52, Bloco B"')}
       ${campo(e, 'construtora', `${obra ? 'Responsável pela obra (construtora ou órgão)' : 'Construtora ou incorporadora'} ${sai}`)}
@@ -344,7 +344,7 @@ async function criar(cli, ed, tipo, objeto, base) {
   R.paraLaudo(v, cli, ed, true); if (eng) Object.assign(v.responsavel, { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id });
   if (ed?.fotoId && !['cautelar', 'parecer'].includes(tipo)) { const f = await db.copiarFoto(ed.fotoId); if (f) v.fotosImovel.push({ id: f, leg: 'Fachada' }); }
   if (base) await R.levarEstrutura(base, v);
-  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
+  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; if (cheio(s.obs)) v.relato = s.obs.trim(); if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
   await db.salvarVistoria(v); C.abrirTrab(v, '/dados');
 }
 

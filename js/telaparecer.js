@@ -6,6 +6,7 @@ import { ESPECIE, especie, CAPITULOS, novoCap, dicaCap, maisCaps, usaProcesso, c
 import { palavra, idsFoto, porNum, numerarNCs } from './laudo.js';
 import { plural } from './analise.js';
 import { umaLinha } from './campos.js';
+import { caixaRelato } from './caso.js';
 import { receberFotos, noTrabalho } from './guarda.js';
 import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
 import { sairam, voltaram, TEMPO, fotosDaFicha } from './desfazer.js';
@@ -110,7 +111,7 @@ function telaAssunto() {
     ${linhaT('Autor ou requerente', 'parecer.proc.autor')}${linhaT('Réu ou requerido', 'parecer.proc.reu')}
     ${P.doc === 'per' ? '' : `${linhaT('Parte para quem vocês trabalham', 'parecer.proc.parte', 'ex.: réu, Condomínio Edifício Exemplo')}${linhaT('Perito do juízo', 'parecer.proc.perito')}`}
     ${P.doc === 'ass' ? linhaT('Laudo analisado (data e folhas)', 'parecer.proc.laudo', 'ex.: laudo de 12/03/2027, fls. 210 a 245') : ''}`;
-  pagina('Assunto e objetivo', `
+  pagina('Assunto e objetivo', `${caixaRelato(v)}
     ${linhaT(`Assunto ${I('assuntoPar')}`, 'parecer.assunto', 'ex.: infiltração no teto do apartamento 82')}
     ${jud ? `<h2>Processo ${I('procPar')}</h2>${proc}` : `<details class="cfg abre"><summary>Este ${D} é para um processo judicial ou arbitral?</summary><div class="form"><p class="mini rot"><span>Preencha só se houver ação ou arbitragem</span> ${I('procPar')}</p>${proc}</div></details>`}
     ${autoTexto('Objetivo', 'parecer.obj', [objetivoAuto(v)], 'objPar', 5)}

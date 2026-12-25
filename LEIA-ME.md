@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 4.1
+# FMM Vistorias — versão 4.2
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -268,8 +268,21 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - a troca do tipo do trabalho e a cópia de dados entre trabalhos também valem para os documentos novos;
    - correções: na tela cheia, a folha seguinte do PDF já aparece pronta; um contrato mensal com documento emitido não pede mais o registro da entrega; a seta de voltar leva à tela de onde o trabalho foi aberto por último; os links de **Antes de sair do local** e de **Para emitir** chegam ao campo certo também em aparelho lento.
 
+35. Meu dia, propostas no padrão da empresa, cobrança com cartão e tutorial (4.2):
+   - **tutorial em cada tela**: na primeira vez, o app escurece a página e destaca um botão por vez, com uma explicação curta. Para rever, toque no **?** do topo ou em **Tutoriais**, no menu, onde também se liga e desliga a abertura automática;
+   - **Meu dia**: compromissos, pedidos, cobranças, propostas, notas fiscais e prazos em uma lista só, por assunto e do mais urgente para o menos urgente. **Um por um** abre os itens em sequência. Um pedido novo entra na hora, no topo;
+   - **colar o pedido**: o e-mail do formulário do site ou a conversa do WhatsApp vira pedido, com nome, contato, endereço, serviço e relato separados para conferir. O endereço e o relato chegam ao laudo;
+   - **proposta completa**: capa, apresentação, objeto, escopo, base normativa, metodologia com os recursos técnicos e fotos, prazo, investimento, condições gerais e aceite. A **resumida** continua, e a visita técnica já começa nela. A visita paga pode ser abatida na proposta seguinte;
+   - **textos e recursos da empresa**, em **Gestão › Preços**: um texto geral para todas as propostas e, se preciso, um só de cada serviço. **Recursos** guarda a explicação e as fotos de cada equipamento. O modelo inteiro passa para outro aparelho em um arquivo, sem preços, clientes ou dados bancários;
+   - **cartão com a taxa certa**: a empresa digita ou cola as taxas da maquininha e do link e escolhe até quantas vezes paga a taxa, embutida ou não no preço. Acima disso, o cliente paga. O parcelamento maior só entra na proposta pela janela **Negociar o pagamento**, que mostra parcela, total e quanto sobra para a empresa;
+   - **aceite**: valor combinado, forma de pagamento escolhida, mensagem do cliente guardada, recebimentos lançados, custo e lembrete da ART;
+   - **receber**: QR Code do PIX já com o valor e link de pagamento da InfinitePay criado pelo app, sem servidor. O link não vence, não pode ser cancelado e aceita mais de um pagamento: a pessoa confere no banco e registra aqui. **Recebi** aceita parte do valor e, no cartão, anota as parcelas, a taxa, o valor líquido e o dia em que cai na conta;
+   - **menos erro no dia a dia**: aviso de dois compromissos no mesmo horário; o que falta ao concluir um serviço, com o motivo quando se conclui assim mesmo; atrasados de outros meses em linha separada no Financeiro; origem "Cliente antigo" para quem volta; equipamentos e normas sugeridos conforme o tipo de laudo e o tema; a planilha de preços trazida de novo não apaga o que ela não tem, como as taxas do cartão;
+   - boleto sai das opções novas. Os registros antigos ficam como estavam.
+
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
+- Confirmação automática do pagamento pelo cartão ou pelo link (depende do servidor).
 - Assessoria condominial com os mesmos dados em todos os aparelhos e com uma página para o condomínio acompanhar pela internet (depende do servidor).
 - Ligação direta com a IA, sem copiar e colar (depende do servidor).
 
@@ -323,10 +336,17 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/telamodelos.js`: modelos de ficha guardados;
   - `js/gestao.js`: regras da gestão (etapas, prazos, parcelas, avisos, cálculo do preço, leitura de planilhas);
   - `js/telagestao.js`, `js/telaservico.js` e `js/telaprecos.js`: telas da gestão;
+  - `js/tour.js`, `js/tutoriais.js` e `js/telatutoriais.js`: tutorial que destaca cada item, os textos por tela e a lista completa;
+  - `js/dia.js`, `js/teladia.js`, `js/agenda.js` e `js/icones.js`: Meu dia, choque de horário e ícones das listas;
+  - `js/pedido.js` e `js/telapedido.js`: leitura do pedido colado e a tela do novo serviço;
+  - `js/cartao.js`, `js/telataxas.js` e `js/negociar.js`: conta do cartão, taxas da empresa e negociação do pagamento;
+  - `js/aceite.js`, `js/receber.js`, `js/qr.js` e `js/link.js`: aceite, recebimento, QR Code e link de pagamento;
+  - `js/caso.js`: equipamentos, normas e relato conforme o tipo de laudo e o tema;
   - `js/assessoria.js`: regras da assessoria condominial (demandas, visitas e o que o condomínio pode ver);
   - `js/telaassessoria.js` e `js/telavisita.js`: telas do painel do prédio, das demandas, do envio e da visita do mês;
   - `js/pdfassessoria.js`: relatório para o condomínio em PDF;
-  - `js/propostas.js` e `js/pdfproposta.js`: textos padrão, proposta e recibo em PDF;
+  - `js/propostas.js`, `js/telaproposta.js`, `js/pdfcomercial.js` e `js/pdfproposta.js`: textos padrão, aba Proposta, proposta completa, proposta resumida e recibo em PDF;
+  - `js/recursos.js` e `js/telarecursos.js`: recursos técnicos da proposta, com fotos, e o modelo em arquivo;
   - `js/xlsx.js`: leitura e escrita de planilhas do Excel;
   - `js/graficos.js` e `js/campos.js`: gráficos e campos de formulário;
   - `js/croqui.js`: editor do croqui;
@@ -368,6 +388,8 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v37.js`: tela inicial, troca de tipo, fotos, cobrança e PIX (`contas()`), cópia em partes (`copias()`), laudos arquivados (`arquivo()`), cópia em pasta (`pastas()`) e a área do croqui no laudo (`areaNoLaudo()`). Esvazia e restaura os dados: só roda no endereço local.
 - `dev/teste_v40.js`: cria um prédio fictício com assessoria (`semear()`, `limpar()`) e confere as regras (`regras()`), o relatório, em que nenhum texto interno pode aparecer (`sigilo()`, `casos()`), a cópia e o banco (`copia()`, `banco()`), as telas (`telaDemandas()`, `telaVisitas()`, `telaEnvio()`, `portas()`, `larguras()`), a saída do app no meio da gravação (`saida()`) e o que costuma quebrar: falta de espaço, toque duplo, código dentro do texto e 400 demandas (`extremos()`).
 - `dev/teste_v41.js`: cria uma compra e um documento de cada tipo com dados fictícios (`compra()`, `parecer(tipo)`, `gravar()`, `limpar()`), mostra as folhas do PDF (`pdf()`, `verFolhas()`, `verPagina()`) e confere a busca (`busca()`), a troca de tipo e a cópia entre trabalhos (`trocas()`), a cópia de segurança, o arquivo e a lixeira (`guardar()`) e o cadastro (`cadastro()`).
+- `dev/teste_v42.js`: confere as contas do cartão, o QR Code, a leitura do pedido, os textos da proposta e as faltas (`regras()`), o link com respostas simuladas (`link()`), o caminho inteiro nas telas, do pedido ao recebimento (`telas()`), e a planilha de preços (`planilha()`). Cria clientes e serviços fictícios (`semear()`, `limpar()`).
+- `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.
 - `dev/laudos_teste.js`: monta os laudos fictícios usados nos testes 3.4 a 4.1.

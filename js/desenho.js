@@ -8,7 +8,7 @@ const GRADE = 20;             // passo da grade (unidades lógicas)
 
 function telaCheia(html) {
   const m = document.createElement('div');
-  m.className = 'tela-cheia desenho';
+  m.className = 'tela-cheia desenho'; m.dataset.tut = 'e-assinar';
   m.innerHTML = html;
   document.body.appendChild(m);
   document.body.style.overflow = 'hidden';

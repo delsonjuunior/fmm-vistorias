@@ -195,7 +195,7 @@ export function avisosAssess(D, h = hojeISO(), { so = '', ate = 2, E = D.E } = {
 export function eventosAssess(D, h = hojeISO()) {
   const l = []; for (const s of D.servicos) {
     if (!ativo(s)) continue; const c = D.clientes.find(x => x.id === s.clienteId), e = predioDe(s, c), predio = nomePredio(s, c), lk = `#/a/${s.id}`;
-    for (const v of visitasDe(D, s.id)) if (!v.feitaEm && v.data) l.push({ id: `a-${v.id}`, sid: s.id, t: v.data < h ? 'Concluir a visita técnica' : 'Visita técnica', s: predio, data: v.data, hora: v.hora, min: 180, h: `${lk}/visitas/${v.id}`, local: e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '', tel: c?.telefone });
+    for (const v of visitasDe(D, s.id)) if (!v.feitaEm && v.data) l.push({ id: `a-${v.id}`, sid: s.id, t: v.data < h ? 'Concluir a visita técnica' : 'Visita técnica', s: predio, data: v.data, hora: v.hora, min: 180, h: `${lk}/visitas/${v.id}`, local: e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '', tel: c?.telefone, quem: D.E?.engenheiros?.find(x => x.nome === v.quem)?.id || '' });
     for (const d of demandasDe(D, s.id)) if (abertaD(d) && d.com === 'nos' && d.ate) l.push({ id: `d-${d.id}`, sid: s.id, k: 'demanda', t: fazerD(d, c, D.E)[1], s: `${cod(d)} · ${d.titulo} · ${predio}`, data: d.ate, h: `${lk}/d/${d.id}` });
   }
   return l;

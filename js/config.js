@@ -11,6 +11,8 @@ export function padrao() {
     nome: 'FMM Engenharia', razao: '', cnpj: '', site: 'fmmengenharia.com.br', email: 'contato@fmmengenharia.com.br', telefone: '(13) 99620-1996',
     endereco: '', cidade: 'Santos/SP',
     pix: '', pixNome: '', nota: false,   // para cobrar (cobrar.js): chave, titular da conta e se todo recebimento leva nota fiscal
+    banco: '', agencia: '', conta: '',   // saem na proposta completa, junto da chave
+    linkTag: '',   // nome da empresa no link de pagamento do cartão (link.js)
     apresentacao: APRESENTACAO_PADRAO,
     resp: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655' },
     cor: '#B15C34', cor2: '#E3D5C1',
@@ -44,8 +46,8 @@ export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOStr
 // cópia de segurança: o texto guardado e a troca dos dados da empresa pelos da cópia
 export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
 export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify(c)); return ler(); }
-// imagens da empresa: logo, assinaturas, fotos dos equipamentos
-export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId)].filter(Boolean);
+// imagens da empresa: logo, assinaturas, fotos dos equipamentos e dos recursos da proposta
+export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
 
 // Equipamento pelo id: primeiro o cadastro da empresa, depois a lista original
 export function equipamento(id) {

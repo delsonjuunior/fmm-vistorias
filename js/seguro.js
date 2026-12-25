@@ -17,15 +17,16 @@ export const podeFechar = async (valor, inicial) => { const v = String(valor).tr
 // O botão ou gesto "voltar" do aparelho passa a chamar aoVoltar em vez de fechar a tela. Devolve a função que desfaz (chamar ao sair).
 // A tela aberta ganha uma marca no histórico. Depois de fechada, o próximo "voltar" pula essa marca sozinho.
 // Quem toca em "voltar" enquanto a tela ainda está gravando recebe a pergunta de saída: ela some junto com a tela.
-let ativa = null, marca = '';
+// Uma tela pode abrir por cima de outra (o tutorial, por cima do croqui): vale a última, e a de baixo volta a valer quando ela sai.
+let pilha = [], marca = '';
 addEventListener('popstate', () => {
-  if (ativa) { history.pushState({ tela: 1 }, ''); if (!document.querySelector('.modal')) ativa(); return; }
+  const ativa = pilha.at(-1); if (ativa) { history.pushState({ tela: 1 }, ''); if (!document.querySelector('.modal')) ativa(); return; }
   if (marca && marca === location.href && !history.state?.tela) { marca = ''; history.back(); } else marca = history.state?.tela ? location.href : '';
 });
 export function guardarVoltar(aoVoltar) {
   if (!history.state?.tela) history.pushState({ tela: 1 }, '');
-  marca = location.href; ativa = aoVoltar;
-  return () => { if (ativa === aoVoltar) ativa = null; document.querySelectorAll('.modal.ao-sair').forEach(d => d.remove()); };
+  marca = location.href; pilha.push(aoVoltar);
+  return () => { pilha = pilha.filter(f => f !== aoVoltar); document.querySelectorAll('.modal.ao-sair').forEach(d => d.remove()); };
 }
 // botão Cancelar de uma tela cheia. mudou() diz se há algo a perder
 export function saidaSegura({ mudou, texto, salvar, rotulo, sair }) {

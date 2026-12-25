@@ -1,4 +1,4 @@
-// FMM Vistorias — versão 4.1 (laudos, pareceres, clientes, gestão, assessoria condominial, busca única e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; compra de imóvel usado; parecer técnico; revistoria)
+// FMM Vistorias — versão 4.2 (laudos, pareceres, propostas, clientes, gestão, assessoria condominial, Meu dia, busca única, tutoriais e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; compra de imóvel usado; parecer técnico; revistoria)
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -31,6 +31,10 @@ import { adicionarAmbientes } from './telaambientes.js';
 import * as Copia from './telacopia.js';
 import * as Arq from './arquivar.js';
 import * as Ges from './telagestao.js';
+import { telaNovoServico } from './telapedido.js';
+import { separar } from './dia.js';
+import { equipamentosDoCaso, cartaoRelato } from './caso.js';
+import { telaDia } from './teladia.js';
 import * as Srv from './telaservico.js';
 import * as Ass from './telaassessoria.js';
 import { telaPrecos } from './telaprecos.js';
@@ -49,7 +53,9 @@ import { telaAssinar, cartaoAssinar } from './pdfassinado.js';
 import * as Ap from './aparelho.js';
 import { telaAparelho } from './telaaparelho.js';
 import { mascaraCep } from './clientes.js';
-import { montarMenu, marcarMenu, botaoMenu, botaoBusca, linkTudo, menuVisto } from './menu.js';
+import { montarMenu, marcarMenu, botaoMenu, botaoBusca, linkTudo } from './menu.js';
+import { iniciarTour, chegou, botaoTour, telaDe } from './tour.js';
+import { telaTutoriais } from './telatutoriais.js';
 import { telaBusca } from './telabusca.js';
 import { cautelarNova, nivelDe, ACESSOS } from './cautelar.js';
 import { comVisita, verificando, soTexto, nomeRes, dataRef } from './revisao.js';
@@ -241,7 +247,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '4.1';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '4.2';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -258,7 +264,6 @@ function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
     opcionais: insp ? { art: true } : compra ? { art: true, passos: false } : par ? { art: true, fotosImovel: false, passos: false } : undefined,   // a inspeção predial exige ART ou RRT; na compra, quem lê é o comprador, e o passo a passo dos serviços começa desligado
     pacotes: caut || insp || inv || compra || par ? [] : [...(PACOTES_PADRAO[tipoIm] || [])],
     responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' },
-    equipamentos: E.equipamentos.filter(e => e.marcado).map(e => e.id),
   });
   // nada de resposta pronta: energia, água e gás começam sem escolha (nos laudos em que não se pergunta, ficam como ligados)
   v.vistoria.gas = v.vistoria.energia = v.vistoria.agua = caut || insp || inv || par ? true : null;
@@ -281,7 +286,7 @@ function normalizar(v) {
   v.documentos = { ...Object.fromEntries(docsDe(v).map(d => [d.k, false])), ...v.documentos };
   v.responsavel = { ...cfg.ler().resp, art: '', ...v.responsavel };
   v.opcionais = { art: false, croqui: false, fotosImovel: true, tolDim: '1', passos: true, ...v.opcionais };
-  v.equipamentos ??= cfg.ler().equipamentos.filter(e => e.marcado).map(e => e.id);
+  v.equipamentos ??= equipamentosDoCaso(v);
   v.fotosImovel ??= []; v.artFotos ??= []; v.anexos ??= []; v.planta ??= null; v.assinatura ??= null; v.emitidos ??= [];
   if (v.tipoLaudo === 'cautelar') {
     const n = cautelarNova(); v.fotosObra ??= [];
@@ -340,13 +345,22 @@ async function rota() {
   let alvo; try { alvo = await abrirRota(); } catch (e) { ob.disconnect(); if (aqui() === h) telaErro(e, rota); return; }
   ob.disconnect(); if (aqui() !== h) return; naTela = h; if (!alvo) por();
   if (aoChegar) { const f = aoChegar; aoChegar = null; if (V) f(); }
+  chegou(tutorial(), { direto: !!alvo || !!dePend });   // quem veio resolver um campo certo não é parado pelo tutorial
 }
+const tutorial = () => telaDe(location.hash.replace(/^#\/?/, '').split('/'), V);
 // de onde o trabalho foi aberto: a seta do painel volta para a ficha do cliente ou para a gestão, se foi de lá
-const DE_FORA = /^#\/(c|s|a|gestao|clientes|busca)(\/|$)/;
+const DE_FORA = /^#\/(c|s|a|gestao|clientes|busca|dia)(\/|$)/;
 const origem = () => { const a = trilha[trilha.findIndex(h => h.startsWith(`#/v/${V.id}`)) - 1]; return a && DE_FORA.test(a) ? a : '#/'; };
 // trabalho já visitado e aberto de novo por um desses lugares: o caminho dele recomeça daqui, para a seta voltar para cá
 const recomecar = id => { if (DE_FORA.test(aqui())) trilha = trilha.filter(h => !h.startsWith(`#/v/${id}`)); };
 document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#/v/"]'); if (a) recomecar(a.getAttribute('href').split('/')[2]); }, true);
+// as fichas de serviço, prédio e cliente também voltam para a tela de onde foram abertas. raiz: "#/s/código"
+const VOLTA = /^#\/($|dia|c\/|s\/|a\/|busca|gestao$|gestao\/(agenda|financeiro|assessoria|servicos))/, raizDe = h => h.split('/').slice(0, 3).join('/');
+const volta = (raiz, padrao) => { const i = trilha.findIndex(h => raizDe(h) === raiz), a = i > 0 ? trilha[i - 1] : ''; return VOLTA.test(a) ? a : padrao; };
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#/s/"],a[href^="#/a/"],a[href^="#/c/"]'); if (!a || !VOLTA.test(aqui())) return; const h = raizDe(a.getAttribute('href')), r = raizDe(aqui());
+  if (h !== r && raizDe(trilha.filter(x => raizDe(x) !== r).at(-1) || '') !== h) trilha = trilha.filter(x => raizDe(x) !== h);   // aberta de novo por outro lugar: o caminho dela recomeça daqui
+}, true);
 async function abrirRota() {
   document.querySelectorAll('.modal.jan').forEach(m => m.remove());   // "voltar" do aparelho com uma pergunta aberta: ela sai junto com a tela
   trena.receberEm(null); await gravarJa();
@@ -362,15 +376,17 @@ async function abrirRota() {
 async function telaDaRota(p) {
   if (p[0] === 'nova') return telaTipoLaudo();
   if (p[0] === 'busca') { V = null; return telaBusca(CTX); }
-  if (['clientes', 'c', 'copia', 'gestao', 's', 'a', 'empresa'].includes(p[0])) { V = null; buscaIni = ''; }
+  if (['clientes', 'c', 'copia', 'gestao', 's', 'a', 'empresa', 'dia'].includes(p[0])) { V = null; buscaIni = ''; }
+  if (p[0] === 'dia') return telaDia(CTX, p[1]);
   if (p[0] === 'clientes') return Cli.telaClientes(CTX);
   if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3], p[4]);
   if (p[0] === 'a' && p[1]) return Ass.telaPredio(CTX, p[1], p[2], p[3]);
   if (p[0] === 'copia') return p[1] === 'arquivar' ? Arq.telaArquivar(CTX) : Copia.telaCopia(CTX);
   if (p[0] === 'excluidos') { V = null; return Lixo.telaLixo(CTX); }
   if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
+  if (p[0] === 'tutoriais') { V = null; return telaTutoriais(CTX); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
-  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? Ges.telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
+  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
   if (p[0] === 'v' && p[1]) {
     const relida = velha && !pendente; if (relida) V = null; velha = false;
@@ -416,7 +432,7 @@ function irPara(tela, alvo) {
 
 function topo(titulo, voltar) {
   return `<header class="topo">${voltar ? `<a class="voltar" href="${voltar}" aria-label="Voltar">‹</a>` : botaoMenu()}
-    <h1>${esc(titulo)}</h1><span id="salvo" class="salvo"></span>${voltar || aqui() === '#/busca' ? '' : botaoBusca()}</header>`;
+    <h1>${esc(titulo)}</h1><span id="salvo" class="salvo"></span>${botaoTour(tutorial())}${voltar || aqui() === '#/busca' ? '' : botaoBusca()}</header>`;
 }
 
 // ---------- início ----------
@@ -436,9 +452,9 @@ async function pedirGuarda() {
 }
 let buscaIni = '';   // a busca continua na volta de um trabalho e some quando a pessoa vai para outra área do app
 async function telaInicio() {
-  const [brutas, clientes, servicos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
+  const [brutas, clientes, servicos, lancamentos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
   const lista = brutas.map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), num = new Map(lista.map((v, i) => [v, i]));
-  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX);
+  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), dia = separar({ clientes, servicos, lancamentos, atividades, demandas, visitas, vistorias: lista, E: cfg.ler() }, nomeTrab);
   const sit = new Map(lista.map(v => [v, situacao(v)]));
   const GR = [['todos', 'Todos'], ['andamento', 'Em andamento'], ['emitido', 'Emitidos'], ['croqui', 'Croquis']].map(([k, t]) => [k, t, lista.filter(v => k === 'todos' || sit.get(v).grupo === k).length]).filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro') || 'todos'; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
@@ -449,10 +465,10 @@ async function telaInicio() {
   const textoDe = v => semAc([v.numero, v.cliente.nome, v.imovel.empreendimento, v.imovel.unidade, v.imovel.endereco, v.imovel.cidade, v.imovel.construtora, v.croqui?.titulo, v.parecer?.assunto, v.parecer?.proc.num, ehPar(v) && especie(v).t, dataBR(v.vistoria.data), dataRef(v) && nomeMes(dataRef(v)), TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome].join(' '));
   app.innerHTML = `${topo('Laudos e vistorias')}
   <main class="pad">
-    ${menuVisto() ? '' : '<p class="menu-dica">Clientes, gestão, dados da empresa e cópia de segurança ficam no menu: toque no logo, aqui em cima.</p>'}
+
     ${Ap.avisoVersao()}${Ap.avisoInstalar()}
     <a class="btn prim grande" href="#/nova">+ Novo trabalho</a>
-    ${Ini.blocoHoje(Ini.doDia({ clientes, servicos, atividades, demandas, visitas, vistorias: lista }, nomeTrab))}
+    ${Ini.blocoHoje(dia.dia, dia)}
     ${Copia.lembrete(lista)}
     <h2>Trabalhos neste aparelho <small>${lista.length}</small></h2>
     ${lista.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Nome, endereço, mês ou nº" aria-label="Procurar trabalho por nome, endereço, unidade, mês ou número do laudo">' : ''}
@@ -595,7 +611,7 @@ function telaDados() {
       </div>
       ${V.opcionais.areas && !caut && !tecn ? `<label class="fld"><span class="rot">Tolerância das dimensões em relação ao projeto (%) ${btnI('tolDim')}</span><input data-c="opcionais.tolDim" value="${esc(V.opcionais.tolDim)}" inputmode="decimal"></label>` : ''}`)}
     ${insp || compra || par ? '' : parte('docs', 'Documentos recebidos', `<div class="linha2" id="docsrec">${docsDe(V).map(d => campo(esc(d.t), `documentos.${d.k}`, 'check')).join('')}<label class="chk"><input type="checkbox" id="docnen" ${V.docsNenhum ? 'checked' : ''}> Nenhum documento foi recebido</label></div>`)}
-    ${!foi ? '' : parte('eq', 'Equipamentos usados', `<p class="mini">Já vêm marcados os de uso comum. Deixe só o que foi usado nesta vistoria. <a class="t" href="#/empresa/equipamentos">Editar a lista</a></p>
+    ${!foi ? '' : parte('eq', 'Equipamentos usados', `<p class="mini">${V.eqOk ? 'Deixe marcado só o que foi usado nesta vistoria.' : 'O app marcou os mais comuns neste tipo de trabalho. Confira e deixe só o que foi usado.'} <a class="t" href="#/empresa/equipamentos">Editar a lista</a></p>
       <div class="eqs" id="equips">${E.equipamentos.map(e => `<label class="chk"><input type="checkbox" data-eq="${e.id}" ${V.equipamentos.includes(e.id) ? 'checked' : ''}> <span>${esc(e.nome)}<small>${esc(e.modelo)}</small></span></label>`).join('')}</div>`)}
     ${parte('quem', `Quem fez ${foi ? 'a vistoria e ' : ''}o ${doc}`, `<p class="mini rot"><span>Responsável técnico da empresa: <b>${esc(E.resp.titulo)} ${esc(E.resp.nome)}</b>${E.resp.crea ? ` · ${esc(E.resp.crea)}` : ''}. Ele(a) consta em todos os laudos. Se quem elaborou for outra pessoa, ela aparece na folha de controle e na assinatura. <a class="t" href="#/empresa/equipe">Editar a equipe</a></span> ${btnI('engenheiro')}</p>
       ${E.engenheiros.length > 1 ? `<div class="chips">${E.engenheiros.map(e => `<button class="chip ${V.responsavel.engId === e.id || (!V.responsavel.engId && V.responsavel.nome === e.nome) ? 'on' : ''}" data-eng="${e.id}">${esc(e.nome || 'sem nome')}</button>`).join('')}</div>` : ''}
@@ -714,7 +730,7 @@ function telaVistoria() {
   <main class="pad">
     ${Rev.cartaoRevisao(CTX)}
     <div class="lista grade pts"><a class="cartao fino" href="#/v/${V.id}/dados"><b>Dados d${par ? `o ${palavra(V)}` : 'a vistoria'}</b><span>${par ? `${esc(especie(V).t)} · ${V.cliente.nome ? esc(V.cliente.nome) : V.parecer.doc === 'per' ? 'sem contratante' : falta('contratante')} · ${temVistoria(V) ? `vistoria em ${dataBR(V.vistoria.data)}` : V.parecer.vist ? 'sem vistoria' : falta('dizer se houve vistoria')}` : `${via ? 'Via pública' : esc(nomeTipo(ti))} · ${esc(V.cliente.nome || 'preencher contratante')} · ${dataBR(V.vistoria.data)}`}${sem.length ? ` · <em>sem ${listaTxt(sem)}</em>` : ''}${V.pacotes.length ? ` · pacotes ${V.pacotes.join(', ')}` : ''}</span></a>
-    ${pf ? Tec.cartoesAntes() : par ? Par.cartoesAntes() : ''}
+    ${cartaoRelato(V, palavra(V))}${pf ? Tec.cartoesAntes() : par ? Par.cartoesAntes() : ''}
     ${temPavs() && !caut && !par ? `<a class="cartao fino" href="#/v/${V.id}/pavs"><b>Pavimentos, blocos e amostragem</b><span>${V.pavs.length ? plural(V.pavs.length, 'pavimento ou unidade', 'pavimentos e unidades') : 'organizar os ambientes por pavimento'}${V.amostra?.unidades?.length ? ` · amostra de ${V.amostra.unidades.length} unidades` : ''}</span></a>` : ''}
     ${V.opcionais.croqui && (!par || capFichas(V)) ? `<a class="cartao fino" href="#/v/${V.id}/planta"><b>Planta e croqui</b><span>${nPlantas ? `${nPlantas > 1 ? `${nPlantas} plantas · ` : ''}${comPlanta} de ${V.ncs.length} ${pre} marcadas` : '<b class="t">enviar a planta</b>'}</span></a>` : ''}
     ${V.opcionais.fotosImovel ? `<a class="cartao fino" href="#/v/${V.id}/fotos"><b>${rotFotos()}</b><span>${plural(V.fotosImovel.length, 'foto', 'fotos')} · ${via ? 'vista do trecho, esquinas' : par ? 'fachada, acesso, entorno' : 'fachada, acesso, porta'}</span></a>` : ''}
@@ -1001,7 +1017,7 @@ function modal(html, botoes) {
   m.className = 'modal jan';
   m.innerHTML = `<div class="caixa">${html}<div class="mbot">${botoes.map((b, i) => `<button class="btn ${b.prim ? 'prim' : b.perigo ? 'perigo' : 'sec'}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div>`;
   document.body.appendChild(m);
-  m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.remove(); botoes[b.dataset.i].f(); });
+  m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.remove(); botoes[b.dataset.i].f?.(); });
   m.onclick = e => { if (e.target === m) m.remove(); };
   return m;
 }
@@ -1293,7 +1309,7 @@ async function marcarNaPlanta(n, num, aoFim) {
   const a = V.ambientes.find(x => x.id === n.ambId), pl = plantaDoAmb(V, a);
   const mesma = x => { const b = V.ambientes.find(y => y.id === x.ambId); return b && plantaDoAmb(V, b) === pl; };
   const m = document.createElement('div');
-  m.className = 'tela-cheia';
+  m.className = 'tela-cheia'; m.dataset.tut = 'e-marcar';
   m.innerHTML = `<div class="tc-topo"><b>Toque no local da ${num}</b><button class="btn sec" id="tcx">Fechar</button></div>
     <div class="tc-corpo"><div class="planta" id="tcp"><img id="tci" alt="Planta">
     ${V.ncs.filter(x => x.croqui && x !== n && mesma(x)).map(x => `<span class="pino outro" style="left:${x.croqui.x * 100}%;top:${x.croqui.y * 100}%">${nums[x.id].slice(3)}</span>`).join('')}
@@ -1895,8 +1911,8 @@ async function telaPrevia() {
 }
 
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
-const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
+const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, volta, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX);
 Ap.ligarAparelho(CTX, () => { if (/^#?\/?$/.test(location.hash)) telaInicio(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
-montarMenu(`Versão ${VERSAO}`);
+montarMenu(`Versão ${VERSAO}`); iniciarTour(CTX);
 voltarResgate().catch(() => 0).then(n => { rota(); if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });

@@ -193,7 +193,7 @@ const ROT_SHAFT = { shaftE: 'ESG', shaftP: 'PLUV', shaftA: 'ÁGUA', shaftC: 'AR'
 export function editarCroqui({ itens = [], fundo = null, escala = null, ambientes = [], areaMemorial = '', trena = null, papel = null, opcoes = {}, avulso = false, rascunho = null, pinos = [] } = {}) {
   return new Promise(resolver => {
     const m = document.createElement('div');
-    m.className = 'tela-cheia desenho';
+    m.className = 'tela-cheia desenho'; m.dataset.tut = 'e-croqui';
     m.innerHTML = `
       <div class="tc-topo"><b>Croqui</b><div class="tc-bt">
         <button class="btn sec ico" id="du" title="Desfazer">↶</button><button class="btn sec ico" id="dr" title="Refazer">↷</button>

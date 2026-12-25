@@ -6,7 +6,7 @@ import { DOCS_INSP, situacaoDoc, proximaSugerida } from './roteiro-inspecao.js';
 import { dataRef } from './revisao.js';
 import { idsPlanta } from './laudo.js';
 
-export const cheio = s => !!String(s ?? '').trim();
+export const cheio = s => s !== false && !!String(s ?? '').trim();   // false aparece nas listas montadas com "condição && texto": é vazio
 const digs = s => String(s || '').replace(/\D/g, '');
 export const simples = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const copia = o => JSON.parse(JSON.stringify(o ?? null));
@@ -200,6 +200,8 @@ export async function buscarCep(cep) {
   let r; try { r = await pedir(`https://viacep.com.br/ws/${d}/json/`); if (r.erro) throw new Error('não encontrado'); return { rua: r.logradouro, bairro: r.bairro, cidade: `${r.localidade}/${r.uf}` }; }
   catch (e) { if (e.message === 'não encontrado') throw e; r = await pedir(`https://brasilapi.com.br/api/cep/v1/${d}`); return { rua: r.street, bairro: r.neighborhood, cidade: `${r.city}/${r.state}` }; }
 }
+// põe a rua, o bairro e a cidade do CEP em um cadastro, mantendo o número já digitado. Devolve se havia número
+export async function preencherCep(o) { const r = await buscarCep(o.cep), num = (String(o.endereco || '').match(/,\s*(\d+\w?)/) || [])[1]; o.endereco = [[r.rua, num].filter(Boolean).join(', '), r.bairro].filter(Boolean).join(' - '); o.cidade = r.cidade; return !!num; }
 export async function buscarCnpj(cnpj) {
   const d = digs(cnpj); if (d.length !== 14) throw new Error('o CNPJ tem 14 números');
   const r = await pedir(`https://brasilapi.com.br/api/cnpj/v1/${d}`);

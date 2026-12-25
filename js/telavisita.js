@@ -7,7 +7,7 @@ import * as T from './telaassessoria.js';
 import { cheio, simples } from './clientes.js';
 import { plural } from './analise.js';
 import { esc, campo, area, escolha, chave, umaLinha, ligarCampos, janela } from './campos.js';
-import { eventos, paraCalendario, quando } from './telagestao.js';
+import { eventos, paraCalendario, quando, avisoChoque } from './telagestao.js';
 
 const eng = P => P.E.engenheiros.filter(e => cheio(e.nome)), quemPadrao = P => (eng(P).find(e => e.id === (P.s.resp || P.E.rtId)) || eng(P)[0])?.nome || '';
 const campoQuem = (x, P) => (eng(P).length > 1 ? escolha(x, 'quem', 'Quem faz a visita', [['', 'Não definido'], ...eng(P).map(e => [e.nome, e.nome])]) : '');
@@ -24,11 +24,13 @@ export function abaVisitas(_, P) {
   const abrir = async x => { const v = A.visitaNova(s, { quem: quemPadrao(P), ...x }); await db.gravar('visitas', v); if (s.etapa === 'fechado' || s.vistoria) { if (s.etapa === 'fechado') G.mudarEtapa(s, 'execucao'); if (s.vistoria) { s.vistoria = ''; s.hora = ''; } await db.gravar('servicos', s); } return v; };   // a visita anotada antes no serviço passa a ser esta
   if (C.$('#vagora')) C.$('#vagora').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const v = await abrir({}); location.hash = lk(`visitas/${v.id}`); } catch (x) { b.disabled = false; throw x; } };
   C.$('#vmarca').onclick = () => { const x = { data: s.vistoria >= h ? s.vistoria : ul ? G.maisMeses(ul.feitaEm, 1) : h, hora: s.hora || '09:00', quem: quemPadrao(P) }; if (x.data < h) x.data = h; janelaData(P, 'Marcar a visita', x, async () => { await abrir(x); re(); }); };
-  C.app.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { const v = vs.find(y => y.id === b.dataset.mv), x = { data: v.data, hora: v.hora, quem: v.quem }; janelaData(P, 'Mudar a data da visita', x, async () => { Object.assign(v, x); await db.gravar('visitas', v); re(); }); }; });
+  C.app.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { const v = vs.find(y => y.id === b.dataset.mv), x = { data: v.data, hora: v.hora, quem: v.quem }; janelaData(P, 'Mudar a data da visita', x, async () => { Object.assign(v, x); await db.gravar('visitas', v); re(); }, v.id); }; });
   if (C.$('#vcal')) C.$('#vcal').onclick = () => paraCalendario(C, D, eventos(D).filter(e => e.id === `a-${px.id}`));
 }
-function janelaData(P, titulo, x, ok) {
-  const { C } = P, m = janela(C, titulo, `<div class="linha2">${campo(x, 'data', 'Data', '', 'date')}${campo(x, 'hora', 'Hora', '', 'time')}</div>${campoQuem(x, P)}<p class="mini">Aparece na agenda, no bloco Hoje e nas próximas datas do relatório.</p>`, async () => { if (!x.data) { C.toast('Escolha a data.'); return false; } await ok(); C.toast(`Visita marcada para ${G.dataBR(x.data)}.`); }, { t: 'Marcar' }); ligarCampos(m, x, () => {});
+function janelaData(P, titulo, x, ok, id = '') {
+  const { C, D, s } = P, m = janela(C, titulo, `<div class="linha2">${campo(x, 'data', 'Data', '', 'date')}${campo(x, 'hora', 'Hora', '', 'time')}</div>${campoQuem(x, P)}<div data-chq role="status"></div><p class="mini">Aparece no Meu dia, na agenda e nas próximas datas do relatório.</p>`, async () => { if (!x.data) { C.toast('Escolha a data.'); return false; } await ok(); C.toast(`Visita marcada para ${G.dataBR(x.data)}.`); }, { t: 'Marcar' });
+  const chq = () => { const k = avisoChoque({ ...D, servicos: D.servicos.map(y => (y.id === s.id ? { ...y, vistoria: '' } : y)) }, { data: x.data, hora: x.hora, id: `a-${id}`, quem: eng(P).find(e => e.nome === x.quem)?.id || '' }); m.querySelector('[data-chq]').innerHTML = k.html; m.querySelector('.mbot .prim').textContent = k.bate ? 'Marcar assim mesmo' : 'Marcar'; };   // a data anotada no próprio serviço vira esta visita: não conta como outro compromisso
+  ligarCampos(m, x, chq); chq();
 }
 
 // ---------- a visita ----------

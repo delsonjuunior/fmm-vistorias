@@ -14,6 +14,7 @@ import { AMBIENTES_COMPRA, LOCAIS_COMPRA, ROTULOS_COMPRA, MOTIVOS_COMPRA } from 
 import * as Comp from './telacompra.js';
 import * as Par from './telaparecer.js';
 import { ehPar } from './parecer.js';
+import { refazerEquip, caixaRelato, ligarRelato } from './caso.js';
 import { ehInsp, ehInv, ehCompra, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
   evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt, artNome } from './analise.js';
 import { nomeAmb, palavra } from './laudo.js';
@@ -471,7 +472,7 @@ function telaRelato() {
   pagina('Relato e triagem', `
     <h2>O que será investigado ${I('temasInv')}</h2>
     <div class="temas" data-alvo="temas">${TEMAS.map(t => `<button class="crit ${J.temas.includes(t.k) ? 'on' : ''}" data-tema="${t.k}"><span><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span></button>`).join('')}</div>
-    <h2>Pedido e relato ${I('motivoInv')}</h2>
+    <h2>Pedido e relato ${I('motivoInv')}</h2>${caixaRelato(v, 'invest.motivo')}
     ${texto('O que o contratante pediu', 'invest.motivo', 'ex.: descobrir a origem da mancha no teto do dormitório e indicar o reparo')}
     ${texto('O que se sabe da construção', 'invest.sist', 'ex.: estrutura de concreto, paredes de bloco cerâmico, banheiro da unidade de cima sobre o dormitório')}
     <div class="linha2">${linhaT('Idade aproximada do imóvel (anos)', 'invest.idade', '', 'inputmode="numeric"')}<span></span></div>
@@ -483,7 +484,7 @@ function telaRelato() {
     ${J.hist.map((h, i) => `<div class="hist-l"><input data-c="invest.hist.${i}.d" value="${esc(h.d)}" placeholder="quando" aria-label="Quando">${umaLinha(h.t, `data-c="invest.hist.${i}.t" placeholder="o que aconteceu" aria-label="O que aconteceu"`)}<button class="rem" data-hx="${i}" aria-label="Excluir">🗑</button></div>`).join('')}
     <button class="btn sec" id="hmais">+ Acrescentar acontecimento</button>
     ${ex ? `<h2>Unidades visitadas ${I('unidInv')}</h2><div class="linha2">${linhaT('Unidades existentes', 'invest.unTot', '', 'inputmode="numeric"')}${linhaT('Unidades visitadas', 'invest.unVis', '', 'inputmode="numeric"')}</div><p class="mini" id="unpct">${txtUn()}</p>` : ''}`);
-  ligarCampos(de); const { app } = C; indice(partesDosTitulos());
+  ligarCampos(de); const { app } = C; indice(partesDosTitulos()); ligarRelato(C, v);
   app.querySelectorAll('[data-c^="invest.un"]').forEach(el => el.addEventListener('input', () => { C.$('#unpct').textContent = txtUn(); }));
   const ligaCand = () => app.querySelectorAll('[data-hin]').forEach(b => b.onclick = () => { incluirHip(b.dataset.hin); C.salvar(); C.toast('Causa incluída. Veja em "Causas".'); de(); });
   ligaCand();
@@ -491,7 +492,7 @@ function telaRelato() {
   app.querySelectorAll('[data-mul^="invest.tri."]').forEach(b => b.addEventListener('click', () => { const c = candidatas(J); C.$('#cand').innerHTML = c.length ? `<h2>Causas que combinam com o relato</h2><div class="cats">${c.map(x => cartHip(x)).join('')}</div>` : ''; ligaCand(); indice(partesDosTitulos()); }));
   app.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => {
     const k = b.dataset.tema, tira = J.temas.includes(k), its = new Set(v.ambientes.flatMap(a => Object.keys(a.itens).filter(i => i.startsWith(`iv-${k}`) && a.itens[i]?.s)));
-    const faz = () => { J.temas = tira ? J.temas.filter(x => x !== k) : [...J.temas, k]; C.salvar(); de(); };
+    const faz = () => { J.temas = tira ? J.temas.filter(x => x !== k) : [...J.temas, k]; refazerEquip(v); C.salvar(); de(); };
     if (tira && its.size) return C.toast('Este tema já tem itens respondidos. Apague as respostas nos locais antes de retirar.', 5000);
     faz();
   });

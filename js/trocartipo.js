@@ -12,12 +12,13 @@ import { paraLaudo } from './clientes.js';
 import { ambVazio, sairam, voltaram, TEMPO } from './desfazer.js';
 import { noTrabalho } from './guarda.js';
 import { iso } from './gestao.js';
+import { refazerEquip } from './caso.js';
 
 const cheio = s => !!String(s ?? '').trim(), REC = ['recebimento', 'obra', 'areas'], ehLocal = a => a.tipo !== 'G' && a.tipo !== 'P';
 const nome = (t, o) => (t === 'parecer' && ESPECIE[o]?.t) || `${TIPOS_LAUDO.find(x => x.id === t).nome}${t === 'cautelar' ? `: ${o === 'viario' ? 'via pública' : 'edificação'}` : ''}`;
 const mesmaLista = (v, t) => REC.includes(v.tipoLaudo) && REC.includes(t);   // os três recebimentos usam os mesmos ambientes e pacotes
 export const podeTrocar = v => v.tipoLaudo !== 'croqui' && v.revisao === 'R00' && !v.emitidoEm;
-const CONTINUA = ['id', 'criadoEm', 'vez', 'por', 'numero', 'clienteId', 'edId', 'servicoId', 'layoutId', 'cliente', 'imovel', 'vistoria', 'responsavel', 'equipamentos', 'eqOk', 'fotosImovel', 'layFotosImovel', 'fotoCapa', 'artFotos', 'artAss', 'anexos', 'planta', 'historico'];
+const CONTINUA = ['id', 'criadoEm', 'vez', 'por', 'numero', 'clienteId', 'edId', 'servicoId', 'relato', 'layoutId', 'cliente', 'imovel', 'vistoria', 'responsavel', 'equipamentos', 'eqOk', 'fotosImovel', 'layFotosImovel', 'fotoCapa', 'artFotos', 'artAss', 'anexos', 'planta', 'historico'];
 
 export function trocarTipo(C, refazer) {
   const v = C.v(), par = ehPar(v), resp = par ? 0 : v.ambientes.reduce((n, a) => n + Object.keys(a.itens || {}).length, 0), { esc } = C;
@@ -61,7 +62,7 @@ async function trocar(C, t, o, refazer) {
   const tinha = k => v.documentos?.[k] || v.inspecao?.docs?.[k]?.s === 'r';
   if (n.inspecao) DOCS_INSP.forEach(d => { if (tinha(d.k)) n.inspecao.docs[d.k] = { s: 'r' }; }); else docsDe(n).forEach(d => { n.documentos[d.k] = !!tinha(d.k); });
   if (v.clienteId) { const c = await db.ler('clientes', v.clienteId), ed = c?.edifs?.find(e => e.id === v.edId); if (c) paraLaudo(n, c, ed || null); if (C.v() !== v) return; }   // o que o cadastro sabe e só o tipo novo usa
-  Object.keys(v).forEach(k => { delete v[k]; }); Object.assign(v, n); C.sincronizarPacotes(v); C.normalizar(v);
+  Object.keys(v).forEach(k => { delete v[k]; }); Object.assign(v, n); C.sincronizarPacotes(v); C.normalizar(v); refazerEquip(v);
   const ficam = new Set(todasFotos(v)), k = sairam(v.id, fotos.filter(id => !ficam.has(id)));
   C.salvar(); refazer();
   C.toast(`Agora é: ${nome(t, o)}. Confira os dados.`, TEMPO, { t: 'Desfazer', f: async () => {

@@ -280,9 +280,10 @@ ${blocos([['mensagem', 'a mensagem pronta']])}` };
 }
 
 // ---------- textos da proposta ----------
-export const PARTES_PROP = { obj: 'objeto', inc: 'incluido', nao: 'fora', ent: 'entrega', et: 'etapas', prec: 'cliente' };
-export function pedidoProposta(s, textos, { tipo = '', imovel = '', l = [], nota = '' } = {}) {
-  const N = { obj: 'Objeto', inc: 'O que está incluído', nao: 'O que não está incluído', ent: 'O que o cliente recebe', et: 'Etapas', prec: 'O que precisamos do cliente' };
+// partes que a ferramenta pode ajustar. Na proposta completa, as etapas são as fases do capítulo "Metodologia"
+export const partesProp = modo => ({ obj: 'objeto', inc: 'incluido', nao: 'fora', ent: 'entrega', [modo === 'c' ? 'met' : 'et']: 'etapas', prec: 'cliente' });
+export function pedidoProposta(s, textos, { tipo = '', imovel = '', l = [], nota = '', modo = 'r' } = {}) {
+  const N = { obj: 'Objeto', inc: 'O que está incluído', nao: 'O que não está incluído', ent: 'O que o cliente recebe', [modo === 'c' ? 'met' : 'et']: 'Etapas', prec: 'O que precisamos do cliente' };
   const base = semDados(`${quadro([['Serviço', tipo], ['Tipo de imóvel', imovel], ['O que o cliente pediu', nota]])}\n\nTEXTO ATUAL DA PROPOSTA\n${Object.keys(N).map(k => `${N[k]}:\n${String(textos[k] || '').trim() || '(vazio)'}`).join('\n\n')}`, l);
   return { base, l, texto: `Ajuste os textos de uma proposta de serviço de engenharia no Brasil ao que o cliente pediu. O engenheiro vai conferir tudo antes de enviar.
 
@@ -293,7 +294,7 @@ DADOS
 ${base}
 
 COMO RESPONDER
-${blocos([['objeto', 'um parágrafo: o que será feito e para quê'], ['incluido', 'um item por linha'], ['fora', 'um item por linha'], ['entrega', 'o que o cliente recebe, um item por linha'], ['etapas', 'uma por linha, na ordem'], ['cliente', 'o que precisamos do cliente, um item por linha'], ['falta', 'até 4 perguntas para fazer ao cliente antes de enviar, uma por linha. Se não faltar nada, escreva: nada']])}` };
+${blocos([['objeto', 'um parágrafo: o que será feito e para quê'], ['incluido', 'um item por linha'], ['fora', 'um item por linha'], ['entrega', 'o que o cliente recebe, um item por linha'], ['etapas', modo === 'c' ? 'uma fase por linha, na ordem: o nome da fase, dois-pontos e o que acontece nela' : 'uma por linha, na ordem'], ['cliente', 'o que precisamos do cliente, um item por linha'], ['falta', 'até 4 perguntas para fazer ao cliente antes de enviar, uma por linha. Se não faltar nada, escreva: nada']])}` };
 }
 
 // ---------- ler a resposta ----------

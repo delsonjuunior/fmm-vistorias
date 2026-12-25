@@ -174,20 +174,20 @@ function telaUso(v) {
 export async function telaIaProposta(ctx, id) {
   C = ctx; const s = await db.ler('servicos', id); if (!s) { location.hash = '#/gestao/servicos'; return; }
   const E = cfg.ler(), c = s.clienteId ? await db.ler('clientes', s.clienteId) : null, ed = c?.edifs?.find(e => e.id === s.edId), K = `s:${id}`, st = { resp: '', sug: null, us: {}, ...lerS(K) }, guarda = () => guardaS(K, st), refaz = () => { const y = scrollY; telaIaProposta(ctx, id).then(() => scrollTo(0, y)); };
-  const l = I.pessoais({ cliente: { nome: c?.nome, tratamento: c?.perfil === 'pessoa' ? '' : 'Empresa' }, imovel: { empreendimento: ed?.nome, endereco: ed?.endereco }, vistoria: { acompanhantes: (c?.contatos || []).map(k => k.nome).filter(cheio).join(', ') } }, E), pr = (s.prop ||= {}), tx = () => Object.fromEntries(Object.keys(I.PARTES_PROP).map(k => [k, P.textoDe(E, s, k)]));
-  const pedido = () => I.pedidoProposta(s, tx(), { tipo: G.tipoServ(s.tipo).t, imovel: ed ? R.nomeTipoEd(ed.tipo) : '', l, nota: s.pedido });
+  const l = I.pessoais({ cliente: { nome: c?.nome, tratamento: c?.perfil === 'pessoa' ? '' : 'Empresa' }, imovel: { empreendimento: ed?.nome, endereco: ed?.endereco }, vistoria: { acompanhantes: (c?.contatos || []).map(k => k.nome).filter(cheio).join(', ') } }, E), pr = (s.prop ||= {}), PT = I.partesProp(P.modoDe(s)), tx = () => Object.fromEntries(Object.keys(PT).map(k => [k, P.textoDe(E, s, k)]));
+  const pedido = () => I.pedidoProposta(s, tx(), { tipo: G.tipoServ(s.tipo).t, imovel: ed ? R.nomeTipoEd(ed.tipo) : '', l, nota: s.pedido || s.obs, modo: P.modoDe(s) });
   C.app.innerHTML = `${C.topo('Textos da proposta com IA', `#/s/${id}/proposta`)}<main class="pad form ia">
     <div class="srv-cab"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}</span><b>${esc(c ? R.nomeCli(c) : 'Serviço')}</b></div>
     <p class="mini">A ferramenta parte do texto da empresa e muda só o que o pedido do cliente exige. Preço e prazo não vão.</p>
-    <label class="fld"><span>O que o cliente pediu</span><textarea id="sped" rows="4" placeholder="ex.: quer a vistoria das duas torres, com foco na fachada, e pediu um resumo para a assembleia">${esc(s.pedido || '')}</textarea></label>
+    <label class="fld"><span>O que o cliente pediu</span><textarea id="sped" rows="4" placeholder="ex.: quer a vistoria das duas torres, com foco na fachada, e pediu um resumo para a assembleia">${esc(s.pedido || s.obs || '')}</textarea></label>
     ${blocoPedido(E)}<div class="ia-r" id="iar"></div></main>`;
   let lig; const pe = C.$('#sped'), grava = () => db.gravar('servicos', s); pe.oninput = () => { s.pedido = pe.value; db.adiar('servicos', s); lig.pinta(); };
   const mostrar = () => { const cx = C.$('#iar'); if (!st.sug) return; cx.innerHTML = '<h2>3. Aprove o que serve</h2>'; const base = pedido().base;
-    Object.keys(I.PARTES_PROP).forEach(k => { if (!(k in st.sug)) return; const era = st.us[k];
+    Object.keys(PT).forEach(k => { if (!(k in st.sug)) return; const era = st.us[k];
       cartaoSug(cx, { rot: P.PARTES.find(p => p[0] === k)[1], base, de: () => (era ? era.de : P.textoDe(E, s, k)), sug: st.sug[k], usado: !!era, mudou: t => { st.sug[k] = t; guarda(); }, usar: t => { st.us[k] = { de: P.textoDe(E, s, k), tinha: pr[k] !== undefined }; pr[k] = k === 'obj' ? t : P.linhas(t).join('\n'); st.sug[k] = pr[k]; grava(); guarda(); C.toast('Texto levado para a proposta.'); return true; }, desfazer: () => { const u = st.us[k]; if (u.tinha) pr[k] = u.de; else delete pr[k]; delete st.us[k]; grava(); guarda(); } }); });
     const fl = lista(st.falta); if (fl.length) cx.insertAdjacentHTML('beforeend', `<section class="ia-s falta"><h3>Pergunte ao cliente antes de enviar</h3><ul>${fl.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`);
     cx.insertAdjacentHTML('beforeend', `<a class="btn sec grande" href="#/s/${id}/proposta">Voltar para a proposta</a>`); };
-  const leu = (r, t) => { if (t === st.resp && st.sug) { mostrar(); return ''; } const g = {}; for (const [k, m] of Object.entries(I.PARTES_PROP)) if (m in r.campos) g[k] = k === 'obj' ? I.voltarDados(r.campos[m], l) : P.linhas(I.voltarDados(r.campos[m], l)).join('\n'); if (!Object.keys(g).length) return 'A resposta não traz nenhum texto da proposta.'; st.sug = g; st.falta = I.voltarDados(r.campos.falta || '', l); st.us = {}; st.resp = t; guarda(); mostrar(); return ''; };
+  const leu = (r, t) => { if (t === st.resp && st.sug) { mostrar(); return ''; } const g = {}; for (const [k, m] of Object.entries(PT)) if (m in r.campos) g[k] = k === 'obj' ? I.voltarDados(r.campos[m], l) : P.linhas(I.voltarDados(r.campos[m], l)).join('\n'); if (!Object.keys(g).length) return 'A resposta não traz nenhum texto da proposta.'; st.sug = g; st.falta = I.voltarDados(r.campos.falta || '', l); st.us = {}; st.resp = t; guarda(); mostrar(); return ''; };
   lig = ligarPedido(C.$('#iap'), { pedido, resp: st.resp, leu, refaz });
 }
 

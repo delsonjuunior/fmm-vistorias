@@ -3,8 +3,8 @@ import { KIT as K, formatarDoc } from './pdf.js';
 import * as cfg from './config.js';
 import * as LAY from './layout.js';
 import * as db from './db.js';
-import { textoDe, linhas, nomeDaNorma } from './propostas.js';
-import { brl, extenso, dataBR, tipoServ, precos, r2, hojeISO, MESES, n1 } from './gestao.js';
+import { textoDe, linhas, nomeDaNorma, formasDe } from './propostas.js';
+import { brl, extenso, dataBR, tipoServ, precos, hojeISO, MESES, n1 } from './gestao.js';
 import { nomeCli, nomeEd, papelTxt, cheio } from './clientes.js';
 import { plural } from './analise.js';
 
@@ -27,21 +27,20 @@ export const folha = (E, { ML, ESC, ALT, L }, titulo, antes = '') => ({ pageSize
   footer: (pg, tot) => ({ margin: [ML, 20.5 * MM - 15, ML, 0], columns: [{ width: '*', margin: [0, 3.5, 0, 0], text: `${antes}${contato(E)}`, font: 'Mont', italics: true, fontSize: 7.3, color: C.terra }, num(pg, tot)] }),
   background: () => (L.fundo === 'onda' ? [{ svg: K.onda(), width: W, absolutePosition: { x: 0, y: H - 24 * MM } }] : L.fundo === 'faixa' ? [{ canvas: [{ type: 'rect', x: 0, y: 0, w: W, h: 3.4 * MM, color: C.terra }], absolutePosition: { x: 0, y: H - 3.4 * MM } }] : []),
   pageBreakBefore: (no, segs) => no.headlineLevel === 1 && segs.length === 0 });
-async function assinado(E, usar) { const rt = rtDe(E), b = usar && rt?.assinaturaId ? await db.lerFoto(rt.assinaturaId) : null; if (!b) return null; const i = await K.png(b), s = Math.min(56 * MM / i.w, 18 * MM / i.h); return { image: i.url, width: i.w * s, h: i.h * s }; }
+export async function assinado(E, usar) { const rt = rtDe(E), b = usar && rt?.assinaturaId ? await db.lerFoto(rt.assinaturaId) : null; if (!b) return null; const i = await K.png(b), s = Math.min(56 * MM / i.w, 18 * MM / i.h); return { image: i.url, width: i.w * s, h: i.h * s }; }
 // linha de assinatura; img: assinatura salva, apoiada na linha
-const linhaAss = (LA, ls, img) => ({ width: LA, stack: [img ? { image: img.image, width: img.width, alignment: 'center', margin: [0, Math.max(0, 18 * MM - img.h), 0, -2] } : { text: ' ', fontSize: 1, margin: [0, 16 * MM, 0, 0] }, { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.7, lineColor: C.graf }], margin: [0, 0, 0, 3] }, ...ls.filter(l => cheio(l.text)).map(l => ({ alignment: 'center', fontSize: 9, ...l }))] });
+export const linhaAss = (LA, ls, img) => ({ width: LA, stack: [img ? { image: img.image, width: img.width, alignment: 'center', margin: [0, Math.max(0, 18 * MM - img.h), 0, -2] } : { text: ' ', fontSize: 1, margin: [0, 16 * MM, 0, 0] }, { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.7, lineColor: C.graf }], margin: [0, 0, 0, 3] }, ...ls.filter(l => cheio(l.text)).map(l => ({ alignment: 'center', fontSize: 9, ...l }))] });
 
 // s: serviço; c: cliente; ed: imóvel (ou null)
 async function montarProposta(s, c, ed, { previa = false } = {}) {
   const E = cfg.ler(), P = precos(E), rt = rtDe(E), { rec, logo, M } = await base(E), { LARG, ESC } = M, t = tipoServ(s.tipo), pr = s.prop || {}, tx = k => textoDe(E, s, k), li = k => linhas(tx(k));
   const nome = cheio(s.titulo) ? s.titulo : t.t, resp = (c?.contatos || []).find(k => k.faz?.includes('aprova') && cheio(k.nome)) || (c?.perfil === 'pessoa' ? null : (c?.contatos || []).find(k => cheio(k.nome))), em = s.propEm || hojeISO();
   let n = 0; const sec = tit => K.h2(`${++n}. ${tit}`), par = (text, o = {}) => ({ text, style: 'p', ...o });
-  const dados = [['Contratante', c ? nomeCli(c) : 'A definir'], ...(resp ? [['Aos cuidados de', [resp.nome, papelTxt(resp)].filter(cheio).join(', ')]] : []), ...(ed && nomeEd(ed) !== nomeCli(c) && nomeEd(ed) !== ed.endereco ? [['Imóvel', nomeEd(ed)]] : []), ...(ed && cheio(ed.endereco) ? [['Endereço', [ed.endereco, ed.cidade].filter(cheio).join(', ')]] : []), ...(pr.area ? [[s.tipo === 'assess' ? 'Área comum' : 'Área considerada', `${n1(pr.area)} m²`]] : []), ...(pr.un > 1 ? [['Unidades', String(pr.un)]] : [])];
+  const dados = [['Contratante', c ? nomeCli(c) : 'A definir'], ...(resp ? [['Aos cuidados de', [resp.nome, papelTxt(resp)].filter(x => cheio(x) && !/\(/.test(x)).join(', ')]] : []), ...(ed && nomeEd(ed) !== nomeCli(c) && nomeEd(ed) !== ed.endereco ? [['Imóvel', nomeEd(ed)]] : []), ...(ed && cheio(ed.endereco) ? [['Endereço', [ed.endereco, ed.cidade].filter(cheio).join(', ')]] : []), ...(pr.area ? [[s.tipo === 'assess' ? 'Área comum' : 'Área considerada', `${n1(pr.area)} m²`]] : []), ...(pr.un > 1 ? [['Unidades', String(pr.un)]] : [])];
   const cab = cabecalho(logo, 'PROPOSTA DE SERVIÇO', `Nº ${s.numero || '___'}${s.rev ? ` · rev. ${String(s.rev).padStart(2, '0')}` : ''}`, porExtenso(em));
   const ol = (l, start) => ({ ol: l.map(x => ({ text: x, margin: [0, 0, 0, 2.6] })), start, markerColor: C.terra });
   const lista2 = (a, b) => ({ table: { headerRows: 1, widths: ['*', '*'], body: [[K.th('Incluído'), K.th('Não incluído')], [a, b].map(l => ({ ul: l.map(x => ({ text: x, margin: [0, 0, 0, 3] })), markerColor: C.terra, margin: [0, 2, 0, 0] }))] }, layout: 'fmm', margin: [0, 0, 0, 6] });
-  const pag = { pix: P.pix > 0, duas: true, cartao: P.parcelas > 1, ...(pr.pag || {}) }, v = s.valor || 0, q = Math.max(2, P.parcelas);
-  const ops = [pag.pix && ['À vista, no PIX', P.pix ? `na contratação, com ${n1(P.pix * 100)}% de desconto` : 'pagamento único, na contratação', brl(v * (1 - P.pix))], pag.duas && !t.mensal && ['Em 2 parcelas', '50% na contratação e 50% na entrega', `2 × ${brl(r2(v / 2))}`], pag.cartao && !t.mensal && ['No cartão de crédito', `em até ${q} vezes, sem juros`, `${q} × ${brl(r2(v / q))}`]].filter(Boolean);
+  const v = s.valor || 0, ops = formasDe(s, P).map(o => [o.f, o.c, o.v]);
   const prazo = String(s.prazo || '').trim(), dePrazo = E.prazoDe === 'aceite' ? 'do aceite desta proposta' : 'da vistoria e do recebimento dos documentos';
   const LA = (LARG - 14 * MM) / 2, ass = await assinado(E, pr.assina && !previa), doc = formatarDoc(c?.doc), gerais = li('geral');
   const destaque = (tit, val, nota) => ({ stack: [{ text: tit.toUpperCase(), font: 'Mont', bold: true, fontSize: 7.4, characterSpacing: 1, color: C.terra }, { text: val, font: 'Mont', bold: true, fontSize: 20, color: C.graf, lineHeight: 1.1 }, { text: nota, fontSize: 9.5, color: C.nota }], fillColor: C.terraClaro });
@@ -78,7 +77,7 @@ async function montarRecibo(l, s, c, ed, { assina = false } = {}) {
     { canvas: [{ type: 'rect', x: 0, y: 0, w: LARG, h: 2.4, color: C.terra }], margin: [0, 8, 0, 14] },
     { text: [`${cheio(E.razao) ? E.razao : E.nome}${cheio(E.cnpj) ? `, CNPJ ${formatarDoc(E.cnpj)},` : ''} recebeu de `, { text: c ? nomeCli(c) : '______________________________', bold: true }, doc ? `, ${doc.length > 14 ? 'CNPJ' : 'CPF'} ${doc},` : '', ' a quantia de ', { text: brl(l.valor), bold: true }, ` (${extenso(l.valor)}), referente a:`], alignment: 'justify', margin: [0, 0, 0, 6] },
     { text: ref || '______________________________', bold: true, margin: [0, 0, 0, 8] },
-    { text: [`Pagamento em ${dataBR(l.pago || hojeISO())}`, cheio(l.forma) ? ` (${l.forma})` : '', '.'].join(''), margin: [0, 0, 0, 14] },
+    { text: [`Pagamento em ${dataBR(l.passou || l.pago || hojeISO())}`, l.forma === 'Cartão' && l.parc ? `, no cartão, ${l.parc > 1 ? `em ${l.parc} vezes` : 'à vista'}` : cheio(l.forma) ? ` (${l.forma})` : '', '.'].join(''), margin: [0, 0, 0, 14] },
     { text: `${(E.cidade || '').split('/')[0] || '____________________'}, ${porExtenso(hojeISO())}.`, margin: [0, 0, 0, 4] },
     { columns: [{ width: '*', text: '' }, linhaAss(80 * MM, [{ text: rt?.nome, bold: true }, { text: [rt?.titulo, rt?.crea].filter(cheio).join(' · ') }, { text: E.nome }], ass), { width: '*', text: '' }] },
     { text: 'Este recibo comprova o pagamento e não substitui a nota fiscal.', style: 'nota', alignment: 'center', margin: [0, 16, 0, 0] }, { text: contato(E), font: 'Mont', italics: true, fontSize: 7.3, color: C.terra, alignment: 'center', margin: [0, 4, 0, 0] }] }, rec);

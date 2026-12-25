@@ -2,6 +2,7 @@
 import * as db from '../js/db.js';
 const w = window;
 w.db = db;
+import('../js/tour.js').then(t => t.pausar());   // o tutorial da primeira vez não abre no meio dos testes
 w.pausa = ms => new Promise(r => setTimeout(r, ms));
 w.jan = () => [...document.querySelectorAll('.modal')].at(-1);                       // a janela aberta por cima
 w.mb = re => [...(w.jan()?.querySelectorAll('button') || [])].find(b => re.test(b.innerText));   // botão dessa janela

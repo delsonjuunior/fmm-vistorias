@@ -9,6 +9,7 @@ import { planoDeAcao, conclusaoAuto, aplicarManif, tecDe, plural, artNome } from
 import { CRITERIOS, patamar } from './roteiro-inspecao.js';
 import { nomeAmb, palavra } from './laudo.js';
 import { minuscula } from './catalogo.js';
+import { caixaRelato, ligarRelato } from './caso.js';
 import { textoPedido, responsavel } from './clientes.js';
 import { pedirDocs } from './pedirdocs.js';
 import { hojeISO } from './gestao.js';
@@ -38,7 +39,7 @@ function telaNegocio() {
   pagina('Negócio e histórico', `
     <h2>O negócio ${I('faseCompra')}</h2>
     ${uma('Em que ponto está a compra', 'compra.fase', FASES)}
-    ${texto('O que mais preocupa o comprador', 'compra.preoc', 'ex.: a mancha no teto do quarto e a idade da fiação')}
+    ${caixaRelato(v, 'compra.preoc')}${texto('O que mais preocupa o comprador', 'compra.preoc', 'ex.: a mancha no teto do quarto e a idade da fiação')}
     <h2>O imóvel no dia</h2>
     ${uma('Como estava', 'compra.ocup', OCUPACAO)}
     ${K.ocup && K.ocup !== 'vazio' ? '<p class="mini">Móveis e objetos escondem paredes, pisos e tomadas. No que não deu para ver, marque "Não verificado".</p>' : ''}
@@ -47,7 +48,7 @@ function telaNegocio() {
     ${linhaT('Quem informou', 'compra.inf', 'ex.: Sr. João Silva, vendedor')}
     ${HISTORICO.map(([k, t, ex]) => texto(t, `compra.anam.${k}`, ex)).join('')}
     ${emCond(v) ? `<h2>Condomínio</h2>${HIST_COND.map(([k, t, ex]) => texto(t, `compra.anam.${k}`, ex)).join('')}` : ''}`);
-  ligarCampos(de);
+  ligarCampos(de); ligarRelato(C, v);
 }
 
 // ---------- documentos, áreas e diferenças ----------

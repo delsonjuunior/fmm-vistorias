@@ -1,4 +1,4 @@
-// Telas da gestão: painel, serviços, novo serviço, agenda e financeiro. As regras estão em gestao.js; a ficha do serviço, em telaservico.js.
+// Telas da gestão: painel, serviços, agenda e financeiro. As regras estão em gestao.js; o novo serviço, em telapedido.js; a ficha do serviço, em telaservico.js.
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -7,8 +7,12 @@ import { plural } from './analise.js';
 import { esc, campo, area, chips, dinheiro, escolha, chave, ligarCampos, janela } from './campos.js';
 import { colunasMes, barras, CORES } from './graficos.js';
 import { emAberto, naHora, janelaCobrar } from './cobrar.js';
-import { eventosAssess } from './assessoria.js';
+import { janelaBaixa, janelaNota, camposNota, limparNota, notaPadrao, noCartao } from './receber.js';
+import { eventos, choque, diaParado, DURACAO } from './agenda.js';
+import * as Dia from './dia.js';
+import { ico } from './icones.js';
 import { linkTudo } from './menu.js';
+export { eventos, notaPadrao };
 
 const { cheio } = R;
 let C = null, D = null;
@@ -23,10 +27,18 @@ export const quando = n => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 
 export const tile = (t, v, s = '', al = '', h = '') => `<${h ? `a href="${h}"` : 'div'} class="tile"><span>${t}</span><b>${v}</b>${s ? `<small class="${al}">${s}</small>` : ''}</${h ? 'a' : 'div'}>`;
 
 // ---------- painel ----------
-const IC = { tarefa: 'M5 12l4 4L19 6', receber: 'M12 4v16M8 8.500C8 6.500 10 6 12 6s4 .8 4 2.800-2 2.700-4 3.200-4 1.200-4 3.200S10 18 12 18s4-.5 4-2.500', pagar: 'M4 7h16v11H4zM4 11h16M8 15h3', contato: 'M4 5h16v11H9l-5 4z', proposta: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', vistoria: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', entrega: 'M3 12l18-8-7 17-3-7z', concluir: 'M5 12l4 4L19 6', nota: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', renovar: 'M20 11A8 8 0 1 0 18 17M20 5v6h-6', doc: 'M6 3h9l4 4v14H6zM12 11v3M12 17v.01', equip: 'M12 7v5l3 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', demanda: 'M6 5h12v15H6zM9 3h6v4H9zM9 12h6M9 16h4', obra: 'M4 18h16M6 18v-3a6 6 0 0 1 12 0v3M10 9V6h4v3' };
-export const linhaFaz = a => `<a class="faz ${a.n < 0 ? 'at' : ''}" href="${a.h}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[a.k]}"/></svg></i><span><b>${esc(oculto() ? a.t.replace(/R\$\s[\d.,]+/, 'R$ •••') : a.t)}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
+// com os valores escondidos, o aviso aparece sem o número
+export const semValor = t => (oculto() ? t.replace(/R\$\s[\d.,]+/g, 'R$ •••') : t);
+export const linhaFaz = a => `<a class="faz ${a.n < 0 ? 'at' : ''}" href="${a.h}"><i>${ico(a.k)}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
+// "Fazer agora", junto por assunto. Com pouca coisa, tudo aberto; com muita, só o primeiro assunto
+function blocoFazer(x) {
+  const gs = Dia.grupos(x.agora), linha = (t, l, k, ab, at = 0) => `<details ${ab ? 'open' : ''}><summary><i>${ico(k, 1.8)}</i><b>${t}</b>${at ? `<em class="al">${at === l.length ? 'em atraso' : `${at} em atraso`}</em>` : ''}</summary>${l.map(linhaFaz).join('')}</details>`;
+  return `<h2>Fazer agora <small>${x.agora.length || ''}</small></h2>${gs.length || x.depois.length || x.acomp.length ? `<div class="fazer por-a">${gs.map((g, i) => linha(Dia.frase(g), g.l, Dia.ICONE[g.k], !i || x.agora.length < 7, Dia.atrasados(g.l))).join('')}
+    ${x.depois.length ? linha('Próximos dias', x.depois, 'vistoria', false) : ''}${x.acomp.length ? linha('Para acompanhar', x.acomp, 'renovar', false) : ''}</div>` : '<p class="vazio">Nada pendente para os próximos dias.</p>'}
+    ${x.agora.length > 1 ? '<a class="btn sec grande" href="#/dia/um">Fazer um por um</a>' : ''}${x.adiados.length ? `<a class="btn link" href="#/dia">${plural(x.adiados.length, 'aviso adiado', 'avisos adiados')}</a>` : ''}`;
+}
 export async function telaPainel(ctx) {
-  await lerGestao(ctx); const h = G.hojeISO(), mes = h.slice(0, 7), M = G.doMes(D.lancamentos, mes), ant = G.doMes(D.lancamentos, G.mesMais(mes, -1)), av = G.avisos(D), vazio = !D.servicos.length && !D.lancamentos.length && !D.atividades.length;
+  await lerGestao(ctx); const h = G.hojeISO(), mes = h.slice(0, 7), M = G.doMes(D.lancamentos, mes), ant = G.doMes(D.lancamentos, G.mesMais(mes, -1)), av = Dia.separar(D, C.nomeTrab), temAv = av.agora.length + av.depois.length + av.acomp.length + av.adiados.length, vazio = !D.servicos.length && !D.lancamentos.length && !D.atividades.length;
   const aRec = D.lancamentos.filter(l => l.tipo === 'rec' && !l.pago && !l.semData), atraso = G.soma(aRec.filter(l => l.venc < h)), prox = aRec.filter(l => l.venc >= h).map(l => l.venc).sort()[0], props = D.servicos.filter(s => s.etapa === 'proposta'), cv = G.conversao(D.servicos), serie = G.serie(D.lancamentos, mes), temGraf = serie.some(x => x.rec || x.desp);
   C.app.innerHTML = `${C.topo('Gestão')}<main class="pad gest">
     <div class="atalhos"><a class="btn prim" href="#/gestao/novo">+ Novo serviço</a><button class="btn sec" data-nl="rec">+ Recebimento</button><button class="btn sec" data-nl="desp">+ Despesa</button><button class="btn sec" data-nt>+ Tarefa</button></div>
@@ -36,7 +48,7 @@ export async function telaPainel(ctx) {
       ${tile('Propostas abertas', String(props.length), props.length ? rs0(G.soma(props)) : 'nenhuma', '', '#/gestao/servicos')}
       ${tile('Propostas aceitas', cv.pct === null ? '–' : `${cv.pct}%`, cv.pct === null ? 'sem respostas ainda' : `${cv.sim} de ${cv.sim + cv.nao} em 12 meses`)}</div>
     ${olho()}`}
-    ${av.length || !vazio ? `<h2>Fazer agora <small>${av.length || ''}</small></h2>${av.length ? `<div class="fazer">${av.slice(0, 6).map(linhaFaz).join('')}${av.length > 6 ? `<details><summary>Ver mais ${av.length - 6}</summary>${av.slice(6).map(linhaFaz).join('')}</details>` : ''}</div>` : '<p class="vazio">Nada pendente para os próximos dias.</p>'}` : ''}
+    ${temAv || !vazio ? blocoFazer(av) : ''}
     ${vazio ? '' : `<div class="duas-c"><section class="cx"><h2>Recebido e pago, 6 meses</h2>${temGraf ? (oculto() ? '<p class="vazio">Valores escondidos.</p>' : '<div id="gmes"></div>') : '<p class="vazio">O gráfico aparece depois do primeiro pagamento registrado.</p>'}</section>
       <section class="cx"><h2>Serviços por etapa</h2><div id="gfun"></div><p class="mini">Quantidade e soma dos valores em cada etapa.</p></section></div>`}
   </main>`;
@@ -52,37 +64,35 @@ function ligarNovos(re, x = {}) {
 }
 
 // ---------- janelas: lançamento e tarefa ----------
-// nota fiscal de um recebimento: a emitir, emitida (com número e data) ou não precisa. A empresa que sempre emite liga isso no cadastro dela
-const NF = [['emitir', 'A emitir'], ['ok', 'Emitida'], ['nao', 'Não precisa']];
-export const notaPadrao = () => (cfg.ler().nota ? 'emitir' : '');
-const camposNota = x => `${chips(x, 'nf', 'Nota fiscal', NF)}${x.nf === 'ok' ? `<div class="linha2">${campo(x, 'nfNum', 'Número da nota', 'autocomplete="off"')}${campo(x, 'nfData', 'Emitida em', '', 'date')}</div>` : ''}`;
-const limparNota = o => { if (o.tipo !== 'rec') o.nf = ''; if (o.nf !== 'ok') { delete o.nfNum; delete o.nfData; } if (!o.nf) delete o.nf; };
-function janelaNota(l, re) {
-  const x = { nfNum: '', nfData: G.hojeISO() }, m = janela(C, 'Nota fiscal emitida', `<p class="mini">${esc([G.brl(l.valor), l.desc, cli(l.clienteId) && R.nomeCli(cli(l.clienteId))].filter(cheio).join('\u00A0· '))}</p><div class="linha2">${campo(x, 'nfNum', 'Número da nota', 'autocomplete="off"')}${campo(x, 'nfData', 'Emitida em', '', 'date')}</div>`, async () => { Object.assign(l, x, { nf: 'ok' }); await db.gravar('lancamentos', l); C.toast('Nota registrada.'); re(); }); ligarCampos(m, x, () => {}); setTimeout(() => m.querySelector('[data-f="nfNum"]')?.focus(), 80);
-}
 const opServ = () => [['', 'Nenhum'], ...[...D.servicos].sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).map(s => [s.id, [cli(s.clienteId) && R.nomeCli(cli(s.clienteId)), G.nomeServ(s, D.clientes)].filter(Boolean).join('\u00A0· ')])];
+// desfaz a parte do cartão de um lançamento: o valor volta ao combinado, sem o que o cliente pagou de taxa
+const semCartao = o => { if (o.orig) o.valor = o.orig; for (const k of ['parc', 'meio', 'band', 'taxa', 'txv', 'liq', 'passou', 'orig']) delete o[k]; };
 export function janelaLanc(ctx, dados, l, depois, novo = false) {
-  C = ctx; D = dados; const x = { ...l, foi: !!l.pago, rep: 1 }; let m;
-  const html = () => `${novo && !l.servicoId ? chips(x, 'tipo', 'Tipo', [['rec', 'Recebimento'], ['desp', 'Despesa']]) : ''}
+  C = ctx; D = dados; if (l.doRec) { const pai = D.lancamentos.find(y => y.id === l.doRec); if (pai) l = pai; }   // a taxa do cartão muda junto com o recebimento dela
+  const x = { ...l, foi: !!l.pago, rep: 1 }, card = noCartao(l); let m;
+  const html = () => `${novo && !l.servicoId ? chips(x, 'tipo', 'Tipo', [['rec', 'Recebimento'], ['desp', 'Despesa']], true) : ''}
     <div class="linha2">${dinheiro(x, 'valor', 'Valor')}${campo(x, 'venc', x.tipo === 'rec' ? 'Vence em' : 'Vencimento', '', 'date')}</div>
     ${campo(x, 'desc', 'Descrição', `placeholder="${x.tipo === 'rec' ? 'ex.: entrada do laudo' : 'ex.: ART do serviço'}" autocomplete="off"`)}
     ${escolha(x, 'cat', 'Categoria', [['', 'Escolher'], ...[...new Set([...G.CATS[x.tipo], ...(x.cat ? [x.cat] : [])])].map(c => [c, c])])}
     ${l.servicoId && novo ? '' : escolha(x, 'servicoId', 'Serviço ligado', opServ())}
     <div class="chaves">${chave(x, 'foi', x.tipo === 'rec' ? 'Já foi recebido' : 'Já foi pago')}</div>
-    ${x.foi ? `<div class="linha2">${campo({ pago: x.pago || G.hojeISO() }, 'pago', x.tipo === 'rec' ? 'Recebido em' : 'Pago em', '', 'date')}${escolha(x, 'forma', 'Forma', [['', 'Escolher'], ...G.FORMAS.map(f => [f, f])])}</div>` : ''}
+    ${x.foi && card ? `<div class="cx"><b>Cartão: ${esc(card)}</b><p class="mini">${G.brl(l.valor)} cobrados${l.txv ? `, menos ${G.brl(l.txv)} de taxa` : ''}. Na conta: ${G.brl(l.liq ?? l.valor)}, em ${G.dataBR(l.pago)}.</p><button type="button" class="btn sec" data-card>Mudar parcelas, taxa ou data</button></div>` : x.foi ? `<div class="linha2">${campo({ pago: x.pago || G.hojeISO() }, 'pago', x.tipo === 'rec' ? 'Recebido em' : 'Pago em', '', 'date')}${escolha(x, 'forma', 'Forma', [['', 'Escolher'], ...G.formas(x.forma).map(f => [f, f])])}</div>${x.tipo === 'rec' && x.forma === 'Cartão' ? '<p class="mini">Ao salvar, o app pergunta as parcelas e a taxa.</p>' : ''}` : ''}
     ${x.tipo === 'rec' ? camposNota(x) : ''}
     ${novo ? `<label class="fld"><span>Repetir por quantos meses</span><input type="number" min="1" max="60" data-rep value="${x.rep}" inputmode="numeric"></label>` : ''}
     ${campo(x, 'obs', 'Observação', `placeholder="${x.tipo === 'rec' ? 'ex.: pago pela administradora' : 'ex.: comprada para a obra da Rua A'}"`)}
     ${!novo && emAberto(l) ? '<button type="button" class="btn sec" data-cob>Cobrar por mensagem</button>' : ''}`;
-  const montar = () => { const f = m.querySelector('.form'); f.innerHTML = html(); ligarCampos(f, x, k => { if (k === 'foi') { x.pago = x.foi ? x.pago || G.hojeISO() : ''; montar(); } if (k === 'servicoId') x.clienteId = serv(x.servicoId)?.clienteId || ''; }, k => { if (k === 'tipo') { x.tipo ||= l.tipo; x.cat = x.tipo === 'rec' ? 'Serviços' : ''; x.nf = x.tipo === 'rec' ? notaPadrao() : ''; montar(); } if (k === 'nf') { if (x.nf === 'ok') x.nfData ||= G.hojeISO(); montar(); } }); const b = f.querySelector('[data-cob]'); if (b) b.onclick = () => { m.remove(); janelaCobrar(C, D, l, depois); }; const r = f.querySelector('[data-rep]'); if (r) r.oninput = () => { x.rep = Math.max(1, Math.min(60, Math.round(G.num(r.value)) || 1)); }; };
+  const montar = () => { const f = m.querySelector('.form'); f.innerHTML = html(); ligarCampos(f, x, k => { if (k === 'foi') { x.pago = x.foi ? x.pago || G.hojeISO() : ''; montar(); } if (k === 'servicoId') x.clienteId = serv(x.servicoId)?.clienteId || ''; }, k => { if (k === 'tipo') { x.cat = x.tipo === 'rec' ? 'Serviços' : ''; x.nf = x.tipo === 'rec' ? notaPadrao() : ''; montar(); } if (k === 'nf') { if (x.nf === 'ok') x.nfData ||= G.hojeISO(); montar(); } if (k === 'forma' && x.tipo === 'rec') montar(); }); const b = f.querySelector('[data-cob]'); if (b) b.onclick = () => { m.remove(); janelaCobrar(C, D, l, depois); }; const k = f.querySelector('[data-card]'); if (k) k.onclick = () => { m.remove(); janelaBaixa(C, D, l, depois); }; const r = f.querySelector('[data-rep]'); if (r) r.oninput = () => { x.rep = Math.max(1, Math.min(60, Math.round(G.num(r.value)) || 1)); }; };
   const irmaos = l.serie ? D.lancamentos.filter(y => y.serie === l.serie && !y.pago && y.venc > l.venc) : [];   // os próximos, ainda em aberto, de um lançamento que se repete
-  const apagar = () => { const so = async ls => { for (const y of ls) await db.excluir('lancamentos', y.id); C.toast(plural(ls.length, 'lançamento excluído', 'lançamentos excluídos')); depois(); };
+  const apagar = () => { const so = async ls => { for (const y of ls) await G.excluirLanc(y); C.toast(plural(ls.length, 'lançamento excluído', 'lançamentos excluídos')); depois(); };
     if (irmaos.length) return C.modal(`<h2>Excluir este lançamento?</h2><p>Ele se repete todo mês. Há mais ${plural(irmaos.length, 'lançamento em aberto', 'lançamentos em aberto')} depois dele.</p>`, [{ t: 'Só este', f: () => so([l]) }, { t: 'Este e os próximos', perigo: true, f: () => so([l, ...irmaos]) }, { t: 'Cancelar' }]);
     C.confirmar(`Excluir "${l.desc || G.brl(l.valor)}"?`, 'Excluir', () => so([l])); };
   m = janela(C, novo ? (x.tipo === 'rec' ? 'Novo recebimento' : 'Nova despesa') : x.tipo === 'rec' ? 'Recebimento' : 'Despesa', html(), async () => {
     if (!(x.valor > 0)) { C.toast('Informe o valor.'); return false; } if (!x.venc) { C.toast('Informe a data de vencimento.'); return false; }
     const { foi, rep, ...o } = x; limparNota(o); o.pago = foi ? o.pago || G.hojeISO() : ''; if (o.pago) delete o.semData; o.valor = G.r2(o.valor); const s = serv(o.servicoId); if (s) o.clienteId = s.clienteId;
-    if (rep > 1) { o.serie = o.id; for (let i = 0; i < rep; i++) await db.gravar('lancamentos', { ...o, id: i ? db.uid() + i : o.id, venc: G.maisMeses(o.venc, i), pago: i ? '' : o.pago, ...(i && o.nf === 'ok' ? { nf: 'emitir', nfNum: '', nfData: '' } : {}) }); C.toast(`${rep} lançamentos criados, um por mês.`); } else await db.gravar('lancamentos', o);
+    if (card) { if (!foi) { const v = o.valor; semCartao(o); if (v !== l.valor) o.valor = v; } else if (o.valor !== l.valor) { o.txv = G.r2(o.valor * (o.taxa || 0)); o.liq = G.r2(o.valor - o.txv); delete o.orig; } }
+    // recebido no cartão: fica em aberto até a segunda janela, que pergunta as parcelas, a taxa e o dia em que o dinheiro cai
+    if (foi && !card && o.tipo === 'rec' && o.forma === 'Cartão' && rep < 2) { const em = o.pago; o.pago = ''; await G.gravarLanc(o); const i = D.lancamentos.findIndex(y => y.id === o.id); if (i < 0) D.lancamentos.push(o); else D.lancamentos[i] = o; await depois(); const vivo = D.lancamentos.find(y => y.id === o.id) || o; janelaBaixa(C, D, vivo, depois, { forma: 'Cartão', em }); return; }
+    if (rep > 1) { o.serie = o.id; for (let i = 0; i < rep; i++) await db.gravar('lancamentos', { ...o, id: i ? db.uid() + i : o.id, venc: G.maisMeses(o.venc, i), pago: i ? '' : o.pago, ...(i && o.nf === 'ok' ? { nf: 'emitir', nfNum: '', nfData: '' } : {}) }); C.toast(`${rep} lançamentos criados, um por mês.`); } else await G.gravarLanc(o);
     // o que mudou vai também para os próximos, se a pessoa quiser. Descrição só quando é igual em todos ("Mensalidade 3 de 12" não é)
     const mud = novo ? [] : ['valor', 'desc', 'cat', 'servicoId', 'clienteId', 'venc'].filter(k => (l[k] || '') !== (o[k] || '') && (k !== 'desc' || irmaos.every(y => y.desc === l.desc)));
     const mes = d => +d.slice(0, 4) * 12 + +d.slice(5, 7), novoVal = (y, k) => (k === 'venc' ? G.maisMeses(o.venc, mes(y.venc) - mes(l.venc)) : o[k]);
@@ -90,19 +100,18 @@ export function janelaLanc(ctx, dados, l, depois, novo = false) {
   montar(); if (novo) setTimeout(() => m.querySelector('[data-f="valor"]')?.focus(), 80); return m;
 }
 // baixa rápida: recebido ou pago hoje
-export function darBaixa(ctx, dados, l, depois) {
-  C = ctx; D = dados; const x = { pago: G.hojeISO(), forma: l.forma || 'PIX', nf: l.nf || '', nfNum: l.nfNum || '', nfData: l.nfData || '' }, rec = l.tipo === 'rec', s = l.servicoId && serv(l.servicoId);
-  const m = janela(C, `${rec ? 'Receber' : 'Pagar'} ${G.brl(l.valor)}`, `<p class="mini">${esc([l.desc, cli(l.clienteId) && R.nomeCli(cli(l.clienteId))].filter(cheio).join('\u00A0· '))}</p>${campo(x, 'pago', rec ? 'Recebido em' : 'Pago em', '', 'date')}<div data-cxf></div>`, async () => {
-    if (!x.pago) { C.toast('Informe a data.'); return false; } l.pago = x.pago; l.forma = x.forma; if (rec) { Object.assign(l, { nf: x.nf, nfNum: x.nfNum, nfData: x.nfData }); limparNota(l); } await db.gravar('lancamentos', l); C.toast(rec ? 'Recebimento registrado.' : 'Pagamento registrado.');
-    if (rec && s?.etapa === 'entregue') { const r = G.resumoServ(s, D.lancamentos); if (!r.falta && !r.semLanc) { G.mudarEtapa(s, 'fim'); await db.gravar('servicos', s); C.toast('Tudo pago: serviço concluído.', 3500); } }
-    depois(); }, { t: rec ? 'Recebi' : 'Paguei' });
-  const f = () => { const b = m.querySelector('[data-cxf]'); b.innerHTML = `${chips(x, 'forma', 'Forma', G.FORMAS.map(y => [y, y]))}${rec ? camposNota(x) : ''}`; ligarCampos(b, x, () => {}, k => { if (k === 'nf' && x.nf === 'ok') x.nfData ||= G.hojeISO(); if (k === 'nf' || k === 'forma') f(); }); }; ligarCampos(m.querySelector('.form'), x, () => {}); f();
+export const darBaixa = (ctx, dados, l, depois) => { C = ctx; D = dados; return janelaBaixa(ctx, dados, l, depois); };
+// o que já está marcado para o mesmo dia. No mesmo horário, o aviso é forte; no resto do dia, é só informação
+export function avisoChoque(dados, x) {
+  const k = choque(dados, x), dia = diaParado(x.data), l = e => `<li>${e.hora ? `${esc(e.hora)}: ` : ''}<a class="t" href="${e.h}">${esc(e.t)}</a>${e.s ? `, ${esc(e.s)}` : ''}</li>`;
+  return { bate: k.bate.length, html: `${k.bate.length ? `<div class="aviso forte"><b>Já existe compromisso neste horário:</b><ul class="lista-s">${k.bate.map(l).join('')}</ul></div>` : ''}${k.dia.length ? `<div class="mini">${k.bate.length ? 'Também' : 'Já marcado'} neste dia:<ul class="lista-s">${k.dia.map(l).join('')}</ul></div>` : ''}${dia ? `<p class="mini">${dia}</p>` : ''}` };
 }
 export function janelaTarefa(ctx, dados, a, depois, novo = false) {
   C = ctx; D = dados; const x = { ...a }, eq = cfg.ler().engenheiros.filter(e => cheio(e.nome)); let m;
-  const html = () => `${chips(x, 'tipo', 'Tipo', G.TAREFAS.map(t => [t, t]))}${campo(x, 'titulo', 'O que fazer', `placeholder="${esc(x.tipo && x.tipo !== 'Outra' ? x.tipo : 'ex.: conferir as fotos do laudo')}" autocomplete="off"`)}<div class="linha2">${campo(x, 'data', 'Data', '', 'date')}${campo(x, 'hora', 'Hora (opcional)', '', 'time')}</div>
+  const html = () => `${chips(x, 'tipo', 'Tipo', G.TAREFAS.map(t => [t, t]), true)}${campo(x, 'titulo', 'O que fazer', `placeholder="${esc(x.tipo && x.tipo !== 'Outra' ? x.tipo : 'ex.: conferir as fotos do laudo')}" autocomplete="off"`)}<div class="linha2">${campo(x, 'data', 'Data', '', 'date')}${campo(x, 'hora', 'Hora (opcional)', '', 'time')}</div><div data-chq role="status"></div>
     ${a.servicoId && novo ? '' : escolha(x, 'servicoId', 'Serviço ligado', opServ())}${eq.length > 1 ? escolha(x, 'quem', 'Quem faz', [['', 'Não definido'], ...eq.map(e => [e.id, e.nome])]) : ''}${area(x, 'obs', 'Observação', 'placeholder="ex.: levar a escada; portaria pede documento"')}`;
-  const montar = () => { const f = m.querySelector('.form'); f.innerHTML = html(); ligarCampos(f, x, k => { if (k === 'servicoId') x.clienteId = serv(x.servicoId)?.clienteId || ''; }, k => { if (k === 'tipo') { x.tipo ||= 'Outra'; montar(); } }); };
+  const chq = () => { const b = m.querySelector('[data-chq]'), c = x.data && (x.hora || x.tipo === 'Visita') ? avisoChoque(D, { data: x.data, hora: x.hora, id: a.id, quem: x.quem, min: x.tipo === 'Visita' ? DURACAO.vistoria : DURACAO.tarefa }) : { bate: 0, html: '' }; b.innerHTML = c.html; m.querySelector('.mbot .prim').textContent = c.bate ? 'Marcar assim mesmo' : 'Salvar'; };
+  const montar = () => { const f = m.querySelector('.form'); f.innerHTML = html(); ligarCampos(f, x, k => { if (k === 'servicoId') x.clienteId = serv(x.servicoId)?.clienteId || ''; if (['data', 'hora', 'quem'].includes(k)) chq(); }, k => { if (k === 'tipo') montar(); }); chq(); };
   m = janela(C, novo ? 'Nova tarefa' : 'Tarefa', html(), async () => { if (!cheio(x.titulo)) x.titulo = x.tipo === 'Outra' ? '' : x.tipo; if (!cheio(x.titulo)) { C.toast('Escreva o que fazer.'); return false; } await db.gravar('atividades', x); depois(); },
     novo ? {} : { outro: { t: 'Excluir', f: () => C.confirmar(`Excluir a tarefa "${x.titulo}"?`, 'Excluir', async () => { await db.excluir('atividades', a.id); depois(); }) } });
   montar();
@@ -114,8 +123,8 @@ export function ligarTarefas(re, cx = C.app) {
 }
 
 // ---------- lista de serviços ----------
-export const cartaoServ = (s, av = []) => { const c = cli(s.clienteId), e = c?.edifs.find(x => x.id === s.edId), a = av.find(x => x.h === `#/s/${s.id}` || x.sid === s.id), r = G.resumoServ(s, D.lancamentos);
-  const info = a ? `<b class="t">${esc(oculto() ? a.t.replace(/R\$\s[\d.,]+/, 'R$ •••') : a.t)}</b> · ${quando(a.n)}` : s.etapa === 'proposta' && s.validade ? `proposta vale até ${G.dataBR(s.validade).slice(0, 5)}` : s.etapa === 'fim' ? `concluído em ${G.dataBR(s.fimEm)}` : s.etapa === 'perdido' ? esc([`em ${G.dataBR(s.perdidoEm)}`, s.motivo.toLowerCase()].filter(Boolean).join(': ')) : s.entrega && ['fechado', 'execucao'].includes(s.etapa) ? `entregar até ${G.dataBR(s.entrega).slice(0, 5)}` : '';
+export const cartaoServ = (s, av = []) => { const c = cli(s.clienteId), e = c?.edifs.find(x => x.id === s.edId), a = av.find(x => x.sid === s.id), r = G.resumoServ(s, D.lancamentos);
+  const info = a ? `<b class="t">${esc(semValor(a.t))}</b> · ${quando(a.n)}` : s.etapa === 'proposta' && s.validade ? `proposta vale até ${G.dataBR(s.validade).slice(0, 5)}` : s.etapa === 'fim' ? `concluído em ${G.dataBR(s.fimEm)}` : s.etapa === 'perdido' ? esc([`em ${G.dataBR(s.perdidoEm)}`, s.motivo.toLowerCase()].filter(Boolean).join(': ')) : s.entrega && ['fechado', 'execucao'].includes(s.etapa) ? `entregar até ${G.dataBR(s.entrega).slice(0, 5)}` : '';
   return `<a class="cartao srv" href="#/s/${s.id}"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}</span><b>${esc(c ? R.nomeCli(c) : 'Cliente não informado')}</b>${e && R.nomeEd(e) !== (c && R.nomeCli(c)) || cheio(s.titulo) ? `<span>${esc([s.titulo, e && R.nomeEd(e) !== R.nomeCli(c) ? R.nomeEd(e) : ''].filter(cheio).join('\u00A0· '))}</span>` : ''}<span class="srv-v">${s.valor ? `${rs0(s.valor)}${G.tipoServ(s.tipo).mensal ? ' por mês' : ''}` : 'sem valor'}${s.numero ? ` <small>proposta ${esc(s.numero)}</small>` : ''}${s.etapa === 'entregue' && r.falta ? ` <small>falta ${rs0(r.falta)}</small>` : ''}</span>${info ? `<span class="mini">${info}</span>` : ''}</a>`; };
 export async function telaServicos(ctx) {
   await lerGestao(ctx); const av = G.avisos(D), { app, $ } = C, l = [...D.servicos].sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
@@ -132,46 +141,7 @@ export async function telaServicos(ctx) {
   if ($('#busca')) $('#busca').oninput = e => { busca = e.target.value; des(); }; ligarOlho(() => telaServicos(C));
 }
 
-// ---------- novo serviço ----------
-export async function telaNovoServico(ctx, cliId, edId) {
-  await lerGestao(ctx); const { app, $ } = C, x = { busca: '', c: cli(cliId) || null, ed: edId || '', tipo: sessionStorage.getItem('fmm-tipo-novo') || '', perfil: 'cond', telefone: '', origem: '', obs: '' }; if (x.c && !x.ed && x.c.edifs.length === 1) x.ed = x.c.edifs[0].id;
-  let calc = null; try { calc = JSON.parse(sessionStorage.getItem('fmm-calc-novo') || 'null'); } catch { calc = null; } if (calc) x.tipo = calc.tipo;   // veio da calculadora
-  const volta = calc ? '#/gestao/precos' : x.c ? `#/c/${x.c.id}/servicos` : x.tipo === 'assess' ? '#/gestao/assessoria' : '#/gestao/servicos'; sessionStorage.removeItem('fmm-tipo-novo');
-  const des = () => {
-    app.innerHTML = `${C.topo('Novo serviço', volta)}<main class="pad form"><h2>Quem pediu?</h2>
-      ${x.c ? `<div class="cartao fino esc-c"><span><b>${esc(R.nomeCli(x.c))}</b><small>${esc([R.nomePerfil(x.c.perfil), x.c.telefone].filter(cheio).join('\u00A0· '))}</small></span><button class="btn link" id="ntroca">Trocar</button></div>
-        ${x.c.edifs.length ? `<div class="fld"><span>Imóvel ou obra</span><div class="chips">${x.c.edifs.map(e => `<button type="button" class="chip ${x.ed === e.id ? 'on' : ''}" data-ed="${e.id}">${esc(R.nomeEd(e))}</button>`).join('')}<button type="button" class="chip ${x.ed ? '' : 'on'}" data-ed="">Definir depois</button></div></div>` : ''}`
-        : `<label class="fld"><span>Nome do cliente ou do condomínio</span><input id="nbusca" autocomplete="off" value="${esc(x.busca)}"></label><div id="nach"></div>`}
-      <h2>Qual serviço?</h2>${calc ? `<p class="mini">O preço calculado, ${G.brl(calc.dados.valor)}, vai junto se o serviço for "${esc(G.tipoServ(calc.tipo).t)}".</p>` : ''}<div class="chips">${G.SERVICOS.map(s => `<button type="button" class="chip ${x.tipo === s.id ? 'on' : ''}" data-ts="${s.id}">${s.t}</button>`).join('')}</div>
-      ${area(x, 'obs', 'O que o cliente contou', 'placeholder="ex.: infiltração no teto da garagem há 2 meses; quer o laudo antes da assembleia do dia 20"')}
-      <button class="btn prim grande" id="ncria">Criar o serviço</button></main>`;
-    app.querySelector('[data-f="obs"]').oninput = e => { x.obs = e.target.value; };
-    app.querySelectorAll('[data-ts]').forEach(b => { b.onclick = () => { x.tipo = b.dataset.ts; app.querySelectorAll('[data-ts]').forEach(y => y.classList.toggle('on', y === b)); }; });
-    app.querySelectorAll('[data-ed]').forEach(b => { b.onclick = () => { x.ed = b.dataset.ed; app.querySelectorAll('[data-ed]').forEach(y => y.classList.toggle('on', y === b)); }; });
-    if ($('#ntroca')) $('#ntroca').onclick = () => { x.c = null; x.ed = ''; x.busca = ''; des(); $('#nbusca').focus(); };
-    if ($('#nbusca')) { $('#nbusca').oninput = e => { x.busca = e.target.value; achados(); }; achados(); }
-    $('#ncria').onclick = criar;
-  };
-  const achados = () => {
-    const ps = R.simples(x.busca).split(' ').filter(Boolean), at = D.clientes.filter(c => !c.arquivado), l = ps.length ? at.filter(c => { const t = R.simples([c.nome, c.doc, c.telefone, ...c.edifs.flatMap(e => [e.nome, e.endereco]), ...c.contatos.map(k => k.nome)].join(' ')); return ps.every(p => t.includes(p)); }) : at.sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), cx = $('#nach'), igual = R.acharCliente(D.clientes, { nome: x.busca });
-    cx.innerHTML = `${l.length ? `<p class="mini">${ps.length ? 'Já no cadastro:' : 'Clientes recentes:'}</p><div class="opcoes esq">${l.slice(0, ps.length ? 6 : 3).map(c => `<button class="btn sec" data-c="${c.id}">${esc(R.nomeCli(c))}<small>${esc([R.nomePerfil(c.perfil), c.telefone || c.edifs[0]?.endereco].filter(cheio).join('\u00A0· '))}</small></button>`).join('')}</div>` : ''}
-      ${cheio(x.busca) && !igual ? `<div class="cx nv"><b>Cliente novo: ${esc(x.busca.trim())}</b>${chips(x, 'perfil', 'Tipo', R.PERFIS)}<label class="fld"><span>Telefone (opcional)</span><input type="tel" data-f="telefone" data-mask="tel" inputmode="tel" value="${esc(x.telefone)}" placeholder="(13) 90000-0000"></label>${chips(x, 'origem', 'Como chegou até a empresa', R.COMO_CHEGOU.map(y => [y, y]))}</div>` : ''}`;
-    cx.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { x.c = cli(b.dataset.c); x.ed = x.c.edifs.length === 1 ? x.c.edifs[0].id : ''; des(); }; });
-    ligarCampos(cx, x, () => {}, k => { if (k === 'telefone') return; x.perfil ||= 'cond'; achados(); }); C.mascarar(cx);
-  };
-  const criar = async () => {
-    if (!x.c && !cheio(x.busca)) { C.toast('Escreva o nome do cliente.'); return $('#nbusca').focus(); } if (!x.tipo) return C.toast('Escolha o serviço.');
-    if (!x.c) { x.c = R.acharCliente(D.clientes, { nome: x.busca }); if (!x.c) { x.c = R.clienteNovo(x.perfil, { nome: x.busca.trim(), telefone: x.telefone, origem: x.origem }); if (x.perfil === 'cond') { const e = R.edNova({ tipo: 'edificio', nome: x.c.nome }); x.c.edifs.push(e); x.ed = e.id; } await db.gravar('clientes', x.c); } }
-    const s = G.servicoNovo({ clienteId: x.c.id, edId: x.ed, tipo: x.tipo, obs: x.obs, origem: x.origem || x.c.origem || '', resp: x.c.cuida || '' }); if (calc?.tipo === x.tipo) { Object.assign(s, calc.dados); s.prop = { area: calc.area || 0, un: Math.round(G.num(calc.un)) || 1 }; } sessionStorage.removeItem('fmm-calc-novo'); await db.gravar('servicos', s); location.replace(`#/s/${s.id}${s.calc ? '/proposta' : ''}`);
-  };
-  des();
-}
-
 // ---------- agenda ----------
-export function eventos(D, h = G.hojeISO()) {   // vistorias e entregas marcadas nos serviços, visitas e demandas da assessoria
-  const l = []; for (const s of D.servicos) { if (!['fechado', 'execucao', 'contato', 'proposta'].includes(s.etapa)) continue; const c = D.clientes.find(x => x.id === s.clienteId), e = c?.edifs.find(x => x.id === s.edId), nome = `${c ? R.nomeCli(c) : 'Cliente'} · ${G.tipoServ(s.tipo).t}`, local = e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '';
-    if (s.vistoria && s.vistoria >= h) l.push({ id: `v-${s.id}`, t: 'Vistoria', s: nome, data: s.vistoria, hora: s.hora, min: 180, h: `#/s/${s.id}`, local, tel: c?.telefone }); if (s.entrega && ['fechado', 'execucao'].includes(s.etapa)) l.push({ id: `e-${s.id}`, t: G.tipoServ(s.tipo).mensal ? 'Prazo do serviço' : `Entregar o ${G.nomeDoc(s.tipo)}`, s: nome, data: s.entrega, h: `#/s/${s.id}`, k: 'entrega' }); } return [...l, ...eventosAssess(D, h)];
-}
 // leva para o calendário do aparelho, tudo ou um compromisso só. l: o que vem de eventos() ou de tarefaEv()
 const tarefaEv = a => ({ id: a.id, t: [a.titulo || a.tipo, cli(a.clienteId) && R.nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), data: a.data, hora: a.hora, obs: a.obs });
 export function paraCalendario(ctx, dados, l) {
@@ -181,7 +151,8 @@ export function paraCalendario(ctx, dados, l) {
 const botCal = (id, t) => `<button type="button" class="tar-k" data-cal="${id}" aria-label="Levar para o calendário: ${esc(t)}" title="Levar para o calendário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11V6H4v14h8M4 10h16M8 3v5M16 3v5M18 15v6M15 18h6"/></svg></button>`;
 export async function telaAgenda(ctx) {
   await lerGestao(ctx); const h = G.hojeISO(), re = () => { const y = scrollY; telaAgenda(C).then(() => scrollTo(0, y)); }, tar = D.atividades.filter(a => !a.feitoEm), ev = eventos(D, h), feitas = D.atividades.filter(a => a.feitoEm).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm)).slice(0, 30);
-  const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[e.k || 'vistoria']}"/></svg></i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small></span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
+  const junto = x => (x.data >= h && x.hora && choque(D, x).bate.length ? '<em class="junto">⚠ no mesmo horário de outro compromisso</em>' : '');   // dois compromissos que se encontram aparecem marcados nos dois
+  const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: (y => y.replace(/<\/small><\/button>/, `</small>${junto({ id: a.id, data: a.data, hora: a.hora, quem: a.quem, min: a.tipo === 'Visita' ? DURACAO.vistoria : DURACAO.tarefa })}</button>`))(a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a)) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c">${ico(e.k || 'vistoria', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small>${e.k ? '' : junto(e)}</span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
   const S = [['Atrasadas', d => d < h], ['Hoje', d => d === h], ['Próximos 7 dias', d => d > h && d <= G.maisDias(h, 7)], ['Depois', d => d > G.maisDias(h, 7) && d !== '9'], ['Sem data', d => d === '9']];
   C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest"><button class="btn prim grande" data-nt>+ Nova tarefa</button>
     ${S.map(([t, f]) => { const l = itens.filter(i => f(i.d)); return l.length ? `<h2 class="${t === 'Atrasadas' ? 'al' : ''}">${t} <small>${l.length}</small></h2><div class="tars">${l.map(i => i.x).join('')}</div>` : ''; }).join('') || '<p class="vazio">Nada marcado. Vistorias, visitas, prazos de entrega e demandas da assessoria aparecem aqui sozinhos.</p>'}
@@ -194,14 +165,14 @@ export async function telaAgenda(ctx) {
 }
 
 // ---------- financeiro ----------
-export const linhaLanc = (l, h = G.hojeISO(), semCli = false) => { const e = G.estado(l, h), c = !semCli && cli(l.clienteId), d = l.pago || (l.semData ? '' : l.venc), cb = naHora(l, h); return `<div class="lan ${e} ${l.tipo}${cb ? ' cb' : ''}"><button type="button" class="lan-t" data-le="${l.id}"><b>${esc(l.desc || l.cat || (l.tipo === 'rec' ? 'Recebimento' : 'Despesa'))}</b><small>${esc([e === 'pago' ? (d ? `${l.tipo === 'rec' ? 'recebido' : 'pago'} em ${G.dataBR(d).slice(0, 5)}${l.forma ? `, ${l.forma}` : ''}` : 'sem data') : `vence ${G.dataBR(d).slice(0, 5)}${e === 'atraso' ? ` · ${quando(G.entre(h, d))}` : ''}`, e !== 'pago' && l.cobr?.length && `cobrado em ${G.dataBR(l.cobr.at(-1)).slice(0, 5)}`, l.nf === 'ok' ? `nota ${l.nfNum || 'emitida'}` : l.nf === 'emitir' && 'nota a emitir', c && R.nomeCli(c), !c && l.tipo === 'desp' ? l.cat : ''].filter(Boolean).join('\u00A0· '))}</small></button><span class="lan-v">${l.tipo === 'desp' ? '−' : ''}${rs(l.valor)}</span>${e === 'pago' ? `<i class="lan-ok" aria-label="${l.tipo === 'rec' ? 'recebido' : 'pago'}">✓</i>` : `<span class="lan-b">${cb ? `<button type="button" class="btn sec mini-btn" data-lk="${l.id}">Cobrar</button>` : ''}<button type="button" class="btn sec mini-btn" data-lb="${l.id}">${l.tipo === 'rec' ? 'Recebi' : 'Paguei'}</button></span>`}</div>`; };
+export const linhaLanc = (l, h = G.hojeISO(), semCli = false) => { const e = G.estado(l, h), c = !semCli && cli(l.clienteId), d = l.pago || (l.semData ? '' : l.venc), cb = naHora(l, h), card = noCartao(l); return `<div class="lan ${e} ${l.tipo}${cb ? ' cb' : ''}"><button type="button" class="lan-t" data-le="${l.id}"><b>${esc(l.desc || l.cat || (l.tipo === 'rec' ? 'Recebimento' : 'Despesa'))}</b><small>${esc([e === 'pago' ? (d ? `${l.tipo === 'rec' ? (card && d > h ? 'cai' : 'recebido') : l.doRec ? 'descontada' : 'pago'} em ${G.dataBR(d).slice(0, 5)}${l.forma && !l.doRec ? `, ${l.forma}${l.parc > 1 && card ? ` ${l.parc}×` : ''}` : ''}` : 'sem data') : `vence ${G.dataBR(d).slice(0, 5)}${e === 'atraso' ? ` · ${quando(G.entre(h, d))}` : ''}`, e !== 'pago' && l.cobr?.length && `cobrado em ${G.dataBR(l.cobr.at(-1)).slice(0, 5)}`, l.nf === 'ok' ? `nota ${l.nfNum || 'emitida'}` : l.nf === 'emitir' && 'nota a emitir', c && R.nomeCli(c), !c && l.tipo === 'desp' ? l.cat : ''].filter(Boolean).join('\u00A0· '))}</small></button><span class="lan-v">${l.tipo === 'desp' ? '−' : ''}${rs(l.valor)}</span>${e === 'pago' ? `<i class="lan-ok" aria-label="${l.tipo === 'rec' ? 'recebido' : 'pago'}">✓</i>` : `<span class="lan-b">${cb ? `<button type="button" class="btn sec mini-btn" data-lk="${l.id}">Cobrar</button>` : ''}<button type="button" class="btn sec mini-btn" data-lb="${l.id}">${l.tipo === 'rec' ? 'Recebi' : 'Paguei'}</button></span>`}</div>`; };
 // recebimento com a nota por emitir
 const linhaNota = l => { const c = cli(l.clienteId); return `<div class="lan cb"><button type="button" class="lan-t" data-le="${l.id}"><b>${esc(l.desc || l.cat || 'Recebimento')}</b><small>${esc([l.pago ? `recebido em ${G.dataBR(l.pago).slice(0, 5)}` : `vence ${G.dataBR(l.venc).slice(0, 5)}`, c && R.nomeCli(c)].filter(Boolean).join('\u00A0· '))}</small></button><span class="lan-v">${rs(l.valor)}</span><span class="lan-b"><button type="button" class="btn sec mini-btn" data-ln="${l.id}">Emitida</button></span></div>`; };
 export function ligarLancs(re, cx = C.app) {
   cx.querySelectorAll('[data-le]').forEach(b => { b.onclick = () => janelaLanc(C, D, D.lancamentos.find(l => l.id === b.dataset.le), re); });
   cx.querySelectorAll('[data-lb]').forEach(b => { b.onclick = () => darBaixa(C, D, D.lancamentos.find(l => l.id === b.dataset.lb), re); });
   cx.querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => janelaCobrar(C, D, D.lancamentos.find(l => l.id === b.dataset.lk), re); });
-  cx.querySelectorAll('[data-ln]').forEach(b => { b.onclick = () => janelaNota(D.lancamentos.find(l => l.id === b.dataset.ln), re); });
+  cx.querySelectorAll('[data-ln]').forEach(b => { b.onclick = () => janelaNota(C, D, D.lancamentos.find(l => l.id === b.dataset.ln), re); });
 }
 let filtroFin = '';
 export async function telaFinanceiro(ctx, mes) {
@@ -209,9 +180,9 @@ export async function telaFinanceiro(ctx, mes) {
   const l = M.l.filter(x => !filtroFin || x.tipo === filtroFin).sort((a, b) => !!a.pago - !!b.pago || dia(a).localeCompare(dia(b))), velhos = M.velhos.filter(x => !filtroFin || x.tipo === filtroFin).sort((a, b) => a.venc.localeCompare(b.venc)), cats = G.porGrupo(M.l.filter(x => x.tipo === 'desp'), x => x.cat), ir = n => `#/gestao/financeiro/${G.mesMais(mes, n)}`;
   C.app.innerHTML = `${C.topo('Financeiro')}<main class="pad gest"><nav class="mes" aria-label="Mês"><a href="${ir(-1)}" aria-label="Mês anterior">‹</a><b>${G.nomeMes(mes)}</b><a href="${ir(1)}" aria-label="Próximo mês">›</a></nav>
     <div class="tiles">${tile('Recebido', rs0(M.recebido))}${tile('A receber', rs0(M.aReceber))}${tile('Pago', rs0(M.pago))}${tile('A pagar', rs0(M.aPagar))}</div>
-    <p class="res"><span>Resultado do mês <b>${rs(M.saldo)}</b></span>${M.previsto !== M.saldo ? `<span>Previsto até o fim <b>${rs(M.previsto)}</b></span>` : ''}</p>${olho()}
+    <p class="res"><span>Resultado do mês <b>${rs(M.saldo)}</b></span>${M.previsto !== M.saldo ? `<span>Previsto até o fim <b>${rs(M.previsto)}</b></span>` : ''}</p>${M.velhos.length ? `<p class="res"><span class="al">Em atraso, de outros meses: <b>${[M.velhoRec && `${rs(M.velhoRec)} a receber`, M.velhoDesp && `${rs(M.velhoDesp)} a pagar`].filter(Boolean).join(' e ')}</b></span><span>Com eles, a previsão vai a <b>${rs(M.comVelhos)}</b></span></p>` : ''}${olho()}
     <div class="atalhos"><button class="btn prim" data-nl="rec">+ Recebimento</button><button class="btn sec" data-nl="desp">+ Despesa</button></div>
-    ${notas.length ? `<details class="mais notas" ${notas.length < 4 ? 'open' : ''}><summary>Notas fiscais a emitir <small>${notas.length}</small></summary><div class="lans">${notas.map(linhaNota).join('')}${notasF ? `<p class="mini">E mais ${notasF} de meses à frente: ${notasF > 1 ? 'entram' : 'entra'} aqui no mês do vencimento.</p>` : ''}</div></details>` : ''}
+    ${notas.length ? `<details class="mais notas" ${notas.length < 4 ? 'open' : ''}><summary>Notas fiscais a emitir <small>${notas.length}</small></summary><div class="lans">${notas.map(linhaNota).join('')}${notasF ? `<p class="mini">${notasF > 1 ? `Outras ${notasF} vencem em meses à frente: entram` : 'Outra vence em um mês à frente: entra'} aqui no mês do vencimento.</p>` : ''}</div></details>` : ''}
     ${velhos.length ? `<h2 class="al">Em atraso, de meses anteriores <small>${velhos.length}</small></h2><div class="lans">${velhos.map(x => linhaLanc(x, h)).join('')}</div>` : ''}
     <h2>Lançamentos do mês <small>${l.length}</small></h2>${M.l.length ? `<div class="chips filtros">${[['', 'Todos'], ['rec', 'Recebimentos'], ['desp', 'Despesas']].map(([k, t]) => `<button class="chip ${filtroFin === k ? 'on' : ''}" data-ff="${k}">${t}</button>`).join('')}</div>` : ''}
     <div class="lans">${l.map(x => linhaLanc(x, h)).join('') || '<p class="vazio">Nenhum lançamento neste mês.</p>'}</div>

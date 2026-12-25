@@ -7,6 +7,7 @@ import { manif } from './catalogo.js';
 import { lerLinha, lerConjunto } from './ensaios.js';
 import { comVisita, fraseResultado, revisaoBase } from './revisao.js';
 import { listaClara } from './laudo.js';
+import { normasDoCaso } from './caso.js';
 import * as A from './analise.js';
 import * as K from './pdftec.js';
 import * as REV from './pdfrevisao.js';
@@ -122,7 +123,7 @@ export function corpo(X) {
     K.tabelaV(X, [30, '*'], [['Situação', 1], ['O que significa']], Object.entries(SITUACAO_HIP).map(([k, x]) => [centro([tag(TAGH[k])]), x[1]])),
     p('O laudo mantém separados o que foi visto (fichas do item 8), o que foi medido (item 9) e a interpretação (item 10). Assim, outro profissional pode conferir cada passo.'),
     h3('5.3 Equipamentos', 's5-3'), p(K.textoEquip(X)), ...X.eqBlocos(),
-    h3('5.4 Normas e referências', 's5-4'), ul(K.listaNormas(['ABNT NBR 13752', 'ABNT NBR 15575', 'ABNT NBR 5674'], [...v.ncs.map(n => manif(n.tec?.man)?.n || n.requisito), ...J.ens.map(e => K.ensaio(e.tp)?.n), ...D.trs.map(x => x.t.n), ...(J.inv || []).map(k => K.ensaio(k)?.n)]).map((t, i, l) => `${t}${i === l.length - 1 ? '.' : ';'}`)));
+    h3('5.4 Normas e referências', 's5-4'), ul(K.listaNormas(['ABNT NBR 13752', 'ABNT NBR 15575', 'ABNT NBR 5674'], [...normasDoCaso(v), ...v.ncs.map(n => manif(n.tec?.man)?.n || n.requisito), ...J.ens.map(e => K.ensaio(e.tp)?.n), ...D.trs.map(x => x.t.n), ...(J.inv || []).map(k => K.ensaio(k)?.n)]).map((t, i, l) => `${t}${i === l.length - 1 ? '.' : ';'}`)));
 
   // ===== 6. DOCUMENTOS E HISTÓRICO =====
   out.push(h2('6. Documentos e histórico', 's6'), h3(D.tit('s6-1'), 's6-1'),

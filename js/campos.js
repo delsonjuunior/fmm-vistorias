@@ -19,7 +19,8 @@ if (!SOZINHO) {
   document.addEventListener('toggle', e => e.target.querySelectorAll?.('.cresce').forEach(altura), true);
 }
 export const area = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><textarea data-f="${k}" rows="2" ${ex}>${esc(o[k] ?? '')}</textarea></label>`;
-export const chips = (o, k, rot, lista) => `<div class="fld"><span>${rot}</span><div class="chips">${lista.map(([v, t]) => `<button type="button" class="chip ${o[k] === v ? 'on' : ''}" data-fc="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div></div>`;
+// so: uma opção fica sempre marcada. Tocar de novo na mesma não desmarca (forma de pagamento, tipo de tarefa)
+export const chips = (o, k, rot, lista, so = false) => `<div class="fld"><span>${rot}</span><div class="chips">${lista.map(([v, t]) => `<button type="button" class="chip ${o[k] === v ? 'on' : ''}" aria-pressed="${o[k] === v}" data-fc="${k}" data-v="${esc(v)}"${so ? ' data-so' : ''}>${esc(t)}</button>`).join('')}</div></div>`;
 // valores: em R$, em % (guardado como fração) ou número comum
 export const dinheiro = (o, k, rot, ex = '') => `<label class="fld"><span>${rot}</span><span class="com-un"><i>R$</i><input data-f="${k}" data-tn="rs" inputmode="decimal" autocomplete="off" value="${o[k] ? val(o[k]) : ''}" placeholder="0,00" ${ex}></span></label>`;
 const br = (n, c = 4) => String(Math.round(n * 10 ** c) / 10 ** c).replace('.', ',');
@@ -33,7 +34,7 @@ export function ligarCampos(cx, o, grava, refaz = () => {}) {
   cx.querySelectorAll('[data-f]').forEach(el => { const k = el.dataset.f, tn = el.dataset.tn, le = () => (el.type === 'checkbox' ? el.checked : tn ? (tn === 'p' ? num(el.value) / 100 : num(el.value)) : el.value);
     el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => { o[k] = le(); grava(k); });
     el.addEventListener('change', () => { if (tn === 'rs') el.value = o[k] ? val(o[k]) : ''; refaz(k); }); });
-  cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { const k = b.dataset.fc; o[k] = o[k] === b.dataset.v ? '' : b.dataset.v; grava(k); refaz(k); }; });
+  cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { const k = b.dataset.fc, ja = o[k] === b.dataset.v; if (ja && 'so' in b.dataset) return; o[k] = ja ? '' : b.dataset.v; grava(k); refaz(k); }; });
 }
 // janela com campos: não fecha ao tocar fora, e só fecha no botão principal se ok() não devolver false
 export function janela(C, titulo, html, ok, { t = 'Salvar', outro = null } = {}) {

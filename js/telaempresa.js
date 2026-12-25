@@ -6,9 +6,11 @@ import { assinar } from './desenho.js';
 import { padraoDaEmpresa } from './layout.js';
 import { cfgIA, nomeIA } from './ia.js';
 import { CONFERIDO } from './normas.js';
-import { esc, campo, area, chave, ligarCampos } from './campos.js';
+import { QUANDO, quandoDe, doApp } from './caso.js';
+import { esc, campo, area, chave, chips, ligarCampos } from './campos.js';
 import { naTela, guardarFoto, naoGravou } from './guarda.js';
 import { lerChave } from './pix.js';
+import { lerTag } from './link.js';
 import { telaModelos } from './telamodelos.js';
 
 const cheio = s => String(s ?? '').trim() !== '', pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -32,7 +34,7 @@ function telaResumo(E) {
     <h2>Cadastro</h2>
     ${linha('dados', 'Dados, logo e apresentação', [E.site, E.email].filter(cheio).join(' · ') || 'nome, contato, logo, cores e o texto de apresentação', falta.length ? `Falta: ${falta.join(', ')}` : '')}
     ${linha('equipe', 'Responsável técnico e equipe', E.engenheiros.length > 1 ? `${rt.nome || 'Sem nome'} e mais ${E.engenheiros.length - 1}` : rt.nome || 'Cadastre quem assina', semAss ? (E.engenheiros.length > 1 ? `${semAss} sem assinatura salva` : 'Sem assinatura salva') : '')}
-    ${linha('equipamentos', 'Equipamentos', `${pl(eq.length, 'cadastrado', 'cadastrados')}, ${eq.filter(e => e.marcado).length} já ${eq.filter(e => e.marcado).length === 1 ? 'vem marcado' : 'vêm marcados'}`, venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
+    ${linha('equipamentos', 'Equipamentos', pl(eq.length, 'cadastrado', 'cadastrados'), venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
     <h2>Laudo</h2>
     ${linha('layout', 'Layout do laudo', padraoDaEmpresa(E).nome)}
     ${linha('modelos', 'Modelos de ficha', E.modelos?.length ? pl(E.modelos.length, 'texto guardado', 'textos guardados') : 'Nenhum ainda: guarde a partir de uma ficha')}
@@ -53,7 +55,12 @@ function telaDados(E) {
     <h2>Para receber</h2>
     ${campo(E, 'pix', 'Chave PIX', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="CNPJ, celular, e-mail ou chave aleatória"')}<p class="mini" id="pixt" role="status"></p>
     ${campo(E, 'pixNome', 'Nome de quem recebe, como aparece no banco', `placeholder="${esc(E.razao || E.nome || '')}"`)}
-    <p class="mini">Entram na mensagem do botão "Cobrar". Ficam só neste aparelho e na sua cópia de segurança. Confira a chave com atenção: o app não tem como saber se ela é a sua.</p>
+    <div class="linha2">${campo(E, 'banco', 'Banco (opcional)')}${campo(E, 'agencia', 'Agência (opcional)', 'autocomplete="off"')}</div>${campo(E, 'conta', 'Conta (opcional)', 'autocomplete="off"')}
+    <p class="mini">Entram nas cobranças, no QR Code e na proposta completa. Ficam só neste aparelho e na sua cópia de segurança. Confira com atenção: o app não tem como saber se a chave é a sua.</p>
+    <h2>Link de pagamento do cartão</h2>
+    ${campo(E, 'linkTag', 'InfiniteTag da empresa', 'autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="email" placeholder="ex.: minhaempresa"')}<p class="mini" id="tagt" role="status"></p>
+    <details class="mais"><summary>Como preparar a conta da InfinitePay</summary><ol class="lista-s"><li>A InfiniteTag é o nome da empresa na InfinitePay. Ela aparece no perfil do aplicativo, com um cifrão na frente.</li><li>Nas configurações do Checkout, ligue "Habilitar checkout integrado". Sem isso, o app não consegue criar o link.</li><li>Em "Parcelamento e taxas", escolha até quantas vezes a empresa paga a taxa. Use o mesmo número que está em <a class="t" href="#/gestao/precos/tabela">Preços</a>.</li></ol></details>
+    <h2>Nota fiscal</h2>
     <div class="chaves">${chave(E, 'nota', 'Emitir nota fiscal de todo serviço', 'cada recebimento novo já nasce com a nota a emitir')}</div>
     <h2>Logo e cores</h2>
     <div class="idv"><div class="logo-prev"><img id="logoimg" alt="Logo"></div><div class="form">
@@ -65,7 +72,7 @@ function telaDados(E) {
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
     <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
     <div class="cx"><h2>Como sai no laudo</h2><p id="prev">${esc(cfg.textoApresentacao(E))}</p></div></main>`;
-  const verPix = () => { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); };
+  const verPix = () => { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); const g = lerTag(E.linkTag), y = C.$('#tagt'); y.textContent = !g ? 'Com ela, o app cria o link de cada cobrança já com o valor.' : g.erro || `Página da empresa: infinitepay.io/${g.tag}`; y.classList.toggle('t', !!g?.erro); };
   const cx = C.$('#ed'); C.mascarar(cx); ligarCampos(cx, E, () => { gravar(E); C.$('#prev').textContent = cfg.textoApresentacao(E); verPix(); }); logo(E); verPix();
   C.$('#logoin').onchange = async e => {
     const f = e.target.files[0], volta = naTela(refaz); if (!f) return; let id = null;
@@ -102,22 +109,24 @@ function telaEquipe(E, aberto = '') {
 const foco = s => { const d = document.querySelector(s); d?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); d?.querySelector('input:not([type=file]),textarea')?.focus({ preventScroll: true }); };
 
 // ---------- equipamentos ----------
+const resumoEq = e => esc([e.modelo, { sempre: 'sempre marcado', nunca: 'só quando você marcar' }[quandoDe(e)]].filter(cheio).join(' · ') || 'toque para preencher');
 function telaEquip(E, aberto = '') {
   const refaz = (a = '') => { const y = scrollY; telaEquip(E, a); scrollTo(0, y); }, L = E.equipamentos;
   C.app.innerHTML = `${C.topo('Equipamentos', '#/empresa')}<main class="pad form">
-    <p class="mini">Ligue "Já vem marcado" nos que você leva a toda vistoria. A foto e a calibração saem no laudo.</p>
-    ${L.map(e => { const c = calib(e); return `<details class="cartao ctt eqp" data-q="${e.id}" ${aberto === e.id ? 'open' : ''}><summary><span class="av eq">${e.fotoId ? `<img data-im="${e.fotoId}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.400"/></svg>'}</span><span class="cli-t"><b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${esc([e.modelo, e.marcado ? 'já vem marcado' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}</span></summary>
+    <p class="mini">No laudo novo, o app marca os equipamentos comuns naquele tipo de trabalho, e você confere antes de emitir. Em cada um, dá para trocar essa escolha. A foto e a calibração saem no laudo.</p>
+    ${L.map(e => { const c = calib(e); return `<details class="cartao ctt eqp" data-q="${e.id}" ${aberto === e.id ? 'open' : ''}><summary><span class="av eq">${e.fotoId ? `<img data-im="${e.fotoId}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.400"/></svg>'}</span><span class="cli-t"><b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${resumoEq(e)}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}</span></summary>
       <div class="form">${campo(e, 'nome', 'Nome')}${campo(e, 'modelo', 'Marca e modelo')}${campo(e, 'uso', 'Para que serve na vistoria')}
         <div class="linha2">${campo(e, 'calibracao', 'Certificado ou nº de série', 'placeholder="opcional"')}${campo(e, 'calVal', 'Calibração válida até', '', 'date')}</div>
         <div class="linha2 bts"><label class="btn sec">${e.fotoId ? 'Trocar a foto' : '+ Foto'}<input type="file" accept="image/*" data-ft hidden></label><button class="btn sec perigo" data-rem>Remover</button></div>
-        <div class="chaves">${chave(e, 'marcado', 'Já vem marcado nos laudos novos')}</div></div></details>`; }).join('')}
+        <div data-qd>${chips({ q: quandoDe(e) }, 'q', 'Já vem marcado no laudo novo', QUANDO.filter(([k]) => k !== 'auto' || doApp(e.id)), true)}</div></div></details>`; }).join('')}
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button></main>`;
   C.app.querySelectorAll('[data-q]').forEach(d => {
-    const e = L.find(x => x.id === d.dataset.q), q = s => d.querySelector(s); let era = JSON.stringify([e.nome, e.modelo, e.calVal, e.marcado]);
-    ligarCampos(d, e, () => gravar(E), () => { const a = JSON.stringify([e.nome, e.modelo, e.calVal, e.marcado]); if (a === era) return; era = a; const c = calib(e), t = d.querySelector('.cli-t'); t.innerHTML = `<b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${esc([e.modelo, e.marcado ? 'já vem marcado' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}`; });
+    const e = L.find(x => x.id === d.dataset.q), q = s => d.querySelector(s); let era = JSON.stringify([e.nome, e.modelo, e.calVal, e.quando]);
+    const w = { q: quandoDe(e) }; ligarCampos(d, e, () => gravar(E), () => ver()); ligarCampos(q('[data-qd]'), w, () => { e.quando = w.q; e.marcado = w.q === 'sempre' || (w.q === 'auto' && e.marcado); gravar(E); ver(); q('[data-qd]').querySelectorAll('.chip').forEach(b => { const on = b.dataset.v === w.q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
+    const ver = () => { const a = JSON.stringify([e.nome, e.modelo, e.calVal, e.quando]); if (a === era) return; era = a; const c = calib(e), t = d.querySelector('.cli-t'); t.innerHTML = `<b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${resumoEq(e)}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}`; };
     q('[data-ft]').onchange = async x => { const f = x.target.files[0], volta = naTela(refaz); if (!f) return; const id = await guardarFoto(f, 900); if (!id) return; const ant = e.fotoId; e.fotoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta(e.id); };
     q('[data-rem]').onclick = () => C.confirmar(`Remover "${e.nome || 'equipamento'}" da lista? Os laudos já feitos continuam com ele.`, 'Remover', () => { L.splice(L.indexOf(e), 1); (E.eqFora ||= []).push(e); gravar(E); refaz(); });
   });
   C.app.querySelectorAll('[data-im]').forEach(m => C.urlFoto(m.dataset.im).then(u => { m.src = u; }));
-  C.$('#eqadd').onclick = () => { const e = { id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, fotoId: null, calibracao: '' }; L.push(e); gravar(E); refaz(e.id); foco(`[data-q="${e.id}"]`); };
+  C.$('#eqadd').onclick = () => { const e = { id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, quando: 'sempre', fotoId: null, calibracao: '' }; L.push(e); gravar(E); refaz(e.id); foco(`[data-q="${e.id}"]`); };
 }

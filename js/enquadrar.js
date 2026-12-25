@@ -46,7 +46,7 @@ export function enquadrarFoto({ src, params = null, titulo = 'Enquadrar a foto' 
   return new Promise(resolver => {
     const p = { ...PADRAO, ...(params || {}) };
     const m = document.createElement('div');
-    m.className = 'tela-cheia desenho';
+    m.className = 'tela-cheia desenho'; m.dataset.tut = 'e-enquadrar';
     m.innerHTML = `
       <div class="tc-topo"><b>${titulo}</b><div class="tc-bt">
         <button class="btn sec" id="ex">Cancelar</button><button class="btn prim" id="eok">✓&nbsp;Concluir</button></div></div>

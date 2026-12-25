@@ -27,7 +27,7 @@ function pedirTexto(titulo, valor = '') {
 export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
   return new Promise(resolver => {
     const m = document.createElement('div');
-    m.className = 'tela-cheia desenho';
+    m.className = 'tela-cheia desenho'; m.dataset.tut = 'e-foto';
     m.innerHTML = `
       <div class="tc-topo"><b>${titulo}</b><div class="tc-bt">
         <button class="btn sec ico" id="nu" title="Desfazer">↶</button><button class="btn sec ico" id="nr" title="Refazer">↷</button>

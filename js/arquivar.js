@@ -11,6 +11,7 @@ import { jogarFora, DIAS } from './lixeira.js';
 import { hojeISO, maisDias, dataBR } from './gestao.js';
 import { plural } from './analise.js';
 import { esc } from './campos.js';
+import { nesta } from './guarda.js';
 
 const ANTIGO = 180, dia = iso => new Date(iso).toLocaleDateString('pt-BR');
 const { fotosDe } = Cp;
@@ -38,7 +39,7 @@ export async function conferir(arqs, marcados, aviso = () => {}) {
 export async function liberar(bons, nome) { let n = 0, tam = 0; for (const b of bons) if (await db.arquivarVistoria(b.v.id, { em: new Date().toISOString(), nome, n: b.ids.length, tam: b.tam }, b.ids, b.v.vez)) { n++; tam += b.tam; } return { n, tam }; }
 
 export async function telaArquivar(C) {
-  const { app, $, topo, modal, toast } = C, tem = new Set(await db.chavesFotos()), todos = (await db.listarVistorias()).map(C.normalizar), l = todos.filter(v => podeArquivar(v, tem)).sort((a, b) => a.emitidoEm.localeCompare(b.emitidoEm)), est = await navigator.storage?.estimate?.().catch(() => null), media = tem.size && db.espacoDados(est) > 1e5 ? db.espacoDados(est) / tem.size : 5e5;
+  const vale = nesta(), { app, $, topo, modal, toast } = C, tem = new Set(await db.chavesFotos()), todos = (await db.listarVistorias()).map(C.normalizar), l = todos.filter(v => podeArquivar(v, tem)).sort((a, b) => a.emitidoEm.localeCompare(b.emitidoEm)), est = await navigator.storage?.estimate?.().catch(() => null), media = tem.size && db.espacoDados(est) > 1e5 ? db.espacoDados(est) / tem.size : 5e5; if (!vale()) return;
   const lim = maisDias(hojeISO(), -ANTIGO), semPdf = todos.filter(v => v.tipoLaudo !== 'croqui' && v.emitidoEm && !v.arq && !Em.ultimoPdf(v)).length, mud = todos.filter(v => v.emitidoEm && v.mudou && !v.arq).length, ja = todos.filter(v => v.arq);
   const sel = new Set(l.filter(v => v.emitidoEm < lim).map(v => v.id)), nf = v => fotosDe(v).filter(id => tem.has(id)).length;
   app.innerHTML = `${topo('Arquivar laudos antigos', '#/copia')}<main class="pad form ficha">
@@ -71,7 +72,7 @@ export async function telaArquivar(C) {
       if (!r.bons.length) return void modal(`<h2>Nada para liberar</h2>${nao || '<p>Os laudos deste arquivo não estão neste aparelho, já foram arquivados ou ainda não podem ser.</p>'}`, [{ t: 'Fechar', prim: true, f: () => {} }]);
       const nome = fs.map(f => f.name).join(' e '), q = r.bons.reduce((n, b) => n + b.ids.length, 0), tam = r.bons.reduce((n, b) => n + b.tam, 0);
       const m = modal(`<h2>Arquivo conferido</h2><p>${plural(r.bons.length, 'laudo', 'laudos')} e ${plural(q, 'foto', 'fotos')}: tudo igual ao que está neste aparelho.</p>${nao}<p><b>Liberar ${mb(tam)}?</b> As fotos saem daqui e ficam só em "${esc(nome)}". Sem esse arquivo, não há como recuperar as fotos: guarde-o também fora do aparelho.</p>`,
-        [{ t: 'Agora não', f: () => {} }, { t: 'Liberar as fotos', perigo: true, f: async () => { try { anda('Liberando o espaço…'); const f = await liberar(r.bons, nome); anda(''); toast(`${plural(f.n, 'laudo arquivado', 'laudos arquivados')}. ${mb(f.tam)} liberados.`, 6000); telaArquivar(C); } catch (x) { erro(x); } } }]); m.onclick = null;
+        [{ t: 'Agora não', f: () => {} }, { t: 'Liberar as fotos', perigo: true, f: async () => { try { anda('Liberando o espaço…'); const f = await liberar(r.bons, nome); anda(''); toast(`${plural(f.n, 'laudo arquivado', 'laudos arquivados')}. ${mb(f.tam)} liberados.`, 6000); if (vale()) telaArquivar(C); } catch (x) { erro(x); } } }]); m.onclick = null;
     } catch (x) { erro(x); }
   };
 }

@@ -5,7 +5,7 @@ import * as Cp from './copia.js';
 import * as Pasta from './pasta.js';
 import { ehIOS } from './aparelho.js';
 import { chave, ligarCampos } from './campos.js';
-import { andamento } from './guarda.js';
+import { andamento, nesta } from './guarda.js';
 import { plural, listaTxt } from './analise.js';
 
 const NOMES = { vistorias: ['trabalho', 'trabalhos'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'], demandas: ['demanda', 'demandas'], visitas: ['visita técnica', 'visitas técnicas'] };
@@ -36,7 +36,7 @@ document.addEventListener('click', async e => {
 });
 
 export async function telaCopia(C) {
-  const { app, $, esc, topo, modal, toast } = C, T = await Cp.lerTudo(), ids = await Cp.idsDaCopia(), novos = await Cp.idsNovos(), falta = await Cp.faltando(), est = await navigator.storage?.estimate?.().catch(() => null), fixo = await navigator.storage?.persisted?.().catch(() => null), u = Cp.ultima(), ch = Cp.completa(u), p = Pasta.resumo();
+  const vale = nesta(), { app, $, esc, topo, modal, toast } = C, T = await Cp.lerTudo(), ids = await Cp.idsDaCopia(), novos = await Cp.idsNovos(), falta = await Cp.faltando(), est = await navigator.storage?.estimate?.().catch(() => null), fixo = await navigator.storage?.persisted?.().catch(() => null), u = Cp.ultima(), ch = Cp.completa(u), p = Pasta.resumo(); if (!vale()) return;
   const cont = t => Cp.GAVETAS.filter(g => t[g]?.length).map(g => plural(t[g].length, ...NOMES[g]).replace(' ', '\u00a0')).join(' · '), mexidos = Cp.GAVETAS.reduce((n, g) => n + T[g].filter(o => !u || (o.atualizadoEm || '') > u.em).length, 0), arqs = T.vistorias.filter(v => v.arq).length, emit = T.vistorias.filter(v => v.emitidoEm && !v.arq && v.tipoLaudo !== 'croqui').length;
   const quando = iso => `${dataH(iso)}${dias(iso) ? ` (há ${plural(dias(iso), 'dia', 'dias')})` : ''}`, parc = !!novos, mudou = !!novos?.length || mexidos > 0;
   const tamF = db.espacoDados(est);

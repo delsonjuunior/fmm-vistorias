@@ -7,7 +7,7 @@ import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoM
 import { plural } from './analise.js';
 import { rotuloNum, palavra, Palavra } from './laudo.js';
 import { campo, area, chips, umaLinha, ligarCampos, telaArquivo } from './campos.js';
-import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
+import { naTela, nesta, guardarFoto, andamento, naoGravou } from './guarda.js';
 import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
 import * as G from './gestao.js';
 import * as TG from './telagestao.js';
@@ -50,8 +50,8 @@ function ligar(cx, o, refazer) {
 
 // ---------- lista ----------
 export async function telaClientes(ctx) {
-  C = ctx; c = null; const { app, $, topo } = C;
-  const [lista, brutos] = await Promise.all([db.listar('clientes'), db.listarVistorias()]), trabs = brutos.map(C.normalizar), hoje = hojeISO();
+  const vale = nesta(), [lista, brutos] = await Promise.all([db.listar('clientes'), db.listarVistorias()]); if (!vale()) return;
+  C = ctx; c = null; const { app, $, topo } = C, trabs = brutos.map(C.normalizar), hoje = hojeISO();
   const dele = new Map(lista.map(x => [x.id, trabs.filter(v => v.clienteId === x.id)])), soltos = trabs.filter(R.podeCadastrar);
   const uso = x => [x.atualizadoEm || '', ...dele.get(x.id).map(v => v.atualizadoEm || '')].sort().at(-1);
   // de A a Z vale o nome sem "Condomínio", "Edifício": é a mesma letra que aparece no círculo
@@ -102,11 +102,12 @@ function novoCliente(lista) {
 
 // ---------- ficha do cliente ----------
 export async function telaCliente(ctx, id, aba = '', sub = '', doServ = '') {
-  C = ctx; c = await db.ler('clientes', id); if (!c) { location.hash = '#/clientes'; return; }
+  const vale = nesta(), k = await db.ler('clientes', id), [trabs, todos, lans] = await Promise.all([db.listarVistorias(), db.listar('servicos'), db.listar('lancamentos')]); if (!vale()) return;
+  C = ctx; c = k; if (!c) { location.hash = '#/clientes'; return; }
   c = { ...R.clienteNovo(c.perfil), ...c }; c.edifs = c.edifs.map(e => ({ ...R.edNova(), ...e }));
-  vs = (await db.listarVistorias()).filter(v => v.clienteId === id).map(C.normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
-  servs = (await db.listar('servicos')).filter(s => s.clienteId === id).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
-  lancs = doCliente(await db.listar('lancamentos'), servs, id);
+  vs = trabs.filter(v => v.clienteId === id).map(C.normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+  servs = todos.filter(s => s.clienteId === id).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+  lancs = doCliente(lans, servs, id);
   const f = { imoveis: sub ? abaImovel : abaImoveis, docs: abaDocs, laudos: abaLaudos, servicos: abaServicos, contatos: abaContatos }[aba] || abaDados;
   f(sub, doServ);
 }
@@ -281,7 +282,7 @@ function abaLaudos() {
 
 // ---------- serviços: propostas, pagamentos e o que já foi feito para o cliente ----------
 async function abaServicos() {
-  const D = await TG.lerGestao(C), av = G.avisos(D), ab = servs.filter(G.aberto), ou = servs.filter(s => !G.aberto(s)), meus = doCliente(D.lancamentos, servs, c.id), pago = G.soma(meus.filter(l => l.pago)), rec = meus.filter(emAberto).sort((a, b) => a.venc.localeCompare(b.venc)), falta = G.soma(rec), re = manter(abaServicos);
+  const vale = nesta(), D = await TG.lerGestao(C); if (!vale()) return; const av = G.avisos(D), ab = servs.filter(G.aberto), ou = servs.filter(s => !G.aberto(s)), meus = doCliente(D.lancamentos, servs, c.id), pago = G.soma(meus.filter(l => l.pago)), rec = meus.filter(emAberto).sort((a, b) => a.venc.localeCompare(b.venc)), falta = G.soma(rec), re = manter(abaServicos);
   pagina('servicos', `<a class="btn prim grande" href="#/gestao/novo/${c.id}">+ Novo serviço para este cliente</a>${servs.length ? `<p class="res"><span>Já pagou <b>${TG.rs(pago)}</b></span>${falta ? `<span>A receber <b>${TG.rs(falta)}</b></span>` : ''}</p>${TG.olho()}` : ''}
     ${rec.length ? `<h2>A receber <small>${rec.length}</small></h2><div class="lans">${rec.map(l => TG.linhaLanc(l, G.hojeISO(), true)).join('')}</div>` : ''}
     ${ab.length ? `<h2>Em aberto <small>${ab.length}</small></h2><div class="lista grade">${ab.map(s => TG.cartaoServ(s, av)).join('')}</div>` : ''}${ou.length ? `<h2>Encerrados <small>${ou.length}</small></h2><div class="lista grade">${ou.map(s => TG.cartaoServ(s, av)).join('')}</div>` : ''}${servs.length ? '' : '<p class="vazio">Nenhum serviço ainda. Aqui ficam as propostas, os pagamentos e o andamento de cada trabalho.</p>'}`);

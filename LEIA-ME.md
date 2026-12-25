@@ -278,7 +278,8 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **aceite**: valor combinado, forma de pagamento escolhida, mensagem do cliente guardada, recebimentos lançados, custo e lembrete da ART;
    - **receber**: QR Code do PIX já com o valor e link de pagamento da InfinitePay criado pelo app, sem servidor. O link não vence, não pode ser cancelado e aceita mais de um pagamento: a pessoa confere no banco e registra aqui. **Recebi** aceita parte do valor e, no cartão, anota as parcelas, a taxa, o valor líquido e o dia em que cai na conta;
    - **menos erro no dia a dia**: aviso de dois compromissos no mesmo horário; o que falta ao concluir um serviço, com o motivo quando se conclui assim mesmo; atrasados de outros meses em linha separada no Financeiro; origem "Cliente antigo" para quem volta; equipamentos e normas sugeridos conforme o tipo de laudo e o tema; a planilha de preços trazida de novo não apaga o que ela não tem, como as taxas do cartão;
-   - boleto sai das opções novas. Os registros antigos ficam como estavam.
+   - boleto sai das opções novas. Os registros antigos ficam como estavam;
+   - **toque e digitação**: depois de digitar, o primeiro toque em um botão ou em outro campo já vale, mesmo quando a tela se atualiza ao sair do campo. No computador, a data pode ser digitada no ritmo de cada um, e o ano aceita dois números. Quem troca de tela rápido não vê mais a anterior voltar por cima. Em **Equipamentos**, adicionar e remover funcionam na primeira vez.
 
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -396,6 +397,6 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/croqui_cotas.html` e `dev/croqui_tela.js`: conferem as cotas e a imagem do croqui.
 - `dev/fotos_teste.html`: abre a marcação da foto com uma imagem de teste.
 - `dev/ajuda.js`: atalhos para testar as telas pelo console.
-- `dev/auditoria.js`: varre as telas atrás de texto cortado, botão pequeno, contraste baixo e campo sem nome.
+- `dev/auditoria.js`: varre as telas atrás de texto cortado, botão pequeno, contraste baixo e campo sem nome (`varrer(telas)`, `resumo(telas)`); mostra quais telas se refazem ao sair de um campo (`trocados(telas)`) e confere se o toque, o cursor e a letra digitada nesse instante não se perdem (`toques(telas)`).
 - `dev/teste_v30.html`: cria clientes, serviços e lançamentos fictícios e confere as regras (`regras()`, `gestao()`, `copia()`, `semear()`, `limpar()`).
 - `dev/validacao.js` (só no computador da empresa, fora do repositório): monta a planilha de conferência do catálogo.

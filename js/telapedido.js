@@ -8,6 +8,7 @@ import { listaTxt } from './analise.js';
 import { esc, campo, area, chips, escolha, ligarCampos, janela } from './campos.js';
 import { lerGestao, cli } from './telagestao.js';
 import { lerPedido, imovelDe } from './pedido.js';
+import { nesta } from './guarda.js';
 
 const { cheio } = R, digs = s => String(s || '').replace(/\D/g, ''), fone = s => { const d = digs(s); return d.length > 11 ? d.replace(/^55/, '') : d; };
 const PAPEL = [[/^síndic/, 'Síndico(a)'], [/^zelador/, 'Zelador(a)'], [/^propriet/, 'Proprietário(a)'], [/^advogad/, 'Advogado(a)'], [/^corretor/, 'Corretor(a)'], [/^inquilin/, 'Locatário(a)']], CAMPOS = [['nome', 'nome'], ['telefone', 'telefone'], ['email', 'e-mail'], ['endereco', 'endereço'], ['cidade', 'cidade'], ['servico', 'serviço']];
@@ -19,7 +20,7 @@ export function quemPediu(clientes, p) {
 }
 
 export async function telaNovoServico(ctx, cliId, edId) {
-  const C = ctx, D = await lerGestao(ctx), { app, $ } = C, imVazio = () => ({ tipo: '', nome: '', unidade: '', cep: '', endereco: '', cidade: '' });
+  const C = ctx, vale = nesta(), D = await lerGestao(ctx); if (!vale()) return; const { app, $ } = C, imVazio = () => ({ tipo: '', nome: '', unidade: '', cep: '', endereco: '', cidade: '' });
   const x = { busca: '', c: null, ed: '', tipo: sessionStorage.getItem('fmm-tipo-novo') || '', perfil: 'cond', contato: '', papel: '', telefone: '', email: '', origem: '', obs: sessionStorage.getItem('fmm-obs-novo') || '', im: imVazio(), leu: null };
   const escolher = (c, ed = '') => { x.c = c; x.ed = ed || (c.edifs.length === 1 ? c.edifs[0].id : ''); x.origem = G.origemDe(D, c); }; if (cli(cliId)) escolher(cli(cliId), edId);
   let calc = null; try { calc = JSON.parse(sessionStorage.getItem('fmm-calc-novo') || 'null'); } catch { calc = null; } if (calc) x.tipo = calc.tipo;   // veio da calculadora

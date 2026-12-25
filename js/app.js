@@ -1,4 +1,5 @@
 // FMM Vistorias — versão 4.2 (laudos, pareceres, propostas, clientes, gestão, assessoria condominial, Meu dia, busca única, tutoriais e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; compra de imóvel usado; parecer técnico; revistoria)
+import './toque.js';
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
@@ -47,7 +48,7 @@ import * as Ini from './inicio.js';
 import { trocarTipo, podeTrocar } from './trocartipo.js';
 import { excluirFotos, botaoArrumar, telaArrumar } from './arrumarfotos.js';
 import { umaLinha, ehTexto } from './campos.js';
-import { ligarGuarda, naTela as soAqui, noTrabalho, receberFotos, naoGravou, escolherVersao, telaErro, resgatar, soltarResgate, voltarResgate } from './guarda.js';
+import { ligarGuarda, naTela as soAqui, nesta, refazer, noTrabalho, receberFotos, naoGravou, escolherVersao, telaErro, resgatar, soltarResgate, voltarResgate } from './guarda.js';
 import * as Em from './emissao.js';
 import { telaAssinar, cartaoAssinar } from './pdfassinado.js';
 import * as Ap from './aparelho.js';
@@ -389,9 +390,9 @@ async function telaDaRota(p) {
   if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
   if (p[0] === 'v' && p[1]) {
-    const relida = velha && !pendente; if (relida) V = null; velha = false;
+    const relida = velha && !pendente, vale = nesta(); if (relida) V = null; velha = false;
     if (!V || V.id !== p[1]) {
-      const v = await db.lerVistoria(p[1]) || lerNovo(p[1]); V = v && !v.lixo ? normalizar(v) : null;
+      const v = await db.lerVistoria(p[1]) || lerNovo(p[1]); if (!vale()) return; V = v && !v.lixo ? normalizar(v) : null;
       if (V) { if (!relida) db.avisarJanelas({ t: 'abri', id: V.id }); basear(V); }
     }
     if (!V) { location.hash = ''; return; }
@@ -399,7 +400,7 @@ async function telaDaRota(p) {
     if (ehPar(V) && citasEmDia(V)) salvar();   // mudou a ordem de fotos ou fichas: os números citados no texto acompanham
     if (V.tipoLaudo === 'croqui') return telaCroqui();
     if (V.arq) return Arq.telaArquivado(CTX, origem());   // laudo arquivado: sem as fotos, só dá para ler e abrir o PDF
-    if (repetido.id !== V.id || !p[2] || p[2] === 'pend' || p[2] === 'laudo') await conferirNumero();
+    if (repetido.id !== V.id || !p[2] || p[2] === 'pend' || p[2] === 'laudo') { await conferirNumero(); if (!vale()) return; }
     const t = { dados: telaDados, fotos: telaFotosImovel, fotosobra: telaFotosObra, art: telaArt, laudo: () => telaLaudo(), previa: () => telaLaudo(true), pavs: telaPavs, rev: () => Rev.telaRevisao(CTX), pend: telaPendencias, sair: telaSair, anexos: () => telaAnexos(CTX), assinar: () => telaAssinar(CTX, { volta: /\/laudo$/.test(trilha.at(-2) || '') ? 'laudo' : 'pend', nomes: pedeRT() ? [V.responsavel.nome, rtDaEmpresa(cfg.ler()).nome] : [] }) };
     if (p[2] === 'planta') return telaPlanta(p[3] || null);
     if (p[2] === 'ia') return Ia.telaIa(CTX, p[3], p[4]);
@@ -452,7 +453,7 @@ async function pedirGuarda() {
 }
 let buscaIni = '';   // a busca continua na volta de um trabalho e some quando a pessoa vai para outra área do app
 async function telaInicio() {
-  const [brutas, clientes, servicos, lancamentos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
+  const vale = nesta(), [brutas, clientes, servicos, lancamentos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
   const lista = brutas.map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), num = new Map(lista.map((v, i) => [v, i]));
   if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), dia = separar({ clientes, servicos, lancamentos, atividades, demandas, visitas, vistorias: lista, E: cfg.ler() }, nomeTrab);
   const sit = new Map(lista.map(v => [v, situacao(v)]));
@@ -463,6 +464,7 @@ async function telaInicio() {
 
   const semAc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const textoDe = v => semAc([v.numero, v.cliente.nome, v.imovel.empreendimento, v.imovel.unidade, v.imovel.endereco, v.imovel.cidade, v.imovel.construtora, v.croqui?.titulo, v.parecer?.assunto, v.parecer?.proc.num, ehPar(v) && especie(v).t, dataBR(v.vistoria.data), dataRef(v) && nomeMes(dataRef(v)), TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome].join(' '));
+  if (!vale()) return;
   app.innerHTML = `${topo('Laudos e vistorias')}
   <main class="pad">
 
@@ -487,7 +489,7 @@ async function telaInicio() {
   app.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); });
   if ($('#ftipo')) $('#ftipo').onchange = e => { tipo = e.target.value; sessionStorage.setItem('fmm-filtro-tipo', tipo); filtrar(); };
   if ($('#busca')) { $('#busca').value = buscaIni; $('#busca').oninput = e => { buscaIni = e.target.value; filtrar(); }; } else buscaIni = '';
-  filtrar(); Ini.ligarHoje(CTX, () => { const y = scrollY; return telaInicio().then(() => scrollTo(0, y)); });
+  filtrar(); Ini.ligarHoje(CTX, refazer(telaInicio));
 }
 
 function telaTipoLaudo() {

@@ -55,3 +55,45 @@ export async function varrer(telas, { espera = 450, so = null, max = 6 } = {}) {
 }
 // junta por tipo de problema e por elemento, com as telas onde aparece
 export async function resumo(telas, op) { const r = await varrer(telas, { ...op, max: 999 }), m = {}; for (const [t, o] of Object.entries(r)) for (const [k, l] of Object.entries(o)) for (const x of l) { const c = x.replace(/"[^"]*"|\(×\d+\)|\+\d+/g, '').replace(/\d+×\d+/, z => z).trim(); (m[k] ||= {}); (m[k][c] ||= { q: 0, ex: x, em: new Set() }).q++; m[k][c].em.add(t.replace(/^#\//, '')); } return Object.fromEntries(Object.entries(m).map(([k, o]) => [k, Object.values(o).sort((a, b) => b.em.size - a.em.size).map(x => `${x.ex} · ${x.em.size} tela${x.em.size > 1 ? 's' : ''}: ${[...x.em].slice(0, 3).join(', ')}`)])); }
+// Botões que a tela refaz ao sair de um campo. Quem digita e toca direto em um deles pode perder o toque: o navegador só entrega o clique quando o botão é o mesmo do começo ao fim.
+// Muda cada campo de cada tela, com dados de teste, e devolve quantos botões foram trocados ao sair (na hora e até 90 ms depois).
+const mudado = e => ({ date: '2027-01-15', time: '10:30', month: '2027-01', number: '12', email: 'a@exemplo.com', tel: '13900001111', url: 'https://exemplo.com' }[e.type] || (/decimal|numeric/.test(e.inputMode) ? '12' : `${e.value} x`.trim()));
+const nomeCampo = e => (e.closest('label')?.innerText || e.getAttribute('aria-label') || e.placeholder || e.id || e.name || '').trim().split('\n')[0].slice(0, 40) || nomeEl(e);
+export async function trocados(telas, { espera = 450, depois = 90, raiz = '#app' } = {}) {
+  const res = {}, bts = () => [...document.querySelectorAll('#app button, #app a[href], #app summary, #app label.btn, #app label.chave, .modal button, .modal label.btn')].filter(vis);
+  const campos = () => [...document.querySelectorAll(`${raiz} input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), ${raiz} textarea`)].filter(e => vis(e) && !e.disabled && !e.readOnly);
+  for (const t of telas) {
+    const abre = async () => { location.hash = t; await dorme(espera); document.querySelectorAll('#app details:not([open])').forEach(d => { d.open = true; }); await dorme(40); }, l = {}; if (t) await abre();
+    for (let i = 0, n = campos().length; i < n; i++) {
+      const e = campos()[i]; if (!e) break; const nome = nomeCampo(e), antes = bts(), foi = () => antes.filter(b => !b.isConnected);
+      e.focus(); e.value = mudado(e); e.dispatchEvent(new Event('input', { bubbles: true })); const dig = foi().length; e.dispatchEvent(new Event('change', { bubbles: true })); const sai = foi().length; await dorme(depois); const fim = foi();
+      if (fim.length > dig) l[`${i + 1}. ${nome}`] = `${dig ? `${dig} ao digitar, ` : ''}${sai - dig} ao sair, ${fim.length - sai} logo depois, de ${antes.length}: ${[...new Set(fim.map(txt))].slice(0, 5).join(' | ')}`;
+      if (t && (location.hash !== t || document.querySelector('.modal'))) { document.querySelectorAll('.modal').forEach(m => m.remove()); if (location.hash !== t) await abre(); }
+    }
+    if (Object.keys(l).length) res[t || 'janela'] = l;
+  } return res;
+}
+// O toque que segue a digitação: em cada campo, muda o valor e aperta em seguida outro item, um botão e depois o campo seguinte, com o tempo de uma pessoa entre apertar e soltar.
+// Devolve o que se perdeu: o clique que não chegou, o cursor que não ficou no campo e a letra digitada enquanto a tela se refazia. Os cliques param aqui: nenhum botão age de verdade.
+// dedo: o celular entrega apertar e soltar juntos. abrir: função que abre a janela a conferir naquela tela, com raiz = '.modal'
+export async function toques(telas, { espera = 450, solta = 70, depois = 260, raiz = '#app main', dedo = false, abrir = null } = {}) {
+  const res = {}, cont = { campos: 0, refez: 0 }, C = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),textarea,select', cam = () => [...document.querySelectorAll(raiz)].at(-1)?.querySelectorAll(C) || [], campos = () => [...cam()].filter(e => vis(e) && !e.disabled && !e.readOnly);
+  const botoes = () => [...([...document.querySelectorAll(raiz)].at(-1)?.querySelectorAll('button,a[href],summary') || [])].filter(b => vis(b) && !b.disabled && !b.matches('.perigo')), quem = e => (e ? `${e.localName} ${e.dataset?.f || e.dataset?.c || e.id || ''} ${e.localName === 'textarea' || e.localName === 'input' ? '' : txt(e)}`.replace(/\d+/g, '').trim() : 'nada');
+  let chegou = []; const pega = e => { chegou.push(quem(e.target.closest('button,a[href],summary,label'))); e.preventDefault(); e.stopImmediatePropagation(); }, ev = (t, e, r) => e.dispatchEvent(new (/pointer/.test(t) ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, composed: true, button: 0, pointerType: dedo ? 'touch' : 'mouse', clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
+  for (const t of telas) {
+    const abre = async () => { removeEventListener('click', pega, true); document.querySelectorAll('.modal').forEach(m => m.remove()); if (t && location.hash !== t) location.hash = t; else if (t) dispatchEvent(new Event('hashchange')); if (abrir) await abrir(); await dorme(espera); document.querySelectorAll(`${raiz} details:not([open])`).forEach(d => { d.open = true; }); await dorme(40); addEventListener('click', pega, true); }, l = {}; await abre();
+    for (let i = 0, n = campos().length; i < n; i++) for (const para of ['botão', 'campo']) {
+      let e = campos()[i]; if (!e) { await abre(); e = campos()[i]; if (!e) break; } if (e.localName === 'select') continue; const nome = nomeCampo(e), depoisDele = b => e.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+      e.focus(); e.value = mudado(e); e.dispatchEvent(new Event('input', { bubbles: true })); await dorme(40); if (!e.isConnected) { l[`${i + 1}. ${nome}`] = 'a tela se refaz enquanto a pessoa digita'; continue; }
+      const alvo = para === 'campo' ? campos()[i + 1] || campos()[i - 1] : botoes().find(b => depoisDele(b) && !b.closest('label')) || botoes()[0]; if (!alvo || alvo === e) continue; cont.campos++; const eq = quem(alvo), r = alvo.getBoundingClientRect(), app = document.querySelector(raiz); chegou = [];
+      if (dedo) ev('pointerup', alvo, r); ev('mousedown', alvo, r); e.dispatchEvent(new Event('change', { bubbles: true })); if (alvo.isConnected) alvo.focus({ preventScroll: true }); else if (e.isConnected) e.blur();
+      if (!dedo) await dorme(solta); const ficou = alvo.isConnected; if (ficou || !dedo) ev('mouseup', ficou ? alvo : document.body, r); if (ficou && dedo) await dorme(0);
+      if (para === 'campo') { await dorme(20); const a = document.activeElement; if (a?.matches('textarea,input:not([type=date]):not([type=time]):not([type=month])') && quem(a) === eq) { a.value += '7'; a.dispatchEvent(new Event('input', { bubbles: true })); } }
+      await dorme(depois); const refez = !alvo.isConnected, at = document.activeElement; if (refez) cont.refez++;
+      if (para === 'botão' && !ficou && !chegou.includes(eq)) l[`${i + 1}. ${nome} › ${eq}`] = `clique perdido (${chegou.join(', ') || 'nenhum'})`;
+      if (para === 'campo' && quem(at) !== eq) l[`${i + 1}. ${nome} › ${eq}`] = `cursor em ${quem(at)}`; else if (para === 'campo' && refez && at.matches('textarea,input:not([type=date]):not([type=time]):not([type=month])') && !/7/.test(at.value)) l[`${i + 1}. ${nome} › ${eq}`] = `a letra digitada se perdeu: ${at.value.slice(0, 30)}`;
+      if (t && location.hash !== t || !app?.isConnected && !document.querySelector(raiz) || !abrir && document.querySelector('.modal')) { l.saiu = (l.saiu || 0) + 1; await abre(); }
+    }
+    removeEventListener('click', pega, true); if (Object.keys(l).length) res[t || 'janela'] = l;
+  } return { ...cont, perdidos: res };
+}

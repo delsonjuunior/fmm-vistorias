@@ -9,13 +9,15 @@ import { esc, campo, chips, dinheiro, numero, porcento, escolha, ligarCampos } f
 import { temTaxas } from './cartao.js';
 import { blocoTaxas, ligarTaxas } from './telataxas.js';
 import { telaRecursos } from './telarecursos.js';
+import { nesta } from './guarda.js';
 
 const { cheio } = R, CH = 'fmm-calc';
 let C = null, E = null, P = null, s = null;
 const guardar = () => { E.precos = P; cfg.salvar(E); };
 const semTabela = () => !Object.values(P.serv).some(t => t.piso > 0 || t.m2 > 0);
 export async function telaPrecos(ctx, a = '', b = '') {
-  C = ctx; await db.gravarAdiados(); E = cfg.ler(); P = JSON.parse(JSON.stringify(G.precos(E))); s = a === 's' && b ? await db.ler('servicos', b) : null; if (a === 's' && !s) { location.hash = '#/gestao/precos'; return; }
+  const vale = nesta(); C = ctx; await db.gravarAdiados(); const x = a === 's' && b ? await db.ler('servicos', b) : null; if (!vale()) return;
+  E = cfg.ler(); P = JSON.parse(JSON.stringify(G.precos(E))); s = x; if (a === 's' && !s) { location.hash = '#/gestao/precos'; return; }
   if (a === 'tabela') return telaTabela(); if (a === 'textos') return telaTextos(b); if (a === 'recursos') return telaRecursos(C, pagina); return telaCalc();
 }
 function pagina(aba, corpo, voltar) {

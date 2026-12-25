@@ -7,6 +7,10 @@ export const ligarGuarda = ctx => { C = ctx; };
 
 // devolve a função que só roda se a pessoa ainda estiver na mesma tela: quem já saiu não é puxado de volta
 export const naTela = f => { const h = location.hash; return (...a) => (location.hash === h ? f(...a) : undefined); };
+// tela que lê os dados antes de aparecer: const vale = nesta(); await …; if (!vale()) return. Quem já foi para outra não vê a antiga por cima
+export const nesta = () => { const h = location.hash; return () => location.hash === h; };
+// refaz a tela aberta e volta à mesma altura
+export const refazer = f => { const vale = nesta(); return async (...a) => { if (!vale()) return; const y = scrollY; await f(...a); if (vale()) scrollTo(0, y); }; };
 
 // aplica a mudança no trabalho certo, mesmo que outro já esteja aberto. fn devolve false quando não há mais onde pôr
 export async function noTrabalho(id, fn) {

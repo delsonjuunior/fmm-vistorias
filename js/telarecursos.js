@@ -9,32 +9,34 @@ import { esc, campo, area, chave, ligarCampos } from './campos.js';
 import { guardarFoto, naTela } from './guarda.js';
 
 const FORMATO = 'fmm-propostas-1';
-let aberto = '';
+const abertos = new Set();
+const marcado = r => (r.para.length ? plural(r.para.length, 'serviço', 'serviços') : 'nenhum serviço');
 // foto que uma proposta já enviada ainda usa não pode ser apagada
 async function soltar(id, E) { if (fotosRecursos(E).includes(id)) return; if ((await db.listar('servicos')).some(s => JSON.stringify([s.enviado?.rec, s.prop]).includes(id))) return; await db.excluirFoto(id); }
 // pagina(aba, corpo): a moldura de Preços
 export function telaRecursos(C, pagina) {
   const E = cfg.ler(), l = recursosDe(E), re = () => { const y = scrollY; telaRecursos(C, pagina); scrollTo(0, y); }, { app } = C;
   pagina('recursos', `<p class="mini">Aparecem no capítulo "Metodologia" da proposta completa. Ligue só o que a empresa usa. Fotos suas, de trabalhos em que o imóvel e as pessoas não são identificados, ajudam o cliente a entender o serviço.</p>
-    <div class="partes">${l.map(r => `<details class="mais" data-rq="${r.id}" ${aberto === r.id ? 'open' : ''}><summary>${esc(r.t || 'Recurso sem nome')} <small>${[r.tem ? '' : 'não usa', r.fotos.length ? plural(r.fotos.length, 'foto', 'fotos') : r.tem ? 'sem foto' : ''].filter(Boolean).join(', ')}</small></summary><div class="form">
+    <div class="partes">${l.map(r => `<details class="mais" data-rq="${r.id}" ${abertos.has(r.id) ? 'open' : ''}><summary>${esc(r.t || 'Recurso sem nome')} <small>${[r.tem ? '' : 'não usa', r.fotos.length ? plural(r.fotos.length, 'foto', 'fotos') : r.tem ? 'sem foto' : ''].filter(Boolean).join(', ')}</small></summary><div class="form">
       <div class="chaves">${chave(r, 'tem', 'A empresa usa este recurso')}</div>${campo(r, 't', 'Nome')}${area(r, 'x', 'O que é e o que mostra ao cliente', 'rows="4"').replace('rows="2" ', '')}
       <div class="rec-f">${r.fotos.map(id => `<figure><img data-im="${id}" alt=""><button type="button" class="rem" data-fx="${id}" aria-label="Tirar a foto">🗑</button></figure>`).join('')}</div>${r.fotos.length < 2 ? `<label class="btn sec">+ Foto${r.fotos.length ? '' : ' (até duas)'}<input type="file" accept="image/*" data-ff hidden></label>` : ''}${r.fotos.length ? campo(r, 'leg', 'Legenda') : ''}
-      <details class="mais"><summary>Já vem marcado em <small>${r.para.length ? plural(r.para.length, 'serviço', 'serviços') : 'nenhum serviço'}</small></summary><div class="chips">${G.SERVICOS.filter(s => s.id !== 'outro').map(s => `<button type="button" class="chip ${r.para.includes(s.id) ? 'on' : ''}" aria-pressed="${r.para.includes(s.id)}" data-pa="${s.id}">${esc(s.t)}</button>`).join('')}</div></details>
+      <details class="mais"><summary>Já vem marcado em <small>${marcado(r)}</small></summary><div class="chips">${G.SERVICOS.filter(s => s.id !== 'outro').map(s => `<button type="button" class="chip ${r.para.includes(s.id) ? 'on' : ''}" aria-pressed="${r.para.includes(s.id)}" data-pa="${s.id}">${esc(s.t)}</button>`).join('')}</div></details>
       ${r.meu ? '<button type="button" class="btn sec perigo" data-rx>Excluir o recurso</button>' : (E.recursos || []).some(m => m.id === r.id && (m.t !== undefined || m.x !== undefined)) ? '<button type="button" class="btn link" data-rv>Voltar ao texto do app</button>' : ''}</div></details>`).join('')}</div>
     <button type="button" class="btn sec" data-rmais>+ Recurso</button>
     <h2>Modelo de propostas em arquivo</h2><p class="mini">Leva os textos, os recursos e as fotos para outro aparelho da empresa. Preços, clientes e dados bancários não vão.</p><div class="linha2 bts"><button type="button" class="btn sec" data-exp>Salvar o modelo</button><label class="btn sec">Trazer um modelo<input type="file" accept=".json,application/json" data-impm hidden></label></div>`);
   app.querySelectorAll('[data-rq]').forEach(d => {
     const r = l.find(x => x.id === d.dataset.rq), q = x => d.querySelector(x), poe = (k, v) => { meuRecurso(E, r.id)[k] = v; cfg.salvar(E); };
-    d.addEventListener('toggle', e => { if (e.target !== d) return; if (d.open) aberto = r.id; else if (aberto === r.id) aberto = ''; });
+    d.addEventListener('toggle', e => { if (e.target !== d) return; if (d.open) abertos.add(r.id); else if (d.isConnected) abertos.delete(r.id); });
     ligarCampos(d, r, k => poe(k, r[k]), k => { if (k === 'tem' || k === 't') re(); });
-    d.querySelectorAll('[data-pa]').forEach(b => { b.onclick = () => { poe('para', r.para.includes(b.dataset.pa) ? r.para.filter(x => x !== b.dataset.pa) : [...r.para, b.dataset.pa]); re(); }; });
+    d.querySelectorAll('[data-pa]').forEach(b => { b.onclick = () => {   // muda no lugar: a lista fica aberta para marcar os outros
+      const k = b.dataset.pa, on = !r.para.includes(k); r.para = on ? [...r.para, k] : r.para.filter(x => x !== k); poe('para', r.para); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.closest('details').querySelector('summary small').textContent = marcado(r); }; });
     d.querySelectorAll('[data-im]').forEach(i => C.urlFoto(i.dataset.im).then(u => { if (u) i.src = u; }));
     d.querySelectorAll('[data-fx]').forEach(b => { b.onclick = async () => { poe('fotos', r.fotos.filter(x => x !== b.dataset.fx)); await soltar(b.dataset.fx, E); re(); }; });
     if (q('[data-ff]')) q('[data-ff]').onchange = async e => { const f = e.target.files[0], volta = naTela(re); if (!f) return; const id = await guardarFoto(f, 1400); if (!id) return; poe('fotos', [...r.fotos, id]); if (!r.tem) poe('tem', true); volta(); };
     if (q('[data-rx]')) q('[data-rx]').onclick = () => C.confirmar(`Excluir "${r.t || 'este recurso'}"? As propostas já enviadas continuam com ele.`, 'Excluir', async () => { E.recursos = E.recursos.filter(m => m.id !== r.id); cfg.salvar(E); for (const id of r.fotos) await soltar(id, E); re(); });
     if (q('[data-rv]')) q('[data-rv]').onclick = () => { const m = meuRecurso(E, r.id); delete m.t; delete m.x; cfg.salvar(E); re(); };
   });
-  app.querySelector('[data-rmais]').onclick = () => { const id = `r${db.uid()}`; (E.recursos ||= []).push({ id, t: '', x: '', fotos: [], para: [], tem: true }); cfg.salvar(E); aberto = id; re(); setTimeout(() => { const i = app.querySelector(`[data-rq="${id}"] [data-f="t"]`); i?.scrollIntoView({ block: 'center' }); i?.focus({ preventScroll: true }); }, 60); };
+  app.querySelector('[data-rmais]').onclick = () => { const id = `r${db.uid()}`; (E.recursos ||= []).push({ id, t: '', x: '', fotos: [], para: [], tem: true }); cfg.salvar(E); abertos.add(id); re(); setTimeout(() => { const i = app.querySelector(`[data-rq="${id}"] [data-f="t"]`); i?.scrollIntoView({ block: 'center' }); i?.focus({ preventScroll: true }); }, 60); };
   app.querySelector('[data-exp]').onclick = async () => { try { C.entregar(await modeloEmArquivo(E), 'Modelo de propostas.json'); } catch (e) { C.toast(`Não foi possível salvar: ${e.message}`, 5000); } };
   app.querySelector('[data-impm]').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) trazerModelo(C, f, re); };
 }

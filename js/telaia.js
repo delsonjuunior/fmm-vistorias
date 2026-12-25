@@ -11,6 +11,7 @@ import { ehTec } from './analise.js';
 import { ehPar } from './parecer.js';
 
 import { esc, chave, ligarCampos } from './campos.js';
+import { nesta } from './guarda.js';
 
 const { cheio } = R;
 let C = null;
@@ -54,7 +55,7 @@ function ligarPedido(cx, { pedido, fotos = () => [], resp = '', leu, refaz }) {
     try { await navigator.share(d); C.toast('Se o texto não apareceu na ferramenta, cole: ele também foi copiado.', 5000); } catch (e) { if (e.name !== 'AbortError') C.toast('Não foi possível compartilhar. O pedido foi copiado: cole na ferramenta.', 4500); }
   };
   const ler = (rola = true) => { const t = rtx.value; msg.textContent = ''; if (!cheio(t)) return; const r = I.lerResposta(t), erro = r.pedido ? 'Você colou o próprio pedido. Copie a resposta da ferramenta e cole aqui.' : !r.achou && leu.livre !== true ? 'Não encontrei os blocos da resposta. Copie a resposta inteira, com as marcas entre colchetes duplos, ou peça à ferramenta para responder no formato do pedido.' : leu(r, t); if (erro) { msg.textContent = erro; return; } if (rola) setTimeout(() => cx.parentElement.querySelector('.ia-r')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); };
-  let esp; rtx.oninput = () => { clearTimeout(esp); esp = setTimeout(ler, 450); };
+  let esp = 0; const jaLe = rola => { if (!esp) return; clearTimeout(esp); esp = 0; if (rtx.isConnected) ler(rola); }; rtx.oninput = () => { clearTimeout(esp); esp = setTimeout(jaLe, 450, true); }; rtx.onchange = () => jaLe(false);   // saiu do campo logo depois de colar: lê antes de a tela trocar
   $('[data-colar]').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (!cheio(t)) throw 0; rtx.value = t; ler(); } catch { rtx.focus(); C.toast('Toque no campo, segure e escolha Colar.', 3500); } };
   if (cheio(resp)) ler(false);
   return { pinta };
@@ -139,7 +140,7 @@ async function telaLaudo(v, parte) {
 
 // ---------- mensagem para o cliente ----------
 async function telaMsg(v) {
-  const E = cfg.ler(), cl = v.clienteId && await db.ler('clientes', v.clienteId), ct = (cl?.contatos || []).filter(k => k.faz?.includes('laudo') && cheio(k.nome)), qs = ct.length ? ct : [{ nome: v.cliente.repr || v.cliente.nome, telefone: v.cliente.telefone, email: v.cliente.email }], K = `${v.id}:msg`, st = { resp: '', q: 0, ...lerS(K) }, q = qs[Math.min(st.q, qs.length - 1)] || {}, base = I.mensagemPadrao(v, E), quem = /condom|empresa/i.test(v.cliente.tratamento || '') && q.nome === v.cliente.nome ? '' : q.nome, txt = I.nomeNaMensagem(v.ia?.msg || base, quem);
+  const vale = nesta(), E = cfg.ler(), cl = v.clienteId && await db.ler('clientes', v.clienteId); if (!vale()) return; const ct = (cl?.contatos || []).filter(k => k.faz?.includes('laudo') && cheio(k.nome)), qs = ct.length ? ct : [{ nome: v.cliente.repr || v.cliente.nome, telefone: v.cliente.telefone, email: v.cliente.email }], K = `${v.id}:msg`, st = { resp: '', q: 0, ...lerS(K) }, q = qs[Math.min(st.q, qs.length - 1)] || {}, base = I.mensagemPadrao(v, E), quem = /condom|empresa/i.test(v.cliente.tratamento || '') && q.nome === v.cliente.nome ? '' : q.nome, txt = I.nomeNaMensagem(v.ia?.msg || base, quem);
   const guarda = () => guardaS(K, st), refaz = () => { const y = scrollY; telaMsg(v).then(() => scrollTo(0, y)); };
   C.app.innerHTML = `${C.topo('Mensagem para o cliente', `#/v/${v.id}/${v.emitidoEm ? 'laudo' : 'pend'}`)}<main class="pad form ia">
     <p class="mini">Para enviar junto com o PDF do ${palavra(v)}. O app escreve a versão abaixo; mude o que quiser.</p>
@@ -172,8 +173,8 @@ function telaUso(v) {
 
 // ---------- textos da proposta ----------
 export async function telaIaProposta(ctx, id) {
-  C = ctx; const s = await db.ler('servicos', id); if (!s) { location.hash = '#/gestao/servicos'; return; }
-  const E = cfg.ler(), c = s.clienteId ? await db.ler('clientes', s.clienteId) : null, ed = c?.edifs?.find(e => e.id === s.edId), K = `s:${id}`, st = { resp: '', sug: null, us: {}, ...lerS(K) }, guarda = () => guardaS(K, st), refaz = () => { const y = scrollY; telaIaProposta(ctx, id).then(() => scrollTo(0, y)); };
+  C = ctx; const vale = nesta(), s = await db.ler('servicos', id), c = s?.clienteId ? await db.ler('clientes', s.clienteId) : null; if (!vale()) return; if (!s) { location.hash = '#/gestao/servicos'; return; }
+  const E = cfg.ler(), ed = c?.edifs?.find(e => e.id === s.edId), K = `s:${id}`, st = { resp: '', sug: null, us: {}, ...lerS(K) }, guarda = () => guardaS(K, st), refaz = () => { const y = scrollY; telaIaProposta(ctx, id).then(() => scrollTo(0, y)); };
   const l = I.pessoais({ cliente: { nome: c?.nome, tratamento: c?.perfil === 'pessoa' ? '' : 'Empresa' }, imovel: { empreendimento: ed?.nome, endereco: ed?.endereco }, vistoria: { acompanhantes: (c?.contatos || []).map(k => k.nome).filter(cheio).join(', ') } }, E), pr = (s.prop ||= {}), PT = I.partesProp(P.modoDe(s)), tx = () => Object.fromEntries(Object.keys(PT).map(k => [k, P.textoDe(E, s, k)]));
   const pedido = () => I.pedidoProposta(s, tx(), { tipo: G.tipoServ(s.tipo).t, imovel: ed ? R.nomeTipoEd(ed.tipo) : '', l, nota: s.pedido || s.obs, modo: P.modoDe(s) });
   C.app.innerHTML = `${C.topo('Textos da proposta com IA', `#/s/${id}/proposta`)}<main class="pad form ia">

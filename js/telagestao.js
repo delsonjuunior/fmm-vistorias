@@ -12,6 +12,7 @@ import { eventos, choque, diaParado, DURACAO } from './agenda.js';
 import * as Dia from './dia.js';
 import { ico } from './icones.js';
 import { linkTudo } from './menu.js';
+import { nesta, refazer } from './guarda.js';
 export { eventos, notaPadrao };
 
 const { cheio } = R;
@@ -38,7 +39,7 @@ function blocoFazer(x) {
     ${x.agora.length > 1 ? '<a class="btn sec grande" href="#/dia/um">Fazer um por um</a>' : ''}${x.adiados.length ? `<a class="btn link" href="#/dia">${plural(x.adiados.length, 'aviso adiado', 'avisos adiados')}</a>` : ''}`;
 }
 export async function telaPainel(ctx) {
-  await lerGestao(ctx); const h = G.hojeISO(), mes = h.slice(0, 7), M = G.doMes(D.lancamentos, mes), ant = G.doMes(D.lancamentos, G.mesMais(mes, -1)), av = Dia.separar(D, C.nomeTrab), temAv = av.agora.length + av.depois.length + av.acomp.length + av.adiados.length, vazio = !D.servicos.length && !D.lancamentos.length && !D.atividades.length;
+  const vale = nesta(); await lerGestao(ctx); if (!vale()) return; const h = G.hojeISO(), mes = h.slice(0, 7), M = G.doMes(D.lancamentos, mes), ant = G.doMes(D.lancamentos, G.mesMais(mes, -1)), av = Dia.separar(D, C.nomeTrab), temAv = av.agora.length + av.depois.length + av.acomp.length + av.adiados.length, vazio = !D.servicos.length && !D.lancamentos.length && !D.atividades.length;
   const aRec = D.lancamentos.filter(l => l.tipo === 'rec' && !l.pago && !l.semData), atraso = G.soma(aRec.filter(l => l.venc < h)), prox = aRec.filter(l => l.venc >= h).map(l => l.venc).sort()[0], props = D.servicos.filter(s => s.etapa === 'proposta'), cv = G.conversao(D.servicos), serie = G.serie(D.lancamentos, mes), temGraf = serie.some(x => x.rec || x.desp);
   C.app.innerHTML = `${C.topo('Gestão')}<main class="pad gest">
     <div class="atalhos"><a class="btn prim" href="#/gestao/novo">+ Novo serviço</a><button class="btn sec" data-nl="rec">+ Recebimento</button><button class="btn sec" data-nl="desp">+ Despesa</button><button class="btn sec" data-nt>+ Tarefa</button></div>
@@ -55,7 +56,7 @@ export async function telaPainel(ctx) {
   const { app } = C;
   if (app.querySelector('#gmes')) colunasMes(app.querySelector('#gmes'), serie);
   if (app.querySelector('#gfun')) barras(app.querySelector('#gfun'), G.ETAPAS.slice(0, 5).map(([k, t]) => { const l = D.servicos.filter(s => s.etapa === k); return { t, v: l.length, r: String(l.length), h: '#/gestao/servicos', x: G.soma(l) ? rs0(G.soma(l)) : '' }; }));
-  const re = () => telaPainel(C); ligarOlho(re); ligarNovos(re);
+  const re = refazer(() => telaPainel(C)); ligarOlho(re); ligarNovos(re);
 }
 // botões "+ Recebimento", "+ Despesa" e "+ Tarefa"
 function ligarNovos(re, x = {}) {
@@ -127,7 +128,7 @@ export const cartaoServ = (s, av = []) => { const c = cli(s.clienteId), e = c?.e
   const info = a ? `<b class="t">${esc(semValor(a.t))}</b> · ${quando(a.n)}` : s.etapa === 'proposta' && s.validade ? `proposta vale até ${G.dataBR(s.validade).slice(0, 5)}` : s.etapa === 'fim' ? `concluído em ${G.dataBR(s.fimEm)}` : s.etapa === 'perdido' ? esc([`em ${G.dataBR(s.perdidoEm)}`, s.motivo.toLowerCase()].filter(Boolean).join(': ')) : s.entrega && ['fechado', 'execucao'].includes(s.etapa) ? `entregar até ${G.dataBR(s.entrega).slice(0, 5)}` : '';
   return `<a class="cartao srv" href="#/s/${s.id}"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}</span><b>${esc(c ? R.nomeCli(c) : 'Cliente não informado')}</b>${e && R.nomeEd(e) !== (c && R.nomeCli(c)) || cheio(s.titulo) ? `<span>${esc([s.titulo, e && R.nomeEd(e) !== R.nomeCli(c) ? R.nomeEd(e) : ''].filter(cheio).join('\u00A0· '))}</span>` : ''}<span class="srv-v">${s.valor ? `${rs0(s.valor)}${G.tipoServ(s.tipo).mensal ? ' por mês' : ''}` : 'sem valor'}${s.numero ? ` <small>proposta ${esc(s.numero)}</small>` : ''}${s.etapa === 'entregue' && r.falta ? ` <small>falta ${rs0(r.falta)}</small>` : ''}</span>${info ? `<span class="mini">${info}</span>` : ''}</a>`; };
 export async function telaServicos(ctx) {
-  await lerGestao(ctx); const av = G.avisos(D), { app, $ } = C, l = [...D.servicos].sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+  const vale = nesta(); await lerGestao(ctx); if (!vale()) return; const av = G.avisos(D), { app, $ } = C, l = [...D.servicos].sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
   const GR = [['aberto', 'Em aberto', G.aberto], ['fim', 'Concluídos', s => s.etapa === 'fim'], ['perdido', 'Não fecharam', s => s.etapa === 'perdido']].map(g => [...g, l.filter(g[2]).length]); let f = sessionStorage.getItem('fmm-filtro-serv') || 'aberto', busca = '';
   if (!GR.some(g => g[0] === f && g[3])) f = 'aberto';
   app.innerHTML = `${C.topo('Serviços')}<main class="pad gest larga"><a class="btn prim grande" href="#/gestao/novo">+ Novo serviço</a>
@@ -150,7 +151,7 @@ export function paraCalendario(ctx, dados, l) {
 }
 const botCal = (id, t) => `<button type="button" class="tar-k" data-cal="${id}" aria-label="Levar para o calendário: ${esc(t)}" title="Levar para o calendário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11V6H4v14h8M4 10h16M8 3v5M16 3v5M18 15v6M15 18h6"/></svg></button>`;
 export async function telaAgenda(ctx) {
-  await lerGestao(ctx); const h = G.hojeISO(), re = () => { const y = scrollY; telaAgenda(C).then(() => scrollTo(0, y)); }, tar = D.atividades.filter(a => !a.feitoEm), ev = eventos(D, h), feitas = D.atividades.filter(a => a.feitoEm).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm)).slice(0, 30);
+  const vale = nesta(); await lerGestao(ctx); if (!vale()) return; const h = G.hojeISO(), re = refazer(() => telaAgenda(C)), tar = D.atividades.filter(a => !a.feitoEm), ev = eventos(D, h), feitas = D.atividades.filter(a => a.feitoEm).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm)).slice(0, 30);
   const junto = x => (x.data >= h && x.hora && choque(D, x).bate.length ? '<em class="junto">⚠ no mesmo horário de outro compromisso</em>' : '');   // dois compromissos que se encontram aparecem marcados nos dois
   const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: (y => y.replace(/<\/small><\/button>/, `</small>${junto({ id: a.id, data: a.data, hora: a.hora, quem: a.quem, min: a.tipo === 'Visita' ? DURACAO.vistoria : DURACAO.tarefa })}</button>`))(a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a)) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c">${ico(e.k || 'vistoria', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small>${e.k ? '' : junto(e)}</span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
   const S = [['Atrasadas', d => d < h], ['Hoje', d => d === h], ['Próximos 7 dias', d => d > h && d <= G.maisDias(h, 7)], ['Depois', d => d > G.maisDias(h, 7) && d !== '9'], ['Sem data', d => d === '9']];
@@ -176,7 +177,7 @@ export function ligarLancs(re, cx = C.app) {
 }
 let filtroFin = '';
 export async function telaFinanceiro(ctx, mes) {
-  await lerGestao(ctx); const h = G.hojeISO(); mes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : h.slice(0, 7); const M = G.doMes(D.lancamentos, mes, h), re = () => { const y = scrollY; telaFinanceiro(C, mes).then(() => scrollTo(0, y)); }, dia = l => l.pago || l.venc, semD = D.lancamentos.filter(l => l.semData && !l.pago), semNota = D.lancamentos.filter(l => l.nf === 'emitir').sort((a, b) => dia(a).localeCompare(dia(b))), notas = semNota.filter(l => l.pago || l.venc.slice(0, 7) <= h.slice(0, 7)), notasF = semNota.length - notas.length;   // as de meses à frente só são contadas
+  const vale = nesta(); await lerGestao(ctx); if (!vale()) return; const h = G.hojeISO(); mes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : h.slice(0, 7); const M = G.doMes(D.lancamentos, mes, h), re = refazer(() => telaFinanceiro(C, mes)), dia = l => l.pago || l.venc, semD = D.lancamentos.filter(l => l.semData && !l.pago), semNota = D.lancamentos.filter(l => l.nf === 'emitir').sort((a, b) => dia(a).localeCompare(dia(b))), notas = semNota.filter(l => l.pago || l.venc.slice(0, 7) <= h.slice(0, 7)), notasF = semNota.length - notas.length;   // as de meses à frente só são contadas
   const l = M.l.filter(x => !filtroFin || x.tipo === filtroFin).sort((a, b) => !!a.pago - !!b.pago || dia(a).localeCompare(dia(b))), velhos = M.velhos.filter(x => !filtroFin || x.tipo === filtroFin).sort((a, b) => a.venc.localeCompare(b.venc)), cats = G.porGrupo(M.l.filter(x => x.tipo === 'desp'), x => x.cat), ir = n => `#/gestao/financeiro/${G.mesMais(mes, n)}`;
   C.app.innerHTML = `${C.topo('Financeiro')}<main class="pad gest"><nav class="mes" aria-label="Mês"><a href="${ir(-1)}" aria-label="Mês anterior">‹</a><b>${G.nomeMes(mes)}</b><a href="${ir(1)}" aria-label="Próximo mês">›</a></nav>
     <div class="tiles">${tile('Recebido', rs0(M.recebido))}${tile('A receber', rs0(M.aReceber))}${tile('Pago', rs0(M.pago))}${tile('A pagar', rs0(M.aPagar))}</div>

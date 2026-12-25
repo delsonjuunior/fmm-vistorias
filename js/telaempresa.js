@@ -125,8 +125,8 @@ function telaEquip(E, aberto = '') {
     const w = { q: quandoDe(e) }; ligarCampos(d, e, () => gravar(E), () => ver()); ligarCampos(q('[data-qd]'), w, () => { e.quando = w.q; e.marcado = w.q === 'sempre' || (w.q === 'auto' && e.marcado); gravar(E); ver(); q('[data-qd]').querySelectorAll('.chip').forEach(b => { const on = b.dataset.v === w.q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
     const ver = () => { const a = JSON.stringify([e.nome, e.modelo, e.calVal, e.quando]); if (a === era) return; era = a; const c = calib(e), t = d.querySelector('.cli-t'); t.innerHTML = `<b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${resumoEq(e)}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}`; };
     q('[data-ft]').onchange = async x => { const f = x.target.files[0], volta = naTela(refaz); if (!f) return; const id = await guardarFoto(f, 900); if (!id) return; const ant = e.fotoId; e.fotoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta(e.id); };
-    q('[data-rem]').onclick = () => C.confirmar(`Remover "${e.nome || 'equipamento'}" da lista? Os laudos já feitos continuam com ele.`, 'Remover', () => { L.splice(L.indexOf(e), 1); (E.eqFora ||= []).push(e); gravar(E); refaz(); });
+    q('[data-rem]').onclick = () => C.confirmar(`Remover "${e.nome || 'equipamento'}" da lista? Os laudos já feitos continuam com ele.`, 'Remover', () => { E.equipamentos = E.equipamentos.filter(y => y !== e); (E.eqFora ||= []).push(e); gravar(E); refaz(); });   // L fica velha: ao gravar, a lista é posta em ordem e trocada por outra
   });
   C.app.querySelectorAll('[data-im]').forEach(m => C.urlFoto(m.dataset.im).then(u => { m.src = u; }));
-  C.$('#eqadd').onclick = () => { const e = { id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, quando: 'sempre', fotoId: null, calibracao: '' }; L.push(e); gravar(E); refaz(e.id); foco(`[data-q="${e.id}"]`); };
+  C.$('#eqadd').onclick = () => { const e = { id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, quando: 'sempre', fotoId: null, calibracao: '' }; E.equipamentos.push(e); gravar(E); refaz(e.id); foco(`[data-q="${e.id}"]`); };
 }

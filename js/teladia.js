@@ -18,11 +18,11 @@ import { noServico } from './telaservico.js';
 import { janelaNegociar } from './negociar.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase());
-let C = null, D = null, X = null, modo = '', fila = null, aberto = '';   // X: as listas do dia; fila: { ks chaves na ordem, i posição } do modo um por um; aberto: a linha aberta na lista
+let C = null, D = null, X = null, modo = '', ender = '', fila = null, aberto = '';   // ender: o endereço da tela aberta; X: as listas do dia; fila: { ks chaves na ordem, i posição } do modo um por um; aberto: a linha aberta na lista
 export async function telaDia(ctx, a = '') {
-  C = ctx; await db.gravarAdiados(); D = await lerGestao(ctx); X = M.separar(D, C.nomeTrab); modo = a; if (a === 'um') return telaUm(); fila = null; return telaLista(a);
+  const h = location.hash; C = ctx; await db.gravarAdiados(); const d = await lerGestao(ctx); if (location.hash !== h) return undefined; D = d; ender = h; X = M.separar(D, C.nomeTrab); modo = a; if (a === 'um') return telaUm(); fila = null; return telaLista(a);
 }
-const re = async () => { const y = scrollY; await telaDia(C, modo === 'um' ? 'um' : ''); if (modo !== 'um') scrollTo(0, y); };
+const re = async () => { if (location.hash !== ender) return; const y = scrollY; await telaDia(C, modo === 'um' ? 'um' : ''); if (modo !== 'um' && location.hash === ender) scrollTo(0, y); };
 const vai = h => { location.hash = h; };
 
 // ---------- o que cada item permite fazer ----------

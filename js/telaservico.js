@@ -16,16 +16,16 @@ import { telaProposta } from './telaproposta.js';
 import { noCartao } from './receber.js';
 
 const { cheio } = R;
-let C = null, D = null, s = null, aba = '', depois = null;   // depois: quem abriu uma janela do serviço de outra tela (Meu dia) e quer a tela dele de volta
+let C = null, D = null, s = null, aba = '', onde = '', depois = null;   // onde: o endereço da ficha aberta. depois: quem abriu uma janela do serviço de outra tela (Meu dia) e quer a tela dele de volta
 const guardar = () => db.adiar('servicos', s), grava = () => db.gravar('servicos', s), cliente = () => cli(s.clienteId), imovel = () => cliente()?.edifs.find(e => e.id === s.edId) || null;
 const laudos = () => D.vistorias.filter(v => v.servicoId === s.id).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
-const re = async () => { if (depois) return depois(); const y = scrollY; await telaServico(C, s.id, aba); scrollTo(0, y); };
+const re = async () => { if (depois) return depois(); if (location.hash !== onde) return; const y = scrollY; await telaServico(C, s.id, aba); if (location.hash === onde) scrollTo(0, y); };   // quem já trocou de tela não é puxado de volta
 const outroNome = () => { const n = G.nomeDoc(s.tipo); return n === 'documento' && !G.tipoServ(s.tipo).docs ? 'laudo' : n; };   // serviço sem documento próprio: o botão continua "Novo laudo"
 
 // uma ação da ficha, feita a partir de outra tela. fim(): refaz a tela de quem chamou
 export async function noServico(ctx, id, acao, fim) { C = ctx; await db.gravarAdiados(); D = await lerGestao(ctx); s = D.servicos.find(x => x.id === id); if (!s) return fim(); aba = ''; depois = fim; return ACOES[acao](); }
 export async function telaServico(ctx, id, a = '') {
-  C = ctx; depois = null; await db.gravarAdiados(); D = await lerGestao(ctx); s = D.servicos.find(x => x.id === id); if (!s) { location.hash = '#/gestao/servicos'; return; }
+  const h = location.hash; C = ctx; depois = null; await db.gravarAdiados(); const d = await lerGestao(ctx); if (location.hash !== h) return; D = d; onde = h; s = D.servicos.find(x => x.id === id); if (!s) { location.hash = '#/gestao/servicos'; return; }
   aba = a; ({ proposta: abaProposta, valores: abaValores, tarefas: abaTarefas }[a] || abaResumo)();
 }
 function pagina(corpo) {

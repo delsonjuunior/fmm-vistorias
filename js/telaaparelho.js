@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as Ap from './aparelho.js';
 import { camadaCaneta } from './caneta.js';
-import { errosGuardados, limparErros } from './guarda.js';
+import { errosGuardados, limparErros, nesta } from './guarda.js';
 import { exemplo } from './telalayout.js';
 import { telaArquivo } from './campos.js';
 import * as Pasta from './pasta.js';
@@ -77,7 +77,7 @@ const TESTES = [
 const SINAL = { ok: ['✓', 'certo'], av: ['!', 'atenção'], ruim: ['×', 'problema'] };
 
 export async function telaAparelho(ctx) {
-  C = ctx; const { app, $, esc, topo, toast } = C, m = mem(), q = await quem(), err = errosGuardados(); res = {}; PDF = null;
+  C = ctx; const vale = nesta(), { app, $, esc, topo, toast } = C, m = mem(), q = await quem(), err = errosGuardados(); if (!vale()) return; res = {}; PDF = null;
   const viva = () => document.contains(raiz), simNao = (k, t) => `<div class="tst-q"><span>${t}</span><div class="chips">${[['s', 'Sim'], ['n', 'Não']].map(([v, r]) => `<button type="button" class="chip ${m[k] === v ? 'on' : ''}" data-resp="${k}:${v}">${r}</button>`).join('')}</div></div>`;
   app.innerHTML = `${topo('Este aparelho')}
   <main class="pad form ficha tst">

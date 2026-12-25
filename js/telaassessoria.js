@@ -11,12 +11,12 @@ import { SISTEMAS } from './catalogo.js';
 import { rotuloNum } from './laudo.js';
 import { esc, campo, area, chips, numero, escolha, chave, umaLinha, ligarCampos, janela, telaArquivo } from './campos.js';
 import { lerGestao, tile, linhaFaz, quando } from './telagestao.js';
-import { naTela, guardarFoto, andamento } from './guarda.js';
+import { naTela, nesta, guardarFoto, andamento } from './guarda.js';
 
 const { cheio } = R;
-let C = null, D = null, s = null, c = null, ed = null, E = null, aba = '', sub = '';
+let C = null, D = null, s = null, c = null, ed = null, E = null, aba = '', sub = '', onde = '';   // onde: o endereço da tela aberta
 const dia = d => G.dataBR(d).slice(0, 5), mai = t => t.replace(/^./, x => x.toUpperCase()), lk = (a = '') => `#/a/${s.id}${a ? `/${a}` : ''}`, nos = () => A.sigla(E);
-const re = async () => { const y = scrollY; await telaPredio(C, s.id, aba, sub); scrollTo(0, y); };
+const re = async () => { if (location.hash !== onde) return; const y = scrollY; await telaPredio(C, s.id, aba, sub); if (location.hash === onde) scrollTo(0, y); };
 // "a síndica", "o condomínio"
 const doCond = () => A.quemD({ com: 'cond' }, c, E), comCond = () => mai(A.comQuem({ com: 'cond' }, c, E));
 
@@ -39,7 +39,7 @@ export async function abrirFoto(f) { const b = await db.lerFoto(f.id); if (b) te
 
 // ---------- lista de prédios ----------
 export async function telaPredios(ctx) {
-  C = ctx; await db.gravarAdiados(); D = await lerGestao(ctx); E = cfg.ler(); const h = G.hojeISO(), l = D.servicos.filter(A.ehAssess), nome = x => A.nomePredio(x, D.clientes.find(k => k.id === x.clienteId)), por = (a, b) => R.simples(nome(a)).localeCompare(R.simples(nome(b))), at = l.filter(A.ativo).sort(por), pro = l.filter(x => ['contato', 'proposta'].includes(x.etapa)).sort(por), fim = l.filter(x => ['entregue', 'fim', 'perdido'].includes(x.etapa)).sort(por);
+  const vale = nesta(); C = ctx; await db.gravarAdiados(); const d = await lerGestao(ctx); if (!vale()) return; D = d; E = cfg.ler(); const h = G.hojeISO(), l = D.servicos.filter(A.ehAssess), nome = x => A.nomePredio(x, D.clientes.find(k => k.id === x.clienteId)), por = (a, b) => R.simples(nome(a)).localeCompare(R.simples(nome(b))), at = l.filter(A.ativo).sort(por), pro = l.filter(x => ['contato', 'proposta'].includes(x.etapa)).sort(por), fim = l.filter(x => ['entregue', 'fim', 'perdido'].includes(x.etapa)).sort(por);
   const cartao = x => { const k = D.clientes.find(y => y.id === x.clienteId), n = A.numeros(D, x, h), a = A.avisosAssess(D, h, { so: x.id, ate: 7 })[0], r = k && R.responsavel(k); return `<a class="cartao pred" href="#/a/${x.id}"><b>${esc(nome(x))}</b>${r && cheio(r.nome) ? `<span class="mini">${esc(mai(R.papelTxt(r)))}: ${esc(r.nome)}</span>` : ''}
     <span class="pred-n"><i><b>${n.ab.length}</b>${n.ab.length === 1 ? 'demanda aberta' : 'demandas abertas'}</i><i class="${n.p1 ? 'al' : ''}"><b>${n.p1}</b>de prioridade 1</i><i><b>${n.cond}</b>${esc(A.comQuem({ com: 'cond' }, k, E))}</i></span>${a ? `<span class="mini"><b class="t">${esc(a.t)}</b> · ${quando(a.n)}</span>` : ''}</a>`; };
   const simples = x => `<a class="cartao fino" href="#/${['contato', 'proposta'].includes(x.etapa) ? 's' : 'a'}/${x.id}"><b>${esc(nome(x))}</b><span>${esc(G.nomeEtapa(x.etapa))}</span></a>`;
@@ -54,7 +54,7 @@ export async function telaPredios(ctx) {
 
 // ---------- prédio ----------
 export async function telaPredio(ctx, sid, a = '', id = '') {
-  C = ctx; vivo = null; await db.gravarAdiados(); D = await lerGestao(ctx); E = cfg.ler(); s = D.servicos.find(x => x.id === sid); if (!A.ehAssess(s)) { location.hash = '#/gestao/assessoria'; return; }
+  const h = location.hash; C = ctx; vivo = null; await db.gravarAdiados(); const d = await lerGestao(ctx); if (location.hash !== h) return; D = d; onde = h; E = cfg.ler(); s = D.servicos.find(x => x.id === sid); if (!A.ehAssess(s)) { location.hash = '#/gestao/assessoria'; return; }
   c = D.clientes.find(x => x.id === s.clienteId) || null; ed = A.predioDe(s, c); aba = a; sub = id;
   if (!ed) return qualPredio();
   const T = { demandas: abaDemandas, d: telaDemanda, visitas: id ? V.telaVisita : V.abaVisitas, docs: abaDocs, relatorios: abaRelatorios, enviar: telaEnviar, laudo: telaLaudo }; return (T[a] || abaPainel)(id, { C, D, s, c, ed, E, re, lk, pagina });

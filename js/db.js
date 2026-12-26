@@ -23,12 +23,14 @@ function abrir() {
 // marca de que algo mudou neste aparelho: a cópia automática (pasta.js) olha para ela antes de gravar
 export const MUDOU = 'fmm-mudou';
 const anotar = () => { try { if (!localStorage.getItem(MUDOU)) localStorage.setItem(MUDOU, '1'); } catch { /* sem espaço */ } };
+// quem precisa saber que algo foi gravado nesta janela (Google Agenda, vários aparelhos). Recebe o nome da gaveta
+const curiosos = new Set(); export const aoMudar = f => { curiosos.add(f); return () => curiosos.delete(f); };
 
 // No iPhone, a ligação com o banco pode cair enquanto o app está em segundo plano: abre outra e tenta de novo
 export const ligacaoCaiu = e => /InvalidStateError|UnknownError/.test(e?.name || '') || /server lost|connection/i.test(e?.message || '');
 async function tx(store, mode, fn, conta = true) {
   for (let i = 1; ; i++) {
-    try { const r = await umaVez(store, mode, fn); if (mode === 'readwrite' && conta) anotar(); return r; }
+    try { const r = await umaVez(store, mode, fn); if (mode === 'readwrite' && conta) { anotar(); curiosos.forEach(f => f(store)); } return r; }
     catch (e) { if (i > 2 || !ligacaoCaiu(e)) { if (mode === 'readwrite') try { e.gravacao = true; } catch { /* erro que não aceita marca */ } throw e; } dbp = null; await new Promise(r => setTimeout(r, 200 * i)); }   // a marca avisa a pessoa quando nenhum botão tratou a falha (guarda.js)
   }
 }

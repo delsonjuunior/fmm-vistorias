@@ -1,4 +1,5 @@
-// Agenda da semana: cada dia em uma linha, das 8 h às 18 h, com o que está marcado, o que bate no mesmo horário e onde há vaga. A visão em lista fica em telagestao.js.
+// Agenda da semana: cada dia em uma linha, das 8 h às 18 h, com o que está marcado, o que bate no mesmo horário e onde há vaga.
+// A agenda do mês usa o desenho de telames.js; a visão em lista fica em telagestao.js; a ligação com o Google, em telagagenda.js.
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -13,13 +14,24 @@ import { janelaMensagem, destinos, ola } from './cobrar.js';
 import { lerGestao, cli, serv, janelaTarefa, paraCalendario, telaLista } from './telagestao.js';
 import { noServico } from './telaservico.js';
 import { janelaVer } from './telaintimacao.js';
+import * as Gg from './gagenda.js';
+import * as Lg from './ligagoogle.js';
+import { telaGoogle, linhaSituacao, avisosGoogle, ligarAvisos, janelaGoogle } from './telagagenda.js';
+import * as Mes from './telames.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase()), DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], sem = d => new Date(`${d}T12:00`).getDay(), nomeDia = d => `${DIAS[sem(d)]}, ${+d.slice(8)} de ${G.MESES[+d.slice(5, 7) - 1]}`;
-const ICO = { vis: 'vistoria', laudo: 'escreve', apr: 'apresenta', entrega: 'entrega', demanda: 'demanda', prazo: 'prazo' }, icone = e => ICO[e.k] || icoTarefa(e.tt);
-let C = null, D = null, quem = '', mudou = null, voltar = () => {};   // quem: a pessoa escolhida no filtro. mudou: o compromisso que acabou de trocar de horário, para avisar o cliente ou desfazer
+const ICO = { vis: 'vistoria', laudo: 'escreve', apr: 'apresenta', entrega: 'entrega', demanda: 'demanda', prazo: 'prazo', google: 'agenda' }, icone = e => ICO[e.k] || icoTarefa(e.tt);
+let C = null, D = null, quem = '', mudou = null, voltar = () => {}, diaSel = '';   // diaSel: o dia escolhido no mês. quem: a pessoa escolhida no filtro. mudou: o compromisso que acabou de trocar de horário, para avisar o cliente ou desfazer
 
 const CH = 'fmm-agenda', prefere = v => { try { if (v) localStorage.setItem(CH, v); return localStorage.getItem(CH) || 'semana'; } catch { return v || 'semana'; } };
-export function telaAgenda(ctx, a = '') { mudou = null; if (['lista', 'semana'].includes(a)) prefere(a); return (a ? a === 'lista' : prefere() === 'lista') ? telaLista(ctx) : telaSemana(ctx, /^\d{4}-\d\d-\d\d$/.test(a) ? a : ''); }
+export function telaAgenda(ctx, a = '') {
+  mudou = null; if (a === 'google') return telaGoogle(ctx); if (['lista', 'semana', 'mes'].includes(a)) prefere(a); Lg.seVelho();
+  const m = /^\d{4}-\d\d$/.test(a), v = m ? 'mes' : ['lista', 'mes'].includes(a) ? a : a ? 'semana' : prefere();
+  return v === 'lista' ? telaLista(ctx) : v === 'mes' ? telaMes(ctx, m ? a : '') : telaSemana(ctx, /^\d{4}-\d\d-\d\d$/.test(a) ? a : '');
+}
+const { visoes } = Mes;
+const filtroQuem = (eq, extra) => (eq.length > 1 || extra ? `<div class="ag-f">${eq.length > 1 ? `<div class="chips" role="group" aria-label="De quem">${[['', 'Todos'], ...eq.map(e => [e.id, e.nome.trim().split(/\s+/)[0]])].map(([k, r]) => `<button type="button" class="chip ${quem === k ? 'on' : ''}" aria-pressed="${quem === k}" data-q="${esc(k)}">${esc(r)}</button>`).join('')}</div>` : ''}${extra}</div>` : '');
+const comeco = () => { const t = new Date(), h = G.hojeISO(), E = cfg.ler(), eq = E.engenheiros.filter(e => cheio(e.nome)); if (quem && !eq.some(e => e.id === quem)) quem = ''; return { h, E, eq, op: { quem, h, agora: t.getHours() * 60 + t.getMinutes(), nomeTrab: C.nomeTrab } }; };
 
 // o ano só aparece quando a semana está longe de hoje
 const titulo = (a, b, h) => { const m = d => G.MESES[+d.slice(5, 7) - 1], ano = Math.abs(G.entre(h, a)) < 200 ? '' : ` de ${b.slice(0, 4)}`; return a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)} a ${+b.slice(8)} de ${m(b)}${ano}` : `${+a.slice(8)} de ${m(a).slice(0, 3)}. a ${+b.slice(8)} de ${m(b).slice(0, 3)}.${ano}`; };
@@ -31,11 +43,11 @@ const curto = e => e.c || e.t, qualMuda = x => (curto(x.b).length <= 16 ? curto(
 function filas(l) { const fim = []; return l.map(e => { let i = fim.findIndex(x => x <= e.de); if (i < 0) i = fim.length; fim[i] = Math.max(e.ate, e.de + 45); return i; }); }
 function linhaDia(x, h, ini, fim, bate, duas) {
   const pct = m => (100 * (m - ini * 60)) / ((fim - ini) * 60), f = filas(x.com), n = Math.max(1, ...f.map(i => i + 1)), passou = x.d < h, LIV = { dia: [Ag.EXPED[0], Ag.EXPED[3], 'livre'], manha: [Ag.EXPED[0], Ag.EXPED[1], 'manhã livre'], tarde: [Ag.EXPED[2], Ag.EXPED[3], 'tarde livre'] }[x.livre];
-  const bloco = (e, i) => { const t = `${maiu(faixa(e))}: ${[curto(e), e.s].filter(cheio).join(', ')}${e.ok ? ', feito' : ''}${bate.has(e.id) ? '. No mesmo horário de outro compromisso' : ''}`; return `<button type="button" class="sev sev-${['vis', 'laudo', 'apr'].includes(e.k) ? e.k : 'tar'} ${e.ok ? 'sev-ok' : ''} ${bate.has(e.id) ? 'sev-bate' : ''}" style="left:${pct(e.de).toFixed(2)}%;width:${(pct(Math.min(e.ate, fim * 60)) - pct(e.de)).toFixed(2)}%;--f:${f[i]}" data-ev="${esc(e.id)}" aria-label="${esc(t)}" title="${esc(t)}"><span class="sev-c"><i>${ico(icone(e), 2)}</i><b>${bate.has(e.id) ? '⚠ ' : e.ok ? '✓ ' : ''}${esc(noBloco(e))}</b><small>${esc([duas && e.quem && sigla(e.quem), (e.cid || '').split('/')[0].trim(), e.n ?? e.s].filter(cheio).join(' · '))}</small></span></button>`; };
+  const bloco = (e, i) => { const t = `${maiu(faixa(e))}: ${[curto(e), e.s].filter(cheio).join(', ')}${e.ok ? ', feito' : ''}${bate.has(e.id) ? '. No mesmo horário de outro compromisso' : ''}`; return `<button type="button" class="sev sev-${['vis', 'laudo', 'apr', 'google'].includes(e.k) ? e.k : 'tar'} ${e.ok ? 'sev-ok' : ''} ${bate.has(e.id) ? 'sev-bate' : ''}" style="left:${pct(e.de).toFixed(2)}%;width:${(pct(Math.min(e.ate, fim * 60)) - pct(e.de)).toFixed(2)}%;--f:${f[i]}" data-ev="${esc(e.id)}" aria-label="${esc(t)}" title="${esc(t)}"><span class="sev-c"><i>${ico(icone(e), 2)}</i><b>${bate.has(e.id) ? '⚠ ' : e.ok ? '✓ ' : ''}${esc(noBloco(e))}</b><small>${esc([duas && e.quem && sigla(e.quem), (e.cid || '').split('/')[0].trim(), e.n ?? e.s].filter(cheio).join(' · '))}</small></span></button>`; };
   const curta = DIAS[sem(x.d)].slice(0, 3);
   return `<div class="sem-d ${x.d === h ? 'sem-hj' : ''} ${passou ? 'sem-ido' : ''}" data-d="${x.d}"><button type="button" class="sem-r" data-marca="${x.d}" ${passou ? 'disabled' : ''} aria-label="${esc(`${maiu(nomeDia(x.d))}${x.d === h ? ', hoje' : ''}. ${x.com.length + x.sem.length ? plural(x.com.length + x.sem.length, 'compromisso', 'compromissos') : 'Nada marcado'}.${passou ? '' : ' Marcar algo neste dia'}`)}"><small>${curta}</small><b>${+x.d.slice(8)}</b></button>
     <div class="sem-h" style="--n:${n}" ${passou ? '' : `data-trilho="${x.d}"`}>${x.com.map(bloco).join('')}${LIV ? `<span class="sem-l" style="left:${pct(LIV[0] * 60)}%;width:${pct(LIV[1] * 60) - pct(LIV[0] * 60)}%">${LIV[2]}</span>` : x.par && !x.com.length ? `<span class="sem-l sem-p">${/feriado/.test(x.par) ? 'feriado' : 'domingo'}</span>` : ''}</div>
-    ${x.sem.length ? `<div class="sem-s">${x.sem.map(e => `<button type="button" class="${e.ok ? 'sem-ok' : passou && (e.aid || e.k !== 'vis') ? 'sem-at' : ''}" data-ev="${esc(e.id)}">${ico(icone(e), 1.8)}<span>${e.ok ? '✓ ' : ''}${esc([e.t, e.s].filter(cheio).join(' · '))}</span></button>`).join('')}</div>` : ''}</div>`;
+    ${x.sem.length ? `<div class="sem-s">${x.sem.map(e => `<button type="button" class="${e.ok ? 'sem-ok' : passou && e.k !== 'google' && (e.aid || e.k !== 'vis') ? 'sem-at' : ''}" data-ev="${esc(e.id)}">${ico(icone(e), 1.8)}<span>${e.ok ? '✓ ' : ''}${esc([e.t, e.s].filter(cheio).join(' · '))}</span></button>`).join('')}</div>` : ''}</div>`;
 }
 function cartaoPrazo(E, h) {
   const P = G.precos(E), hs = Pz.comum(D, P, h) || 8, r = Pz.simular(D, E, { h, novo: { horas: hs } }), passa = r.l.filter(x => x.passa), nome = x => [cli(x.s.clienteId) && R.nomeCli(cli(x.s.clienteId)), G.tipoServ(x.s.tipo).c].filter(Boolean).join(' · '), br = d => G.dataBR(d).slice(0, 5);
@@ -49,17 +61,17 @@ function cartaoPrazo(E, h) {
 // ---------- tela ----------
 async function telaSemana(ctx, dia) {
   const vale = nesta(); C = ctx; const d = await lerGestao(ctx); if (!vale()) return; D = d; const re = refazer(() => telaSemana(C, dia)); voltar = re;
-  const h = G.hojeISO(), t = new Date(), E = cfg.ler(), eq = E.engenheiros.filter(e => cheio(e.nome)), ini = dia ? Ag.segunda(dia) : Ag.semanaDe(h), op = { quem, h, agora: t.getHours() * 60 + t.getMinutes(), nomeTrab: C.nomeTrab }; if (quem && !eq.some(e => e.id === quem)) quem = op.quem = '';
+  const { h, E, eq, op } = comeco(), ini = dia ? Ag.segunda(dia) : Ag.semanaDe(h);
   const S = Ag.semana(D, ini, op), enc = Ag.encontros(S, h), bate = new Set(enc.flatMap(x => [x.a.id, x.b.id])), dias = S.filter((x, i) => i < 6 || x.com.length || x.sem.length), todos = new Map(S.flatMap(x => [...x.com, ...x.sem]).map(e => [e.id, e]));
   const de = Math.min(Ag.EXPED[0], ...S.flatMap(x => x.com.map(e => Math.floor(e.de / 60)))), ate = Math.max(Ag.EXPED[3], ...S.flatMap(x => x.com.map(e => Math.min(24, Math.ceil(e.ate / 60))))), hs = Array.from({ length: Math.floor((ate - de) / 2) + 1 }, (_, i) => de + i * 2), atual = Ag.semanaDe(h) === ini, atraso = D.atividades.filter(a => !a.feitoEm && a.data && a.data < h && a.data < ini).length;
-  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest ag"><nav class="visoes" aria-label="Como ver a agenda"><a href="#/gestao/agenda/semana" class="on" aria-current="page">Semana</a><a href="#/gestao/agenda/lista">Lista</a></nav>
+  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest ag">${visoes('semana')}
     <nav class="mes" aria-label="Semana"><a href="#/gestao/agenda/${G.maisDias(ini, -7)}" aria-label="Semana anterior">‹</a><b>${titulo(ini, dias.at(-1).d, h)}</b><a href="#/gestao/agenda/${G.maisDias(ini, 7)}" aria-label="Próxima semana">›</a></nav>
-    ${eq.length > 1 || !atual ? `<div class="ag-f">${eq.length > 1 ? `<div class="chips" role="group" aria-label="De quem">${[['', 'Todos'], ...eq.map(e => [e.id, e.nome.trim().split(/\s+/)[0]])].map(([k, r]) => `<button type="button" class="chip ${quem === k ? 'on' : ''}" aria-pressed="${quem === k}" data-q="${esc(k)}">${esc(r)}</button>`).join('')}</div>` : ''}${atual ? '' : '<a class="t" href="#/gestao/agenda/semana">Esta semana</a>'}</div>` : ''}
+    ${filtroQuem(eq, atual ? '' : '<a class="t" href="#/gestao/agenda/semana">Esta semana</a>')}${avisosGoogle(D, E, D.gsit)}
     ${mudou ? `<div class="aviso bom acao" role="status"><span>✓ <b>${esc(mudou.nome)}</b> passou das ${Ag.falaHora(mudou.antes)} para as ${Ag.falaHora(mudou.hora)}.${mudou.cid ? ' O cliente ainda não sabe da mudança.' : ''}</span>${mudou.cid ? '<button type="button" class="btn prim mini-btn" data-avisa>Avisar o cliente</button>' : ''}<button type="button" class="btn sec mini-btn" data-volta>Desfazer</button></div>` : ''}
     <section class="cx semana" aria-label="Compromissos da semana" style="--c:${(ate - de) / 2}"><div class="sem-t" aria-hidden="true">${hs.map(x => `<span style="left:${(100 * (x - de)) / (ate - de)}%">${x} h</span>`).join('')}</div>${dias.map(x => linhaDia(x, h, de, ate, bate, eq.length > 1 && !quem)).join('')}</section>
     ${enc.map((x, i) => { const v = Ag.vagaNoDia(D, x.d, x.b.min, { desde: x.a.ate, quem: x.b.quem || x.a.quem, id: x.b.id }); return `<div class="aviso forte enc"><p><b>${maiu(DIAS[sem(x.d)])}, ${Ag.falaHora(x.b.de)}: dois compromissos ao mesmo tempo.</b> ${esc([curto(x.a), x.a.n ?? x.a.s].filter(cheio).join(', '))}, vai ${faixa(x.a)}. ${esc([curto(x.b), x.b.n ?? x.b.s].filter(cheio).join(', '))}, começa às ${Ag.falaHora(x.b.de)}.</p><div class="linha2 bts">${v ? `<button type="button" class="btn sec" data-mv="${i}" data-hv="${v}">Mudar ${esc(qualMuda(x))} para as ${Ag.falaHora(v)}</button>` : ''}<button type="button" class="btn sec" data-ev="${esc(x.b.id)}">Escolher outro horário</button></div></div>`; }).join('')}
     ${atraso ? `<a class="aviso acao" href="#/gestao/agenda/lista"><span>⚠ ${plural(atraso, 'tarefa atrasada', 'tarefas atrasadas')} de outras semanas. Ver na lista ›</span></a>` : ''}
-    <button class="btn prim grande" data-nt>+ Nova tarefa</button>${cartaoPrazo(E, h)}</main>`;
+    <button class="btn prim grande" data-nt>+ Nova tarefa</button>${linhaSituacao(E, D.gsit)}${cartaoPrazo(E, h)}</main>`;
   const q = s => C.app.querySelector(s), qs = s => C.app.querySelectorAll(s);
   qs('[data-q]').forEach(b => { b.onclick = () => { quem = b.dataset.q; re(); }; });
   qs('[data-ev]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); janelaEv(todos.get(b.dataset.ev)); }; });
@@ -67,7 +79,24 @@ async function telaSemana(ctx, dia) {
   qs('[data-trilho]').forEach(b => { b.onclick = ev => { const r = b.getBoundingClientRect(), m = de * 60 + ((ev.clientX - r.left) / r.width) * (ate - de) * 60; janelaMarcar(b.dataset.trilho, Ag.hhmm(Math.max(de * 60, Math.min(ate * 60 - 30, Math.floor(m / 30) * 30)))); }; });
   qs('[data-mv]').forEach(b => { b.onclick = async () => { const e = enc[+b.dataset.mv].b, hora = b.dataset.hv; await mover(e, hora); mudou = { e, nome: [curto(e), e.n ?? e.s].filter(cheio).join(', '), antes: e.hora, hora, cid: e.id.startsWith('v-') ? serv(e.sid)?.clienteId || '' : '' }; re(); }; });
   if (q('[data-volta]')) q('[data-volta]').onclick = async () => { const m = mudou; mudou = null; await mover(m.e, m.antes); re(); }; if (q('[data-avisa]')) q('[data-avisa]').onclick = avisar;
-  q('[data-nt]').onclick = () => janelaTarefa(C, D, G.tarefaNova({ data: atual ? h : ini, quem }), re, true); q('[data-hd]').onclick = janelaHoras;
+  q('[data-nt]').onclick = () => janelaTarefa(C, D, G.tarefaNova({ data: atual ? h : ini, quem }), re, true); q('[data-hd]').onclick = janelaHoras; ligarAvisos(C, D, C.app, re);
+}
+async function telaMes(ctx, mes) {
+  const vale = nesta(); C = ctx; const d = await lerGestao(ctx); if (!vale()) return; D = d; const re = refazer(() => telaMes(C, mes)); voltar = re;
+  const { h, E, eq, op } = comeco(), m = mes || h.slice(0, 7), S = Ag.mes(D, m, op), dias = S.flat(), bate = new Set(Ag.encontros(dias, h).flatMap(x => [x.a.id, x.b.id])), todos = new Map(dias.flatMap(x => [...x.com, ...x.sem]).map(e => [e.id, e])), atual = m === h.slice(0, 7);
+  if (diaSel.slice(0, 7) !== m) diaSel = atual ? h : dias.find(x => x.d.slice(0, 7) === m && x.com.length + x.sem.length)?.d || `${m}-01`;
+  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest ag">${visoes('mes')}
+    <nav class="mes" aria-label="Mês"><a href="#/gestao/agenda/${G.mesMais(m, -1)}" aria-label="Mês anterior">‹</a><b>${G.nomeMes(m)}</b><a href="#/gestao/agenda/${G.mesMais(m, 1)}" aria-label="Próximo mês">›</a></nav>
+    ${filtroQuem(eq, atual ? '' : '<a class="t" href="#/gestao/agenda/mes">Este mês</a>')}${avisosGoogle(D, E, D.gsit)}
+    <div data-grade></div><div data-odia></div><button class="btn prim grande" data-nt>+ Nova tarefa</button>${linhaSituacao(E, D.gsit)}</main>`;
+  const q = s => C.app.querySelector(s), ev = cx => cx.querySelectorAll('[data-ev]').forEach(b => { b.onclick = e => { e.stopPropagation(); janelaEv(todos.get(b.dataset.ev)); }; });
+  const pinta = foco => {
+    const g = q('[data-grade]'), o = q('[data-odia]'); g.innerHTML = Mes.grade(S, { m, h, sel: diaSel, bate }); o.innerHTML = Mes.doDia(dias.find(x => x.d === diaSel) || dias[0], { h, bate, icone, sigla, duas: eq.length > 1 && !quem }); ev(g); ev(o);
+    g.querySelectorAll('[data-md]').forEach(b => { b.onclick = () => { diaSel = b.dataset.md; pinta(true); }; }); if (foco) g.querySelector(`[data-md="${diaSel}"]`)?.focus({ preventScroll: true });
+    const mk = o.querySelector('[data-marca]'); if (mk) mk.onclick = () => janelaMarcar(diaSel, Ag.vagaNoDia(D, diaSel, 60, { desde: 9 * 60, quem }) || '09:00');
+  };
+  pinta(); C.app.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { quem = b.dataset.q; re(); }; });
+  q('[data-nt]').onclick = () => janelaTarefa(C, D, G.tarefaNova({ data: diaSel >= h ? diaSel : h, quem }), re, true); ligarAvisos(C, D, C.app, re);
 }
 async function mover(e, hora) {
   const [loja, o] = e.aid ? ['atividades', D.atividades.find(x => x.id === e.aid)] : e.id.startsWith('a-') ? ['visitas', D.visitas.find(x => x.id === e.id.slice(2))] : ['servicos', serv(e.sid)]; if (!o) return; o.hora = hora; await db.gravar(loja, o);
@@ -81,12 +110,13 @@ function janelaHoras() { const E = cfg.ler(), x = { h: Pz.porDia(E) }, m = janel
 
 // ---------- janelas ----------
 function janelaEv(e) {
-  if (!e) return; if (e.k === 'prazo') return janelaVer(C, D, serv(e.sid), e.id.slice(2), voltar); const s = e.sid && serv(e.sid), c = s && cli(s.clienteId), a = e.aid && D.atividades.find(x => x.id === e.aid), p = cfg.ler().engenheiros.find(x => x.id === e.quem), k = e.id.slice(0, 2), rota = cheio(e.local) && R.linkRota({ endereco: e.local }), tel = String(e.tel || '').replace(/\D/g, ''), l = [['Quando', `${maiu(nomeDia(e.data))}${e.de === undefined ? '' : `, ${faixa(e)}`}`], ['Cliente', e.n || e.s], ['Quem vai', p?.nome], ['Endereço', e.local], ['Observação', a?.obs]].filter(x => cheio(x[1]));
+  if (!e) return; if (e.k === 'google') return janelaGoogle(C, e, voltar); if (e.k === 'prazo') return janelaVer(C, D, serv(e.sid), e.id.slice(2), voltar); const s = e.sid && serv(e.sid), c = s && cli(s.clienteId), a = e.aid && D.atividades.find(x => x.id === e.aid), p = cfg.ler().engenheiros.find(x => x.id === e.quem), k = e.id.slice(0, 2), rota = cheio(e.local) && R.linkRota({ endereco: e.local }), tel = String(e.tel || '').replace(/\D/g, ''), l = [['Quando', `${maiu(nomeDia(e.data))}${e.de === undefined ? '' : `, ${faixa(e)}`}`], ['Cliente', e.n || e.s], ['Quem vai', p?.nome], ['Endereço', e.local], ['Observação', a?.obs]].filter(x => cheio(x[1]));
   const bt = [], por = (t, f, prim) => bt.push({ t, f, prim }), muda = k === 'v-' && !e.ok && !['entregue', 'fim'].includes(s?.etapa);
   if (a) { por(a.feitoEm ? 'Reabrir' : 'Feito', async () => { a.feitoEm = a.feitoEm ? '' : G.hojeISO(); await db.gravar('atividades', a); voltar(); }, !a.feitoEm); por('Mudar', () => janelaTarefa(C, D, a, voltar)); } else { if (muda) por('Mudar a data ou a hora', () => noServico(C, s.id, 'vistoria', voltar)); por(k === 'a-' ? 'Abrir a visita' : k === 'd-' ? 'Abrir a demanda' : k === 'l-' ? 'Abrir o laudo' : 'Abrir o serviço', () => { location.hash = e.h; }, true); }
-  const m = C.modal(`<h2>${esc(e.c && e.c !== e.t ? `${e.t}: ${e.c}` : e.t)}</h2><dl class="dia-f">${l.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar</a>` : ''}${a && s ? `<a href="#/s/${s.id}">${ico('doc', 1.8)}Serviço</a>` : ''}${c ? `<a href="#/c/${c.id}">${ico('contato', 1.8)}Cliente</a>` : ''}</div>${e.data >= G.hojeISO() && !e.ok ? '<button type="button" class="btn link" data-cal>Levar para o calendário do aparelho</button>' : ''}`, [{ t: 'Fechar', f: () => {} }, ...bt]);
+  const m = C.modal(`<h2>${esc(e.c && e.c !== e.t ? `${e.t}: ${e.c}` : e.t)}</h2><dl class="dia-f">${l.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar</a>` : ''}${a && s ? `<a href="#/s/${s.id}">${ico('doc', 1.8)}Serviço</a>` : ''}${c ? `<a href="#/c/${c.id}">${ico('contato', 1.8)}Cliente</a>` : ''}</div>${e.data >= G.hojeISO() && !e.ok ? `${Gg.ligado(cfg.ler()) ? '' : `<a class="btn link" href="${esc(Gg.linkNovo({ ...e, t: [e.t, e.s].filter(cheio).join(': '), obs: tel ? `Contato: ${e.tel}` : '' }))}" target="_blank" rel="noopener">Pôr no Google Agenda</a>`}<button type="button" class="btn link" data-cal>Levar para o calendário do aparelho</button>` : ''}`, [{ t: 'Fechar', f: () => {} }, ...bt]);
   m.querySelectorAll('.rapidos a[href^="#"]').forEach(x => x.addEventListener('click', () => m.remove())); const b = m.querySelector('[data-cal]'); if (b) b.onclick = () => paraCalendario(C, D, [{ ...e, k: undefined }]);
 }
+
 // horário livre: o que dá para marcar ali
 function janelaMarcar(d, hora) {
   const semV = D.servicos.filter(s => s.etapa === 'fechado' && !s.vistoria && !G.tipoServ(s.tipo).mensal && (G.comVistoria(s.tipo) || G.ehVisita(s.tipo))), f = Pz.fila(D, G.precos(cfg.ler())).filter(x => !semV.includes(x.s) && !(x.s.vistoria > d)), nome = s => (cli(s.clienteId) ? R.nomeCli(cli(s.clienteId)) : 'Cliente');

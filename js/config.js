@@ -2,7 +2,7 @@
 // Imagens (logo, fotos dos equipamentos, assinatura padrão) ficam no banco de fotos; aqui só os ids.
 import { EQUIPAMENTOS, ordenarEq } from './roteiro.js';
 
-const CHAVE = 'fmm-empresa';
+const CHAVE = 'fmm-empresa', MINHA = 'fmm-minha-agenda', EU = 'fmm-eu';
 
 export const APRESENTACAO_PADRAO = 'A {empresa} atua em inspeção predial, vistorias e laudos técnicos de engenharia, sob a responsabilidade técnica {do(a)} {responsável} ({registro}).';
 
@@ -23,11 +23,21 @@ export function padrao() {
     logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor.
     assinaturaId: null, // assinatura padrão (PNG transparente)
     layouts: [], layoutPadrao: 'fmm', grades: [], // modelos de layout e grades de fotos da empresa (layout.js); o padrão vale para todo laudo que não tiver outro escolhido
-    engenheiros: [],    // equipe: { id, nome, titulo (cargo), crea (registro), assinaturaId }. O primeiro é o padrão de quem vistoria.
+    engenheiros: [],    // equipe: { id, nome, titulo (cargo), crea (registro), email, assinaturaId }. O primeiro é o padrão de quem vistoria, se o aparelho não tiver dono (eu).
     rtId: null,         // id do responsável técnico da empresa (fixo nos laudos)
     equipamentos: EQUIPAMENTOS.map(e => ({ id: e.id, nome: e.nome, modelo: e.modelo, uso: e.uso, marcado: e.marcado, fotoId: null, serie: '', calibracao: '' })),
   };
 }
+
+// A ligação com o Google Agenda é de quem usa este aparelho, não da empresa. Fica guardada à parte: não entra na cópia de segurança nem no que vai para os outros aparelhos.
+// Por isso E.google é uma propriedade que não aparece ao copiar ou gravar os dados da empresa. Para mudar, salvarGoogle()
+const minha = () => { try { return JSON.parse(localStorage.getItem(MINHA)) || undefined; } catch { return undefined; } };
+const comGoogle = c => { delete c.google; return Object.defineProperty(c, 'google', { value: minha(), writable: true, configurable: true, enumerable: false }); };
+export function salvarGoogle(o) { if (o) localStorage.setItem(MINHA, JSON.stringify(o)); else localStorage.removeItem(MINHA); comGoogle(ler()); }
+// quem usa este aparelho: uma pessoa da equipe. Sem escolha, vale a primeira da lista
+export const eu = (c = ler()) => { let id = ''; try { id = localStorage.getItem(EU) || ''; } catch { /* sem acesso */ } return c.engenheiros.find(e => e.id === id) || null; };
+export const sou = id => { if (id) localStorage.setItem(EU, id); else localStorage.removeItem(EU); };
+export const quemUsa = (c = ler()) => eu(c) || c.engenheiros[0];
 
 let cache = null;
 export function ler() {
@@ -44,12 +54,12 @@ export function ler() {
   ['onda', 'marcaDagua', 'rodape'].forEach(k => delete cache[k]);
   if (!cache.engenheiros?.length) cache.engenheiros = [{ id: "eng1", ...cache.resp, assinaturaId: cache.assinaturaId || null }];
   sincronizar(cache);
-  return cache;
+  return comGoogle(cache);
 }
-export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = c; localStorage.setItem(CHAVE, JSON.stringify(c)); localStorage.setItem('fmm-mudou', '1'); }
+export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = comGoogle(c); localStorage.setItem(CHAVE, JSON.stringify(c)); localStorage.setItem('fmm-mudou', '1'); }
 // cópia de segurança: o texto guardado e a troca dos dados da empresa pelos da cópia
 export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
-export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify(c)); return ler(); }
+export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify({ ...c, google: undefined })); return ler(); }
 // imagens da empresa: logo, assinaturas, fotos dos equipamentos e dos recursos da proposta
 export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
 

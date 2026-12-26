@@ -47,6 +47,8 @@ import { INFO_MAT, telaMateriais, botaoLista } from './telamateriais.js';
 import { botaoRoteiro, ligarRoteiro } from './telaroteiro.js';
 import { cartaoHoras } from './horas.js';
 import { telaAgenda } from './telasemana.js';
+import { INFO_GOOGLE, acompanhar } from './telagagenda.js';
+import * as Lg from './ligagoogle.js';
 import * as Ass from './telaassessoria.js';
 import { telaPrecos } from './telaprecos.js';
 import { telaFixas } from './telafixas.js';
@@ -256,7 +258,7 @@ const INFO = {
   tempo: ['Tempo no dia', 'O sol e a chuva mudam o que se vê no local. Uma mancha úmida depois de dias de chuva não diz o mesmo que uma mancha úmida depois de dias secos.\n- Marque como estava o tempo durante a vistoria.\n- Marque também se choveu nos dias anteriores. Quem mora no imóvel costuma saber.\nA resposta é opcional e sai na folha de controle. Se você voltar ao local antes de emitir o laudo, use "Outra visita ao local": cada ida fica com o seu dia, o tempo, quem acompanhou e o que foi feito.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
-Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Loc.INFO_LOC, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS, INFO_GUIA, INFO_MAT);
+Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Loc.INFO_LOC, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS, INFO_GUIA, INFO_MAT, INFO_GOOGLE);
 // monta o texto do "i": linhas que começam com "- " viram lista
 function textoInfo(k) {
   const [t, s] = (INFO[k] || ['Ajuda', 'Sem informação para este campo.']).map(x => naPalavra(V, x)); let h = '', lista = false;
@@ -270,7 +272,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-aj
 
 export const VERSAO = '4.4';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
-  const E = cfg.ler(), eng = E.engenheiros[0];
+  const E = cfg.ler(), eng = cfg.quemUsa(E);
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
   const caut = tipoLaudo === 'cautelar', insp = tipoLaudo === 'inspecao', inv = tipoLaudo === 'patologia', compra = tipoLaudo === 'compra', par = tipoLaudo === 'parecer', loc = tipoLaudo === 'locacao';   // objeto: na cautelar, via ou edificação; no parecer, o tipo de documento; na locação, a fase
   const nomeG = caut ? (objeto === 'viario' ? 'Geral do logradouro' : 'Geral da edificação') : tipoLaudo === 'areas' || insp ? 'Geral da edificação' : par ? 'Geral' : 'Geral do imóvel';
@@ -1966,7 +1968,7 @@ async function telaPrevia() {
 
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
 const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, volta, nomeBase, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
-Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX);
+Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX); Lg.ligar(CTX); acompanhar(CTX);
 Ap.ligarAparelho(CTX, () => { if (/^#?\/?(dia|gestao)?$/.test(location.hash) && !document.querySelector('.modal,.tour')) rota(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
 montarMenu(`Versão ${VERSAO}`); iniciarTour(CTX);
 // a tela em que o app abre neste aparelho, escolhida no fim do painel. Só vale quando o endereço chega sem página

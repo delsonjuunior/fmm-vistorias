@@ -13,17 +13,21 @@ import { emAberto, naHora, janelaCobrar } from './cobrar.js';
 import { janelaBaixa, janelaNota, camposNota, limparNota, notaPadrao, noCartao } from './receber.js';
 import { provaDe, campoProva, ligarProva, fecharProva } from './comprovante.js';
 import { janelaFixa, vezes } from './telafixas.js';
-import { eventos, choque, diaParado, duraTar, DURAS } from './agenda.js';
+import { eventos, choque, diaParado, duraTar, duras } from './agenda.js';
 import * as Dia from './dia.js';
 import * as Pz from './prazo.js';
 import { ico, icoAviso } from './icones.js';
 import { linkTudo } from './menu.js';
 import { nesta, refazer } from './guarda.js';
+import * as Gg from './gagenda.js';
+import * as Lg from './ligagoogle.js';
+import { linhaSituacao, avisosGoogle, ligarAvisos, janelaGoogle } from './telagagenda.js';
+import { visoes } from './telames.js';
 export { eventos, notaPadrao };
 
 const { cheio } = R;
 let C = null, D = null;
-export async function lerGestao(ctx) { C = ctx; D = await G.lerTudo(cfg.ler()); D.vistorias = D.vistorias.map(C.normalizar); return D; }
+export async function lerGestao(ctx) { C = ctx; const E = cfg.ler(), [d, s] = await Promise.all([G.lerTudo(E), Lg.situacao()]); D = d; D.vistorias = D.vistorias.map(C.normalizar); D.gsit = s; D.google = Gg.ligado(E) ? Gg.paraAgenda(s.fora, E) : []; return D; }   // google: compromissos lidos da conta da empresa
 export const cli = id => D.clientes.find(c => c.id === id), serv = id => D.servicos.find(s => s.id === id);
 // valores escondidos: para abrir a gestão na frente de outra pessoa
 export const oculto = () => localStorage.getItem('fmm-oculta') === '1';
@@ -119,7 +123,7 @@ export function avisoChoque(dados, x) {
 }
 export function janelaTarefa(ctx, dados, a, depois, novo = false) {
   C = ctx; D = dados; const x = { ...a }, eq = cfg.ler().engenheiros.filter(e => cheio(e.nome)); let m;
-  const dur = () => (x.hora ? escolha({ dur: duraTar(x) }, 'dur', 'Duração', DURAS) : '');
+  const dur = () => (x.hora ? escolha({ dur: duraTar(x) }, 'dur', 'Duração', duras(duraTar(x))) : '');
   const html = () => `${chips(x, 'tipo', 'Tipo', G.TAREFAS.map(t => [t, t]), true)}${campo(x, 'titulo', 'O que fazer', `placeholder="${esc(x.tipo && x.tipo !== 'Outra' ? x.tipo : 'ex.: conferir as fotos do laudo')}" autocomplete="off"`)}<div class="linha2">${campo(x, 'data', 'Data', '', 'date')}${campo(x, 'hora', 'Hora (opcional)', '', 'time')}</div><div data-dur>${dur()}</div><div data-chq role="status"></div>
     ${a.servicoId && novo ? '' : escolha(x, 'servicoId', 'Serviço ligado', opServ())}${eq.length > 1 ? escolha(x, 'quem', 'Quem faz', [['', 'Não definido'], ...eq.map(e => [e.id, e.nome])]) : ''}${area(x, 'obs', 'Observação', 'placeholder="ex.: levar a escada; portaria pede documento"')}`;
   const chq = () => { const b = m.querySelector('[data-chq]'), c = x.data && (x.hora || x.tipo === 'Visita') ? avisoChoque(D, { data: x.data, hora: x.hora, id: a.id, quem: x.quem, min: duraTar(x) }) : { bate: 0, html: '' }; b.innerHTML = c.html; m.querySelector('.mbot .prim').textContent = c.bate ? 'Marcar assim mesmo' : 'Salvar'; };
@@ -189,13 +193,13 @@ const botCal = (id, t) => `<button type="button" class="tar-k" data-cal="${id}" 
 export async function telaLista(ctx) {
   const vale = nesta(); await lerGestao(ctx); if (!vale()) return; const h = G.hojeISO(), re = refazer(() => telaLista(C)), tar = D.atividades.filter(a => !a.feitoEm), ev = eventos(D, h), feitas = D.atividades.filter(a => a.feitoEm).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm)).slice(0, 30);
   const junto = x => (x.data >= h && x.hora && choque(D, x).bate.length ? '<em class="junto">⚠ no mesmo horário de outro compromisso</em>' : '');   // dois compromissos que se encontram aparecem marcados nos dois
-  const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: (y => y.replace(/<\/small><\/button>/, `</small>${junto({ id: a.id, data: a.data, hora: a.hora, quem: a.quem, min: duraTar(a) })}</button>`))(a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a)) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c">${ico(e.k || 'vistoria', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small>${e.k ? '' : junto(e)}</span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
+  const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: (y => y.replace(/<\/small><\/button>/, `</small>${junto({ id: a.id, data: a.data, hora: a.hora, quem: a.quem, min: duraTar(a) })}</button>`))(a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a)) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c">${ico(e.k || 'vistoria', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small>${e.k ? '' : junto(e)}</span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` })), ...D.google.filter(e => e.data >= h).map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev"><button type="button" class="tar-l" data-gg="${esc(e.id)}"><i class="tar-c gg-i">${ico('agenda', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small></span></button></div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
   const S = [['Atrasadas', d => d < h], ['Hoje', d => d === h], ['Próximos 7 dias', d => d > h && d <= G.maisDias(h, 7)], ['Depois', d => d > G.maisDias(h, 7) && d !== '9'], ['Sem data', d => d === '9']];
-  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest"><nav class="visoes" aria-label="Como ver a agenda"><a href="#/gestao/agenda/semana">Semana</a><a href="#/gestao/agenda/lista" class="on" aria-current="page">Lista</a></nav><button class="btn prim grande" data-nt>+ Nova tarefa</button>
+  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest">${visoes('lista')}${avisosGoogle(D, cfg.ler(), D.gsit)}<button class="btn prim grande" data-nt>+ Nova tarefa</button>${linhaSituacao(cfg.ler(), D.gsit)}
     ${S.map(([t, f]) => { const l = itens.filter(i => f(i.d)); return l.length ? `<h2 class="${t === 'Atrasadas' ? 'al' : ''}">${t} <small>${l.length}</small></h2><div class="tars">${l.map(i => i.x).join('')}</div>` : ''; }).join('') || '<p class="vazio">Nada marcado. Vistorias, visitas, prazos de entrega e demandas da assessoria aparecem aqui sozinhos.</p>'}
     ${itens.length ? '<button class="btn sec grande" id="aics">Levar tudo para o calendário do aparelho</button><p class="mini">O app gera um arquivo de calendário com o que está marcado daqui para a frente. Abra o arquivo para incluir no Google Agenda, no calendário do iPhone ou no Outlook. Para levar um compromisso só, use o botão ao lado dele. Se algo mudar aqui, leve de novo.</p><p class="mini">O lembrete toca um dia e uma hora antes; no que não tem hora, às 9 h da véspera e às 9 h do dia. Alguns calendários, como o Google Agenda, podem usar no lugar o aviso padrão da sua conta: confira no primeiro que levar.</p>' : ''}
     ${feitas.length ? `<details class="mais"><summary>Feitas <small>as últimas ${feitas.length}</small></summary><div class="tars">${feitas.map(linhaTarefa).join('')}</div></details>` : ''}</main>`;
-  ligarNovos(re); ligarTarefas(re);
+  ligarNovos(re); ligarTarefas(re); ligarAvisos(C, D, C.app, re); C.app.querySelectorAll('[data-gg]').forEach(b => { b.onclick = () => janelaGoogle(C, D.google.find(e => e.id === b.dataset.gg), re); });
   const levar = [...ev, ...tar.filter(a => a.data).map(tarefaEv)];
   if (C.$('#aics')) C.$('#aics').onclick = () => paraCalendario(C, D, levar);
   C.app.querySelectorAll('[data-cal]').forEach(b => { b.onclick = () => paraCalendario(C, D, levar.filter(e => e.id === b.dataset.cal)); });

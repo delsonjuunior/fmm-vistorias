@@ -8,6 +8,7 @@ import { listaClara, palavra, Palavra } from './laudo.js';
 import * as A from './analise.js';
 import * as Q from './compra.js';
 import * as K from './pdftec.js';
+import { quemFoi } from './idas.js';
 import * as REV from './pdfrevisao.js';
 
 const { cheio, ponto, frase, minuscula } = K;
@@ -99,7 +100,7 @@ export function corpo(X) {
   // ===== 1. IDENTIFICAÇÃO =====
   out.push(h2('1. Identificação', 's1'),
     p(`${K.contratante(X, 'do imóvel')} solicitou a elaboração do presente ${P.nome}, referente ao imóvel identificado abaixo.`),
-    kv([['Contratante', X.nomeC || '—'], ['Imóvel', nomeIm(X)], ['Endereço', ender(X) || '—'], ['Vistoria', K.datasVist(X)], ...(cheio(vi.acompanhantes) ? [['Acompanhantes', X.inicialMai(semPonto(vi.acompanhantes))]] : []), ...(cheio(vi.equipe) ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...(G.fase ? [['Fase da compra', nome(FASES, G.fase)]] : [])]));
+    kv([['Contratante', X.nomeC || '—'], ['Imóvel', nomeIm(X)], ['Endereço', ender(X) || '—'], ['Vistoria', K.datasVist(X)], ...(cheio(quemFoi(X.v)) ? [['Acompanhantes', X.inicialMai(semPonto(quemFoi(X.v)))]] : []), ...(cheio(vi.equipe) ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []), ...(G.fase ? [['Fase da compra', nome(FASES, G.fase)]] : [])]));
   if (X.fotosImovel.length) out.push(...X.comTitulo(h3('1.1 Fotos gerais do imóvel', 's1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: X.legFoto(i + 1, f) })), v.layFotosImovel || 'auto')));
 
   // ===== 2. OBJETIVO =====

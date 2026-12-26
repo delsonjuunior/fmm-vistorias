@@ -10,6 +10,7 @@ import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INS
 import { ORIGENS_INV, NATUREZAS, SITUACAO_HIP } from './roteiro-investigacao.js';
 import { conclusaoCompra } from './compra.js';
 import { lerNum } from './numero.js';
+import { idas, varias } from './idas.js';
 
 export const ehInsp = v => v?.tipoLaudo === 'inspecao';
 export const ehInv = v => v?.tipoLaudo === 'patologia';
@@ -26,7 +27,7 @@ export const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 const ponto = s => { s = String(s || '').trim(); return !s || /[.!?]$/.test(s) ? s : `${s}.`; };
 const semPonto = s => String(s || '').trim().replace(/\.$/, '');
 // todas as datas da vistoria: "10/12/2026 e 11/12/2026"
-export const datasVistoria = v => listaTxt([dataBR(v.vistoria?.data), ...String(v.vistoria?.outrasDatas || '').split(/\s*[;,]\s*|\s+e\s+/).map(semPonto)].filter(Boolean));
+export const datasVistoria = v => { const velhas = String(v.vistoria?.outrasDatas || '').split(/\s*[;,]\s*|\s+e\s+/).map(semPonto); return listaTxt((varias(v) ? [...new Set([...idas(v).map(x => dataBR(x.data)), ...velhas])] : [dataBR(v.vistoria?.data), ...velhas]).filter(Boolean)); };
 // "o Edifício X", "a Torre X"; quando o nome não diz o que é, "a edificação X"
 const MASC = /^(edif[ií]cio|condom[ií]nio|residencial|conjunto|centro|shopping|hotel|galp[aã]o|pr[eé]dio|hospital|col[eé]gio|clube|mercado|im[oó]vel|bloco|sobrado|instituto|terminal|armaz[eé]m)\s/i, FEM = /^(casa|torre|igreja|escola|loja|vila|cl[ií]nica|resid[eê]ncia|f[aá]brica|creche|galeria|fazenda|ch[aá]cara|universidade|faculdade|oficina|pousada)\s/i;
 export const artNome = (nome, alvo = 'edificação') => { nome = semPonto(nome); return MASC.test(`${nome} `) ? `o ${nome}` : FEM.test(`${nome} `) ? `a ${nome}` : `a ${alvo} ${nome}`.trim(); };

@@ -12,6 +12,7 @@ import { verificando, soTexto, resolvida, resultados, contradiz } from './revisa
 import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
 import { classeFissura, acharAnom } from './roteiro-cautelar.js';
 import { abertosDaFicha, temAberto, semConferir } from './ia.js';
+import { faltasIdas } from './idas.js';
 import { fotosGerais, semFotoDe, nomesPartes } from './fotosgerais.js';
 import { ehPar, especie, usaProcesso, temVistoria, respondido, capPronto, capVazio, capFichas, titCap, semCitas, quesitosPorGrupo, processoConfere, normasSemLista } from './parecer.js';
 
@@ -54,6 +55,7 @@ function doParecer(v, x, por) {
   if (!P.vist) por('dados', 'r', 'Houve vistoria do local?', 'dados/parecer.vist', `o ${doc} precisa dizer se você foi ao local`);
   if (vist) {
     if (vazio(vi.data)) por('dados', 'r', 'Data da vistoria', 'dados/vistoria.data');
+    faltasIdas(v).forEach(([g, t, link, det]) => por('dados', g, t, link, det));
     if (vazio(im.endereco)) por('dados', 'a', 'Endereço do local', 'dados/imovel.endereco');
     if (vazio(vi.acompanhantes)) por('dados', 'a', 'Quem acompanhou a vistoria', 'dados/vistoria.acompanhantes', 'se ninguém acompanhou, escreva isso', AQUI);
   }
@@ -111,6 +113,7 @@ function coletar(v, x = {}) {
   if (vazio(v.cliente.tratamento)) por('dados', 'a', 'Tratamento do contratante', 'dados/trat', `Sr., Sra., Empresa ou Condomínio; enquanto faltar, o ${doc} usa só o nome`);
   if (vazio(im.endereco)) por('dados', 'r', via ? 'Logradouro e trecho' : 'Endereço do imóvel', 'dados/imovel.endereco');
   if (vazio(vi.data)) por('dados', 'r', 'Data da vistoria', 'dados/vistoria.data');
+  faltasIdas(v).forEach(([g, t, link, det]) => por('dados', g, t, link, det));
   if (vazio(im.cidade)) por('dados', 'a', 'Cidade e estado', 'dados/imovel.cidade');
   if (x.docRuim) por('dados', 'a', 'CPF ou CNPJ', 'dados/cliente.cpf', 'os dígitos não conferem');
   if (!caut && v.tipoLaudo === 'recebimento' && vazio(im.unidade)) por('dados', 'a', 'Unidade', 'dados/imovel.unidade');

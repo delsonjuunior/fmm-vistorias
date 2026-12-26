@@ -69,6 +69,8 @@ import { cautelarNova, nivelDe, ACESSOS } from './cautelar.js';
 import { comVisita, verificando, soTexto, nomeRes, dataRef } from './revisao.js';
 import { pendencias, noLocal, situacao, secoesDe } from './pendencias.js';
 import { pedirLocal, quandoFoto, diaFoto } from './fotodados.js';
+import * as Ida from './telaidas.js';
+import { diasDeIda } from './idas.js';
 import { lerPos } from './numero.js';
 import { proximoNumero, nomeMes } from './gestao.js';
 import { fotosGerais, listaGerais, partesDaFoto, faltaFotografar, dizerNaPrimeira } from './fotosgerais.js';
@@ -241,6 +243,7 @@ const INFO = {
   etapasD: ['As etapas da demanda', 'Toque em uma etapa, ou em "Passar para…", para mudar onde a demanda está, com quem fica e até quando.\n- Recebida: o pedido chegou e ainda não foi analisado.\n- Análise: a equipe vê o local e define a solução.\n- Propostas: a equipe pede e compara os preços de empresas.\n- Aprovação: espera a decisão do síndico, do conselho ou da assembleia.\n- Obra: a empresa contratada pelo condomínio está executando.\n- Conferida: a equipe viu o serviço pronto. Anote a garantia: o app avisa 30 dias antes de ela terminar.\nFora dessa ordem há duas situações:\n- Só acompanhar: sem obra por enquanto, só observar nas visitas.\n- Adiada: decidiram esperar. O motivo sai no relatório.\nÀs vezes uma etapa não existe. Pule para a que vale.'],
   condVe: ['O que o condomínio vê', 'Nada sai do app sem você ligar a chave da demanda. Quem lê é leigo: escreva como se explicasse a um vizinho, sem termo técnico.\n- O que é: o problema, em uma ou duas frases.\n- Por que fazer: o que acontece se ninguém fizer nada.\n- Próximo passo: o que vem agora.\nNunca saem:\n- as anotações da equipe e os andamentos com cadeado;\n- as fotos marcadas "Só a equipe";\n- a nota fiscal;\n- o que falta, quando está com a equipe ou com a empresa.\nNão cite nome, telefone nem unidade de morador. O app avisa quando encontra algo parecido, mas a conferência é sua.'],
   statusVis: ['Como marcar cada ponto', 'O roteiro segue o prédio de cima para baixo, só com os sistemas que ele tem.\n- Em ordem: você olhou e está como deveria.\n- Atenção: há algo a resolver ou a observar. Anote, fotografe e toque em "Abrir demanda".\n- Não visto: não deu para olhar hoje. Volta marcado na próxima visita.\n- Não existe: o prédio não tem isso. Sai do roteiro das próximas visitas.\nO que já é demanda aparece no alto, em "Ver nesta visita". É uma visita de acompanhamento e não substitui a inspeção predial.'],
+  tempo: ['Tempo no dia', 'O sol e a chuva mudam o que se vê no local. Uma mancha úmida depois de dias de chuva não diz o mesmo que uma mancha úmida depois de dias secos.\n- Marque como estava o tempo durante a vistoria.\n- Marque também se choveu nos dias anteriores. Quem mora no imóvel costuma saber.\nA resposta é opcional e sai na folha de controle. Se você voltar ao local antes de emitir o laudo, use "Outra visita ao local": cada ida fica com o seu dia, o tempo, quem acompanhou e o que foi feito.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
 Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Par.INFO_PARECER, Caut.INFO_CAUT);
@@ -582,12 +585,15 @@ function telaDados() {
     ${compra || par ? campo('Cidade/UF', 'imovel.cidade') : `<div class="linha2">${campo('Cidade/UF', 'imovel.cidade')}${caut ? (via ? campo('Extensão do trecho (m)', 'cautelar.extensao', 'text', 'inputmode="decimal" data-tm') : campo('Área construída aproximada (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')) : campo(V.tipoLaudo === 'recebimento' ? 'Área privativa no memorial (m²)' : V.tipoLaudo === 'obra' ? 'Área da obra no projeto (m²)' : inv ? 'Área do imóvel (m²), se souber' : 'Área construída (m²)', 'imovel.areaMemorial', 'text', 'inputmode="decimal"')}</div>`}
     <h2>Vistoria</h2>
     ${par ? `<div class="fld" id="parecer.vist"><span class="rot">Houve vistoria do local? ${btnI('vistPar')}</span><div class="chips">${[['sim', 'Sim'], ['nao', 'Não']].map(([k, t]) => `<button class="chip ${V.parecer.vist === k ? 'on' : ''}" data-op="parecer.vist" data-v="${k}" aria-pressed="${V.parecer.vist === k}">${t}</button>`).join('')}</div></div>` : ''}
-    ${foi ? `${campo('Data da vistoria', 'vistoria.data', 'date')}
+    ${foi ? `${campo(V.vistoria.visitas?.length ? 'Data da primeira visita' : 'Data da vistoria', 'vistoria.data', 'date')}
+    ${Ida.blocoTempo(CTX, V.vistoria, 'vistoria')}
     ${campo(caut ? 'Quem acompanhou (além do ocupante, se houver)' : `Quem acompanhou (ex.: Sr. João Silva, ${compra ? 'corretor' : 'contratante'})`, 'vistoria.acompanhantes')}
-    ${tecn || par ? `${campo('Outras datas de vistoria (se houver)', 'vistoria.outrasDatas', 'text', 'placeholder="ex.: 15/01/2027 e 18/01/2027"')}${campo('Equipe que participou (nome e função)', 'vistoria.equipe', 'text', 'placeholder="ex.: João Silva, estagiário de engenharia"')}` : ''}
+    ${Ida.blocoFeito(CTX)}
+    ${tecn || par ? campo('Equipe que participou (nome e função)', 'vistoria.equipe', 'text', 'placeholder="ex.: João Silva, estagiário de engenharia"') : ''}
     ${caut || tecn || par ? '' : campo(V.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'vistoria.representante')}
     ${!pedeForn(V) ? '' : `<div class="bloco forn" id="forn"><span class="rot">O que estava ligado no dia ${btnI('forn')}</span>${FORN.map(([k, t]) => `<div class="tst-q"><span>${t}</span><div class="chips" role="group" aria-label="${t}">${[[true, 'Sim'], [false, 'Não']].map(([x, r]) => `<button type="button" class="chip ${V.vistoria[k] === x ? 'on' : ''}" data-forn="${k}" data-fv="${x}" aria-pressed="${V.vistoria[k] === x}">${r}</button>`).join('')}</div></div>`).join('')}</div>`}
-    ${campo(via ? 'Trechos não vistoriados e motivo (se houver)' : 'Locais não acessados e motivo (se houver)', 'vistoria.naoAcessados', 'area')}` : ''}
+    ${campo(via ? 'Trechos não vistoriados e motivo (se houver)' : 'Locais não acessados e motivo (se houver)', 'vistoria.naoAcessados', 'area')}
+    ${Ida.blocoIdas(CTX)}` : ''}
     <div class="partes dados">
     ${caut ? parte('ocup', via ? 'Quem acompanhou pela via (opcional)' : 'Proprietário ou ocupante', `<p class="mini rot"><span>${via ? 'Morador, comerciante ou agente público' : 'Quem abriu a porta e acompanhou'}</span> ${btnI('ocupante')}</p>
       ${Caut.blocoAcesso(CTX)}
@@ -662,6 +668,7 @@ function telaDados() {
     app.querySelectorAll(`[data-forn="${k}"]`).forEach(o => { const on = String(V.vistoria[k]) === o.dataset.fv; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }); sinais();
   });
   app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { definir(b.dataset.op, pegar(b.dataset.op) === b.dataset.v ? '' : b.dataset.v); salvar(); redesenhar(); });
+  Ida.ligarIdas(CTX, redesenhar);
   if (Cop.pode(V)) db.listarVistorias().then(l => { const b = $('#copiard'), outros = l.filter(x => x.id !== V?.id && Cop.serve(x)); if (b && outros.length) { b.hidden = false; b.onclick = () => Cop.escolher(CTX, outros, redesenhar); } });
   app.querySelectorAll('[data-pinfo]').forEach(b => b.onclick = e => { e.preventDefault(); const p = pacote(b.dataset.pinfo); modal(`<h2>${esc(p.id)}. ${esc(p.nome)}</h2><p>${esc(p.info)}</p>${p.grupos.length ? `<p class="mini">${p.grupos.reduce((s, g) => s + g.itens.length, 0)} itens: ${esc(p.grupos.map(g => g.nome).join(', '))}.</p>` : ''}`, [{ t: 'Entendi', prim: true, f: () => {} }]); });
   app.querySelectorAll('[data-pac]').forEach(el => el.onchange = () => {
@@ -819,7 +826,7 @@ function removerAmbiente(a, aoFim = () => { const y = scrollY; telaVistoria(); s
 const slug = s => String(s || 'imovel').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\W+/g, '_');
 // Fotos: a original fica em f.id; a cópia enquadrada em f.enqId (ajustes em f.enq); a cópia com as marcações em f.vis (formas em f.anot).
 // dia, hora e local vêm da câmera (fotodados.js). O dia fica em destaque quando não é o da vistoria: pode ser a foto errada
-const linhaFoto = (f, id = f?.id) => (f?.em || f?.gps ? `<small class="qf" data-qf="${id}">${f.em ? `${[V.vistoria.data, V.revistoria?.data].includes(diaFoto(f)) ? quandoFoto(f) : `<b class="t">${quandoFoto(f)}</b> · outro dia`}` : ''}${f.gps ? `${f.em ? ' · ' : ''}com local` : ''}</small>` : '');
+const linhaFoto = (f, id = f?.id) => (f?.em || f?.gps ? `<small class="qf" data-qf="${id}">${f.em ? `${diasDeIda(V).includes(diaFoto(f)) ? quandoFoto(f) : `<b class="t">${quandoFoto(f)}</b> · outro dia`}` : ''}${f.gps ? `${f.em ? ' · ' : ''}com local` : ''}</small>` : '');
 const figFoto = (f, i, legPh, alt = '', pre = '', mais = '') => `<figure><div class="foto-cx"><img data-foto="${f.vis || f.enqId || f.id}" data-${pre}anot="${i}" alt="${alt}">
       ${f.vis || f.enqId ? `<span class="marca-anot">${[f.enqId && 'enquadrada', f.vis && 'anotada'].filter(Boolean).join(' · ')}</span>` : ''}
       <div class="foto-bts"><button class="foto-anot" data-${pre}anot="${i}">✎ ${f.vis ? 'Marcas' : 'Anotar'}</button><button class="foto-anot" data-${pre}enq="${i}">⛶ Enquadrar</button></div></div>

@@ -6,6 +6,7 @@ import { gruposDoAmbiente } from './roteiro.js';
 import { plural, prazoDe, ehInsp, ehInv, ehCompra, resumoDocs, resumoManut } from './analise.js';
 import * as R from './revisao.js';
 import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
+import { blocoTempo } from './telaidas.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -51,7 +52,10 @@ const marcar = (n, s) => { n.rev = { fotos: [], obs: '', ...n.rev, s: n.rev?.s =
 export function telaRevisao(C) {
   const v = C.v(), { app, esc, campo, salvar, definir, dataBR } = C;
   if (!R.ehRev(v)) { location.hash = `#/v/${v.id}`; return; }
-  const ligar = () => app.querySelectorAll('[data-c]').forEach(el => el.oninput = () => { definir(el.dataset.c, el.value); salvar(); });
+  const ligar = () => {
+    app.querySelectorAll('[data-c]').forEach(el => el.oninput = () => { definir(el.dataset.c, el.value); salvar(); });
+    app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { const k = b.dataset.op, val = C.pegar(k) === b.dataset.v ? '' : b.dataset.v; definir(k, val); salvar(); app.querySelectorAll(`[data-op="${k}"]`).forEach(x => { x.classList.toggle('on', x.dataset.v === val); x.setAttribute('aria-pressed', x.dataset.v === val); }); });
+  };
   const fim = `<a class="btn prim grande" href="#/v/${v.id}">Concluir ›</a>`;
   if (R.soTexto(v)) {
     app.innerHTML = `${C.topo(`Revisão ${v.revisao}`, `#/v/${v.id}`)}
@@ -77,6 +81,7 @@ export function telaRevisao(C) {
   <main class="pad form">
     <p>${cmp ? `Compare cada ficha com a vistoria de ${dataBR(base.vistoria)} (${esc(base.rev)})` : `Verifique cada ficha do ${palavra(v)} de ${dataBR(base.vistoria)} (${esc(base.rev)})`} e toque no resultado. Abra a ficha para medir, fotografar e anotar.</p>
     ${campo(caut(v) ? 'Data da nova vistoria' : v.revistoria.tipo === 'ens' ? 'Data da nova medição' : 'Data da revistoria', 'revistoria.data', 'date')}
+    ${blocoTempo(C, v.revistoria, 'revistoria')}
     ${caut(v) ? `<div class="fld"><span>Fase da obra vizinha</span><div class="chips">${['Durante a obra', 'Depois da obra'].map(x => `<button class="chip ${v.revistoria.fase === x ? 'on' : ''}" data-fase="${x}">${x}</button>`).join('')}</div></div>` : ''}
     ${campo('Quem acompanhou', 'revistoria.acompanhantes')}
     ${v.tipoLaudo === 'obra' || v.tipoLaudo === 'recebimento' || v.tipoLaudo === 'areas' ? campo(v.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'revistoria.representante') : ''}

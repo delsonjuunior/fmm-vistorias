@@ -8,6 +8,7 @@ import { medidas, datasVistoria } from './analise.js';
 import { comVisita, resolvida, dataRef, emissaoPrazo } from './revisao.js';
 import { visita } from './pdfrevisao.js';
 import { listaClara, palavra } from './laudo.js';
+import { fraseAcomp } from './idas.js';
 export { listaNormas };
 
 export const cheio = s => String(s ?? '').trim() !== '';
@@ -119,7 +120,7 @@ export function condicoes(X) {
   const { vi, semPonto, inicialMin } = X, out = [], doc = palavra(X.v), nao = X.naoVistos.map(a => inicialMin(X.nomeA(a))).filter(n => !String(vi.naoAcessados || '').toLowerCase().includes(n.toLowerCase()));
   if (nao.length) out.push(`${nao.length > 1 ? 'Os seguintes locais não foram verificados, e a situação deles é' : 'O seguinte local não foi verificado, e a situação dele é'} desconhecida: ${listaClara(nao)}.`);
   if (vi.naoAcessados) out.push(`Não houve acesso a: ${inicialMin(semPonto(vi.naoAcessados))}. Este ${doc} não trata desses locais.`);
-  if (vi.acompanhantes) out.push(`A vistoria foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
+  const ac = fraseAcomp(X.v, X.porQuem); if (ac) out.push(ac);
   if (comVisita(X.v)) out.push(`A ${visita(X.v)} de ${X.dataBR(dataRef(X.v))}${cheio(X.v.revistoria?.acompanhantes) ? ` foi acompanhada ${X.porQuem(X.v.revistoria.acompanhantes)} e` : ''} se limitou aos locais e aos itens indicados neste ${doc}.`);
   if (!out.length) out.push(X.vistos.length ? `Na data da vistoria, todos os locais relacionados neste ${doc} foram acessados.` : 'As condições de acesso na data da vistoria não foram registradas.');
   return out.join(' ');

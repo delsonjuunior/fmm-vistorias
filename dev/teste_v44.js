@@ -62,7 +62,7 @@ export async function comparar(base, { tipos = null, niveis = ['zero', 'parte1',
   const [Q, ve] = caderno(), db0 = await import('../js/db.js'), Lp = await import('./ler_pdf.js'), novo = await import('../js/pdf.js'), velho = await import(`${base}/js/pdf.js`), Lb = await import(`${base}/dev/laudos_teste.js`);
   const um = async (nome, v) => { const a = structuredClone(v), b = structuredClone(v), l = [await Lp.linhas(await velho.gerarPDF(a, { lerFoto: db0.lerFoto })), await Lp.linhas(await novo.gerarPDF(b, { lerFoto: db0.lerFoto }))].map(x => x.map(y => `${y.p} ${y.y} ${y.t}`)), i = l[0].findIndex((x, k) => x !== l[1][k]); ve(nome, i < 0 && l[0].length === l[1].length, i < 0 ? [l[0].length, l[1].length] : [l[0][i], l[1][i]]); };
   for (const t of tipos || Lb.TODOS) for (const n of niveis) await um(`${t} ${n}`, Lb.montar(t, n));
-  for (const t of (tipos || Lb.TODOS).filter(x => x !== 'que')) await um(`${t} revisado`, Lb.revisar(t, ['c', 'p', 'n']));
+  for (const t of (tipos || Lb.TODOS).filter(x => x !== 'que')) await um(`${t} revisado`, Lb.revisar(t, ['cautelar', 'via'].includes(t) ? ['n', 'a', 'c'] : ['c', 'p', 'n']));
   for (const [nome, v] of extras) await um(nome, v);
   return Q;
 }
@@ -122,7 +122,7 @@ export async function medicoes() {
 export async function piscina({ id = 't44-piscina', sem = false } = {}) {
   const A = await import('../js/analise.js'), R = await import('../js/roteiro.js'), I = await import('../js/roteiro-investigacao.js'), { hipotese } = await import('../js/hipoteses.js'), { montar } = await import('./laudos_teste.js'), { foto } = await import('./teste_v41.js');
   const v = montar('patologia', 'zero'), D = '2026-12-14T09:'; Object.assign(v, { id, numero: '044/2026', versao: '4.4', criadoEm: '2026-12-14T10:00:00Z' });
-  v.cliente = { ...v.cliente, tratamento: 'Condomínio', nome: 'Condomínio Baía Fictícia', repr: 'Rui Exemplo, síndico', condicao: 'sindico' }; Object.assign(v.imovel, { tipo: 'edificio', unidade: '', empreendimento: 'Edifício Baía Fictícia', endereco: 'Avenida Exemplo, 900', cidade: 'Santos/SP' }); Object.assign(v.vistoria, { data: '2026-12-14', acompanhantes: 'o zelador' });
+  v.cliente = { ...v.cliente, tratamento: 'Condomínio', nome: 'Condomínio Baía Fictícia', repr: 'Rui Exemplo, síndico', condicao: 'sindico' }; Object.assign(v.imovel, { tipo: 'edificio', unidade: '', empreendimento: 'Edifício Baía Fictícia', endereco: 'Avenida Exemplo, 900', cidade: 'Santos/SP' }); Object.assign(v.vistoria, { data: '2026-12-14', acompanhantes: 'o zelador' }, sem ? {} : { clima: 'sol', antes: 'n', feito: 'Percurso pelos locais, nível das bordas e primeira leitura da água', visitas: [{ id: 'i1', data: '2026-12-20', clima: 'nub', antes: 's', quem: 'o zelador e a síndica', feito: 'Última leitura da água e ensaio com corante' }] });
   Object.assign(v.invest, { temas: ['agu'], nomeObj: 'piscina', motivo: 'perda de água e desnível das bordas da piscina', desc: 'Piscina de concreto com revestimento de pastilhas, na cobertura.', idade: '12', imed: 'Isolar o trecho de borda com peças soltas.', trs: ['pisc-vaz'],
     objs: [{ id: 'o1', k: 'ens:altura,balde', t: 'Confirmar se há perda de água além da evaporação', r: '' }, { id: 'o2', k: 'causa', t: 'Descobrir a causa da perda de água', r: '' }, { id: 'o3', k: 'ens:lados,nivel', t: 'Verificar o nível das bordas', r: '' }, { id: 'o4', k: '', t: 'Dizer se a piscina pode continuar em uso', r: 'Pode, com o trecho de borda isolado e a reposição de água acompanhada até o reparo.' }] });
   v.ambientes = I.AMBIENTES_INV.agu.map((a, i) => ({ ...a, id: `${id}-a${i}`, itens: {}, extras: [] })); const amb = n => v.ambientes.find(a => a.nome === n); let k = 0;
@@ -180,5 +180,25 @@ export async function telasInv() {
   const n = (await ler()).ncs[0], tec = async () => (await ler()).ncs[0].tec; await w.ir(`#/v/${id}/nc/${n.id}/prioridade`, 900); larg('ficha'); ve('a seção de prioridade abre', !!$('[data-pc]')?.offsetParent, w.tx(300)); ve('sem prioridade, não há o botão de tirar', !$('#semprio'));
   $('[data-pc="p2-par"]').click(); await w.pausa(400); eq('escolher a prioridade', (await tec()).pc, 'p2-par'); const Pd = await import('../js/pendencias.js'), pend = async () => JSON.stringify(Pd.pendencias(await ler(), {})); let p = await pend(); eq('as duas fichas sem prioridade viram aviso', (p.match(/sem a prioridade, e outras fichas têm/g) || []).length, 2); ve('objetivo sem resposta é pendência', /sem resposta/.test(p));
   $('#semprio').click(); await w.pausa(400); eq('deixar sem prioridade', [(await tec()).pc, (await tec()).prazo], ['', '']); p = await pend(); ve('e o aviso some', !/sem a prioridade/.test(p));
+  return Q;
+}
+
+// ---------- visitas ao local: as regras, sem tela ----------
+export async function idas() {
+  const [Q, ve] = caderno(), eq = (t, a, b) => ve(t, JSON.stringify(a) === JSON.stringify(b), [a, b]), I = await import('../js/idas.js'), A = await import('../js/analise.js'), q = s => `por ${s}`;
+  const v = (vi, mais = {}) => ({ id: 'x', tipoLaudo: 'patologia', vistoria: { data: '2026-12-10', ...vi }, ...mais });
+  eq('tempo na tabela', [I.tempo({ clima: 'sol', antes: 'n' }), I.tempo({ antes: 's' }), I.tempo({}), I.tempo(null)], ['Sol; sem chuva nos dias anteriores', 'Chuva nos dias anteriores', '', '']);
+  eq('tempo na frase', [{ clima: 'nub', antes: 's' }, { clima: 'sol', antes: 'n' }, { clima: 'chu' }, { antes: 's' }, { antes: 'n' }, {}].map(I.tempoFrase), ['com tempo nublado e chuva nos dias anteriores', 'com sol, sem chuva nos dias anteriores', 'com chuva', 'com chuva nos dias anteriores', 'sem chuva nos dias anteriores', '']);
+  const uma = v({ acompanhantes: 'o Sr. João.', outrasDatas: '15/12/2026; 18/12/2026' }); eq('laudo antigo: como antes', [I.varias(uma), I.datasIdas(uma), A.datasVistoria(uma), I.quemFoi(uma), I.quadroIdas(uma)], [false, '10/12/2026', '10/12/2026, 15/12/2026 e 18/12/2026', 'o Sr. João.', null]);
+  eq('linha vazia não conta', I.varias(v({ visitas: [{ id: 'a', data: '', clima: '', antes: '', quem: '', feito: '' }] })), false);
+  const d = v({ clima: 'sol', acompanhantes: 'Sr. João', visitas: [{ data: '2026-12-20', clima: 'chu', antes: 's', quem: 'Sra. Ana', feito: 'Leitura do nível.' }, { data: '2026-12-15', clima: '', antes: '', quem: 'sr. joão.', feito: '' }] });
+  eq('na ordem dos dias', [I.idas(d).map(x => x.data), I.datasIdas(d), A.datasVistoria(d)], [['2026-12-10', '2026-12-15', '2026-12-20'], '10/12/2026, 15/12/2026 e 20/12/2026', '10/12/2026, 15/12/2026 e 20/12/2026']);
+  eq('quadro', I.quadroIdas(d), { cab: ['Data', 'Tempo', 'Quem acompanhou', 'O que foi feito'], col: [0, 1, 2, 3], linhas: [['10/12/2026', 'Sol', 'Sr. João', '—'], ['15/12/2026', '—', 'Sr. joão', '—'], ['20/12/2026', 'Chuva; chuva nos dias anteriores', 'Sra. Ana', 'Leitura do nível']] });
+  eq('nomes sem repetir', I.quemFoi(d), 'sr. joão; Sra. Ana'); eq('frase por dia', I.fraseAcomp(d, q), 'A visita de 10/12/2026 foi acompanhada por Sr. João. A visita de 15/12/2026 foi acompanhada por sr. joão.. A visita de 20/12/2026 foi acompanhada por Sra. Ana.');
+  d.vistoria.visitas.pop(); d.vistoria.visitas[0].quem = 'Sr. João'; eq('a mesma pessoa em todas', I.fraseAcomp(d, q), 'As visitas foram acompanhadas por Sr. João.'); eq('coluna vazia não sai', I.quadroIdas(v({ visitas: [{ data: '2026-12-12' }] })), { cab: ['Data'], col: [0], linhas: [['10/12/2026'], ['12/12/2026']] });
+  eq('mesmo dia não repete na frase', I.datasIdas(v({ visitas: [{ data: '2026-12-10', feito: 'x' }] })), '10/12/2026');
+  eq('datas do campo antigo', [I.doTexto('15/01/2027 e 8/2/27'), I.doTexto('15/01/2027, de manhã'), I.doTexto('31/02/2027'), I.doTexto('')], [['2027-01-15', '2027-02-08'], null, null, null]);
+  eq('foto de outro dia', [I.diasDeIda(d), I.diasDeIda(uma)], [['2026-12-10', '2026-12-20'], ['2026-12-10', '2026-12-15', '2026-12-18']]);
+  eq('o que falta', I.faltasIdas(v({ visitas: [{ data: '', feito: 'x' }, { data: '2026-12-01', feito: '' }, {}] })).map(x => x.slice(0, 3)), [['r', 'Data da 2ª visita', 'dados/vistoria.visitas.0.data'], ['a', 'Data da 3ª visita', 'dados/vistoria.visitas.1.data'], ['a', 'O que foi feito na 3ª visita', 'dados/vistoria.visitas.1.feito']]);
   return Q;
 }

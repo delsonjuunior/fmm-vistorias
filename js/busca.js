@@ -9,6 +9,7 @@ import { SISTEMAS } from './catalogo.js';
 import { numerarNCs, nomeAmb, semNumero, palavra } from './laudo.js';
 import { ehPar, nomeTipo, titCap, textoPuro, quesitosPorGrupo } from './parecer.js';
 import { regra } from './fixas.js';
+import { outras, quemFoi } from './idas.js';
 
 // [chave, título na lista, nome curto no filtro], na ordem em que aparecem
 export const GRUPOS = [['trab', 'Laudos, pareceres e croquis', 'Trabalhos'], ['cli', 'Clientes, imóveis e contatos', 'Clientes'], ['serv', 'Serviços e propostas', 'Serviços'], ['fic', 'Fichas', 'Fichas'], ['ass', 'Demandas e visitas', 'Assessoria'], ['age', 'Tarefas', 'Agenda'], ['fin', 'Financeiro', 'Financeiro'], ['mod', 'Modelos de ficha', 'Modelos'], ['lixo', 'Excluídos', 'Excluídos'], ['app', 'Telas do app', 'Telas']];
@@ -38,7 +39,7 @@ function doTrabalho(v, nome) {
   p('Número', semNumero(v) ? '' : v.numero); p('Contratante', junta([c.nome, c.repr], ' · '), 'dados'); p('CPF ou CNPJ', c.cpf, 'dados'); p('Telefone', c.telefone, 'dados'); p('E-mail', c.email, 'dados');
   p('Endereço', junta([im.empreendimento, im.unidade, im.endereco, im.cidade]), 'dados'); p('Construtora', im.construtora, 'dados'); p('Tipo', K ? 'Croqui' : nomeTipo(v));
   if (K) { p('Data', dia(v.criadoEm?.slice(0, 10))); p('Assunto', K.assunto); p('Observações', K.obs); p('Folhas', junta(K.folhas?.map(f => f.nome) || [])); } else {
-    p('Vistoria', dia(dt), 'dados'); p('Quem acompanhou', junta([vi.acompanhantes, vi.representante]), 'dados'); p('Equipe', junta([v.responsavel?.nome, vi.equipe]), 'dados'); p('Locais não acessados', vi.naoAcessados, 'dados'); p('ART', v.responsavel?.art, 'art');
+    p('Vistoria', dia(dt), 'dados'); p('Quem acompanhou', junta([quemFoi(v), vi.representante]), 'dados'); p('Visitas ao local', junta([vi.feito, ...outras(v).map(x => [dia(x.data), x.feito].filter(Boolean).join(': '))], ' · '), 'dados'); p('Equipe', junta([v.responsavel?.nome, vi.equipe]), 'dados'); p('Locais não acessados', vi.naoAcessados, 'dados'); p('ART', v.responsavel?.art, 'art');
     p('Ambientes', junta((v.ambientes || []).filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => nomeAmb(v, a)))); p('Fotos gerais', leg(v.fotosImovel), 'fotos'); p('Anexos', junta(textos(v.anexos), ' · '), 'anexos'); p('Revisões', junta(textos(v.historico, frase), ' · '), 'rev');
     if (v.cautelar) p('Dados da cautelar', junta(textos(v.cautelar), ' · '), 'dados');
     l.push(...[...partes(v.inspecao, INSP, ['Edificação e histórico', 'edif']), ...partes(v.invest, INV, ['Relato e triagem', 'relato']), ...partes(v.compra, COMPRA, ['Negócio e histórico', 'negocio'])].map(([r, x, h]) => [r, x, `${b}/${h}`]));

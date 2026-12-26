@@ -5,6 +5,7 @@ import { fraseAgora, oQueVerificou, regularizados, mudancasInv, nomeEnsaio } fro
 
 import { listaClara, palavra } from './laudo.js';
 import { acharItem } from './roteiro.js';
+import { tempoFrase, varias, datasIdas } from './idas.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 const ponto = s => { s = String(s || '').trim(); return !s || /[.!?:]$/.test(s) ? s : `${s}.`; };
@@ -41,7 +42,7 @@ export function legenda(v) {
 // ---------- histórico e apresentação ----------
 const sem = (v, d) => ponto(minuscula(d)).replace(/\.$/, '');
 export function textoHist(v, h) {
-  if (h.rev === 'R00') return v.tipoLaudo === 'parecer' && v.parecer?.vist !== 'sim' ? 'Emissão inicial' : `Emissão inicial, após a vistoria de ${dataBR(h.vistoria)}`;
+  if (h.rev === 'R00') return v.tipoLaudo === 'parecer' && v.parecer?.vist !== 'sim' ? 'Emissão inicial' : varias(v) ? `Emissão inicial, após as visitas de ${datasIdas(v)}` : `Emissão inicial, após a vistoria de ${dataBR(h.vistoria)}`;
   if (h.tipo === 'comp') return `Correção do ${palavra(v)}${v.tipoLaudo === 'parecer' ? '' : ', sem nova vistoria'}${cheio(h.desc) ? `: ${sem(v, h.desc)}` : ''}`;
   if (h.tipo === 'ens') return `Nova medição, em ${dataBR(h.vistoria)}: comparação e revisão das causas`;
   return caut(v) ? `Nova vistoria, em ${dataBR(h.vistoria)}: comparação com a anterior` : `Revistoria, em ${dataBR(h.vistoria)}: verificação ${v.tipoLaudo === 'patologia' ? 'do reparo' : v.tipoLaudo === 'inspecao' ? 'dos serviços' : v.tipoLaudo === 'compra' ? 'dos reparos' : 'das correções'}`;
@@ -62,7 +63,7 @@ export function apresentacao(X) {
 // linhas "Vistoria" e "Revistoria" da folha de controle
 export function linhasVisita(v, vistoria) {
   const l = R.visitas(v), rev = l.slice(1); if (!rev.length) return [['Vistoria', vistoria]];
-  const nome = visita(v); return [['Vistoria', vistoria], [`${nome.charAt(0).toUpperCase()}${nome.slice(1)}`, rev.length > 1 ? rev.map(x => `${dataBR(x.data)} (${x.rev})`).join(' · ') : dataBR(rev[0].data)]];
+  const nome = visita(v); return [['Vistoria', vistoria], [`${nome.charAt(0).toUpperCase()}${nome.slice(1)}`, rev.length > 1 ? rev.map(x => `${dataBR(x.data)} (${x.rev})`).join(' · ') : [dataBR(rev[0].data), tempoFrase(v.revistoria)].filter(Boolean).join(', ')]];
 }
 
 // ---------- bloco da ficha ----------

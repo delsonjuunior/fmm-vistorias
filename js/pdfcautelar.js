@@ -10,6 +10,7 @@ import { comVisita, dataRef, nenhumaVista, resolvida, resultado, revisaoBase } f
 import { fraseAgora, oQueVerificou } from './analise.js';
 import { comparacaoCautelar } from './pdfrevisao.js';
 import { kv2 } from './pdftec.js';
+import { datasIdas, fraseAcomp, varias } from './idas.js';
 import { NORMA_CAUTELAR, ACABAMENTOS, AREA_POR, acessoDe, classeCons, croquiSituacao, faseObra, fraseSituacao, jaComecou, naoComecou, nivelDe, posicao, quandoObra, semAcesso, textoAcesso, textoNivel } from './cautelar.js';
 
 export const anomaliaDe = (v, n) => acharAnom(v.cautelar?.objeto, n.anom);
@@ -50,8 +51,8 @@ const alvoDe = X => alvo(X).replace(/^o /, 'do ');
 
 export function apresentacao(X) {
   const { v, dataBR } = X;
-  if (X.rev) return `O presente laudo apresenta a vistoria cautelar de vizinhança ${alvoDe(X)}, vizinho ${aObra(X)}, com vistoria em ${dataBR(v.vistoria.data)} e nova vistoria em ${dataBR(dataRef(v))}. As duas foram feitas com base na ABNT NBR 13752:2024 e na Norma de Vistoria Cautelar de Vizinhança do IBAPE/SP (2025), por meio de descrição, medidas e fotografias. A comparação de cada anomalia está no item 9. A conclusão está no item 11.`;
-  return `O presente laudo apresenta os resultados da vistoria cautelar de vizinhança realizada em ${dataBR(v.vistoria.data)} n${alvo(X)}, vizinho ${aObra(X)}. A vistoria foi feita com base na ABNT NBR 13752:2024 e na Norma de Vistoria Cautelar de Vizinhança do IBAPE/SP (2025), para registrar, por meio de descrição e fotografias, o estado de conservação aparente ${X.P.objDe}${quandoObra(v, ' ')}, de modo a permitir a comparação em vistoria futura. ${X.nVer ? 'O laudo reúne as anomalias aparentes constatadas, com a localização, a caracterização e o registro fotográfico de cada uma.' : semEntrar(v) ? 'Não houve acesso ao imóvel. Por isso, este laudo registra a visita e a falta de acesso, e não o estado de conservação.' : ''}`.trim();
+  if (X.rev) return `O presente laudo apresenta a vistoria cautelar de vizinhança ${alvoDe(X)}, vizinho ${aObra(X)}, com vistoria em ${datasIdas(v)} e nova vistoria em ${dataBR(dataRef(v))}. As duas foram feitas com base na ABNT NBR 13752:2024 e na Norma de Vistoria Cautelar de Vizinhança do IBAPE/SP (2025), por meio de descrição, medidas e fotografias. A comparação de cada anomalia está no item 9. A conclusão está no item 11.`;
+  return `O presente laudo apresenta os resultados da vistoria cautelar de vizinhança realizada em ${datasIdas(v)} n${alvo(X)}, vizinho ${aObra(X)}. A vistoria foi feita com base na ABNT NBR 13752:2024 e na Norma de Vistoria Cautelar de Vizinhança do IBAPE/SP (2025), para registrar, por meio de descrição e fotografias, o estado de conservação aparente ${X.P.objDe}${quandoObra(v, ' ')}, de modo a permitir a comparação em vistoria futura. ${X.nVer ? 'O laudo reúne as anomalias aparentes constatadas, com a localização, a caracterização e o registro fotográfico de cada uma.' : semEntrar(v) ? 'Não houve acesso ao imóvel. Por isso, este laudo registra a visita e a falta de acesso, e não o estado de conservação.' : ''}`.trim();
 }
 
 // subitens do item 1, na ordem em que saem: croqui de situação, fotos do imóvel (ou da via) e fotos da obra
@@ -74,7 +75,7 @@ export function sumario(X) {
 export function corpo(X) {
   const { v, P, via, im, vi, c, C, MM, p, ul, h2, h3, T, th, tabela, kv, tag, centro, rowV, nota, dataBR, lista, pl, semPonto, inicialMin, inicialMai, nr } = X;
   const K = v.cautelar, o = K.obra || {};
-  const out = [], rev = X.rev, RV = v.revistoria || {}, dN = dataBR(dataRef(v)), dA = dataBR(vi.data), c1 = rev ? 1 : 0;
+  const out = [], rev = X.rev, RV = v.revistoria || {}, dN = dataBR(dataRef(v)), dA = datasIdas(v), c1 = rev ? 1 : 0;
   const B = t => T(t, { bold: true });
 
   // ===== 1. IDENTIFICAÇÃO =====
@@ -119,12 +120,12 @@ export function corpo(X) {
   const oc = !via && K.ocupante ? `${X.porQuem(K.ocupante)}${K.ocupanteCond ? `, ${K.ocupanteCond.toLowerCase()}` : ''}${K.assOcupante ? `, que assinou o termo ${via ? 'de acompanhamento' : 'de autorização de acesso'} (Anexo ${X.letraAnexo('termo')})` : ''}` : '';
   if (rev) {
     const ac = RV.acompanhantes ? X.porQuem(RV.acompanhantes) : '';
-    if (vi.acompanhantes) cond.push(`A vistoria de ${dA} foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
+    if (varias(v)) cond.push(...[fraseAcomp(v, X.porQuem)].filter(Boolean)); else if (vi.acompanhantes) cond.push(`A vistoria de ${dA} foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
     if (oc || ac) cond.push(`A nova vistoria, em ${dN}, foi acompanhada ${oc}${oc && ac ? `${oc.includes(',') ? ',' : ''} e ` : ''}${ac}.`);
   } else {
     const comOc = oc && !['nao', 'aus'].includes(acessoDe(v));
     if (comOc) cond.push(`A vistoria foi ${acessoDe(v) === 'ok' ? 'autorizada e ' : ''}acompanhada ${oc}.`);
-    if (vi.acompanhantes) cond.push(`A vistoria ${comOc ? 'também ' : ''}foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
+    cond.push(...[fraseAcomp(v, X.porQuem, comOc ? 'também ' : '')].filter(Boolean));
   }
   if (!cond.length) cond.push(X.vistos.length ? `Na data da vistoria, todos os ${P.ambs} relacionados neste laudo foram acessados.` : 'As condições de acesso na data da vistoria não foram registradas.');
   out.push(h2('3. Pressupostos, ressalvas e condições limitantes', 's3'),
@@ -170,7 +171,7 @@ export function corpo(X) {
   const comFis = temFissurometro(X.eqs) ? ' com fissurômetro' : '', comGeral = new Set(X.fotosAmb.map(x => x.a));
   out.push(h2('5. Metodologia', 's5'), h3('5.1 Procedimentos', 's5-1'),
     ...(textoNivel(v) ? [p([B('Nível da vistoria. '), `Foi adotado o ${textoNivel(v).replace(/^Nível/, 'nível').replace(': ', ', que abrange a ').replace('que abrange a o mesmo', 'que abrange o mesmo')}, conforme a norma do IBAPE/SP.`])] : []),
-    p(!X.nVer && semEntrar(v) ? `A visita ao local foi feita em ${dataBR(vi.data)}, sem acesso ao imóvel. Os itens do roteiro não foram verificados.` : `A vistoria foi realizada em ${dataBR(vi.data)}, com percurso ${semNome.length || vi.naoAcessados || semAcesso(v) ? `pelos ${P.ambs} acessados` : `por todos os ${P.ambs}`} ${P.objDe} relacionados no item 7. Em cada ${P.amb}, os elementos foram verificados visualmente${!comGeral.size ? ' e, quando havia anomalia, registrados em fotografia de detalhe' : X.vistos.every(a => a.tipo === 'G' || comGeral.has(a)) ? ` e registrados em ${X.fotosAmb.length > comGeral.size ? 'fotografias gerais' : 'fotografia geral'} e, quando havia anomalia, em fotografia de detalhe` : `. As fotografias gerais estão no quadro de cada ${P.amb} (item 7), e as de detalhe, nas fichas das anomalias (item 8)`}.`),
+    p(!X.nVer && semEntrar(v) ? `A visita ao local foi feita em ${datasIdas(v)}, sem acesso ao imóvel. Os itens do roteiro não foram verificados.` : `A vistoria foi realizada em ${datasIdas(v)}, com percurso ${semNome.length || vi.naoAcessados || semAcesso(v) ? `pelos ${P.ambs} acessados` : `por todos os ${P.ambs}`} ${P.objDe} relacionados no item 7. Em cada ${P.amb}, os elementos foram verificados visualmente${!comGeral.size ? ' e, quando havia anomalia, registrados em fotografia de detalhe' : X.vistos.every(a => a.tipo === 'G' || comGeral.has(a)) ? ` e registrados em ${X.fotosAmb.length > comGeral.size ? 'fotografias gerais' : 'fotografia geral'} e, quando havia anomalia, em fotografia de detalhe` : `. As fotografias gerais estão no quadro de cada ${P.amb} (item 7), e as de detalhe, nas fichas das anomalias (item 8)`}.`),
     p(`Cada anomalia foi identificada por número sequencial (AN-01, AN-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, o tipo, a abertura medida${comFis} e a extensão aproximada, quando mensuráveis.${X.temCq ? ` A localização ${X.ncsOrd.every(X.naPlanta) ? 'de cada anomalia' : `das anomalias dos ${P.ambs} com planta`} consta também do croqui do item 7.1.` : ''}`),
     ...(rev ? [p(`Na nova vistoria, em ${dN}, cada anomalia do laudo anterior foi procurada no mesmo ponto, com nova medida e nova fotografia sempre que possível, e manteve o seu número. A que apareceu depois recebeu número na sequência.`)] : []),
     h3('5.2 Classificação das anomalias', 's5-2'));
@@ -265,14 +266,14 @@ export function corpo(X) {
       p([B('d) Motivo das mudanças: '), mudou.length ? 'este laudo mostra o que mudou entre as datas, mas não analisa a causa. Se for preciso definir a relação com a obra, recomenda-se investigação ou perícia específica (ABNT NBR 13752);' : cega ? `não é possível dizer se houve mudança, porque ${q > 1 ? 'nenhuma das anomalias registradas antes pôde' : 'a anomalia registrada antes não pôde'} ser verificada;` : `${R.c.length ? `além do reparo de ${ns(R.c)}, ` : ''}não foram constatadas mudanças no estado aparente ${P.objDe} entre as duas datas, nos elementos verificados;`]),
       p([B('e) Recomendação: '), `recomenda-se ${rec.join(', e ')}.`]));
   } else if (!X.nVer && !semEntrar(v)) out.push(h2('10. Conclusão', 's10'), p('Nenhum item foi verificado até agora. A conclusão depende do que for verificado na vistoria e só sai depois disso.'));
-  else if (!X.nVer) out.push(h2('10. Conclusão', 's10'), p(`Com base na visita ao local realizada em ${dataBR(vi.data)}, conclui-se que:`),
+  else if (!X.nVer) out.push(h2('10. Conclusão', 's10'), p(`Com base na visita ao local realizada em ${datasIdas(v)}, conclui-se que:`),
     p([B('a) Estado geral: '), `não foi possível registrar o estado de conservação ${P.objDe}, porque não houve acesso ao imóvel;`]),
     p([B('b) Registro: '), 'este laudo registra a visita e a falta de acesso. Ele não serve de base para comparar, no futuro, o estado do imóvel;']),
     p([B('c) Recomendação: '), `recomenda-se nova tentativa de vistoria ${naoComecou(v) ? 'antes do início da obra vizinha' : 'o quanto antes'} e a notificação por escrito do responsável pelo imóvel, pelo correio ou por cartório, para comprovar que a vistoria foi oferecida;`]),
     p([B('d) Data do registro: '), 'para comprovar a data da visita, recomenda-se a assinatura digital deste laudo ou o seu registro em cartório, a critério do contratante.']));
   else {
     const cc = classeCons(K.conservacao), ja = jaComecou(v), quando = quandoObra(v, ', '), qd = quando && `${quando}${o.inicio ? ` (${ja ? 'iniciada em' : 'previsto para'} ${dataBR(o.inicio)})` : ''}`, um = X.nNC === 1;
-    out.push(h2('10. Conclusão', 's10'), p(`Com base na vistoria realizada em ${dataBR(vi.data)}, conclui-se, em resposta ao objetivo deste laudo (item 2), que:`),
+    out.push(h2('10. Conclusão', 's10'), p(`Com base na vistoria realizada em ${datasIdas(v)}, conclui-se, em resposta ao objetivo deste laudo (item 2), que:`),
     p([B('a) Estado geral: '), `${P.obj} ${cc ? `tem o estado geral de conservação classificado como "${cc[1].toLowerCase()}" (classe ${cc[0]} da escala adotada pelo IBAPE/SP)` : K.conservacao ? `apresenta, de modo geral, estado de conservação ${K.conservacao.toLowerCase()}` : 'foi vistoriada nos elementos aparentes e acessíveis'}${X.nNC ? `, com ${pl(X.nNC, 'anomalia aparente', 'anomalias aparentes')} registrada${X.nNC > 1 ? 's' : ''} no item 8` : `, sem anomalias aparentes ${X.nNA ? nosVer : 'nos elementos vistoriados'}`};`]),
     p([B('b) Registro: '), X.nNC ? `${um ? 'a anomalia descrita existia' : 'as anomalias descritas existiam'} na data da vistoria${qd}, e ${um ? 'fica registrada' : 'ficam registradas'} para comparação futura. Este laudo não analisa ${um ? 'a causa dela' : 'as causas das anomalias'}${ja ? ` nem informa se ${um ? 'ela é anterior' : 'elas são anteriores'} ao início da obra` : ''};` : `fica registrado o estado ${P.objDe} na data da vistoria${qd}, para comparação futura;`]),
     itemC,

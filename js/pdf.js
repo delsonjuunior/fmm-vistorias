@@ -21,6 +21,7 @@ import { notaIA } from './ia.js';
 import { lerPos } from './numero.js';
 import { diaFoto, quandoFoto, ondeFoto } from './fotodados.js';
 import { fotosGerais } from './fotosgerais.js';
+import * as IDA from './idas.js';
 
 const MM = 72 / 25.4;
 const W = 595.28, H = 841.89;
@@ -522,7 +523,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
 
   // "Foto 3 — porta da sala · 12/12/2026, 10h32 · -23.96083, -46.33361". A hora e o local entram se o laudo pedir; só a data, se o layout pedir.
   // Vale o dia em que a foto foi tirada. A data da vistoria só é usada em foto que não traz o dia, e só se o layout pede a data
-  const quandoOnde = (f, d) => { const dia = diaFoto(f) || d, q = op.fotoHora && f?.em ? quandoFoto(f) : L.legData && dia ? dataBR(dia) : '', o = op.fotoLocal ? ondeFoto(f) : ''; return `${q ? `\u00a0· ${q}` : ''}${o ? `\u00a0· ${o}` : ''}`; };
+  const maisIdas = IDA.varias(v);   // com mais de uma ida ao local, a foto de outro dia sempre mostra a data
+  const quandoOnde = (f, d) => { const dia = diaFoto(f) || d, q = op.fotoHora && f?.em ? quandoFoto(f) : (L.legData && dia) || (maisIdas && diaFoto(f) && dia !== d) ? dataBR(dia) : '', o = op.fotoLocal ? ondeFoto(f) : ''; return `${q ? `\u00a0· ${q}` : ''}${o ? `\u00a0· ${o}` : ''}`; };
   const legFoto = (num, f, d = vi.data, rot = 'Foto') => `${rot} ${num}${f.leg ? ` — ${f.leg}` : ''}${quandoOnde(f, d)}`;
   // foto geral do ambiente. Na revisão, a que foi tirada em outro dia leva a data, para não se confundir com as da primeira vistoria
   const legGeral = (f, t = f.leg || 'Foto geral') => { const q = quandoOnde(f, vi.data), dia = diaFoto(f); return `${t}${q || (rev && dia && dia !== vi.data ? `\u00a0· ${dataBR(dia)}` : '')}`; };
@@ -559,7 +561,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     if (L.apresentacao) ct.push(
       { text: 'APRESENTAÇÃO', style: 'tocT', id: 'apres' },
       p(cfg.textoApresentacao(E, rt)), ...[REV.apresentacao(X)].filter(Boolean).map(t => p(t)),
-      TEC ? { stack: [p(TEC.apresentacao(X)), ...TEC.resumo(X)] } : caut ? p(CAUT.apresentacao(X)) : p(`O presente laudo apresenta os resultados da vistoria de recebimento realizada em ${dataBR(vi.data)} no imóvel identificado no item 1. ${P.apres2} O laudo reúne as não conformidades constatadas, com a localização e o registro fotográfico de cada uma, para subsidiar o contratante no recebimento ${P.objDe}.`),
+      TEC ? { stack: [p(TEC.apresentacao(X)), ...TEC.resumo(X)] } : caut ? p(CAUT.apresentacao(X)) : p(`O presente laudo apresenta os resultados da vistoria de recebimento realizada em ${IDA.datasIdas(v)} no imóvel identificado no item 1. ${P.apres2} O laudo reúne as não conformidades constatadas, com a localização e o registro fotográfico de cada uma, para subsidiar o contratante no recebimento ${P.objDe}.`),
       ...(secIni.length ? [] : novaFolha()),
     );
     secIni.forEach((s, i) => ct.push({ ...h2(s.tit, `pi${i}`), ...(i || L.apresentacao ? { margin: [0, 14, 0, 0] } : {}) }, ...corpoSecao(s), ...(i === secIni.length - 1 ? novaFolha() : [])));
@@ -602,7 +604,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     // histórico: as emissões anteriores (guardadas ao criar a revisão) e a atual
     const hist = [...(v.historico || []), REV.atual(v, hoje())].map(h => [h.rev, h.emitido || h.data, REV.textoHist(v, h)]);
     const prox = proxRev(v.revisao), quemRep = caut ? v.cautelar.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso) && `${v.cautelar.ocupante} (${(v.cautelar.ocupanteCond || 'ocupante').toLowerCase()})` : (x => x && `${x} (${P.execRot.toLowerCase()})`)((rev ? RV : vi).representante);
-    const semVist = par && !temVistoria(v), acomp = semVist ? [] : [(rev ? RV : vi).acompanhantes, quemRep], [lVist, ...lRev] = REV.linhasVisita(v, TEC ? datasVist(X) : dataBR(vi.data));
+    const semVist = par && !temVistoria(v), qIdas = semVist ? null : IDA.quadroIdas(v), temp = !qIdas && IDA.tempoFrase(vi);
+    const acomp = semVist ? [] : [rev ? RV.acompanhantes : qIdas ? '' : vi.acompanhantes, quemRep], [lVist, ...lRev] = REV.linhasVisita(v, `${TEC ? datasVist(X) : IDA.datasIdas(v)}${temp ? `, ${temp}` : ''}`);
     if (lRev.length && RV.acompanhantes && !quemRep) { lRev[0][1] += `, acompanhada ${porQuem(RV.acompanhantes)}`; acomp.length = 0; }
     ct.push(h2('Folha de controle', 'controle'),
       kv([[Doc, `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'], ...(caut && textoNivel(v) ? [['Nível da vistoria', textoNivel(v).replace(/^Nível (\d): /, 'Nível $1 – ')]] : []),
@@ -610,6 +613,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
         ...(temA ? [['ART', `nº ${r.art || '—'} (anexo ${LET.get('art')})`]] : []), ...(semVist ? [] : [lVist, ...(TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : [])]), ...lRev,
         ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())]] : [])]),
+      ...(qIdas ? [h3('Visitas ao local'), tabela(qIdas.col.map((c, i) => (i === qIdas.col.length - 1 ? '*' : [22, 36, 44][c] * MM)), [qIdas.cab.map(t => th(t)), ...qIdas.linhas.map(l => l.map(NH))])] : []),
       h3('Histórico de revisões'),
       tabela([20 * MM, 28 * MM, '*'], [[th('Revisão', { alignment: 'center' }), th('Data', { alignment: 'center' }), th('Descrição')],
         ...hist.map(([rv, d, t], i) => [T(rv, { alignment: 'center', bold: i === hist.length - 1 }), T(dataBR(d), { alignment: 'center' }), t]),
@@ -899,7 +903,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       ul([`Entrevista com o contratante para levantamento das informações sobre ${v.tipoLaudo === 'obra' ? 'a obra, o contrato de execução' : v.tipoLaudo === 'areas' ? 'a edificação, as áreas comuns' : 'a unidade, o empreendimento'} e o agendamento da entrega;`,
         docs.some(recebido) ? `Levantamento da documentação disponibilizada, como ${lista(docs.filter(recebido).slice(0, 3).map(nomeDoc))}, conforme o item 6.` : 'Pedido da documentação relacionada no item 6.']),
       h3('5.2 Vistoria', 's5-2'),
-      p(`A vistoria foi realizada em ${dataBR(vi.data)}, com percurso ${naoVistos.length || vi.naoAcessados ? 'pelos ambientes acessados' : 'por todos os ambientes'} ${P.objDe}${vi.acompanhantes ? `, acompanhada ${porQuem(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
+      p(`A vistoria foi realizada em ${IDA.datasIdas(v)}, com percurso ${naoVistos.length || vi.naoAcessados ? 'pelos ambientes acessados' : 'por todos os ambientes'} ${P.objDe}${vi.acompanhantes && !maisIdas ? `, acompanhada ${porQuem(vi.acompanhantes)}` : ''}. Em cada ambiente foram verificados os sistemas relacionados no item 7, por inspeção sensorial e testes de simples funcionamento, com o registro fotográfico das condições gerais e de cada não conformidade.`),
       p(`Cada não conformidade foi identificada por número sequencial (NC-01, NC-02…), na ordem do percurso da vistoria, e descrita em ficha própria (item 8), com a localização, a extensão, quando mensurável, e o requisito não atendido.${temCq ? ` A localização ${ncsOrd.every(naPlanta) ? 'de cada não conformidade' : 'das não conformidades dos ambientes com planta'} consta também do croqui do item 7.1.` : ''}`),
       ...(amTxt ? [amTxt] : []),
       h3('5.3 Equipamentos', 's5-3'),
@@ -999,7 +1003,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
           : [`${v.ncs.length > 1 ? 'todas as não conformidades foram corrigidas' : v.ncs.length ? 'a não conformidade foi corrigida' : 'não há não conformidade registrada'} e, do ponto de vista técnico, não foram identificados impedimentos ao recebimento ${P.objDe}${nNA ? ` ${nosVer}. ${naTxt} em nova visita ou registrad${nNA === 1 ? 'o' : 'os'} como ressalva no ${P.termo}` : ''};`])]),
         p([B('d) Uso e manutenção: '), 'recomenda-se seguir o manual de uso, operação e manutenção (ABNT NBR 14037) e realizar as manutenções previstas (ABNT NBR 5674), observando os prazos de garantia (ABNT NBR 17170).']));
     } else {
-      ct.push(h2(`${N.co}. Conclusão`, 's10'), p(`Com base ${lista([`na vistoria realizada em ${dataBR(vi.data)}`, 'nos testes de simples funcionamento', docs.some(recebido) && 'na documentação disponibilizada'].filter(Boolean))}, conclui-se, em resposta ao objetivo deste laudo (item 2), que:`));
+      ct.push(h2(`${N.co}. Conclusão`, 's10'), p(`Com base ${lista([`na vistoria realizada em ${IDA.datasIdas(v)}`, 'nos testes de simples funcionamento', docs.some(recebido) && 'na documentação disponibilizada'].filter(Boolean))}, conclui-se, em resposta ao objetivo deste laudo (item 2), que:`));
       const semBase = !semDocs && bases.length < BASE_DOC.length ? ' e a falta dos documentos indicados no item 6' : '';
       if (nNC) {
         const su = [[seg, 'a segurança dos usuários'], [uso, `o uso normal ${P.objDe}`]].filter(([l]) => l.length).map(([l, o]) => `${l.length === 1 ? 'a não conformidade' : 'as não conformidades'} ${lista(l)} ${l.length === 1 ? 'afeta' : 'afetam'} ${o}`);

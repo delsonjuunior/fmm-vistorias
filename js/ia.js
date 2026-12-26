@@ -52,7 +52,7 @@ export function pessoais(v, E = {}) {
   };
   const c = v?.cliente || {}, im = v?.imovel || {}, vi = v?.vistoria || {}, K = v?.cautelar || {}, partes = s => String(s || '').split(/\s*[,;/]\s*|\s+e\s+/), fisica = !/empresa|condom/i.test(c.tratamento || '');
   por(c.nome, 'CONTRATANTE', fisica); por(c.repr, 'REPRESENTANTE', true); por(im.empreendimento, 'EDIFÍCIO'); por(im.construtora, 'CONSTRUTORA'); por(im.endereco, 'ENDEREÇO');
-  partes(vi.acompanhantes).forEach(x => por(x, 'ACOMPANHANTE', true)); partes(vi.representante).forEach(x => por(x, 'REPRESENTANTE DA CONSTRUTORA', true));
+  [vi.acompanhantes, ...(vi.visitas || []).map(x => x.quem)].flatMap(partes).forEach(x => por(x, 'ACOMPANHANTE', true)); partes(vi.representante).forEach(x => por(x, 'REPRESENTANTE DA CONSTRUTORA', true));
   por(K.ocupante, 'MORADOR', true); por(K.obra?.executora, 'EMPRESA DA OBRA'); por(K.obra?.endereco, 'ENDEREÇO DA OBRA'); por(v?.inspecao?.resp?.nome, 'RESPONSÁVEL LEGAL', true);
   partes(v?.compra?.inf).forEach(x => por(x, 'INFORMANTE', true));
   const J = v?.parecer?.proc; if (J) { [['autor', 'AUTOR'], ['reu', 'RÉU'], ['parte', 'PARTE']].forEach(([k, t]) => String(J[k] || '').split(/\s*[,;]\s*/).forEach(x => por(x, t, !FIRMA.test(x)))); por(J.perito, 'PERITO', true); por(J.num, 'PROCESSO'); por(J.vara, 'JUÍZO'); }

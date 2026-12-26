@@ -6,6 +6,7 @@ import { palavra } from './laudo.js';
 import { semAcento } from './catalogo.js';
 import * as LAY from './layout.js';
 import * as K from './pdftec.js';
+import { quemFoi } from './idas.js';
 
 const { cheio, ponto, frase, minuscula } = K, POS = { c: 'ac', p: 'ap', d: 'ad' };
 
@@ -116,7 +117,7 @@ export function corpo(X) {
   out.push(h2('1. Identificação', 's1'),
     p(X.nomeC ? `${X.quem}${meio ? `, ${meio},` : ''} solicitou a elaboração do presente ${P.nome}, sobre o assunto identificado abaixo.` : proc ? `O presente ${P.nome} foi elaborado para o processo identificado abaixo${G.doc === 'per' ? ', por nomeação do juízo' : ''}.` : `O presente ${P.nome} trata do assunto identificado abaixo.`),
     ...K.quadroResumo(X, [...l1('Assunto', semPonto(G.assunto)), ...l1('Contratante', X.nomeC), ...(processo(X) ? [['Processo', processo(X)]] : []), ...(proc ? [...l1(/c[âa]mara|arbitr|centro/i.test(pr.vara) ? 'Câmara' : 'Juízo', pr.vara), ...l1('Autor', pr.autor), ...l1('Réu', pr.reu), ...l1('Perito', pr.perito), ...l1('Laudo analisado', pr.laudo), ...l1('Parte assistida', pr.parte)] : []),
-      ...l1('Imóvel', predio(X)), ...l1('Endereço', ender(X)), ...(vis ? [['Vistoria', K.datasVist(X)], ...l1('Acompanhantes', vi.acompanhantes), ...l1('Equipe da vistoria', vi.equipe), ...(eq ? [['Equipamentos', eq]] : [])] : [])]));
+      ...l1('Imóvel', predio(X)), ...l1('Endereço', ender(X)), ...(vis ? [['Vistoria', K.datasVist(X)], ...l1('Acompanhantes', quemFoi(v)), ...l1('Equipe da vistoria', vi.equipe), ...(eq ? [['Equipamentos', eq]] : [])] : [])]));
   if (temFotosGerais(X)) out.push(...X.comTitulo(h3('1.1 Fotos gerais do local', 's1-1'), X.blocoFotos(X.fotosImovel.map(f => ({ im: X.img[X.fid(f)], leg: X.legGeral(f) })), v.layFotosImovel || 'auto')));
 
   // ===== 2. OBJETIVO E LIMITES =====

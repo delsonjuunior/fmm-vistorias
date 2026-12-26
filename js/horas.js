@@ -4,7 +4,7 @@ import * as db from './db.js';
 import * as G from './gestao.js';
 import * as cfg from './config.js';
 import { palavra } from './laudo.js';
-import { soTexto, dataRef, verificando } from './revisao.js';
+import { soTexto, dataRef, voltou } from './revisao.js';
 import { ehPar, temVistoria } from './parecer.js';
 import { esc, numero, ligarCampos, janela } from './campos.js';
 
@@ -22,7 +22,7 @@ export const resta = s => Math.max(0, G.r2((s.horasEst || 0) - G.horasDe(s)));
 export function perguntas(s, v, momento, h = G.hojeISO(), sempre = false) {
   if (!sempre && (s.semHoras || ['fim', 'perdido'].includes(s.etapa))) return []; const out = [], H = s.horas || [], rev = v.revisao || '', dia = dataRef(v) || h;
   if (!soTexto(v) && (!ehPar(v) || temVistoria(v)) && !H.some(x => x.t === 'Vistoria' && (x.d === dia || (x.v === v.id && x.rev === rev)))) {
-    const f = pelasFotos(v, dia); out.push({ t: 'Vistoria', rot: verificando(v) ? 'Horas na revistoria' : 'Horas na vistoria', d: dia, h: f ? f.h : s.vistoria === dia && s.dur ? G.r2(s.dur / 60) : 0, pq: f ? `Pelas fotos, das ${f.de} às ${f.ate}.` : '' });
+    const f = pelasFotos(v, dia); out.push({ t: 'Vistoria', rot: voltou(v) ? 'Horas na revistoria' : 'Horas na vistoria', d: dia, h: f ? f.h : s.vistoria === dia && s.dur ? G.r2(s.dur / 60) : 0, pq: f ? `Pelas fotos, das ${f.de} às ${f.ate}.` : '' });
   }
   if (momento === 'laudo' && !H.some(x => ['Laudo', 'Análise'].includes(x.t) && x.v === v.id && x.rev === rev)) {
     const n = G.r2(resta(s) - (out[0]?.h || 0)), an = G.horasDe(s); out.push({ t: 'Laudo', rot: `Horas no ${palavra(v)}`, d: h, h: n > 0 ? n : 0, pq: s.horasEst ? `Previstas para o serviço: ${G.n1(s.horasEst)} h.${an ? ` Já anotadas: ${G.n1(an)} h.` : ''}` : an ? `Já anotadas neste serviço: ${G.n1(an)} h.` : '' });

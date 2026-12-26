@@ -18,7 +18,7 @@ const familia = v => (REC.includes(v.tipoLaudo) ? 'rec' : caut(v) ? `caut-${v.ca
 const locais = v => v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P');
 const mesmoImovel = (a, b) => ['empreendimento', 'endereco'].some(k => cheio(a.imovel?.[k]) && limpo(a.imovel[k]) === limpo(b.imovel?.[k])) || (caut(a) && caut(b) && cheio(a.cautelar.obra?.endereco) && limpo(a.cautelar.obra.endereco) === limpo(b.cautelar?.obra?.endereco));
 
-const curto = v => ['compra', 'parecer'].includes(v.tipoLaudo);   // não perguntam a construtora
+const curto = v => ['compra', 'parecer', 'locacao'].includes(v.tipoLaudo);   // não perguntam a construtora
 // peças do mesmo processo: quesitos, relatório e parecer levam os mesmos dados
 const mesmoProcesso = (a, b) => ehPar(a) && ehPar(b) && cheio(a.parecer.proc.num) && limpo(a.parecer.proc.num) === limpo(b.parecer.proc.num);
 export const rotulo = v => (ehPar(v) ? 'Copiar de outro trabalho' : v.tipoLaudo === 'recebimento' ? 'Copiar de outra unidade' : caut(v) ? `Copiar de outr${via(v) ? 'a vistoria' : 'o vizinho'} da mesma obra` : 'Copiar de outro laudo');

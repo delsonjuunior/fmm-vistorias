@@ -59,6 +59,7 @@ export const SERVICOS = [
   { id: 'invest', t: 'Investigação de manifestações patológicas', c: 'Investigação', laudo: 'patologia', re: /patol[oó]gic|investiga/i },
   { id: 'auto', t: 'Autovistoria predial', c: 'Autovistoria', laudo: 'inspecao', re: /autovistoria/i },
   { id: 'compra', t: 'Consultoria para compra de imóvel', c: 'Compra de imóvel', laudo: 'compra', re: /compra/i },
+  { id: 'loc', t: 'Vistoria de locação', c: 'Locação', laudo: 'locacao', base: 'receb', re: /loca[cç][aã]o|aluguel/i },
   { id: 'parecer', t: 'Parecer técnico', c: 'Parecer', laudo: 'parecer', docs: ['par'], ult: true, re: /parecer/i },
   { id: 'const', t: 'Vistoria de constatação', c: 'Constatação', laudo: 'parecer', docs: ['con'], ult: true, re: /constata/i },
   { id: 'pericia', t: 'Perícia de engenharia', c: 'Perícia', laudo: 'parecer', docs: ['per'], re: /per[ií]cia/i },
@@ -187,6 +188,10 @@ export function avisos(D, h = hojeISO()) {
   for (const a of avisosAssess(D, h)) out.push({ ...a, a: 'abrir', g: a.k === 'vistoria' && a.n >= 0 && / às |^Visita/.test(a.t) ? 'agenda' : a.k === 'renovar' ? 'acomp' : 'prazo', u: a.k === 'renovar' ? 8 : a.n < 0 ? 2 : a.n === 0 ? (a.k === 'vistoria' ? 1 : 3) : 5 });
   for (const c of D.clientes) if (!c.arquivado) for (const a of vencimentos(c, D.vistorias.filter(v => v.clienteId === c.id), h, 30)) {
     if (a.tipo === 'insp' && D.servicos.some(s => s.edId === a.ed.id && aberto(s) && ['insp', 'auto'].includes(s.tipo))) continue;   // a renovação já está em andamento
+    if (a.tipo === 'loc') {   // a saída pode ter sido contratada pela outra parte: vale em todos os trabalhos
+      if (!D.vistorias.some(x => x.loc?.ent?.id === a.vid) && !D.servicos.some(s => s.tipo === 'loc' && aberto(s) && (a.ed.id ? s.edId === a.ed.id : s.clienteId === c.id))) por('acomp', 8, 'renovar', 'Combinar a vistoria de saída', `${nomeCli(c)} · ${nomeEd(a.ed)}`, `#/v/${a.vid}`, a.data, { cid: c.id, eid: a.ed.id || '', vid: a.vid, a: 'renovar', tp: 'loc', nota: 'O contrato de locação termina nesta data.' });
+      continue;
+    }
     const insp = a.tipo === 'insp'; por('acomp', insp ? 8 : 9, insp ? 'renovar' : 'doc', insp ? 'Oferecer nova inspeção predial' : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, insp ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data, { cid: c.id, eid: a.ed.id, a: insp ? 'renovar' : 'abrir' });
   }
   out.push(...avisosPrazo(D, h));   // os do processo e o da notificação da Prefeitura

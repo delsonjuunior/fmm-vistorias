@@ -1,5 +1,5 @@
 // Telas da inspeção predial e da investigação de manifestações patológicas, mais a ficha técnica usada por elas e pela vistoria para compra (telacompra.js).
-// Também é por aqui que se abrem as telas da vistoria para compra e as do parecer técnico (telaparecer.js).
+// Também é por aqui que se abrem as telas da vistoria para compra, as da locação (telalocacao.js) e as do parecer técnico (telaparecer.js).
 // As ferramentas da tela principal chegam por ligar(); assim este arquivo não depende do app.js.
 import * as db from './db.js';
 import * as cfg from './config.js';
@@ -16,6 +16,8 @@ import * as Auto from './telaauto.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
 import { AMBIENTES_COMPRA, LOCAIS_COMPRA, ROTULOS_COMPRA, MOTIVOS_COMPRA } from './roteiro-compra.js';
 import * as Comp from './telacompra.js';
+import { LOCAIS_LOC, AMBIENTES_LOC, ROTULOS_LOC, ROTULOS_SAI, MOTIVOS_LOC, ehLoc, ehSaida } from './roteiro-locacao.js';
+import * as Loc from './telalocacao.js';
 import * as Par from './telaparecer.js';
 import { ehPar } from './parecer.js';
 import { refazerEquip, caixaRelato, ligarRelato } from './caso.js';
@@ -45,9 +47,12 @@ export const PERFIL = {
   patologia: { rot: ROTULOS_INV, motivos: MOTIVOS_INV, restantes: 'sem manifestação', outra: 'manifestação', termo: ['manifestação', 'manifestações'], lista: 'Manifestações registradas', locais: LOCAIS_INV, status: 'statusInv', unidade: 'a', ambs: ['Unidade inteira'] },
   compra: { rot: ROTULOS_COMPRA, motivos: MOTIVOS_COMPRA, restantes: 'sem problema aparente', outra: 'ocorrência', termo: ['ocorrência', 'ocorrências'], lista: 'Ocorrências registradas', locais: LOCAIS_COMPRA, status: 'statusCompra', unidade: 'q', ambs: ['Unidade inteira'] },
 };
-export const perfil = v => PERFIL[v?.tipoLaudo] || null;
+// locação: fora do objeto de cima porque a saída usa outros nomes. A ficha dela é simples, sem causa nem prioridade: não passa por ehTec
+const LOCACAO = { rot: ROTULOS_LOC, motivos: MOTIVOS_LOC, restantes: 'em ordem', outra: 'ocorrência', termo: ['ocorrência', 'ocorrências'], lista: 'Ocorrências registradas', locais: LOCAIS_LOC, status: 'statusLoc', unidade: 'q', ambs: ['Unidade inteira'] };
+const LOC_SAIDA = { ...LOCACAO, rot: ROTULOS_SAI, restantes: 'iguais à entrada', status: 'statusSai' };
+export const perfil = v => (ehLoc(v) ? (ehSaida(v) ? LOC_SAIDA : LOCACAO) : PERFIL[v?.tipoLaudo] || null);
 // locais sugeridos no "+ Adicionar ambiente" e na lista pronta
-export const locaisSugeridos = v => (ehCompra(v) ? AMBIENTES_COMPRA[v.imovel.tipo] || AMBIENTES_COMPRA.apartamento : ehInsp(v) ? AMBIENTES_INSP[v.imovel.tipo] || AMBIENTES_INSP.edificio
+export const locaisSugeridos = v => (ehLoc(v) ? AMBIENTES_LOC[v.imovel.tipo] || AMBIENTES_LOC.apartamento : ehCompra(v) ? AMBIENTES_COMPRA[v.imovel.tipo] || AMBIENTES_COMPRA.apartamento : ehInsp(v) ? AMBIENTES_INSP[v.imovel.tipo] || AMBIENTES_INSP.edificio
   : (v.invest.temas.length ? v.invest.temas : ['out']).flatMap(k => AMBIENTES_INV[k] || []).filter((a, i, l) => l.findIndex(b => b.nome === a.nome) === i));
 
 // ---------- textos do botão "i" ----------
@@ -174,7 +179,7 @@ export function criarLocais(depois) {
 export const cartao = (rota, t, s) => `<a class="cartao fino" href="#/v/${V().id}/${rota}"><b>${t}</b><span>${s}</span></a>`;
 export const falta = t => `<b class="t">${t}</b>`;
 export function cartoesAntes() {
-  const v = V(); if (ehCompra(v)) return Comp.cartoesAntes();
+  const v = V(); if (ehLoc(v)) return Loc.cartoesAntes(); if (ehCompra(v)) return Comp.cartoesAntes();
   if (ehInsp(v)) {
     const E = v.inspecao, id = idadeEd(v), D = resumoDocs(v), M = resumoManut(v), d = [E.nPav && `${esc(E.nPav)} pavimentos`, E.nUn && `${esc(E.nUn)} unidades`, id !== null && plural(id, 'ano', 'anos')].filter(Boolean);
     return cartao('edif', 'Edificação e histórico', d.length ? `${d.join(' · ')}${cheio(E.resp.nome) ? '' : ` · ${falta('responsável legal')}`}` : falta('preencher'))
@@ -185,7 +190,7 @@ export function cartoesAntes() {
   return cartao('relato', 'Relato e triagem', J.temas.length ? `${J.temas.map(k => esc(TEMAS.find(t => t.k === k)?.t)).join(' · ')}${cheio(J.motivo) ? '' : ` · ${falta('motivo')}`}` : falta('escolher o que será investigado'));
 }
 export function cartoesDepois() {
-  const v = V(); if (ehCompra(v)) return Comp.cartoesDepois();
+  const v = V(); if (ehLoc(v)) return Loc.cartoesDepois(); if (ehCompra(v)) return Comp.cartoesDepois();
   if (ehInsp(v)) {
     const l = planoDeAcao(v), c = p => l.filter(x => x.p === p).length;
     return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', !l.length && v.ncs.length ? 'tudo resolvido' : l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', `${v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção')}${ehAuto(v) && leiDe(v)?.gar && !disseGar(v) ? ` · ${falta('segurança e estabilidade')}` : ''}`)}`;
@@ -196,13 +201,13 @@ export function cartoesDepois() {
 
 // complemento de cada linha na lista de registros do painel
 export function resumoNC(n) {
-  if (resolvida(V(), n)) return ''; if (ehCompra(V())) return Comp.resumoFicha(n); const p = patamar(n), z = prazoDe(n); if (!p && !comPrioridade(V())) return '';
+  if (ehLoc(V())) return Loc.resumoFicha(n); if (resolvida(V(), n)) return ''; if (ehCompra(V())) return Comp.resumoFicha(n); const p = patamar(n), z = prazoDe(n); if (!p && !comPrioridade(V())) return '';
   return p ? ` · <b class="t">Prioridade ${p}</b>${z === '' ? '' : ` · ${textoPrazoDe(V(), n).toLowerCase()}`}` : ' · <b class="t">sem prioridade</b>';
 }
 
 // ---------- ajuda do item (o que procurar) ----------
 export function ajudaItem(it) {
-  const ms = (it.mf || []).map(manif).filter(Boolean);
+  if (ehLoc(V())) return Loc.ajudaItem(it); const ms = (it.mf || []).map(manif).filter(Boolean);
   return `<h2>${esc(it.o)}</h2><p><b>Em ordem:</b> ${esc(it.c)}.</p>${ms.length ? `<p><b>O que procurar</b></p><ul class="passos">${ms.map(m => `<li><b>${esc(m.t)}:</b> ${esc(m.v)}</li>`).join('')}</ul>` : ''}<p class="mini">Viu um destes sinais? Marque <b>${perfil(V()).rot.NC}</b>, fotografe e meça.</p>`;
 }
 
@@ -314,7 +319,7 @@ export function ligarFicha(n, it, redesenhar, refazDesc) {
   if (ehCompra(v)) Comp.ligarFicha(n, grava);
 }
 // abre a parte certa da ficha quando a pessoa vem da lista de pendências
-export function abrirSecao(alvo) { const d = C.app.querySelector(`.tec-sec[data-sec="${CSS.escape(alvo)}"]`); if (d) d.open = true; return d || C.app.querySelector(`[data-alvo="${CSS.escape(alvo)}"]`); }
+export function abrirSecao(alvo) { const q = CSS.escape(alvo), d = C.app.querySelector(`.tec-sec[data-sec="${q}"],.tec-sec[data-dobra="${q}"]`); if (d) d.open = true; return d || C.app.querySelector(`[data-alvo="${CSS.escape(alvo)}"]`); }
 
 // ================= INSPEÇÃO PREDIAL =================
 function telaEdif() {
@@ -691,6 +696,6 @@ function telaConcInv() {
 
 // endereço da tela (#/v/<id>/<tela>/<alvo>) → função; só abre a tela que existe no tipo de laudo
 const TELAS = { inspecao: { edif: telaEdif, docs: telaDocs, manut: telaManut, plano: telaPlano, conc: telaConcInsp }, patologia: { relato: telaRelato, ensaios: telaEnsaios, causas: telaCausas, terapia: telaTerapia, conc: telaConcInv } };
-const telasDe = v => (ehCompra(v) ? Comp.TELAS_COMPRA : ehPar(v) ? Par.TELAS_PARECER : TELAS[v.tipoLaudo]);
+const telasDe = v => (ehLoc(v) ? Loc.TELAS_LOC : ehCompra(v) ? Comp.TELAS_COMPRA : ehPar(v) ? Par.TELAS_PARECER : TELAS[v.tipoLaudo]);
 export const temTela = (v, k) => !!telasDe(v)?.[k];
 export function abrirTela(k, ...alvos) { telasDe(V())[k](...alvos); }

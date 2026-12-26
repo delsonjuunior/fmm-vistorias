@@ -7,14 +7,15 @@ import { plural, prazoDe, ehInsp, ehInv, ehCompra, resumoDocs, resumoManut } fro
 import * as R from './revisao.js';
 import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
 import { blocoTempo } from './telaidas.js';
+import { ehLoc, ehSaida } from './roteiro-locacao.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const caut = v => v.tipoLaudo === 'cautelar';
-export const nomeVisita = v => (caut(v) ? 'Nova vistoria' : v.revistoria?.tipo === 'ens' ? 'Nova medição' : 'Revistoria');
+export const nomeVisita = v => (ehSaida(v) ? 'Vistoria de saída' : caut(v) ? 'Nova vistoria' : v.revistoria?.tipo === 'ens' ? 'Nova medição' : 'Revistoria');
 
 // ---------- criar ----------
-export const rotuloCriar = v => (R.ehRev(v) ? `Fazer outra revisão (${R.proxRev(v.revisao)})` : v.tipoLaudo === 'parecer' ? `Corrigir ou completar o ${palavra(v)} (R01)` : `${caut(v) ? 'Vistoriar de novo' : 'Fazer a revistoria'} ou corrigir o ${palavra(v)} (R01)`);
+export const rotuloCriar = v => (R.ehRev(v) ? `Fazer outra revisão (${R.proxRev(v.revisao)})` : v.tipoLaudo === 'parecer' || ehLoc(v) ? `Corrigir ou completar o ${palavra(v)} (R01)` : `${caut(v) ? 'Vistoriar de novo' : 'Fazer a revistoria'} ou corrigir o ${palavra(v)} (R01)`);
 export function criarRevisao(C) {
   const v = C.v(), prox = R.proxRev(v.revisao);
   const m = C.modal(`<h2>Revisão ${prox} ${C.btnI('revisao')}</h2><p>O app faz uma cópia do ${palavra(v)}, e o ${v.revisao} fica guardado como está. Por que fazer a revisão?</p>
@@ -24,9 +25,12 @@ export function criarRevisao(C) {
 }
 // grava a revisão nova, com cópia só das fotos que ela usa
 export async function copiarRevisao(v, tipo, hoje = hojeISO()) {
-  const n = R.novaRevisao(v, tipo, { id: db.uid(), hoje, prazoDe: ehInsp(v) || ehInv(v) ? prazoDe : undefined });
-  let txt = JSON.stringify(n);
-  for (const id of todasFotos(n)) { const b = await db.lerFoto(id); if (!b) continue; const novo = db.uid(); await db.salvarFoto(novo, b); txt = txt.split(`"${id}"`).join(`"${novo}"`); }
+  return gravarCopia(R.novaRevisao(v, tipo, { id: db.uid(), hoje, prazoDe: ehInsp(v) || ehInv(v) ? prazoDe : undefined }));
+}
+// grava um trabalho feito a partir de outro, com fotos só dele: apagar uma foto de um não mexe no outro. andar(i, total): avisa a cada foto
+export async function gravarCopia(n, andar = () => {}) {
+  let txt = JSON.stringify(n), i = 0; const ids = [...new Set(todasFotos(n))];
+  for (const id of ids) { andar(++i, ids.length); const b = await db.lerFoto(id); if (!b) continue; const novo = db.uid(); await db.salvarFoto(novo, b); txt = txt.split(`"${id}"`).join(`"${novo}"`); }
   const cp = JSON.parse(txt); await db.salvarVistoria(cp); return cp;
 }
 
@@ -47,6 +51,12 @@ export function etiqueta(v, n) {
 const botoes = (v, n, attr) => { const e = Object.entries(R.resultados(v)); return `<div class="sts rvs q${e.length}">${e.map(([k, t]) => `<button class="st st-${R.corRes(v, k)} ${n.rev?.s === k ? 'on' : ''}" ${attr(k)}>${t[0]}</button>`).join('')}</div>`; };
 // tocar de novo no resultado marcado desmarca; o que vinha resolvido de antes passa a valer pela vistoria de agora
 const marcar = (n, s) => { n.rev = { fotos: [], obs: '', ...n.rev, s: n.rev?.s === s ? '' : s }; delete n.rev.em; };
+// ficha do laudo anterior numa lista, com os botões de resultado. Usada também na saída da locação
+export function linhaFicha(C, n, nums) {
+  const v = C.v(), { esc } = C, a = v.ambientes.find(x => x.id === n.ambId), u = (n.revs || []).at(-1), f = (n.rev?.fotos || []).length;
+  return `<div class="cartao rev-item"><a href="#/v/${v.id}/nc/${n.id}"><b>${nums[n.id]} · ${esc(n.titulo || 'sem título')}</b><span class="mini">${esc(a ? nomeAmb(v, a) : '')}${f ? ` · ${plural(f, 'foto nova', 'fotos novas')}` : ''}${u?.s ? ` · na ${esc(u.rev)}: ${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}` : ''}</span></a>${botoes(v, n, k => `data-rv="${n.id}" data-s="${k}"`)}</div>`;
+}
+export function ligarFichas(C, f) { C.app.querySelectorAll('[data-rv]').forEach(b => { b.onclick = () => { const n = C.v().ncs.find(x => x.id === b.dataset.rv); marcar(n, b.dataset.s); f(n, b); }; }); }
 
 // ---------- tela da revisão ----------
 export function telaRevisao(C) {
@@ -69,8 +79,7 @@ export function telaRevisao(C) {
   }
   const nums = numerarNCs(v), r = R.resultado(v), base = R.revisaoBase(v), cmp = R.modo(v) === 'cmp', pre = prefixo(v);
   const agora = r.agora, antigas = r.ant.filter(n => n.rev?.em);
-  const linha = n => { const a = v.ambientes.find(x => x.id === n.ambId), u = (n.revs || []).at(-1), f = (n.rev?.fotos || []).length;
-    return `<div class="cartao rev-item"><a href="#/v/${v.id}/nc/${n.id}"><b>${nums[n.id]} · ${esc(n.titulo || 'sem título')}</b><span class="mini">${esc(a ? nomeAmb(v, a) : '')}${f ? ` · ${plural(f, 'foto nova', 'fotos novas')}` : ''}${u?.s ? ` · na ${esc(u.rev)}: ${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}` : ''}</span></a>${botoes(v, n, k => `data-rv="${n.id}" data-s="${k}"`)}</div>`; };
+  const linha = n => linhaFicha(C, n, nums);
   // o que ficou sem verificação na vistoria anterior e continua assim
   const semVer = ambientesOrdenados(v).map(a => ({ a, q: gruposDoAmbiente(a, v).flatMap(g => g.itens).filter(i => a.antes && ['NA', undefined, ''].includes(a.antes[i.id]) && ['NA', undefined, ''].includes(a.itens[i.id]?.s)).length })).filter(x => x.q);
   const D = ehInsp(v) && resumoDocs(v), M = ehInsp(v) && resumoManut(v), cart = (rota, t, s) => `<a class="cartao fino" href="#/v/${v.id}/${rota}"><b>${t}</b><span>${s}</span></a>`;
@@ -97,24 +106,24 @@ export function telaRevisao(C) {
   </main>`;
   ligar();
   app.querySelectorAll('[data-fase]').forEach(b => b.onclick = () => { v.revistoria.fase = v.revistoria.fase === b.dataset.fase ? '' : b.dataset.fase; salvar(); app.querySelectorAll('[data-fase]').forEach(x => x.classList.toggle('on', x.dataset.fase === v.revistoria.fase)); });
-  app.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { const n = v.ncs.find(x => x.id === b.dataset.rv); marcar(n, b.dataset.s); salvar(); b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.s === n.rev.s)); });
+  ligarFichas(C, (n, b) => { salvar(); b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.s === n.rev.s)); });
 }
 const T = (v, k, q) => R.resultados(v)[k][q === 1 ? 1 : 2];
 
 // ---------- ficha do laudo anterior ----------
-// op: { it, sempre: medidas que a ficha sempre pede (fissura na cautelar) }
+// op: { it, sempre: medidas que a ficha sempre pede (fissura na cautelar), depois: o que fazer quando o resultado muda }
 const PH = { cor: 'ex.: piso refeito; caimento conferido com água', tec: 'ex.: trecho tratado e pintado, sem armadura aparente', cmp: 'ex.: a fissura avançou até a verga da janela' };
 export function blocoFicha(C, n, op = {}) {
-  const v = C.v(), { esc } = C, u = (n.revs || []).at(-1), base = R.revisaoBase(v), ms = R.medidasRev(n, op), dono = n.desde && n.desde !== 'R00' ? n.desde : 'R00';
-  return `<div class="bloco rev-bloco"><span class="rot"><span>${nomeVisita(v)} ${esc(v.revistoria?.rev || v.revisao)}</span> ${C.btnI('revisao')}</span>
-    <p class="mini">Ficha do ${palavra(v)} ${esc(dono)}${u?.s ? `. Na ${esc(u.rev)}: <b>${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}</b>${cheio(u.obs) ? ` (${esc(u.obs)})` : ''}` : `, vistoria de ${C.dataBR(base.vistoria)}`}.</p>
+  const v = C.v(), { esc } = C, u = (n.revs || []).at(-1), base = R.revisaoBase(v), ms = R.medidasRev(n, op), dono = n.desde && n.desde !== 'R00' ? n.desde : 'R00', S = ehSaida(v);
+  return `<div class="bloco rev-bloco"><span class="rot"><span>${S ? 'Na saída' : `${nomeVisita(v)} ${esc(v.revistoria?.rev || v.revisao)}`}</span> ${C.btnI(S ? 'compLoc' : 'revisao')}</span>
+    <p class="mini">Ficha d${S ? 'a entrada' : `o ${palavra(v)} ${esc(dono)}`}${u?.s ? `. Na ${esc(u.rev)}: <b>${esc((u.t || R.nomeRes(v, u.s)).toLowerCase())}</b>${cheio(u.obs) ? ` (${esc(u.obs)})` : ''}` : `, vistoria de ${C.dataBR(base.vistoria)}`}.</p>
     ${n.fotos.length ? `<div class="tira">${n.fotos.slice(0, 6).map((f, i) => `<img data-foto="${fotoLaudo(f)}" alt="Foto anterior ${i + 1}">`).join('')}</div><p class="mini">Fotos anteriores: repita o mesmo ponto e o mesmo ângulo.</p>` : ''}
     <div class="linha2"><label class="btn prim">Tirar foto<input type="file" accept="image/*" capture="environment" id="rcam" hidden></label><label class="btn sec">Da galeria<input type="file" accept="image/*" multiple id="rgal" hidden></label></div>
     ${n.rev?.fotos?.length ? `<div class="fotos">${n.rev.fotos.map((f, i) => C.figFoto(f, i, 'Legenda (opcional)', `Foto nova ${i + 1}`, 'r')).join('')}</div>${botaoArrumar(C, `rev-${n.id}`, n.rev.fotos.length)}` : ''}
     ${botoes(v, n, k => `data-rvs="${k}"`)}
     ${ms.length ? `<div class="linha2">${ms.map(m => `<label class="fld"><span>${esc(m.rot)} agora${m.un ? ` (${esc(m.un)})` : ''}<small class="ant">antes: ${esc(String((n.revs || []).filter(r => cheio(r[m.r])).at(-1)?.[m.r] || n[m.k] || 'não medida').replace('.', ','))}</small></span><input data-rm="${m.r}" ${m.un === 'm' || m.un === 'cm' ? 'data-trena' : ''} value="${esc(n.rev?.[m.r] || '')}" inputmode="decimal"></label>`).join('')}</div>
     <p class="mini" id="rvmsg">${mensagem(v, n, op)}</p>${ms.some(m => m.un === 'm' || m.un === 'cm') ? C.trena.barra() : ''}` : ''}
-    <label class="fld">O que foi visto agora<textarea id="rvobs" rows="2" placeholder="${PH[R.modo(v)]}">${esc(n.rev?.obs || '')}</textarea></label>
+    <label class="fld">O que foi visto agora<textarea id="rvobs" rows="2" placeholder="${S ? 'ex.: a mancha aumentou e chegou ao rodapé' : PH[R.modo(v)]}">${esc(n.rev?.obs || '')}</textarea></label>
   </div>`;
 }
 function mensagem(v, n, op) {
@@ -125,10 +134,10 @@ export function ligarBloco(C, n, op, redesenhar, addFotos) {
   const v = C.v(), { app, $, salvar } = C; n.rev ??= { s: '', obs: '', fotos: [] }; n.rev.fotos ??= [];
   const pinta = () => { app.querySelectorAll('[data-rvs]').forEach(x => x.classList.toggle('on', x.dataset.rvs === n.rev.s)); const m = $('#rvmsg'); if (m) m.innerHTML = mensagem(v, n, op); };
   let espera;   // só marca sozinho depois que a pessoa termina de digitar
-  app.querySelectorAll('[data-rvs]').forEach(b => b.onclick = () => { marcar(n, b.dataset.rvs); salvar(); pinta(); });
+  app.querySelectorAll('[data-rvs]').forEach(b => b.onclick = () => { marcar(n, b.dataset.rvs); salvar(); pinta(); op.depois?.(); });
   app.querySelectorAll('[data-rm]').forEach(el => el.oninput = () => {
     n.rev[el.dataset.rm] = el.value; pinta(); salvar(); clearTimeout(espera);
-    espera = setTimeout(() => { if (!n.rev.s && R.resultados(v).a && R.compararMedidas(n, op).some(x => x.cresceu)) { marcar(n, 'a'); if (el.isConnected) pinta(); salvar(); C.toast(`Medida maior que a anterior: marcado como "${R.nomeRes(v, 'a')}".`); } }, 900);   // a pessoa pode trocar
+    espera = setTimeout(() => { if (!n.rev.s && R.resultados(v).a && R.compararMedidas(n, op).some(x => x.cresceu)) { marcar(n, 'a'); if (el.isConnected) pinta(); salvar(); C.toast(`Medida maior que a anterior: marcado como "${R.nomeRes(v, 'a')}".`); op.depois?.(); } }, 900);   // a pessoa pode trocar
   });
   // as medidas da vistoria anterior ficam como estavam: as de agora têm campo próprio
   app.querySelectorAll('[data-n]').forEach(el => { if (/^(abertura|medida2|area|areaL|areaC|medida)$/.test(el.dataset.n)) { el.readOnly = true; el.removeAttribute('data-trena'); } });
@@ -136,7 +145,7 @@ export function ligarBloco(C, n, op, redesenhar, addFotos) {
   app.querySelectorAll('[data-medx]').forEach(b => b.remove());
   $('#rvobs').oninput = e => { n.rev.obs = e.target.value; salvar(); };
   app.querySelectorAll('[data-rleg]').forEach(el => el.oninput = () => { n.rev.fotos[el.dataset.rleg].leg = el.value; salvar(); });
-  app.querySelectorAll('[data-rxf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto da revistoria?', 'Excluir', () => excluirFotos(C, w => w.ncs.find(x => x.id === n.id)?.rev?.fotos, [n.rev.fotos[+b.dataset.rxf].id], redesenhar)));
+  app.querySelectorAll('[data-rxf]').forEach(b => b.onclick = () => C.confirmar(`Excluir esta foto da ${ehSaida(v) ? 'saída' : 'revistoria'}?`, 'Excluir', () => excluirFotos(C, w => w.ncs.find(x => x.id === n.id)?.rev?.fotos, [n.rev.fotos[+b.dataset.rxf].id], redesenhar)));
   C.ligarFotos(n.rev.fotos, redesenhar, 'r');
   $('#rcam').onchange = e => addFotos(e.target.files, x => x.rev?.fotos, true);
   $('#rgal').onchange = e => addFotos(e.target.files, x => x.rev?.fotos);

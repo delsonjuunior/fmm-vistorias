@@ -8,6 +8,7 @@ import * as R from './clientes.js';
 import * as P from './propostas.js';
 import { numerarNCs, nomeAmb, fotoLaudo, semNumero, palavra, Palavra } from './laudo.js';
 import { ehTec } from './analise.js';
+import { ehLoc } from './roteiro-locacao.js';
 import { ehPar } from './parecer.js';
 
 import { esc, chave, ligarCampos } from './campos.js';
@@ -24,7 +25,7 @@ const avisosHtml = l => (l.length ? `<ul class="ia-av">${l.map(x => `<li>${esc(x
 // botões que as outras telas mostram
 export const botaoFicha = (v, n) => (usaIA() ? `<a class="btn sec ia-bt" href="#/v/${v.id}/ia/nc/${n.id}">✦ Escrever com apoio de IA</a>` : '');
 const temTexto = v => v.ncs.length || (ehPar(v) && (cheio(v.parecer.conc) || v.parecer.caps.some(c => cheio(c.txt)) || v.parecer.ques.some(q => cheio(q.p))));
-export const cartaoLaudo = v => (usaIA() && temTexto(v) ? `<a class="cartao fino" href="#/v/${v.id}/ia/laudo"><b>✦ Conferir os textos com apoio de IA</b><span>Procura contradição, texto vago e erro de português ${ehPar(v) ? (v.parecer.doc === 'que' ? 'nos quesitos' : 'nos capítulos e na conclusão') : `nas fichas${ehTec(v) ? ' e na conclusão' : ''}`}</span></a>` : '');
+export const cartaoLaudo = v => (usaIA() && temTexto(v) ? `<a class="cartao fino" href="#/v/${v.id}/ia/laudo"><b>✦ Conferir os textos com apoio de IA</b><span>Procura contradição, texto vago e erro de português ${ehPar(v) ? (v.parecer.doc === 'que' ? 'nos quesitos' : 'nos capítulos e na conclusão') : `nas fichas${ehTec(v) || ehLoc(v) ? ' e na conclusão' : ''}`}</span></a>` : '');
 export const cartaoUso = v => { const q = I.usosAtivos(v).length; return q ? `<a class="cartao fino" href="#/v/${v.id}/ia"><b>${q > 1 ? `${q} textos` : '1 texto'} com apoio de IA</b><span>${v.ia.ok ? `Conferido${q > 1 ? 's' : ''} em ${G.dataBR(v.ia.ok)}` : 'Falta conferir'}</span></a>` : ''; };
 export const cartaoMsg = v => `<a class="cartao fino" href="#/v/${v.id}/ia/mensagem"><b>Mensagem para o cliente</b><span>Resumo em linguagem simples, para enviar junto com o ${palavra(v)}</span></a>`;
 export const botaoProposta = s => (usaIA() ? `<a class="btn sec ia-bt" href="#/s/${s.id}/ia">✦ Ajustar os textos ao pedido, com apoio de IA</a>` : '');

@@ -3,6 +3,7 @@
 // Usado nas telas, nas pendências, na planilha e no PDF. Não depende da tela.
 import { numerarNCs, porNum, palavra } from './laudo.js';
 import { lerNum } from './numero.js';
+import { ehSaida } from './roteiro-locacao.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 const num = s => lerNum(s);
@@ -12,15 +13,17 @@ const lista = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e 
 
 export const ehRev = v => !!v?.revisao && v.revisao !== 'R00';
 export const soTexto = v => ehRev(v) && !!v.revistoria?.comp;                                   // esta revisão não teve nova vistoria
-export const comVisita = v => ehRev(v) && (!v.revistoria?.comp || cheio(v.revistoria.data));    // há resultado de nova vistoria para mostrar
-export const verificando = v => ehRev(v) && !v.revistoria?.comp;                                // cada ficha precisa de um resultado agora
+// A vistoria de saída da locação é um laudo novo, mas também compara cada ficha com a vistoria anterior, que é a de entrada
+export const comVisita = v => ehSaida(v) || (ehRev(v) && (!v.revistoria?.comp || cheio(v.revistoria.data)));    // há resultado de nova vistoria para mostrar
+export const voltou = v => ehRev(v) && !v.revistoria?.comp;                                      // esta revisão tem nova ida ao local, com os dados em v.revistoria
+export const verificando = v => ehSaida(v) || voltou(v);                                         // cada ficha precisa de um resultado agora
 export const proxRev = r => `R${String(+String(r).slice(1) + 1).padStart(2, '0')}`;
 export const dataRef = v => (comVisita(v) && v.revistoria?.data) || v.vistoria?.data || '';     // data a que a situação do laudo se refere
 
 // por que fazer a revisão: [chave, botão, explicação]
 export function motivos(v) {
   const t = v.tipoLaudo, so = [['comp', `${t === 'parecer' ? 'Preciso' : 'Só preciso'} corrigir ou completar o ${palavra(v)}`, `${t === 'parecer' ? '' : 'Sem nova vistoria. '}Você escreve o que mudou, e isso sai no histórico de revisões.`]];
-  if (t === 'parecer') return so;   // documento livre: nova ida ao local pede um documento novo
+  if (t === 'parecer' || t === 'locacao') return so;   // documento livre: nova ida ao local pede um documento novo. Na locação, a volta ao imóvel é a vistoria de saída
   const rep = t === 'cautelar' ? ['Vistoriei o local de novo', 'Compare cada anomalia com a vistoria anterior: sem alteração, evoluiu ou reparada.']
     : t === 'inspecao' ? ['Voltei para conferir os serviços', 'Marque o que foi resolvido. O plano de ação fica só com o que falta.']
     : t === 'patologia' ? ['Voltei depois do reparo', 'Marque se cada dano foi resolvido ou se voltou.']
@@ -31,7 +34,7 @@ export function motivos(v) {
 
 // ---------- resultado de cada ficha ----------
 // cor: o reparo foi feito? · tec: também registra o que piorou · cmp: só compara com a vistoria anterior, sem falar em reparo pedido
-export const modo = v => (v.tipoLaudo === 'cautelar' || v.revistoria?.tipo === 'ens' ? 'cmp' : ['inspecao', 'patologia', 'compra'].includes(v.tipoLaudo) ? 'tec' : 'cor');
+export const modo = v => (['cautelar', 'locacao'].includes(v.tipoLaudo) || v.revistoria?.tipo === 'ens' ? 'cmp' : ['inspecao', 'patologia', 'compra'].includes(v.tipoLaudo) ? 'tec' : 'cor');
 const X = ['Não verificada', 'não verificada', 'não verificadas', 'não pôde ser verificada', 'não puderam ser verificadas'];
 // [botão, contagem no singular, no plural, frase no singular, frase no plural]
 const RES = {
@@ -41,8 +44,10 @@ const RES = {
     n: ['Não resolvida', 'não resolvida', 'não resolvidas', 'não foi resolvida', 'não foram resolvidas'], a: ['Agravada', 'agravada', 'agravadas', 'se agravou', 'se agravaram'], x: X },
   cmp: { n: ['Sem alteração', 'sem alteração', 'sem alteração', 'continua sem alteração', 'continuam sem alteração'], a: ['Evoluiu', 'evoluiu', 'evoluíram', 'evoluiu', 'evoluíram'],
     c: ['Reparada', 'reparada', 'reparadas', 'foi reparada', 'foram reparadas'], x: X },
+  sai: { n: ['Igual à entrada', 'igual à entrada', 'iguais à entrada', 'continua igual', 'continuam iguais'], a: ['Piorou', 'pior', 'piores', 'piorou', 'pioraram'],
+    c: ['Reparada', 'reparada', 'reparadas', 'foi reparada', 'foram reparadas'], x: X },
 };
-export const resultados = v => RES[modo(v)];
+export const resultados = v => RES[ehSaida(v) ? 'sai' : modo(v)];
 export const nomeRes = (v, s) => resultados(v)[s]?.[0] || '';
 // cor do botão de cada resultado (classes de css/app.css)
 export const corRes = (v, k) => (modo(v) === 'cmp' ? { n: 'C', a: 'NC', c: 'NA', x: 'IN' } : { c: 'C', p: 'NA', n: 'NC', a: 'AG', x: 'IN' })[k];
@@ -96,6 +101,7 @@ export function novaRevisao(V, tipo, { id, hoje, prazoDe }) {
   delete n.vez; delete n.por;
   n.ncs.forEach(x => { x.num = parseInt(nums[x.id].slice(3), 10); });   // daqui em diante o número da ficha não muda
   const au = n.inspecao?.auto; if (au) au.ass = null;   // a ciência é de cada emissão
+  if (n.loc) n.loc.ass = n.loc.ass.map(x => ({ ...x, img: '', em: '', meta: null }));   // os nomes e as ressalvas ficam: só a assinatura é colhida de novo
   if (tipo === 'comp') { n.revistoria = { ...(R || { tipo: '', data: '' }), comp: { desc: '' } }; return n; }
   const revVis = R?.rev || V.revisao, em = R?.data || '';
   n.revistoria = { tipo, rev: n.revisao, data: hoje, acompanhantes: '', representante: '' };
@@ -116,9 +122,10 @@ export function novaRevisao(V, tipo, { id, hoje, prazoDe }) {
   return n;
 }
 // revisão com que o resultado é comparado: a que veio antes da última vistoria
-export function revisaoBase(v) { const h = v.historico || [], i = h.findIndex(x => x.rev === v.revistoria?.rev); return (i > 0 ? h[i - 1] : h.at(-1)) || { rev: 'R00', data: '', vistoria: v.vistoria?.data }; }
+export function revisaoBase(v) { if (ehSaida(v)) return { rev: 'entrada', data: v.loc.ent.emitido, vistoria: v.loc.ent.data }; const h = v.historico || [], i = h.findIndex(x => x.rev === v.revistoria?.rev); return (i > 0 ? h[i - 1] : h.at(-1)) || { rev: 'R00', data: '', vistoria: v.vistoria?.data }; }
 // todas as idas ao local, da primeira à última: [{ rev, data }]. A primeira e a última valem pelos campos do laudo, que podem ter sido corrigidos
 export function visitas(v) {
+  if (ehSaida(v)) return [{ rev: 'entrada', data: v.loc.ent.data }, { rev: 'saída', data: v.vistoria?.data || '' }];
   const l = (v.historico || []).filter(h => h.tipo !== 'comp').map(h => ({ rev: h.rev, data: h.vistoria }));
   if (!soTexto(v)) l.push({ rev: v.revisao || 'R00', data: '' });
   if (l.length > 1) l.at(-1).data = dataRef(v);

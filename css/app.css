@@ -974,3 +974,17 @@ details.mais>summary small.n{display:inline;margin-left:4px}.caixa .form>h2:not(
 /* visitas ao local: o tempo no dia e nos dias anteriores, lado a lado quando cabem */
 .tempo-l{display:grid;gap:10px}@media (min-width:700px){.tempo-l{grid-template-columns:auto auto;justify-content:start;column-gap:32px}}
 .ida>.fld,.ida>.tempo-l{margin-top:10px}
+/* 4.4: vistoria de locação. Foto da entrada e a de agora lado a lado, acabamentos, móveis e chaves */
+.par-es{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}.par-es figure{margin:0;min-width:0}.par-es figcaption{font-size:13px;line-height:1.35;margin-top:4px;color:var(--cinza)}.par-es figcaption b{color:var(--graf);font-weight:600}
+.par-f{display:block;width:100%;padding:0;border:0;background:var(--off);border-radius:12px;overflow:hidden;cursor:pointer}.fotogeral .par-f img{display:block;width:100%;aspect-ratio:4/3;max-height:none;object-fit:cover;border-radius:12px}
+.par-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;aspect-ratio:4/3;border:1.5px dashed var(--linha);border-radius:12px;padding:8px;background:#fff}.par-b .btn.prim{width:100%;padding:10px 8px;font-size:14px;line-height:1.25;white-space:normal}.par-b .btn.link{padding:8px;min-height:40px}
+.bloco .gerais button{flex:none;width:140px;display:flex;flex-direction:column;gap:3px;padding:0;border:0;background:none;color:var(--graf);font:inherit;text-align:left;cursor:pointer}.bloco .gerais button img{width:140px;height:105px;object-fit:cover;border-radius:10px;background:var(--off)}
+.loc-secs{margin-top:14px}
+.acb{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px 8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha)}.acb:last-child{border-bottom:0}.acb>*{grid-column:1/-1}.acb>b{font-size:14px;font-weight:600}
+.acb select,.acb input{font:15px Mont,sans-serif;color:var(--graf);border:1.5px solid var(--linha);border-radius:10px;background:#fff;width:100%;min-width:0;height:46px;padding:0 10px;text-overflow:ellipsis}.acb select{grid-column:auto}.acb small{color:var(--cinza);font-size:13px}
+.bem{display:flex;flex-direction:column;gap:8px}.bem>small{color:var(--cinza);font-size:13px;line-height:1.35}.destaque-rev{margin-bottom:10px}.bem .nc-links:empty{display:none}.bem .chips{gap:6px}.bem .chips .chip{padding-left:11px;padding-right:11px}
+.chv{display:grid;grid-template-columns:minmax(0,1fr) 92px 40px;gap:8px;align-items:end}.chv .btn.link{min-height:46px;padding:0;font-size:22px;line-height:1}.chv+.chv{margin-top:8px}
+.chv.chv-s{grid-template-columns:minmax(0,1fr) 104px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha)}.chv-s b{display:block;font-size:15px}.chv-s small{display:block;font-size:13px;color:var(--cinza)}.chv-s small.t{color:var(--terra-t);font-weight:600}.chv.chv-s+.chv{margin-top:0}[data-capd]:empty{display:none}
+.resumo-m .chip{cursor:default}
+@media (min-width:560px){.acb{grid-template-columns:120px minmax(0,1.35fr) minmax(0,1fr)}.acb>b{grid-column:auto}.acb input,.acb small{grid-column:2/-1}}
+@media (min-width:760px){.par-es{max-width:640px}}

@@ -75,7 +75,7 @@ function acoesDe(a) {
     case 'horas': return [B('Anotar as horas', () => janelaHoras(C, s, v, re), true), B('Não anotar neste serviço', async () => { await naoPedir(s.id); await re(); C.toast('O app não pede mais as horas deste serviço.', 6000, { t: 'Desfazer', f: async () => { await naoPedir(s.id, false); re(); } }); })];
     case 'depois': return acoesDepois(C, D, s, a.pk, re);
     case 'proc': return acoesPrazo(C, D, a.id, re);
-    case 'renovar': return [B('Novo serviço', () => { sessionStorage.setItem('fmm-tipo-novo', 'insp'); vai(`#/gestao/novo/${a.cid}/${a.eid}`); }, true), A('Abrir o imóvel', a.h)];
+    case 'renovar': return [B('Novo serviço', () => { sessionStorage.setItem('fmm-tipo-novo', a.tp || 'insp'); vai(`#/gestao/novo/${a.cid}${a.eid ? `/${a.eid}` : ''}`); }, true), A(a.tp === 'loc' ? 'Abrir a vistoria de entrada' : 'Abrir o imóvel', a.h)];
     default: return [A('Abrir', a.h, true)];
   }
 }

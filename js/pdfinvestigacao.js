@@ -30,7 +30,7 @@ export function perfil(v) {
   return { ...PERFIL, ...(t ? { capa: t.capa, nome: `Laudo Técnico de ${t.curto}`, curto: t.curto } : {}), sub: () => O.subtitulo(v) };
 }
 const ender = X => [X.im.endereco, X.im.unidade, X.im.cidade].filter(cheio).map(X.semPonto).join(', ');
-const nomeIm = X => [X.semPonto(X.im.empreendimento), X.semPonto(X.im.unidade)].filter(cheio).join(' · ') || X.semPonto(X.im.endereco) || '—';
+const { nomeIm } = K;
 export const capa = X => ({ rot: 'IMÓVEL INVESTIGADO', nome: nomeIm(X), linhas: [[X.im.endereco, X.im.cidade].filter(cheio).map(X.semPonto).join(' – '), X.nomeC && `Contratante: ${X.nomeC}`] });
 export const cabecalho = X => (nomeIm(X) === '—' ? '' : nomeIm(X));
 const temasTxt = X => X.lista((X.v.invest.temas || []).map(k => minuscula(tema(k)?.t || '')).filter(Boolean));

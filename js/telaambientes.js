@@ -12,11 +12,12 @@ const PELO_NOME = {
     ['t', /telhado|cobertura|laje|atico/], ['x', /muro|calcada|jardim|extern|patio|portao|quintal/], ['u', /unidade|\bapto\b|apartamento/]],
   compra: [['a', /comum|comuns|condominio|\bhall\b|portaria/], ['k', /quadro|medidor|eletric|energia/], ['r', /reservat|bomba|caixa d/], ['l', /piscina|lazer|churrasq|sauna|quadra/], ['g', /garage|\bvaga|\bbox\b|doca/], ['e', /escada/], ['b', /banh|\bwc\b|sanit|vestiario|lavabo/], ['c', /cozinha|copa|servico|lavanderia/], ['v', /varanda|sacada/], ['f', /fachada|empena|parede externa/],
     ['t', /telhado|cobertura|laje|atico|terraco|calha/], ['x', /muro|calcada|jardim|extern|patio|portao|quintal/]],
+  loc: [['k', /quadro|medidor|eletric|energia|registro/], ['b', /banh|\bwc\b|sanit|vestiario|lavabo/], ['c', /cozinha|copa|servico|lavanderia/], ['v', /varanda|sacada/], ['g', /garage|\bvaga|\bbox\b|deposito/], ['m', /\bloja|salao|galpao|mezanino|area principal/], ['x', /fachada|muro|calcada|jardim|extern|patio|portao|quintal|telhado|cobertura|laje|terraco|piscina|churrasq/]],
   inv: [['n', /entorno|junto a/], ['y', /piscina|reservat|tubula|caixa d|bomba|casa de maquinas/], ['z', /muro|terreno|fundac|divisa|talude/], ['h', /telhado|cobertura|laje|atico|terraco/], ['b', /vizinh|de cima|de baixo|do lado|acima|abaixo/], ['n', /fachada|calcada|jardim|extern|patio|quintal|sacada/], ['c', /hall|garage|comum|corredor|escada|portaria/]],
 };
 // comum: a letra que vale quando o nome não diz nada (ex.: "Sala")
 export function tipoPeloNome(nome, tipos, comum) {
-  const n = limpo(nome), fam = tipos.X ? 'caut' : tipos.u ? 'insp' : tipos.q ? 'compra' : tipos.y ? 'inv' : 'rec', a = PELO_NOME[fam].find(([k, re]) => tipos[k] && re.test(n));
+  const n = limpo(nome), fam = tipos.X ? 'caut' : tipos.u ? 'insp' : tipos.q ? (tipos.m ? 'loc' : 'compra') : tipos.y ? 'inv' : 'rec', a = PELO_NOME[fam].find(([k, re]) => tipos[k] && re.test(n));
   return a ? a[0] : tipos[comum] ? comum : Object.keys(tipos)[0];
 }
 // sigla do croqui: até 8 letras, com o número do nome ("Varanda 2" = VAR. 2) e sem repetir as que já existem

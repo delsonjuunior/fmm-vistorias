@@ -37,7 +37,7 @@ export const motivoNA = r => { const t = String(r?.s === 'NA' ? r.motivo || 'mot
 
 // Energia, água e gás no dia: null é sem resposta, e o laudo diz isso. Na cautelar, na inspeção e na investigação não se pergunta
 export const FORN = [['energia', 'Energia'], ['agua', 'Água'], ['gas', 'Gás']];
-export const pedeForn = v => ['recebimento', 'obra', 'areas', 'compra'].includes(v.tipoLaudo || 'recebimento');
+export const pedeForn = v => ['recebimento', 'obra', 'areas', 'compra', 'locacao'].includes(v.tipoLaudo || 'recebimento');
 export const semForn = v => (pedeForn(v) ? FORN.filter(([k]) => v.vistoria[k] !== true && v.vistoria[k] !== false).map(x => x[1].toLowerCase()) : []);
 // motivo que não bate com a resposta dada em Dados: "Sem energia" num dia em que havia energia
 export const motivoContra = (v, m) => pedeForn(v) && FORN.some(([k, t]) => String(m || '').toLowerCase() === `sem ${t.toLowerCase()}` && v.vistoria[k] === true);
@@ -82,9 +82,9 @@ export const Palavra = v => { const p = palavra(v); return p.charAt(0).toUpperCa
 // Texto fixo escrito para laudo, usado também no parecer e no relatório: troca a palavra. "Laudo de terceiro", "laudo do perito" e o nome da tela "Layout do laudo" ficam
 export const naPalavra = (v, t) => (palavra(v) === 'laudo' ? t : t.replace(/\b([Ll])audo\b(?! (?:de terceiro|do perito|pericial))/g, (m, l, i, s) => (/Layout do $/.test(s.slice(0, i)) ? m : l === 'L' ? Palavra(v) : palavra(v))));
 
-// NC-01, NC-02… na ordem do percurso (ordem dos ambientes, depois a ordem do roteiro). AN: anomalia (cautelar e inspeção); MP: manifestação patológica; OC: ocorrência (compra); CT: constatação (parecer)
+// NC-01, NC-02… na ordem do percurso (ordem dos ambientes, depois a ordem do roteiro). AN: anomalia (cautelar e inspeção); MP: manifestação patológica; OC: ocorrência (compra e locação); CT: constatação (parecer)
 // Na revisão do laudo, a ficha antiga mantém o número que já tinha (n.num) e a nova continua a contagem.
-export const prefixo = v => ({ cautelar: 'AN', inspecao: 'AN', patologia: 'MP', compra: 'OC', parecer: 'CT' }[v.tipoLaudo] || 'NC');
+export const prefixo = v => ({ cautelar: 'AN', inspecao: 'AN', patologia: 'MP', compra: 'OC', locacao: 'OC', parecer: 'CT' }[v.tipoLaudo] || 'NC');
 export function numerarNCs(v) {
   const ordemItem = {}; let k = 0;
   for (const g of TODOS_GRUPOS) for (const i of g.itens) ordemItem[i.id] = k++;
@@ -98,9 +98,9 @@ export const porNum = nums => (a, b) => parseInt(nums[a.id].slice(3), 10) - pars
 
 // Foto usada no laudo: a cópia anotada, senão a enquadrada, senão a original
 export const fotoLaudo = f => f.vis || f.enqId || f.id;
-// Anexos do laudo, com letras seguidas (A, B, C…): ART, croqui de medidas, termo da cautelar e os que a pessoa juntou
+// Anexos do laudo, com letras seguidas (A, B, C…): ART, croqui de medidas, termo da cautelar (ou ciência das partes, na locação) e os que a pessoa juntou
 export const letrasAnexos = ks => new Map(ks.map((k, i) => [k, (i > 25 ? 'A' : '') + String.fromCharCode(65 + i % 26)]));
-export const temTermo = v => { const c = v.cautelar; return v.tipoLaudo === 'cautelar' && !!((c?.ocupante && !['nao', 'aus'].includes(c.acesso)) || c?.assOcupante); };
+export const temTermo = v => { const c = v.cautelar; return v.tipoLaudo === 'locacao' ? v.loc?.cie !== 'nao' : v.tipoLaudo === 'cautelar' && !!((c?.ocupante && !['nao', 'aus'].includes(c.acesso)) || c?.assOcupante); };
 export const letrasDoLaudo = v => letrasAnexos([v.opcionais?.art && 'art', v.opcionais?.croqui && plantas(v).some(p => p.planta.idMed) && 'croqui', temTermo(v) && 'termo', ...(v.anexos || []).filter(a => a.pags.length).map(a => a.id)].filter(Boolean));
 
 // Número do laudo: "007/2026" e "7-2026" são o mesmo. As revisões de um laudo usam o mesmo número e se ligam por "origem"
@@ -115,8 +115,10 @@ export function numeroRepetido(v, todos) {
 
 export const idsFoto = f => [f.id, f.vis, f.enqId, ...(f.term ? [f.term.id, f.term.vis, f.term.enqId] : [])];   // e a térmica, quando a foto é um par
 export const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId, ...(p.hist || []).flatMap(idsPlanta)] : []);
+// na locação: fotos das chaves e dos medidores, da entrada e da saída
+export const fotosEntrega = v => (v.loc ? [...(v.loc.chFotos || []), ...(v.loc.chFotosS || []), ...Object.values(v.loc.med || {}).flatMap(m => [...(m.fotos || []), ...(m.fotosS || [])])] : []);
 // as fotos com legenda, de todas as listas do trabalho
-export const listaFotos = v => [...(v.ambientes || []).flatMap(fotosGerais), ...(v.ncs || []).flatMap(n => [...n.fotos, ...(n.rev?.fotos || [])]), ...(v.fotosImovel || []), ...(v.fotosObra || []), ...(v.invest?.ens || []).flatMap(e => e.fotos || []), ...(v.parecer?.caps || []).flatMap(c => c.fotos || [])];
+export const listaFotos = v => [...(v.ambientes || []).flatMap(a => [...fotosGerais(a), ...(a.ent?.fotos || [])]), ...fotosEntrega(v), ...(v.ncs || []).flatMap(n => [...n.fotos, ...(n.rev?.fotos || [])]), ...(v.fotosImovel || []), ...(v.fotosObra || []), ...(v.invest?.ens || []).flatMap(e => e.fotos || []), ...(v.parecer?.caps || []).flatMap(c => c.fotos || [])];
 // Todas as fotos da vistoria (para excluir, copiar ou exportar)
 export function todasFotos(v) {
   return [...new Set([
@@ -124,6 +126,6 @@ export function todasFotos(v) {
     ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta)),
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
     ...(v.anexos || []).flatMap(a => a.pags.map(p => p.id)), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
-    v.assinatura?.id, v.cautelar?.assOcupante?.id, v.inspecao?.auto?.ass?.id, ...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]),   // e os PDFs já gerados, que ficam guardados, com o assinado digitalmente
+    v.assinatura?.id, v.cautelar?.assOcupante?.id, v.inspecao?.auto?.ass?.id, ...(v.loc?.ass || []).map(x => x.img), ...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]),   // e os PDFs já gerados, que ficam guardados, com o assinado digitalmente
   ].filter(Boolean))];
 }

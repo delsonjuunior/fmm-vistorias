@@ -10,7 +10,7 @@ import { fotosGerais } from './fotosgerais.js';
 import { TIPOS_LAUDO, gruposDoAmbiente } from './roteiro.js';
 
 const LAUDOS = TIPOS_LAUDO.filter(t => t.id !== 'croqui');
-const NOME_CURTO = { recebimento: 'Recebimento de imóvel', obra: 'Recebimento de obra', areas: 'Áreas comuns', inspecao: 'Inspeção predial', cautelar: 'Cautelar', patologia: 'Investigação', compra: 'Compra de imóvel', parecer: 'Parecer e perícia' };
+const NOME_CURTO = { recebimento: 'Recebimento de imóvel', obra: 'Recebimento de obra', areas: 'Áreas comuns', inspecao: 'Inspeção predial', cautelar: 'Cautelar', patologia: 'Investigação', compra: 'Compra de imóvel', locacao: 'Locação', parecer: 'Parecer e perícia' };
 const rotulo = (c, v) => c.ops?.find(o => o[0] === v)?.[1] || '';
 
 // "Faixa lateral · Letra menor…": o que o modelo tem de diferente do padrão

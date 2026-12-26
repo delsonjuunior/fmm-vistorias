@@ -14,6 +14,7 @@ const LIXO = /^(novo (pedido|contato|lead|formulario)( .{0,40})?$|enviado (do|pe
 const SERV = [
   ['assist', /assistencia tecnica( judicial)?|assistente tecnico|sou advogad/], ['pericia', /pericia|perito|laudo.{0,20}processo|processo judicial/], ['assess', /assessoria|plano de manutencao|consultoria condominial|acompanhamento mensal/],
   ['auto', /autovistoria/], ['caut', /cautelar|obra vizinha|registrar o entorno|vizinhos? .{0,30}obra|obra .{0,20}(do|no|ao) (lado|vizinho)/], ['areas', /areas comuns/],
+  ['loc', /(vistoria|laudo)( \S+){0,3} (locacao|aluguel|inquilin[oa])|vistoria de (entrada|saida)|(devolver|devolucao|entregar).{0,30}(alugad[oa]|inquilin|locador|imobiliaria)|(alugar|alugando|locacao|aluguel).{0,40}(vistoria|laudo)/],
   ['compra', /(vou |quero |antes de |penso em |pretendo |interess\w+ em )comprar|compra de|imovel usado|comprando/], ['receb', /(receber|entrega|pegar|retirar).{0,18}chaves?|imovel novo|vistoria de (entrega|recebimento)|recebimento d[eo]/],
   ['insp', /inspecao predial|laudo do predio|laudo predial/], ['orient', /visita (tecnica )?(de|para) orientacao|orientacao tecnica|\bso (uma )?orientacao/], ['visita', /visita (tecnica )?(de|para) levantamento/], ['invest', /infiltra|umidade|mofo|bolor|trinca|fissura|rachadura|vazamento|descolamento|desplac|soltando|estufad|gotejando|problema construtivo|imovel com defeitos|patologi/], ['const', /constatacao/], ['parecer', /parecer/],
 ];

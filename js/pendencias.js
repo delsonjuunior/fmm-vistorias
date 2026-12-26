@@ -1,6 +1,6 @@
 // O que falta para emitir o laudo, com o endereço da tela e do campo que resolvem cada ponto.
 // g: 'r' = faz falta no laudo; 'a' = vale conferir. O app avisa, mas quem decide emitir é o profissional.
-import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra, palavra } from './laudo.js';
+import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra, palavra, fotosEntrega } from './laudo.js';
 import { docsDe, acharItem, instrumento, FISSUROMETRO, COM_MEDIDA } from './roteiro.js';
 import { objetivos, respostaDe } from './objetivos.js';
 import { ehInsp, ehInv, ehCompra, comPrioridade, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
@@ -9,7 +9,9 @@ import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
 import { faltasAuto } from './autovistoria.js';
 import { porteDe, compararAreas } from './compra.js';
-import { verificando, soTexto, resolvida, resultados, contradiz } from './revisao.js';
+import { verificando, voltou, soTexto, resolvida, resultados, contradiz } from './revisao.js';
+import { ehLoc, ehSaida, usoComercial, CAPACIDADE } from './roteiro-locacao.js';
+import { partesLoc, contratou, ciencias, chavesDe, medidores, fotosSemPar, temAcab, ELEMENTOS, pedeMudanca, tipoMud } from './locacao.js';
 import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
 import { classeFissura, acharAnom } from './roteiro-cautelar.js';
 import { abertosDaFicha, temAberto, semConferir } from './ia.js';
@@ -20,7 +22,30 @@ import { ehPar, especie, usaProcesso, temVistoria, respondido, capPronto, capVaz
 
 const SECOES = [['dados', 'Dados'], ['itens', 'Checklist'], ['fichas', 'Fichas'], ['tec', 'Análise'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];
 const SEC_PAR = [['dados', 'Dados'], ['tec', 'Capítulos'], ['fichas', 'Fichas'], ['croqui', 'Croqui'], ['anexos', 'ART e fotos'], ['ass', 'Assinatura']];   // o parecer não tem checklist
-export const secoesDe = v => (ehPar(v) ? SEC_PAR : SECOES);
+const SEC_LOC = SECOES.map(([k, t]) => [k, k === 'tec' ? 'Chaves e ciência' : t]);
+export const secoesDe = v => (ehPar(v) ? SEC_PAR : ehLoc(v) ? SEC_LOC : SECOES);
+
+// o que falta na vistoria de locação: as partes, as chaves, os medidores e a ciência. A comparação de cada item está no local e na ficha
+function daLocacao(v, por) {
+  const L = v.loc, p = partesLoc(v), S = ehSaida(v), sai = L.fase === 'sai', vazio = s => !String(s ?? '').trim(), K = chavesDe(v), M = medidores(v), nomes = l => listaTxt(l.map(m => m.t.toLowerCase()));
+  for (const [k, t] of [['locador', 'locador(a)'], ['locatario', 'locatário(a)']]) if (!p[k] && contratou(v) !== k) por('dados', 'a', `Nome do(a) ${t}`, `dados/loc.${k}`, 'sai na identificação e na página de ciência');
+  if (!L.uso) por('dados', 'a', 'Uso do imóvel', 'dados/loc.uso', 'moradia, comércio ou temporada; no comércio, entram mais itens');
+  if (!L.mob) por('dados', 'a', 'Como é alugado', 'dados/loc.mob', 'sem móveis, com parte deles ou mobiliado');
+  const semQ = K.filter(c => vazio(sai ? c.dev : c.q)).length, semL = S ? M.filter(m => !vazio(m.m.ent) && vazio(m.m.sai)) : [], menor = M.filter(m => m.menor);
+  if (!K.length) por('tec', 'a', 'Chaves e controles', 'entrega/chaves', 'nenhuma na lista', AQUI); else if (semQ) por('tec', 'a', 'Chaves e controles', 'entrega/chaves', `${semQ} sem a quantidade${sai ? ' devolvida' : ''}`, AQUI);
+  if (semL.length) por('tec', 'a', 'Leitura dos medidores', 'entrega/medidores', `falta a de agora: ${nomes(semL)}`, AQUI); else if (!M.some(m => !vazio(sai ? m.m.sai : m.m.ent))) por('tec', 'a', 'Leitura dos medidores', 'entrega/medidores', 'nenhuma leitura', AQUI);
+  if (menor.length) por('tec', 'a', 'Leitura dos medidores', `entrega/med-${menor[0].k}`, `a de agora é menor que a da entrada: ${nomes(menor)}`, AQUI);
+  if (usoComercial(v) && !CAPACIDADE.some(([k]) => !vazio(L.cap[k]))) por('tec', 'a', 'Capacidade instalada', 'entrega/capacidade', 'energia, ar-condicionado, água e gás', AQUI);
+  const c = L.cie === 'nao' ? [] : ciencias(v), ass = c.filter(x => x.img).length; if (ass && ass < c.length) por('tec', 'a', 'Ciência das partes', 'conc/ciencia', `${ass} de ${c.length} assinaram na tela; quem falta sai com a linha em branco`);
+}
+// num local da locação: o que falta além dos itens, numa linha só
+function doLocal(v, a, visto) {
+  const S = ehSaida(v), l = [], est = temAcab(a) && visto ? ELEMENTOS.filter(([k]) => !a.acab?.[k]?.e).length : 0, bens = (a.bens || []).filter(b => (S && b.ent ? !b.r : !b.e)).length, f = S && visto ? fotosSemPar(a).length : 0;
+  if (f) l.push(['pares', `${plural(f, 'foto da entrada', 'fotos da entrada')} sem a de agora`]);
+  if (est) l.push(['acab', est === ELEMENTOS.length ? 'acabamentos sem o estado' : `${plural(est, 'acabamento', 'acabamentos')} sem o estado`]);
+  if (bens) l.push(['bens', `${plural(bens, 'móvel', 'móveis')} sem resposta`]);
+  return l;
+}
 
 // o que falta na vistoria para compra: negócio, documentos, áreas, mudanças e limites
 function daCompra(v, por, UMA) {
@@ -104,8 +129,8 @@ export function noLocal(v) {
 const AQUI = true;   // marca o que se resolve no local. p.so: aparece só na lista de antes de sair
 function coletar(v, x = {}) {
   const out = [], raiz = `#/v/${v.id}`, por = (sec, g, t, link, det = '', loc = false) => { const p = { sec, g, t, link: `${raiz}/${link}`, det, loc }; out.push(p); return p; };
-  const insp = ehInsp(v), inv = ehInv(v), compra = ehCompra(v), doc = palavra(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = verificando(v);
-  const vazio = s => !String(s || '').trim(), UMA = !rev;   // UMA: depende do local só na primeira vistoria. Na revistoria, já veio do laudo anterior
+  const insp = ehInsp(v), inv = ehInv(v), compra = ehCompra(v), loc = ehLoc(v), sai = ehSaida(v), doc = palavra(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', op = v.opcionais || {}, im = v.imovel, vi = v.vistoria, pre = prefixo(v), rev = verificando(v);
+  const vazio = s => !String(s || '').trim(), UMA = !rev || sai;   // UMA: depende do local só na primeira vistoria. Na revistoria, já veio do laudo anterior. A saída de locação é um laudo novo
   // dados
   if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', `Número do ${doc}`, 'dados/numero', 'ainda está com o número provisório');
   else if (x.numRep) por('dados', 'a', `Número do ${doc}`, 'dados/numero', `o mesmo número está em outro trabalho: ${x.numRep}`);
@@ -147,7 +172,7 @@ function coletar(v, x = {}) {
     if (!v.fotosObra?.length) por('anexos', 'a', 'Fotos da obra vizinha', 'fotosobra', 'terreno, limites e muros, vistos da rua', AQUI);
     if (!op.art) por('anexos', 'a', 'ART ou RRT', 'dados/opcionais.art', 'a norma pede a ART no laudo cautelar; ligue a opção e anexe');
   }
-  if (rev && vazio(v.revistoria?.data)) por('dados', 'r', caut ? 'Data da nova vistoria' : 'Data da revistoria', 'rev');
+  if (voltou(v) && vazio(v.revistoria?.data)) por('dados', 'r', caut ? 'Data da nova vistoria' : 'Data da revistoria', 'rev');
   if (rev && caut && !v.revistoria?.fase) por('dados', 'a', 'Fase da obra vizinha', 'rev', 'durante ou depois da obra', AQUI);
   if (soTexto(v) && vazio(v.revistoria.comp.desc)) por('dados', 'r', `O que mudou na revisão ${v.revisao}`, 'rev', `sai no histórico do ${doc}`);
   if (insp) {
@@ -169,7 +194,7 @@ function coletar(v, x = {}) {
     faltasAuto(v).forEach(p => por(...p));
     if (!op.art) por('anexos', 'r', 'ART ou RRT', 'dados/opcionais.art', 'exigida na inspeção predial; ligue a opção e anexe');
   }
-  if (compra) daCompra(v, por, UMA);
+  if (compra) daCompra(v, por, UMA); if (loc) daLocacao(v, por);
   if (inv) {
     const J = v.invest, at = J.hip.filter(h => h.st !== 'desc');
     if (!J.temas.length) por('dados', 'r', 'O que será investigado', 'relato/temas');
@@ -201,21 +226,22 @@ function coletar(v, x = {}) {
     J.ques.forEach((q, i) => { if (vazio(q.r) || temAberto(q.r)) por('tec', 'r', `Quesito ${i + 1}`, `conc/invest.ques.${i}.r`, vazio(q.r) ? 'sem resposta' : `falta completar ${temAberto(q.r)}`); });
   }
   // trecho entre colchetes não pode ir para o laudo; texto que veio da IA precisa de conferência
-  const gAb = v.ia?.usos?.length ? 'r' : 'a', cAb = temAberto((v.inspecao || v.invest || v.compra)?.conc), qIA = semConferir(v);
+  const gAb = v.ia?.usos?.length ? 'r' : 'a', cAb = temAberto((v.inspecao || v.invest || v.compra || v.loc)?.conc), qIA = semConferir(v);
   if (cAb) por('tec', gAb, 'Conclusão', 'conc', `falta completar ${cAb}`);
   if (qIA) por('fichas', 'a', 'Textos com apoio de IA', 'ia', `${qIA} ainda não ${qIA > 1 ? 'conferidos' : 'conferido'}`);
   // checklist
   if (nadaVerificado(v)) { const it = !contarItens(v).ver; por(it ? 'itens' : 'fichas', 'r', it ? 'Nenhum item verificado' : 'Resultado da nova vistoria', it ? '' : 'rev', 'sem isso não há conclusão, e o app gera só a prévia'); }
-  if (!v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P')) por('itens', 'r', via ? 'Nenhum trecho cadastrado' : insp || inv || compra ? 'Nenhum local cadastrado' : 'Nenhum ambiente cadastrado', '', 'adicione na lista da vistoria', AQUI);
+  if (!v.ambientes.some(a => a.tipo !== 'G' && a.tipo !== 'P')) por('itens', 'r', via ? 'Nenhum trecho cadastrado' : insp || inv || compra || loc ? 'Nenhum local cadastrado' : 'Nenhum ambiente cadastrado', '', 'adicione na lista da vistoria', AQUI);
   for (const a of ambientesOrdenados(v)) {
     const p = progressoAmbiente(a, v), falta = p.total - p.feitos;
     if (falta) por('itens', 'r', nomeAmb(v, a), `a/${a.id}/itens`, `${falta} ${falta > 1 ? 'itens' : 'item'} sem resposta`, AQUI);
     const naoAv = Object.values(a.itens || {}).filter(i => i?.s === 'NA'), semMot = naoAv.filter(i => vazio(i.motivo)).length, contra = naoAv.filter(i => motivoContra(v, i.motivo));
-    if (semMot) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${compra ? plural(semMot, 'item não verificado', 'itens não verificados') : plural(semMot, 'item não avaliado', 'itens não avaliados')} sem o motivo`, AQUI);
+    if (semMot) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${compra || loc ? plural(semMot, 'item não verificado', 'itens não verificados') : plural(semMot, 'item não avaliado', 'itens não avaliados')} sem o motivo`, AQUI);
     if (contra.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/motivo`, `${plural(contra.length, 'item está', 'itens estão')} como "${contra[0].motivo}", mas em Dados consta que havia`, AQUI);
     if (a.tipo !== 'G' && a.tipo !== 'P') {   // ambiente em que nada pôde ser verificado (sem acesso) também não tem o que fotografar
-      const visto = !!falta || Object.values(a.itens || {}).some(i => ['C', 'NC'].includes(i?.s)), sf = v.emitidoEm ? [] : semFotoDe(v, a);
-      if (visto && !fotosGerais(a).length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, 'sem foto geral', UMA);
+      const visto = !!falta || Object.values(a.itens || {}).some(i => ['C', 'NC'].includes(i?.s)), sf = v.emitidoEm ? [] : semFotoDe(v, a), ql = loc ? doLocal(v, a, visto) : [];
+      if (ql.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/${ql[0][0]}`, ql.map(x => x[1]).join('; '), AQUI);
+      if (visto && !fotosGerais(a).length && ql[0]?.[0] !== 'pares') por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, 'sem foto geral', UMA);
       else if (visto && sf.length) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/foto`, `confira se as fotos mostram ${nomesPartes(sf)}`, UMA);
     }
     if (op.areas && !caut && COM_MEDIDA.includes(a.tipo) && !a.med?.ar && !(a.med?.l && a.med?.c)) por('itens', 'a', nomeAmb(v, a), `a/${a.id}/medidas`, 'medição de áreas ligada, sem as medidas', UMA);
@@ -249,10 +275,14 @@ function coletar(v, x = {}) {
     if (inv && !fim && vazio(n.tec?.conseq)) pf('a', 'efeito', 'sem a consequência');
     if (inv && !fim && comPrioridade(v)) { if (!patamar(n)) pf('a', 'prioridade', 'sem a prioridade, e outras fichas têm'); else if (prazoDe(n) === '') pf('a', 'prioridade', 'sem o prazo'); else if (acimaDoTeto(n)) pf('a', 'prioridade', 'prazo acima do limite da prioridade'); }
     if (caut && !via) { const an = acharAnom('edificacao', n.anom), cl = classeFissura(n.abertura); if (an?.fis && vazio(n.abertura) && (!rev || n.novaRev)) pf('a', 'abertura', 'sem a abertura', AQUI); if (an?.fis && cl && cl.k !== an.k) pf('a', 'titulo', `o tipo é ${an.t.toLowerCase()}, mas ${n.abertura} mm é ${cl.t.toLowerCase()}`); }
-    if (rev && !n.novaRev && !n.rev?.s) pf('r', 'revistoria', caut ? 'sem a comparação' : 'sem o resultado da revistoria', AQUI);
+    if (pedeMudanca(v) && (sai ? n.novaRev || n.rev?.s === 'a' : true)) {
+      if (!tipoMud(v, n)) pf('r', 'mudanca', sai && !n.novaRev ? 'sem dizer por que piorou' : 'sem o tipo da mudança', AQUI); else if (n.mud?.k === 'alt' && !n.mud.aut) pf('a', 'mudanca', 'sem dizer se foi autorizada');
+      else if (n.mud?.aut === 'sim' && vazio(n.mud.doc)) pf('a', 'mudanca', 'sem o documento da autorização');
+    }
+    if (rev && !n.novaRev && !n.rev?.s) pf('r', 'revistoria', caut || sai ? 'sem a comparação' : 'sem o resultado da revistoria', AQUI);
     if (rev && !n.novaRev && n.rev?.s && !n.rev.em) {
       if (n.rev.s === 'x' && vazio(n.rev.obs)) pf('a', 'revistoria', 'sem o motivo de não ter sido verificada', AQUI);
-      else if (n.rev.s !== 'x' && !n.rev.fotos?.length) pf('a', 'revistoria', 'sem foto da revistoria', AQUI);
+      else if (n.rev.s !== 'x' && !n.rev.fotos?.length && !(sai && n.rev.s === 'n')) pf('a', 'revistoria', sai ? 'sem foto de agora' : 'sem foto da revistoria', AQUI);   // na saída, o que continua igual já aparece na foto do local
       if (contradiz(v, n)) pf('a', 'revistoria', `a medida aumentou, mas o resultado é "${resultados(v)[n.rev.s][0].toLowerCase()}"`, AQUI);
       if (insp && n.rev.s === 'a' && n.tec?.ini && prazoDe(n) === n.tec.ini.d) pf('a', 'prioridade', `${resultados(v).a[1]}, com a mesma prioridade e o mesmo prazo de antes`);
     }
@@ -277,7 +307,7 @@ function equipamentos(v, x, out) {
 // fotos que não foram tiradas pela equipe: o documento precisa dizer de quem vieram e de quando são
 function fotosRecebidas(v, por) {
   const de = (l, link) => (l || []).filter(recebida).map(f => [f, link]), l = [...(v.parecer?.caps || []).flatMap(c => de(c.fotos, `cap/${c.id}/fotos`)), ...v.ncs.flatMap(n => [...de(n.fotos, `nc/${n.id}/fotos`), ...de(n.rev?.fotos, `nc/${n.id}/fotos`)]), ...v.ambientes.flatMap(a => de(fotosGerais(a), `a/${a.id}/gerais`)),
-    ...(v.invest?.ens || []).flatMap(e => de(e.fotos, `ensaios/${e.id}`)), ...(v.opcionais?.fotosImovel ? de(v.fotosImovel, 'fotos') : []), ...(v.tipoLaudo === 'cautelar' ? de(v.fotosObra, 'fotosobra') : [])];
+    ...(v.invest?.ens || []).flatMap(e => de(e.fotos, `ensaios/${e.id}`)), ...(v.opcionais?.fotosImovel ? de(v.fotosImovel, 'fotos') : []), ...(v.tipoLaudo === 'cautelar' ? de(v.fotosObra, 'fotosobra') : []), ...(ehLoc(v) ? de(fotosEntrega(v), 'entrega') : [])];
   const quem = l.filter(([f]) => f.forn === 'out' && !String(f.fornQ || '').trim()), dia = l.filter(([f]) => !diaOrigem(f));
   if (quem.length) por('anexos', 'a', 'De quem são as fotos recebidas', quem[0][1], `${plural(quem.length, 'foto', 'fotos')} sem dizer de quem veio`);
   if (dia.length) por('anexos', 'a', 'Data das fotos recebidas', dia[0][1], `${plural(dia.length, 'foto', 'fotos')} sem o dia em que ${dia.length > 1 ? 'foram tiradas' : 'foi tirada'}`);
@@ -314,6 +344,6 @@ export function situacao(v, agora = Date.now()) {
   const aVer = rev ? v.ncs.filter(n => !n.novaRev && !n.rev?.s).length : 0;
   const itens = temAmb && tot[0] === tot[1] && !aVer, emit = !!v.emitidoEm;
   const dias = Math.floor((agora - new Date(v.atualizadoEm || v.criadoEm || agora).getTime()) / 864e5);
-  const prox = emit ? '' : !dados ? 'completar os dados' : !temAmb ? 'cadastrar os ambientes' : aVer ? `verificar ${aVer} ${prefixo(v)} na revistoria` : !itens ? `responder ${plural(tot[1] - tot[0], 'item', 'itens')}` : 'conferir e emitir';
-  return { grupo: emit ? 'emitido' : 'andamento', etapas: [dados ? 2 : 1, itens ? 2 : tot[0] ? 1 : 0, emit ? 2 : 0], abertos: tot[1] - tot[0], pct: tot[1] ? Math.round(100 * tot[0] / tot[1]) : 0, prox, dias: emit ? 0 : dias, tela: !dados ? '/dados' : prox === 'conferir e emitir' ? '/pend' : aVer ? '/rev' : '' };
+  const prox = emit ? '' : !dados ? 'completar os dados' : !temAmb ? 'cadastrar os ambientes' : aVer ? (ehSaida(v) ? `comparar ${plural(aVer, 'ocorrência', 'ocorrências')} da entrada` : `verificar ${aVer} ${prefixo(v)} na revistoria`) : !itens ? `responder ${plural(tot[1] - tot[0], 'item', 'itens')}` : 'conferir e emitir';
+  return { grupo: emit ? 'emitido' : 'andamento', etapas: [dados ? 2 : 1, itens ? 2 : tot[0] ? 1 : 0, emit ? 2 : 0], abertos: tot[1] - tot[0], pct: tot[1] ? Math.round(100 * tot[0] / tot[1]) : 0, prox, dias: emit ? 0 : dias, tela: !dados ? '/dados' : prox === 'conferir e emitir' ? '/pend' : aVer ? (ehSaida(v) ? '/mudou' : '/rev') : '' };
 }

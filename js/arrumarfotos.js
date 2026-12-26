@@ -4,6 +4,8 @@ import { ehPar, titCap } from './parecer.js';
 import { ncsOrdenadas, codEnsaio, nomeEnsaio, plural } from './analise.js';
 import { fotosGerais, listaGerais } from './fotosgerais.js';
 import { verificando } from './revisao.js';
+import { listasEntrega } from './locacao.js';
+import { ehSaida } from './roteiro-locacao.js';
 import { escolher } from './tecnico.js';
 import { sairam, voltaram, TEMPO } from './desfazer.js';
 import { noTrabalho, juntarPares } from './guarda.js';
@@ -22,14 +24,15 @@ function repor(l, fotos) { if (!l) return false; fotos.forEach(([f, i]) => { if 
 // Todas as listas de fotos do laudo. k: código no endereço da tela; pega(v): a lista dentro do trabalho; volta: a tela dela; n: quantas tem
 // quando: na revistoria, "antes" (fotos do laudo anterior) ou "agora"; vazio vale para os dois. A foto só passa para uma lista do mesmo momento
 export function listasDeFotos(v) {
-  const rev = verificando(v), b = `#/v/${v.id}`, amb = id => v.ambientes.find(a => a.id === id), localAmb = id => { const a = amb(id); return a ? nomeAmb(v, a) : ''; };
+  const rev = verificando(v), S = ehSaida(v), b = `#/v/${v.id}`, amb = id => v.ambientes.find(a => a.id === id), localAmb = id => { const a = amb(id); return a ? nomeAmb(v, a) : ''; };
   const fichas = ncsOrdenadas(v).flatMap(({ n, num }) => {
     const velha = rev && !n.novaRev, local = id => (ehPar(v) ? n.local || '' : localAmb(id)), x = { t: `${num} · ${n.titulo || 'sem título'}`, amb: n.ambId, volta: `${b}/nc/${n.id}` }, acha = w => w.ncs.find(y => y.id === n.id);
-    return [{ ...x, k: `nc-${n.id}`, s: `${local(n.ambId)}${velha ? ', fotos da vistoria anterior' : ''}`, n: n.fotos.length, quando: velha ? 'antes' : 'agora', pega: w => acha(w)?.fotos },
+    return [{ ...x, k: `nc-${n.id}`, s: `${local(n.ambId)}${velha ? `, fotos da ${S ? 'entrada' : 'vistoria anterior'}` : ''}`, n: n.fotos.length, quando: velha ? 'antes' : 'agora', pega: w => acha(w)?.fotos },
       ...(velha ? [{ ...x, k: `rev-${n.id}`, s: `${local(n.ambId)}, fotos de agora`, n: n.rev?.fotos?.length || 0, quando: 'agora', pega: w => { const y = acha(w); if (!y) return null; y.rev ??= { s: '', obs: '', fotos: [] }; return (y.rev.fotos ??= []); } }] : [])];
   });
   return [...(ehPar(v) ? v.parecer.caps.filter(c => c.k === 'txt').map(c => ({ k: `cap-${c.id}`, t: `Capítulo · ${titCap(c)}`, s: '', n: c.fotos.length, volta: `${b}/cap/${c.id}`, pega: w => w.parecer?.caps.find(y => y.id === c.id)?.fotos })) : []), ...fichas,
-    ...v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => ({ k: `ger-${a.id}`, t: `Fotos gerais · ${nomeAmb(v, a)}`, s: '', amb: a.id, n: fotosGerais(a).length, volta: `${b}/a/${a.id}/gerais`, pega: w => { const y = w.ambientes.find(z => z.id === a.id); return y && listaGerais(y); } })),
+    ...v.ambientes.filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => ({ k: `ger-${a.id}`, t: `Fotos gerais · ${nomeAmb(v, a)}`, s: S ? 'Fotos de agora' : '', ...(S ? { quando: 'agora' } : {}), amb: a.id, n: fotosGerais(a).length, volta: `${b}/a/${a.id}/gerais`, pega: w => { const y = w.ambientes.find(z => z.id === a.id); return y && listaGerais(y); } })),
+    ...listasEntrega(v).map(x => ({ k: x.k, t: x.t, s: x.antes ? 'Fotos da entrada' : '', quando: x.antes ? 'antes' : 'agora', n: x.pega(v)?.length || 0, volta: `${b}/entrega/${x.alvo}`, pega: x.pega })),
     ...(v.invest?.ens || []).map((e, i) => ({ k: `ens-${e.id}`, t: `${codEnsaio(i)} · ${nomeEnsaio(e)}`, s: 'Ensaio ou medição', amb: e.ambId, n: e.fotos.length, volta: `${b}/ensaios/${e.id}`, pega: w => w.invest?.ens.find(y => y.id === e.id)?.fotos })),
     ...(v.opcionais.fotosImovel || v.fotosImovel.length ? [{ k: 'imovel', t: v.cautelar?.objeto === 'viario' ? 'Fotos gerais da via' : v.inspecao ? 'Fotos gerais da edificação' : ehPar(v) ? 'Fotos gerais do local' : 'Fotos gerais do imóvel', s: 'Fachada, acesso e vistas', n: v.fotosImovel.length, volta: `${b}/fotos`, pega: w => w.fotosImovel }] : []),
     ...(v.tipoLaudo === 'cautelar' ? [{ k: 'obra', t: 'Fotos da obra vizinha', s: '', n: v.fotosObra?.length || 0, volta: `${b}/fotosobra`, pega: w => (w.fotosObra ??= []) }] : []),

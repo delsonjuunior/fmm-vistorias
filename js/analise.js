@@ -9,6 +9,8 @@ import { gruposDoAmbiente, grupoDoItem, acharItem } from './roteiro.js';
 import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INSP, situacaoDoc, MANUT, sistemasDoLaudo, leiLocal, textoMeses, ehAuto } from './roteiro-inspecao.js';
 import { ORIGENS_INV, NATUREZAS, SITUACAO_HIP } from './roteiro-investigacao.js';
 import { conclusaoCompra } from './compra.js';
+import { conclusaoLoc } from './locacao.js';
+import { ehLoc } from './roteiro-locacao.js';
 import { lerNum } from './numero.js';
 import { idas, varias } from './idas.js';
 
@@ -218,8 +220,8 @@ export const fraseManut = (ok, tot) => (tot === 1 ? `${ok ? 'atende' : 'não ate
 // a conclusão só manda ler a investigação complementar quando ela está no laudo (item 11)
 export const temCompl = v => !!v.invest?.inv?.length || cheio(v.invest?.invExtra);
 const compl = v => (temCompl(v) ? 'da investigação complementar indicada neste laudo' : 'de investigação complementar');
-export const conclusaoAuto = v => (ehInsp(v) ? conclusaoInsp(v) : ehCompra(v) ? conclusaoCompra(v) : conclusaoInv(v));
-export const conclusaoDe = v => { const t = (ehInsp(v) ? v.inspecao?.conc : ehCompra(v) ? v.compra?.conc : v.invest?.conc) || ''; return cheio(t) ? t.split(/\n+/).map(s => s.trim()).filter(Boolean) : conclusaoAuto(v); };
+export const conclusaoAuto = v => (ehInsp(v) ? conclusaoInsp(v) : ehCompra(v) ? conclusaoCompra(v) : ehLoc(v) ? conclusaoLoc(v) : conclusaoInv(v));
+export const conclusaoDe = v => { const t = (ehInsp(v) ? v.inspecao?.conc : ehCompra(v) ? v.compra?.conc : ehLoc(v) ? v.loc?.conc : v.invest?.conc) || ''; return cheio(t) ? t.split(/\n+/).map(s => s.trim()).filter(Boolean) : conclusaoAuto(v); };
 
 // Nome curto do ensaio e fichas ligadas, na ordem do laudo
 export const nomeEnsaio = e => e.nome || ensaio(e.tp)?.t || 'Ensaio';

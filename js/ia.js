@@ -17,9 +17,11 @@ import { ehPar, especie, nomeTipo, titCap, numCap, quesitosPorGrupo, POSICAO, se
 import { medidas, causasDe, nomeOrigem, textoPrazoDe, conclusaoDe, ehInsp, ehInv, ehCompra, ehTec, comPlano, comPrioridade, evidencias, ncsOrdenadas, planoDeAcao, nomeEnsaio, codEnsaio, tecDe, listaTxt } from './analise.js';
 import { dataBR } from './gestao.js';
 import { verificando, resolvida, nomeRes, dataRef } from './revisao.js';
+import { ehLoc, ehSaida, comEntradaFora } from './roteiro-locacao.js';
+import { nomeMud, textoAut, antesDoBem, porTipoMud, resumoBens, resumoChaves, faltaTxt, qtd } from './locacao.js';
 import { norma } from './normas.js';
 
-const cheio = s => String(s ?? '').trim() !== '';
+const cheio = s => s !== false && String(s ?? '').trim() !== '';   // false aparece nas listas montadas com "condição && texto"
 const semAc = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // ferramentas mais usadas: código, nome, endereço, onde desligar o uso das conversas para treinar a ferramenta e a página oficial que explica (conferidas em 12/2026)
@@ -37,7 +39,7 @@ export const linkIA = E => IAS.find(i => i[0] === cfgIA(E).qual)?.[2] || '';
 // ---------- dados pessoais ----------
 // Nomes do laudo e da empresa viram marcas como [CONTRATANTE]; na volta, o app põe o nome de novo.
 const TRATO = /^(?:sr\(a\)|sra?|srta|dra?|eng[ªº.]*|arq|dona|seu|s[ií]ndic[oa]|zelador[a]?)\.?\s+/i, LUGAR = /^(?:edif[ií]cio|ed\.|condom[ií]nio|cond\.|residencial|conjunto|torre)\s+/i;
-const PAPEL = /^(?:[ao]s?\s+)?(?:vendedora?|corretora?|propriet[aá]ri[oa]|contratante|s[ií]ndic[oa]|zeladora?|inquilin[oa]|moradora?|porteir[oa]|engenheir[oa]|arquitet[oa]|advogad[oa]|perit[oa]|compradora?|caseir[oa]|encarregad[oa]|autora?|r[eé]u|r[eé]|requerente|requerid[oa]|parte|assistente t[eé]cnic[oa])$/i;   // "Sr. João, corretor": o papel não é nome
+const PAPEL = /^(?:[ao]s?\s+)?(?:vendedora?|corretora?|propriet[aá]ri[oa]|contratante|s[ií]ndic[oa]|zeladora?|inquilin[oa]|moradora?|porteir[oa]|engenheir[oa]|arquitet[oa]|advogad[oa]|perit[oa]|compradora?|caseir[oa]|encarregad[oa]|autora?|r[eé]u|r[eé]|requerente|requerid[oa]|parte|assistente t[eé]cnic[oa]|locadora?|locat[aá]ri[oa]|fiadora?|administradora|imobili[aá]ria|procuradora?)$/i;   // "Sr. João, corretor": o papel não é nome
 const PALAVRA = /^(?:rosa|clara|branca|pilar|celeste|marina|aurora|p[eé]rola|luz|sol|vera|flora|gl[oó]ria|casa|obra|predio|pr[eé]dio)$/i;   // nomes que também são palavras comuns no laudo
 const LET = { a: '[aáàâãä]', e: '[eéèêë]', i: '[iíìîï]', o: '[oóòôõö]', u: '[uúùûü]', c: '[cç]', n: '[nñ]' };
 const reNome = (s, caixa) => new RegExp(`(^|[^\\p{L}\\d])${semAc(s.trim()).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/\s+/g, '\\s+').replace(/[aeioucn]/gi, x => LET[x.toLowerCase()] && (x === x.toLowerCase() ? LET[x] : LET[x.toLowerCase()].toUpperCase()))}(?![\\p{L}\\d])`, caixa ? 'gu' : 'giu');
@@ -48,11 +50,12 @@ export function pessoais(v, E = {}) {
     if (nome.length < 4 || PAPEL.test(nome) || l.some(x => x.nome.toLowerCase() === nome.toLowerCase())) return;
     const q = (usadas.get(marca) || 0) + 1; usadas.set(marca, q); const t = q > 1 ? `${marca} ${q}` : marca, p = nome.split(' '), add = (s, caixa) => { if (s.length > (caixa ? 2 : 3)) l.push({ nome, t, n: s.length, re: reNome(s, caixa) }); };
     add(nome);
-    if (pessoa && p.length > 1) { add(`${p[0]} ${p.at(-1)}`); if (!PALAVRA.test(p[0])) add(p[0], true); }
+    if (pessoa && p.length > 1) { for (let i = 2; i < p.length; i++) if (p[i - 1].length > 2) add(p.slice(0, i).join(' ')); add(`${p[0]} ${p.at(-1)}`); if (!PALAVRA.test(p[0])) add(p[0], true); }
     if (!pessoa) { let c = nome; while (LUGAR.test(c)) c = c.replace(LUGAR, ''); if (c !== nome && c.length > 4) add(c, !/\s/.test(c)); if (/ENDEREÇO/.test(marca)) { c = nome.includes(',') ? nome.split(',')[0].trim() : nome.replace(/\s+(?:n[.ºo°]*\s*)?\d+\S*$/i, ''); if (c !== nome && c.length > 6) add(c); } }
   };
   const c = v?.cliente || {}, im = v?.imovel || {}, vi = v?.vistoria || {}, K = v?.cautelar || {}, partes = s => String(s || '').split(/\s*[,;/]\s*|\s+e\s+/), fisica = !/empresa|condom/i.test(c.tratamento || '');
   por(c.nome, 'CONTRATANTE', fisica); por(c.repr, 'REPRESENTANTE', true); por(im.empreendimento, 'EDIFÍCIO'); por(im.construtora, 'CONSTRUTORA'); por(im.endereco, 'ENDEREÇO');
+  const L = v?.loc; if (L) { [['locador', 'LOCADOR'], ['locatario', 'LOCATÁRIO'], ['imob', 'ADMINISTRADORA']].forEach(([k, t]) => partes(L[k]).forEach(x => por(x, t, k !== 'imob' && !FIRMA.test(x)))); (L.ass || []).forEach(x => por(x.nome, { locador: 'LOCADOR', locatario: 'LOCATÁRIO', imob: 'ADMINISTRADORA', fiador: 'FIADOR' }[x.papel] || 'REPRESENTANTE DA PARTE', !FIRMA.test(x.nome || ''))); }   // antes dos acompanhantes: quem mora costuma acompanhar, e a parte diz mais que o papel no dia
   [vi.acompanhantes, ...(vi.visitas || []).map(x => x.quem)].flatMap(partes).forEach(x => por(x, 'ACOMPANHANTE', true)); partes(vi.representante).forEach(x => por(x, 'REPRESENTANTE DA CONSTRUTORA', true));
   por(K.ocupante, 'MORADOR', true); por(K.obra?.executora, 'EMPRESA DA OBRA'); por(K.obra?.endereco, 'ENDEREÇO DA OBRA'); por(v?.inspecao?.resp?.nome, 'RESPONSÁVEL LEGAL', true);
   partes(v?.compra?.inf).forEach(x => por(x, 'INFORMANTE', true));
@@ -66,7 +69,7 @@ const PADROES = [
   [/\b\d{2}\.?\d{3}\.?\d{3}\/\d{4}-?\d{2}\b/g, '[CNPJ]'], [/\b\d{3}\.\d{3}\.\d{3}-?\d{2}\b/g, '[CPF]'], [/\b\d{5}-\d{3}\b/g, '[CEP]'],
   [/(?:\+55\s*)?(?:\(\d{2}\)|\b\d{2})\s*9?\s?\d{4}[-\s]\d{4}\b/g, '[TELEFONE]'], [/\b\d{9,}\b/g, '[NÚMERO]'], [/\b(?!NBR|ISO|IEC|DIN)[A-Z]{3}-?\d[A-Z\d]\d{2}\b/g, '[PLACA]'],
   [new RegExp(`\\b(Sra?|Srta|Dra?|Dona|Eng[ªº]?|Arq)(\\.?ª?)\\s+(?!\\[)${NOMEP}`, 'gu'), (m, a, b) => `${a}${b} [NOME]`],
-  [new RegExp(`\\b([Ss][ií]ndic[oa]|[Zz]elador[a]?|[Mm]orador[a]?|[Pp]ropriet[aá]ri[oa]|[Ii]nquilin[oa]|[Vv]izinh[oa]|[Pp]orteir[oa])\\s+(?!\\[)${NOMEP}`, 'gu'), (m, a) => `${a} [NOME]`],
+  [new RegExp(`\\b([Ss][ií]ndic[oa]|[Zz]elador[a]?|[Mm]orador[a]?|[Pp]ropriet[aá]ri[oa]|[Ii]nquilin[oa]|[Ll]ocat[aá]ri[oa]|[Ll]ocadora?|[Ff]iadora?|[Vv]izinh[oa]|[Pp]orteir[oa])\\s+(?!\\[)${NOMEP}`, 'gu'), (m, a) => `${a} [NOME]`],
 ];
 export function semDados(txt, l = []) { let s = String(txt ?? ''); for (const x of l) s = s.replace(x.re, (m, a) => `${a}[${x.t}]`); for (const [re, t] of PADROES) s = s.replace(re, t); return s; }
 export function voltarDados(txt, l = []) { const m = new Map(l.map(x => [semAc(x.t).toLowerCase(), x.nome])); return String(txt ?? '').replace(/\[\s*([^\][\n]{4,60}?)\s*\]/g, (a, t) => m.get(semAc(t).toLowerCase()) ?? a); }
@@ -88,21 +91,24 @@ export function camposDaFicha(v, n) {
   const livre = !cheio(n.titulo) || n.tec?.man === '-';
   return comPlano(v) ? [...(livre ? ['titulo'] : []), 'descricao', 'causaTxt', 'conseq', 'imed', 'rec'] : ehInv(v) ? [...(livre ? ['titulo'] : []), 'descricao', 'conseq', 'imed'] : ['titulo', 'descricao'];
 }
-const familia = v => (v.tipoLaudo === 'cautelar' ? 'caut' : ehInsp(v) ? 'insp' : ehInv(v) ? 'inv' : ehCompra(v) ? 'compra' : ehPar(v) ? 'par' : 'receb');
+const comConc = v => ehTec(v) || ehLoc(v);   // laudo com texto de conclusão que a pessoa pode mudar
+const familia = v => (v.tipoLaudo === 'cautelar' ? 'caut' : ehLoc(v) ? 'loc' : ehInsp(v) ? 'insp' : ehInv(v) ? 'inv' : ehCompra(v) ? 'compra' : ehPar(v) ? 'par' : 'receb');
 const DOC = v => (palavra(v) === 'laudo' ? 'laudo técnico' : palavra(v) === 'documento' ? 'documento técnico' : `${palavra(v)} técnico`);
 const PEDE = {
   titulo: 'o elemento e o defeito, em até 10 palavras, sem causa e sem ponto final',
-  descricao: { receb: 'de 1 a 3 frases: o que foi constatado, onde, a medida e como foi verificado. Sem causa e sem solução', caut: 'de 1 a 3 frases: o tipo de anomalia, onde está, a direção, a abertura e a extensão. Só o que se vê', insp: 'de 1 a 4 frases: o que foi visto, onde, as medidas e os sinais em volta. Sem causa', inv: 'de 1 a 4 frases: o que foi visto, onde, as medidas e os sinais em volta. Sem causa', compra: 'de 1 a 4 frases: o que foi visto, onde, as medidas e os sinais em volta. Sem causa', par: 'de 1 a 4 frases: o que foi visto, onde, as medidas e como foi verificado. Sem causa e sem solução' },
+  descricao: { receb: 'de 1 a 3 frases: o que foi constatado, onde, a medida e como foi verificado. Sem causa e sem solução', caut: 'de 1 a 3 frases: o tipo de anomalia, onde está, a direção, a abertura e a extensão. Só o que se vê', insp: 'de 1 a 4 frases: o que foi visto, onde, as medidas e os sinais em volta. Sem causa', inv: 'de 1 a 4 frases: o que foi visto, onde, as medidas e os sinais em volta. Sem causa', compra: 'de 1 a 4 frases: o que foi visto, onde, as medidas e os sinais em volta. Sem causa', par: 'de 1 a 4 frases: o que foi visto, onde, as medidas e como foi verificado. Sem causa e sem solução',
+    loc: 'de 1 a 3 frases: o que se vê, onde, a medida e, quando houver, a quantidade. Sem causa, sem culpado e sem solução' },
   causaTxt: 'de 1 a 2 frases: a causa mais compatível com os sinais descritos e o que falta para confirmar',
   conseq: 'de 1 a 2 frases: o que pode acontecer com o prédio e com as pessoas se nada for feito, sem exagero',
   imed: 'o que fazer já, para evitar acidente ou prejuízo maior. Se não for preciso, escreva: nenhuma',
   rec: 'de 1 a 3 frases que completem os tratamentos já escolhidos, sem marca de produto nem preço',
-  obsRev: 'de 1 a 3 frases: o que foi visto agora, comparado com o que constava do laudo anterior',
+  obsRev: Object.fromEntries(['receb', 'caut', 'insp', 'inv', 'compra', 'par', 'loc'].map(f => [f, `de 1 a 3 frases: o que foi visto agora, comparado com o que constava ${f === 'loc' ? 'da vistoria de entrada' : 'do laudo anterior'}`])),
 };
 const CUIDADO = {
   receb: 'Esta vistoria só constata. Descreva o que foi visto e compare com o requisito informado. Não aponte causa, culpado nem solução de reparo, e não use as palavras "vício" e "má execução".',
   caut: 'Esta vistoria só registra o estado do imóvel na data. Não diga se está certo ou errado. Não aponte causa, culpado, risco nem relação com a obra vizinha.',
   insp: 'As causas são prováveis: resultam do que foi visto e dependem de confirmação. Não diga que a causa está comprovada e não aponte culpado.',
+  loc: 'Esta vistoria registra o estado do imóvel alugado na data, para comparar a entrada com a saída. Não aponte causa, culpado nem solução de reparo. Não diga quem deve pagar nem se há direito a indenização: isso depende do contrato, da lei e das partes.',
   inv: 'Separe o que foi visto do que é hipótese. Só trate como confirmada a causa que os dados já trazem como confirmada. Não aponte culpado.',
   compra: 'As causas são prováveis: resultam do que foi visto e dependem de confirmação. Não diga se o imóvel vale o preço, não recomende comprar nem desistir e não aponte culpado.',
   par: { con: 'Este documento só registra o estado do local na data. Não aponte causa, culpado nem solução.', per: 'Este é um laudo pericial. Trate só da parte técnica, sem opinar sobre direito, culpa ou valor de indenização, e ligue cada conclusão à evidência que a apoia.', ass: 'Este é o parecer do assistente técnico de uma das partes. Ligue cada concordância e cada divergência a uma evidência, sem atacar o perito nem as partes.', que: 'Estes são quesitos: perguntas para o perito responder. Cada um deve pedir algo que possa ser conferido no local, por medição, por ensaio ou por documento, sem pedir opinião sobre culpa ou direito.', par: 'Separe o que foi visto do que é opinião técnica e ligue cada conclusão à evidência que a apoia. Não aponte culpado.', rel: 'Registre fatos: o que foi feito, o que foi visto, o que ficou pendente. Não aponte culpado.' },
@@ -114,16 +120,17 @@ const numerada = l => l.map((x, i) => `${i + 1}. ${x}`).join('\n'), quadro = l =
 const blocos = l => `Responda em texto simples, só com os blocos abaixo. Comece cada bloco pela marca, exatamente como está, e escreva o texto na linha de baixo:\n\n${l.map(([k, d]) => `[[${k}]]\n(${d})`).join('\n')}\n[[fim]]`;
 const nomeTipoL = v => (ehPar(v) ? especie(v).nome : nomeTipo(v)), nomeIm = v => (v.tipoLaudo === 'cautelar' && v.cautelar?.objeto === 'viario' ? 'via pública' : TIPOS_IMOVEL.find(t => t.id === v.imovel?.tipo)?.nome || '');
 
+const DAVOLTA = ['Descrição no laudo anterior', 'Descrição na vistoria de entrada', 'Resultado na nova vistoria', 'Comparação com a entrada'];
 // o que o app sabe da ficha, em linhas "assunto: valor"
 export function dadosFicha(v, n) {
   if (ehPar(v)) return [['Onde', n.local], ['Título', n.titulo], ['Medidas', medidas(n).map(x => x[2]).join('; ')], ['Descrição atual', n.descricao], ['Comparado com', n.requisito]];
   const a = v.ambientes.find(x => x.id === n.ambId), it = acharItem(n.itemId) || {}, t = n.tec || {}, m = manif(t.man), an = v.tipoLaudo === 'cautelar' ? acharAnom(v.cautelar?.objeto, n.anom) : null, p = comPrioridade(v) ? patamar(n) : 0, jaEra = daVolta(v, n);
-  const trs = (t.trs || []).map(id => terapia(id)?.t).filter(Boolean), ens = (t.ens || []).map(id => ensaio(id)?.t).filter(Boolean), cs = [...causasDe(n).map(c => c.t), ...(cheio(t.causaTxt) ? [t.causaTxt] : [])];
+  const S = ehSaida(v), trs = (t.trs || []).map(id => terapia(id)?.t).filter(Boolean), ens = (t.ens || []).map(id => ensaio(id)?.t).filter(Boolean), cs = [...causasDe(n).map(c => c.t), ...(cheio(t.causaTxt) ? [t.causaTxt] : [])];
   return [['Onde', [a && a.tipo !== 'G' && a.tipo !== 'P' ? nomeAmb(v, a) : a?.nome, n.local].filter(cheio).join(', ')], ['Item verificado', it.o ? `${it.o}${it.c && v.tipoLaudo !== 'cautelar' ? ` (${ehTec(v) ? 'o esperado' : 'como se verifica'}: ${minuscula(it.c)})` : ''}` : ''], ['Tipo de anomalia', an ? `${an.t}${an.d ? ` (${an.d})` : ''}` : ''],
-    ['Manifestação', m ? `${m.t}${t.vs?.length ? `; visto no local: ${t.vs.map(minuscula).join(', ')}` : ''}` : ''], ['Título', n.titulo], ['Medidas', medidas(n).map(x => x[2]).join('; ')], [jaEra ? 'Descrição no laudo anterior' : 'Descrição atual', n.descricao], ['Requisito de referência', n.requisito],
+    ['Manifestação', m ? `${m.t}${t.vs?.length ? `; visto no local: ${t.vs.map(minuscula).join(', ')}` : ''}` : ''], ['Título', n.titulo], ['Medidas', medidas(n).map(x => x[2]).join('; ')], [jaEra ? (S ? DAVOLTA[1] : DAVOLTA[0]) : 'Descrição atual', n.descricao], ['Requisito de referência', n.requisito], ['Na lista de móveis', n.bem ? antesDoBem(v, n) : ''],
     ['Destaque', n.destaque === 'seg' ? 'envolve segurança' : n.destaque === 'uso' ? 'atrapalha o uso' : ''], ['Causas prováveis já marcadas', cs.join('; ')], ['Origem', nomeOrigem(t.origem)], ['Prioridade e prazo', !p ? '' : ehCompra(v) ? QUANDO[p][0].toLowerCase() : `prioridade ${p}, ${textoPrazoDe(v, n).toLowerCase()}`], ['Tamanho do serviço', ehCompra(v) ? minuscula(nomePorte(n)) : ''],
     ['Consequência escrita', t.conseq], ['Medida imediata escrita', t.imed], ['Tratamentos escolhidos', trs.join('; ')], ['Ensaios recomendados', ens.join('; ')], ['Recomendação escrita', t.rec],
-    ...(jaEra ? [['Resultado na nova vistoria', nomeRes(v, n.rev?.s)], ['O que foi visto agora, como está escrito', n.rev?.obs]] : [])];
+    ...(jaEra ? [[S ? DAVOLTA[3] : DAVOLTA[2], nomeRes(v, n.rev?.s)], ['O que foi visto agora, como está escrito', n.rev?.obs]] : []), ...(ehLoc(v) && (S || comEntradaFora(v)) ? [['Tipo de mudança', nomeMud(v, n)], ['Autorização da alteração', textoAut(n)]] : [])];
 }
 // modo: 'escrever' cria os textos; 'melhorar' só arruma os que já existem
 export function pedidoFicha(v, n, { modo = 'escrever', fotos = 0, E = {} } = {}) {
@@ -146,7 +153,7 @@ ${blocos([...campos.map(k => [k === 'obsRev' ? 'agora' : nomeCampo[k], typeof PE
 }
 
 // ---------- revisão do laudo inteiro, em partes que cabem em qualquer ferramenta ----------
-const fichaCurta = (v, { n, num }) => `FICHA ${num}\n${quadro(daVolta(v, n) ? dadosFicha(v, n).filter(x => ['Onde', 'Título', 'Descrição no laudo anterior', 'Resultado na nova vistoria', 'O que foi visto agora, como está escrito'].includes(x[0])) : dadosFicha(v, n).filter(x => x[0] !== 'Item verificado' && x[0] !== 'Manifestação'))}${n.fotos?.length ? '' : '\nFotos: nenhuma'}`;
+const fichaCurta = (v, { n, num }) => `FICHA ${num}\n${quadro(daVolta(v, n) ? dadosFicha(v, n).filter(x => ['Onde', 'Título', ...DAVOLTA, 'O que foi visto agora, como está escrito', 'Tipo de mudança', 'Autorização da alteração'].includes(x[0])) : dadosFicha(v, n).filter(x => x[0] !== 'Item verificado' && x[0] !== 'Manifestação'))}${n.fotos?.length ? '' : '\nFotos: nenhuma'}`;
 // quesitos do parecer na ordem em que saem, numerados de 1 em diante: no documento, a contagem recomeça em cada grupo
 const quesitosPar = v => quesitosPorGrupo(v).flatMap(g => g.l.map(({ q, n }) => ({ q, g: g.t ? `${g.t}, nº ${n}` : '' })));
 function extrasLaudo(v) {
@@ -157,7 +164,7 @@ function extrasLaudo(v) {
     if (cheio(P.conc)) out.push(`CONCLUSÃO\n${P.conc.trim()}`);
   }
   if (ehInv(v)) { const J = v.invest; objetivos(v).forEach((o, i) => out.push(`OBJETIVO ${i + 1}\n${quadro([['Objetivo', o.t], ['Resposta', respostaDe(v, o)]])}`)); (J.hip || []).forEach((h, i) => out.push(`CAUSA ${i + 1}\n${quadro([['Causa', h.t], ['Situação', SITUACAO_HIP[h.st || 'aberta']?.[0]], ['Como age', h.m], ['A favor', evidencias(h).join('; ')], ['Contra', evidencias(h, 'con').join('; ')], ['Ensaios ligados', (h.ens || []).length ? `${h.ens.length}` : '']])}`)); (J.ens || []).forEach((e, i) => cheio(e.res) && out.push(`ENSAIO ${codEnsaio(i)}\n${quadro([['Ensaio', nomeEnsaio(e)], ['Resultado escrito', e.res]])}`)); (J.ques || []).forEach((q, i) => out.push(`QUESITO ${i + 1}\n${quadro([['Pergunta', q.p], ['Resposta', q.r]])}`)); }
-  if (ehTec(v) && v.ncs.length) out.push(`CONCLUSÃO\n${conclusaoDe(v).join('\n')}`);
+  if (comConc(v) && v.ncs.length) out.push(`CONCLUSÃO\n${conclusaoDe(v).join('\n')}`);
   return out;
 }
 export function pedidosLaudo(v, E = {}, limite = 22000) {
@@ -168,7 +175,7 @@ export function pedidosLaudo(v, E = {}, limite = 22000) {
   return partes.map((p, i) => { const base = p.join('\n\n'); return { base, l, n: p.length, texto: `Revise os textos de um ${DOC(v)} de engenharia no Brasil, como um colega atento. Um profissional habilitado vai conferir tudo e decidir o que mudar.${partes.length > 1 ? ` Esta é a parte ${i + 1} de ${partes.length}.` : ''}
 
 O QUE PROCURAR
-1. Contradição entre título, local, medida, descrição${caut ? '' : ', causa e recomendação'}.
+1. Contradição entre título, local, medida, descrição${caut ? '' : ehLoc(v) ? ', tipo de mudança e conclusão' : ', causa e recomendação'}.
 2. Texto vago, incompleto ou que outra pessoa não entenderia.
 3. Afirmação sem apoio nos dados${ehTec(v) ? ', como causa dada por certa sem ensaio ou evidência' : ''}.
 4. Erro de português, de unidade ou de termo técnico.
@@ -188,8 +195,8 @@ COMO RESPONDER
 Responda em texto simples, com um bloco igual a este para cada ponto:
 
 [[ponto]]
-ficha: (o código da ficha, como ${/\b[A-Z]{2}-\d+/.exec(base)?.[0] || 'NC-001'}${ehInv(v) ? '; ou "objetivo 1", "causa 1", "quesito 1"' : ''}${ehTec(v) ? '; ou "conclusão"' : ''}; ou "geral")
-campo: (${nomes.join(', ')}${ehTec(v) ? ', conclusao' : ''}${ehInv(v) ? ', resposta' : ''}; ou "geral")
+ficha: (o código da ficha, como ${/\b[A-Z]{2}-\d+/.exec(base)?.[0] || 'NC-001'}${ehInv(v) ? '; ou "objetivo 1", "causa 1", "quesito 1"' : ''}${comConc(v) ? '; ou "conclusão"' : ''}; ou "geral")
+campo: (${nomes.join(', ')}${comConc(v) ? ', conclusao' : ''}${ehInv(v) ? ', resposta' : ''}; ou "geral")
 problema: (o que está errado ou confuso, em uma frase)
 sugestao: (o texto completo do campo, já corrigido, pronto para usar; deixe vazio se depender de verificar no local)
 
@@ -242,13 +249,23 @@ export function trocarTrecho(txt, de, por) {
 export function mensagemPadrao(v, E = {}) {
   if (ehPar(v)) return mensagemPar(v, E);
   const f = familia(v), rev = verificando(v), ord = ncsOrdenadas(v).filter(x => !resolvida(v, x.n)), q = ord.length, im = v.imovel || {}, ref = [im.empreendimento, im.unidade].filter(cheio).join(', ') || im.endereco || '', d = dataRef(v), seg = ord.filter(x => x.n.destaque === 'seg').length;
-  const que = { compra: `da ${rev ? 'nova ' : ''}vistoria do imóvel`, caut: rev ? 'da nova vistoria cautelar' : 'da vistoria cautelar', insp: rev ? 'da revistoria da inspeção predial' : 'da inspeção predial', inv: 'da investigação', receb: rev ? 'da revistoria de recebimento' : 'da vistoria de recebimento' }[f], abre = `Segue o ${palavra(v)} ${que}${ref ? ` (${ref.trim()})` : ''}${d ? `, ${f === 'compra' ? 'feita' : 'com vistoria'} em ${dataBR(d)}` : ''}.`, meio = [];
+  const que = { compra: `da ${rev ? 'nova ' : ''}vistoria do imóvel`, caut: rev ? 'da nova vistoria cautelar' : 'da vistoria cautelar', insp: rev ? 'da revistoria da inspeção predial' : 'da inspeção predial', inv: 'da investigação', receb: rev ? 'da revistoria de recebimento' : 'da vistoria de recebimento', loc: { ent: 'da vistoria de entrada da locação', sai: 'da vistoria de saída da locação' }[v.loc?.fase] || 'da vistoria do imóvel alugado' }[f], abre = `Segue o ${palavra(v)} ${que}${ref ? ` (${ref.trim()})` : ''}${d ? `, ${['compra', 'loc'].includes(f) ? 'feita' : 'com vistoria'} em ${dataBR(d)}` : ''}.`, meio = f === 'loc' ? mensagemLoc(v) : [];
   if (f === 'caut') { const via = v.cautelar?.objeto === 'viario'; meio.push(`Ele registra, com fotos e medidas, o estado ${via ? 'da via' : 'do imóvel'} nessa data. Serve para comparar depois, se surgir alguma dúvida. Guarde o laudo com os documentos ${via ? 'da obra' : 'do imóvel'}.`); }
   if (f === 'receb') { const termo = { obra: 'da obra', areas: 'das áreas comuns' }[v.tipoLaudo] || 'do imóvel'; meio.push(q ? `${rev ? (q > 1 ? `Continuam pendentes ${q} pontos` : 'Continua pendente 1 ponto') : q > 1 ? `Foram encontrados ${q} pontos a corrigir` : 'Foi encontrado 1 ponto a corrigir'}${seg ? `, ${seg === q ? (q > 1 ? 'todos ligados à segurança' : 'ligado à segurança') : `${seg} ${seg > 1 ? 'ligados' : 'ligado'} à segurança`}` : ''}. Antes de assinar o termo de recebimento ${termo}, registre nele ${q > 1 ? 'esses pontos' : 'esse ponto'} e anexe o laudo.` : 'Não foi encontrado impedimento técnico ao recebimento.'); }
   if (f === 'insp') { const pl = planoDeAcao(v), p1 = pl.filter(x => x.p === 1), tit = [...p1.reduce((m, x) => m.set(x.n.titulo, (m.get(x.n.titulo) || 0) + 1), new Map())], im1 = pl.filter(x => cheio(x.n.tec?.imed)).length; meio.push(pl.length ? `${pl.length > 1 ? `Há ${pl.length} pontos a corrigir` : 'Há 1 ponto a corrigir'}${p1.length ? `, ${p1.length} de prioridade 1, a mais alta` : ''}. O laudo mostra o prazo de cada um.` : 'Não há ponto a corrigir entre os itens inspecionados.'); if (p1.length) meio.push(`Comece por:\n${tit.slice(0, 5).map(([t, q]) => `- ${t}${q > 1 ? ` (${q} locais)` : ''}`).join('\n')}${tit.length > 5 ? `\n- e mais ${tit.slice(5).reduce((s, x) => s + x[1], 0)}, no plano de ação do laudo` : ''}`); if (im1) meio.push(`${im1 > 1 ? `Em ${im1} deles há` : 'Em 1 deles há'} uma medida para tomar já, antes do reparo.`); }
   if (f === 'compra') { const pl = planoDeAcao(v), tit = [...new Set(pl.filter(x => x.p === 1).map(x => x.n.titulo).filter(cheio))]; meio.push(pl.length ? `${pl.length > 1 ? `Foram registradas ${pl.length} ocorrências` : 'Foi registrada 1 ocorrência'}${qualPrior(pl)}.` : 'Não foi registrado problema aparente nos itens verificados.'); if (tit.length) meio.push(`O que resolver primeiro:\n${tit.slice(0, 5).map(t => `- ${t}`).join('\n')}${tit.length > 5 ? `\n- e mais ${tit.length - 5}, nas fichas` : ''}`); meio.push(tituloPassos(v) === 'Antes de assinar' ? 'Leia com atenção a parte "Antes de assinar": ela diz quais documentos pedir, o que esclarecer com o vendedor e quais orçamentos buscar.' : 'Leia com atenção a parte "Próximos passos": ela diz o que pedir ao vendedor e quais orçamentos buscar.'); }
   if (f === 'inv') { const c = (v.invest.hip || []).filter(h => h.st === 'conf'), p = (v.invest.hip || []).filter(h => h.st === 'prov'), nomes = l => listaTxt(l.map(h => minuscula(String(h.t).trim().replace(/\.$/, '')))); meio.push(c.length ? `Causa confirmada: ${nomes(c)}.` : p.length ? `Causa provável: ${nomes(p)}. Falta confirmar com a investigação indicada no laudo.` : 'Ainda não foi possível definir a causa. O laudo indica o que falta verificar.'); if (cheio(v.invest.imed)) meio.push(`O que fazer já: ${minuscula(String(v.invest.imed).trim()).replace(/\.?$/, '.')}`); }
   return ['Olá, [NOME]!', abre, ...meio, `As fotos, os detalhes e os limites do trabalho estão no ${palavra(v)}. Fico à disposição para explicar qualquer ponto.`, E.nome || ''].filter(cheio).join('\n\n');
+}
+// locação: o que mudou, sem dizer quem paga
+const CONTA = [['dano', 'dano', 'danos'], ['falta', 'item em falta', 'itens em falta'], ['alt', 'alteração', 'alterações'], ['apu', 'ponto com causa a apurar', 'pontos com causa a apurar'], ['desg', 'desgaste do uso', 'desgastes do uso']];
+function mensagemLoc(v) {
+  const L = v.loc, doc = palavra(v), q = v.ncs.length, dias = qtd(L.contrato?.dias);
+  if (L.fase === 'ent') return [`Ele registra, com fotos, como o imóvel estava antes do início da locação${q ? `, com ${q} ${q > 1 ? 'ocorrências que já existiam' : 'ocorrência que já existia'}` : ''}. Guarde junto com o contrato: na devolução, o imóvel é comparado com este ${doc}.`, dias ? `Leia com atenção. Pelo contrato, há ${dias} ${dias > 1 ? 'dias' : 'dia'} para apontar diferença, por escrito.` : ''];
+  const S = ehSaida(v); if (!S && !comEntradaFora(v)) return [L.fase === 'sai' ? `Ele registra, com fotos, o estado do imóvel na devolução. A vistoria de entrada não foi apresentada. Por isso, o ${doc} não diz o que mudou durante a locação.` : 'Ele registra, com fotos, o estado atual do imóvel, com a locação em andamento. Serve de base para comparar depois.'];
+  const G = porTipoMud(v), B = resumoBens(v), K = resumoChaves(v), l = CONTA.map(([k, um, mais]) => [G[k].filter(x => !x.n.bem).length, um, mais]).filter(x => x[0]).map(([n, um, mais]) => `${n} ${n > 1 ? mais : um}`), m = [[B.dano, 'com dano'], [B.falta, 'em falta'], [B.desg, 'com desgaste do uso']].filter(x => x[0].length).map(([x, t]) => `${x.length} ${t}`);
+  return [`${S ? `O imóvel foi comparado, local por local, com a vistoria de entrada${L.ent.data ? ` de ${dataBR(L.ent.data)}` : ''}` : 'O imóvel foi comparado com a vistoria de entrada que nos foi entregue'}. ${l.length ? `O que apareceu depois da entrada: ${listaTxt(l)}.` : m.length || G.semb.length || G[''].length ? '' : 'Não foi constatada mudança nos itens verificados.'}`.trim(),
+    [m.length && `Dos móveis e equipamentos: ${listaTxt(m)}.`, K.faltam.length && `Falta devolver: ${faltaTxt(K)}.`].filter(Boolean).join(' '), `O ${doc} mostra o que mudou. Quem responde por cada reparo depende do contrato, da lei e do acordo entre as partes.`];
 }
 function mensagemPar(v, E) {
   const P = v.parecer, im = v.imovel || {}, a = String(P.assunto || '').trim().replace(/[.\s]+$/, ''), n = cheio(P.proc.num) ? ` do processo nº ${P.proc.num.trim()}` : '', d = temVistoria(v) && dataRef(v) ? dataBR(dataRef(v)) : '', ref = [im.empreendimento, im.unidade].filter(cheio).join(', ') || im.endereco || '', q = P.ques.length;
@@ -267,12 +284,12 @@ const FIRMA = /^(?:condom[ií]nio|edif[ií]cio|residencial|conjunto|torre|associ
 export const nomeNaMensagem = (t, quem) => { const n = String(quem || '').replace(/\([^)]*\)/g, ' ').trim(); let c = FIRMA.test(n) ? '' : n; while (TRATO.test(c)) c = c.replace(TRATO, ''); return cheio(c) ? t.replace(/\[NOME\]/g, c.split(/\s+/)[0]) : t.replace(/,?\s*\[NOME\]/g, ''); };
 export function pedidoMensagem(v, E = {}) {
   const l = pessoais(v, E), f = familia(v), doc = palavra(v), ord = ncsOrdenadas(v).filter(x => !resolvida(v, x.n)), pl = comPrioridade(v) ? planoDeAcao(v) : [], c = [1, 2, 3].map(p => [p, pl.filter(x => x.p === p).length]).filter(x => x[1]);
-  const itens = ehPar(v) ? ord.map(x => `- ${x.n.titulo}${cheio(x.n.local) ? ` (${x.n.local})` : ''}`) : comPrioridade(v) ? pl.map(x => `- ${x.n.titulo} (${nomeAmb(v, x.amb)}; ${ehCompra(v) ? (QUANDO[x.p]?.[0] || 'Prioridade a definir').toLowerCase() : `prioridade ${x.p || 'a definir'}, ${textoPrazoDe(v, x.n).toLowerCase()}`})`) : ord.map(x => `- ${x.n.titulo} (${nomeAmb(v, v.ambientes.find(a => a.id === x.n.ambId))}${x.n.destaque === 'seg' ? '; envolve segurança' : ''})`);
-  const base = semDados([quadro([['Tipo de trabalho', nomeTipoL(v)], ['Tipo de imóvel', nomeIm(v)], ['Assunto', v.parecer?.assunto], ['Total de registros em aberto', ehPar(v) && !ord.length ? '' : String(ord.length)], ['Por prioridade', ehCompra(v) ? (pl.length ? contaPrior(pl) : '') : c.map(([p, q]) => `${q} de prioridade ${p}`).join(', ')], ['Próxima inspeção', ehInsp(v) && v.inspecao.prox?.meses ? `em até ${textoMeses(v.inspecao.prox.meses)}` : ''], ['Entregar à Prefeitura até', dataBR(entregarAte(v))], ['Segurança e estabilidade', ehAuto(v) ? textoGar(v) : ''], ['Recomendação do laudo', f !== 'receb' ? '' : ord.length ? 'não assinar o termo de recebimento sem registrar nele estes pontos e anexar o laudo' : 'nenhum impedimento técnico ao recebimento']]), itens.length ? `Principais registros:\n${itens.slice(0, 12).join('\n')}${itens.length > 12 ? `\n(e mais ${itens.length - 12})` : ''}` : '', ehTec(v) ? `Conclusão do ${doc}:\n${conclusaoDe(v).join('\n')}` : '', ehPar(v) && cheio(v.parecer.conc) ? `Conclusão do ${doc}:\n${textoPuro(v.parecer.conc)}` : '', ...(ehPar(v) ? v.parecer.caps.filter(x => ['rec', 'pro'].includes(x.m) && cheio(x.txt)).map(x => `${titCap(x)}:\n${textoPuro(x.txt)}`) : [])].filter(Boolean).join('\n'), l);
+  const itens = ehPar(v) ? ord.map(x => `- ${x.n.titulo}${cheio(x.n.local) ? ` (${x.n.local})` : ''}`) : comPrioridade(v) ? pl.map(x => `- ${x.n.titulo} (${nomeAmb(v, x.amb)}; ${ehCompra(v) ? (QUANDO[x.p]?.[0] || 'Prioridade a definir').toLowerCase() : `prioridade ${x.p || 'a definir'}, ${textoPrazoDe(v, x.n).toLowerCase()}`})`) : ord.map(x => `- ${x.n.titulo} (${nomeAmb(v, v.ambientes.find(a => a.id === x.n.ambId))}${ehLoc(v) && nomeMud(v, x.n) ? `; ${nomeMud(v, x.n).toLowerCase()}` : ''}${x.n.destaque === 'seg' ? '; envolve segurança' : ''})`);
+  const base = semDados([quadro([['Tipo de trabalho', nomeTipoL(v)], ['Tipo de imóvel', nomeIm(v)], ['Assunto', v.parecer?.assunto], ['Total de registros em aberto', ehPar(v) && !ord.length ? '' : String(ord.length)], ['Por prioridade', ehCompra(v) ? (pl.length ? contaPrior(pl) : '') : c.map(([p, q]) => `${q} de prioridade ${p}`).join(', ')], ['Próxima inspeção', ehInsp(v) && v.inspecao.prox?.meses ? `em até ${textoMeses(v.inspecao.prox.meses)}` : ''], ['Entregar à Prefeitura até', dataBR(entregarAte(v))], ['Segurança e estabilidade', ehAuto(v) ? textoGar(v) : ''], ['Recomendação do laudo', f !== 'receb' ? '' : ord.length ? 'não assinar o termo de recebimento sem registrar nele estes pontos e anexar o laudo' : 'nenhum impedimento técnico ao recebimento']]), itens.length ? `Principais registros:\n${itens.slice(0, 12).join('\n')}${itens.length > 12 ? `\n(e mais ${itens.length - 12})` : ''}` : '', comConc(v) ? `Conclusão do ${doc}:\n${conclusaoDe(v).join('\n')}` : '', ehPar(v) && cheio(v.parecer.conc) ? `Conclusão do ${doc}:\n${textoPuro(v.parecer.conc)}` : '', ...(ehPar(v) ? v.parecer.caps.filter(x => ['rec', 'pro'].includes(x.m) && cheio(x.txt)).map(x => `${titCap(x)}:\n${textoPuro(x.txt)}`) : [])].filter(Boolean).join('\n'), l);
   return { l, base, texto: `Escreva uma mensagem para o cliente que contratou um ${DOC(v)} de engenharia no Brasil. Ele não é da área. A mensagem acompanha o ${doc} em PDF.
 
 COMO ESCREVER
-${numerada(['Linguagem simples, educada e direta. Explique em poucas palavras qualquer termo técnico que for preciso usar.', 'Comece por: Olá, [NOME]!', f === 'caut' ? 'Diga que o laudo registra o estado do imóvel na data da vistoria e serve para comparar depois. Não fale em culpa nem em causa.' : ehPar(v) && v.parecer.doc === 'con' ? 'Diga que o laudo registra o estado do local na data e serve de prova depois. Não fale em culpa, causa nem solução.' : ehCompra(v) ? 'Diga primeiro o que é mais importante e o que precisa ser esclarecido ou feito antes. Não diga se vale a pena comprar nem fale de preço. Não assuste.' : 'Diga primeiro o que é mais importante e o que precisa ser feito antes. Não assuste e não prometa resultado.', `Diga que os detalhes${ehPar(v) ? '' : ', as fotos'} e os limites do trabalho estão no ${doc}.`, 'No máximo 900 caracteres, em até 5 parágrafos curtos. Sem lista longa e sem emoji.', 'Use só os dados abaixo. Não invente número, prazo, preço nem norma.', 'Não assine: o app põe o nome da empresa.'])}
+${numerada(['Linguagem simples, educada e direta. Explique em poucas palavras qualquer termo técnico que for preciso usar.', 'Comece por: Olá, [NOME]!', f === 'caut' ? 'Diga que o laudo registra o estado do imóvel na data da vistoria e serve para comparar depois. Não fale em culpa nem em causa.' : ehPar(v) && v.parecer.doc === 'con' ? 'Diga que o laudo registra o estado do local na data e serve de prova depois. Não fale em culpa, causa nem solução.' : ehLoc(v) ? 'Diga o que o laudo registra e para que ele serve: comparar a entrada com a saída. Não diga quem deve pagar, de quem é a culpa nem se há indenização: isso depende do contrato, da lei e das partes.' : ehCompra(v) ? 'Diga primeiro o que é mais importante e o que precisa ser esclarecido ou feito antes. Não diga se vale a pena comprar nem fale de preço. Não assuste.' : 'Diga primeiro o que é mais importante e o que precisa ser feito antes. Não assuste e não prometa resultado.', `Diga que os detalhes${ehPar(v) ? '' : ', as fotos'} e os limites do trabalho estão no ${doc}.`, 'No máximo 900 caracteres, em até 5 parágrafos curtos. Sem lista longa e sem emoji.', 'Use só os dados abaixo. Não invente número, prazo, preço nem norma.', 'Não assine: o app põe o nome da empresa.'])}
 
 DADOS
 ${base}
@@ -329,7 +346,7 @@ export function alvoDoPonto(v, p) {
     if (cp) { const x = P.caps.find(y => cheio(y.txt) && numCap(v, y) === +cp[1]); return x ? { alvo: `cap:${x.id}`, k: 'txt', link: `cap/${x.id}${x.k === 'txt' ? '/txt' : ''}`, num: `Capítulo ${cp[1]}`, nome: titCap(x), trecho: p.trecho || '' } : {}; }
     if (q) { const x = quesitosPar(v)[+q[1] - 1]?.q, cq = P.caps.find(y => y.k === 'ques'), k = P.doc === 'que' ? 'p' : 'r'; return x ? { alvo: `pq:${x.id}`, k: (k === 'p' ? /pergunt|texto|quesit/ : /respost|texto|coment/).test(c) || !c ? k : '', link: `cap/${cq?.id}/${x.id}` } : {}; }
   }
-  if (/conclus/.test(f) || /conclus/.test(c)) return ehTec(v) ? { alvo: 'conc', k: 'conc', link: 'conc' } : {};
+  if (/conclus/.test(f) || /conclus/.test(c)) return comConc(v) ? { alvo: 'conc', k: 'conc', link: 'conc' } : {};
   if (q) { const i = +q[1] - 1; return v.invest?.ques?.[i] ? { alvo: `ques:${i}`, k: 'resp', link: `conc/invest.ques.${i}.r` } : {}; }
   if (h) { const x = v.invest?.hip?.[+h[1] - 1]; return x ? { link: `causas/${x.id}`, nome: x.t } : {}; }
   if (ob && ehInv(v)) { const x = objetivos(v)[+ob[1] - 1]; return x ? { alvo: `obj:${x.id}`, k: 'resp', link: `conc/invest.objs.${v.invest.objs.indexOf(x)}.r` } : {}; }
@@ -346,7 +363,7 @@ const RE_V = new RegExp(`(^|[^\\p{L}\\d,.:/-])(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|
 const valor = s => parseFloat(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.'));
 const semCita = s => s.replace(RE_N, ' ').replace(RE_O, ' ').replace(/\bite(?:m|ns)\s+\d+(?:\.\d+)*/gi, ' ');
 const valores = s => [...semCita(s).matchAll(RE_V)].map(m => ({ t: `${m[2]}${m[3] ? ` ${m[3].trim()}` : ''}`, x: valor(m[2]), un: !!m[3], dec: /[.,]/.test(m[2]) }));
-const EVITA = { receb: /\bv[ií]cios?\b|\bculpa|má[\s-]execu[cç][aã]o|neglig[eê]ncia/i, caut: /\bculpa|causad[oa]s? pel[ao]|provocad[oa]s? pel[ao]|em raz[aã]o da obra|devido [àa] obra|decorrentes? da obra/i, insp: /\bculpa|causa comprovada|comprovadamente|nexo causal/i, inv: /\bculpa/i, compra: /\bculpa|causa comprovada|comprovadamente|vale a pena|bom neg[oó]cio|recomend\S+ a compra/i, par: /\bculpad?[oa]?\b/i };
+const EVITA = { receb: /\bv[ií]cios?\b|\bculpa|má[\s-]execu[cç][aã]o|neglig[eê]ncia/i, caut: /\bculpa|causad[oa]s? pel[ao]|provocad[oa]s? pel[ao]|em raz[aã]o da obra|devido [àa] obra|decorrentes? da obra/i, insp: /\bculpa|causa comprovada|comprovadamente|nexo causal/i, inv: /\bculpa/i, compra: /\bculpa|causa comprovada|comprovadamente|vale a pena|bom neg[oó]cio|recomend\S+ a compra/i, par: /\bculpad?[oa]?\b/i, loc: /\bculp|\bdev(?:e|em|er[aá]|er[aã]o)\s+(?:pagar|arcar|ressarcir|indenizar)|indeniza|ressarci|por conta d[oa] (?:locat[aá]ri|locador|inquilin|propriet)|responsabilidade d[oa] (?:locat[aá]ri|locador|inquilin|propriet)/i };
 export function conferir(txt, { base = '', v = null } = {}) {
   const s = v && ehPar(v) ? semCitas(v, txt) : String(txt || ''), out = [], um = x => { if (!out.includes(x)) out.push(x); }, tem = new Set([...String(base).matchAll(RE_N)].map(m => m[1].replace('.', ''))), outras = semAc(base).toLowerCase().replace(/[\s.-]+/g, '');
   for (const m of s.matchAll(RE_N)) {
@@ -378,7 +395,7 @@ export function acesso(v, alvo, k) {
   if (t === 'conc' && ehPar(v)) return { r: 'Conclusão', link: 'conc', max: 20000, ler: () => v.parecer.conc || '', por: x => { v.parecer.conc = x; }, man: () => null, volta: () => {} };
   if (t === 'cap') { const c = v.parecer?.caps.find(x => x.id === id); return c && { r: titCap(c), link: `cap/${c.id}${c.k === 'txt' ? '/txt' : ''}`, max: 60000, ler: () => c.txt || '', por: x => { c.txt = x; }, man: () => null, volta: () => {} }; }
   if (t === 'pq') { const q = v.parecer?.ques.find(x => x.id === id), k2 = k === 'p' ? 'p' : 'r', l = q ? quesitosPar(v) : [], i = l.findIndex(x => x.q === q); return q && { r: k2 === 'p' ? `Quesito ${i + 1}` : `Resposta · ${l[i].g || `quesito ${i + 1}`}`, link: `cap/${v.parecer.caps.find(y => y.k === 'ques')?.id}/${q.id}`, max: 6000, ler: () => q[k2] || '', por: x => { q[k2] = x; }, man: () => null, volta: () => {} }; }
-  if (t === 'conc') { const o = ehInsp(v) ? v.inspecao : ehCompra(v) ? v.compra : ehInv(v) ? v.invest : null; return o && { r: `Conclusão do ${palavra(v)}`, link: 'conc', max: 6000, ler: () => conclusaoDe(v).join('\n\n'), por: x => { o.conc = x; }, man: () => cheio(o.conc), volta: m => { if (!m) o.conc = ''; } }; }
+  if (t === 'conc') { const o = ehInsp(v) ? v.inspecao : ehCompra(v) ? v.compra : ehInv(v) ? v.invest : ehLoc(v) ? v.loc : null; return o && { r: `Conclusão do ${palavra(v)}`, link: 'conc', max: 6000, ler: () => conclusaoDe(v).join('\n\n'), por: x => { o.conc = x; }, man: () => cheio(o.conc), volta: m => { if (!m) o.conc = ''; } }; }
   if (t === 'obj') { const o = v.invest?.objs?.find(x => x.id === id), i = o ? objetivos(v).indexOf(o) : -1; return i >= 0 && { r: `Resposta do objetivo ${i + 1}`, link: `conc/invest.objs.${v.invest.objs.indexOf(o)}.r`, max: 3000, ler: () => respostaDe(v, o), por: x => { o.r = x; }, man: () => cheio(o.r), volta: m => { if (!m) o.r = ''; } }; }
   if (t === 'ques') { const q = v.invest?.ques?.[+id]; return q && { r: `Resposta do quesito ${+id + 1}`, link: `conc/invest.ques.${id}.r`, max: 3000, ler: () => q.r || '', por: x => { q.r = x; }, man: () => null, volta: () => {} }; }
   return null;
@@ -396,5 +413,5 @@ export function desfazer(v, id) { const u = v.ia?.usos?.find(x => x.id === id), 
 export function usosAtivos(v) { const m = new Map(); for (const u of v.ia?.usos || []) { const o = u.velho ? null : acesso(v, u.alvo, u.k); if (o && cheio(o.ler())) m.set(`${u.alvo}|${u.k}${u.tr ? `|${u.id}` : ''}`, { ...u, o, mudou: u.tr ? !o.ler().includes(u.tr.para) : o.ler().trim() !== String(u.para).trim() }); } return [...m.values()]; }
 export const semConferir = v => (v.ia?.usos?.length && !v.ia.ok ? usosAtivos(v).length : 0);
 // frase do item 3 do laudo; a empresa pode desligar
-export const notaIA = (v, E) => (cfgIA(E).nota === false || !(usosAtivos(v).length || v.ia?.usos?.some(u => u.velho)) ? '' : `Parte dos textos deste ${palavra(v)} foi redigida com apoio de ferramenta de inteligência artificial, a partir dos dados colhidos ${ehPar(v) && !temVistoria(v) ? 'por quem o elaborou' : 'na vistoria'}. ` + ({ caut: 'As constatações são', receb: 'As constatações e as conclusões são' }[familia(v)] || (ehPar(v) ? { con: 'As constatações são', que: 'As perguntas são' }[v.parecer.doc] : '') || 'As constatações, as conclusões e as recomendações são') + ` de responsabilidade de quem assina este ${palavra(v)}.`);
+export const notaIA = (v, E) => (cfgIA(E).nota === false || !(usosAtivos(v).length || v.ia?.usos?.some(u => u.velho)) ? '' : `Parte dos textos deste ${palavra(v)} foi redigida com apoio de ferramenta de inteligência artificial, a partir dos dados colhidos ${ehPar(v) && !temVistoria(v) ? 'por quem o elaborou' : 'na vistoria'}. ` + ({ caut: 'As constatações são', receb: 'As constatações e as conclusões são', loc: 'As constatações e as conclusões são' }[familia(v)] || (ehPar(v) ? { con: 'As constatações são', que: 'As perguntas são' }[v.parecer.doc] : '') || 'As constatações, as conclusões e as recomendações são') + ` de responsabilidade de quem assina este ${palavra(v)}.`);
 

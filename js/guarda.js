@@ -78,13 +78,13 @@ export function completarLocal(id, foto, achar) {
   pedirLocal().then(g => (Array.isArray(g) ? noTrabalho(id, v => { const f = achar(v); if (!f) return false; f.gps = g; }).then(ok => { if (ok) document.querySelector(`[data-qf="${foto}"]`)?.insertAdjacentText('beforeend', ' · com local'); }) : 0)).catch(() => 0);
 }
 // várias fotos para uma lista do trabalho. achar(v) devolve a lista dentro do trabalho; depois() redesenha a tela; cam: vieram da câmera; leg: legenda já escrita
-export async function receberFotos(files, achar, depois, max = 2000, cam = false, leg = '') {
+export async function receberFotos(files, achar, depois, max = 2000, cam = false, leg = '', mais = {}) {
   const fs = [...files], id = C.v()?.id, onde = !!C.v()?.opcionais?.fotoLocal, volta = naTela(depois); if (!fs.length || !id) return;
   const av = andamento(fs.length > 1 ? `Guardando a foto 1 de ${fs.length}…` : 'Guardando a foto…'), novas = new Set(); let ruins = 0, i = 0;
   for (const f of fs) {
     if (i++) av.texto(`Guardando a foto ${i} de ${fs.length}…`);
     const dados = await dadosDaFoto(f, cam, onde), foto = await guardarFoto(f, max, av, true, dados.orig); if (foto === false) break; if (!foto) { ruins++; continue; }
-    if (!await noTrabalho(id, v => { const l = achar(v); if (!l) return false; l.push({ id: foto, leg, ...dados }); })) { await db.excluirFoto(foto); break; }   // a ficha foi excluída nesse meio-tempo
+    if (!await noTrabalho(id, v => { const l = achar(v); if (!l) return false; l.push({ id: foto, leg, ...dados, ...mais }); })) { await db.excluirFoto(foto); break; }   // a ficha foi excluída nesse meio-tempo
     novas.add(foto);
     if (cam && onde && !dados.gps) completarLocal(id, foto, v => achar(v)?.find(x => x.id === foto));
   }

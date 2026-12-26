@@ -3,7 +3,7 @@
 import * as G from './gestao.js';
 import * as R from './clientes.js';
 import { eventosAssess } from './assessoria.js';
-import { verificando, dataRef } from './revisao.js';
+import { voltou, dataRef } from './revisao.js';
 import { nomeTipo } from './parecer.js';
 import { eventosPrazo } from './intimacao.js';
 
@@ -65,7 +65,7 @@ export function semana(D, ini, { quem = '', h = G.hojeISO(), agora = 0, nomeTrab
   for (const e of eventosPrazo(D, h, true)) if (no(e.data)) l.push(e);
   for (const v of D.visitas || []) if (no(v.feitaEm)) { const c = cli(v.clienteId); l.push({ id: `a-${v.id}`, sid: v.servicoId, k: 'vis', t: 'Visita técnica', s: c ? R.nomeCli(c) : '', data: v.feitaEm, hora: v.data === v.feitaEm ? v.hora : '', min: v.dur || 180, h: `#/a/${v.servicoId}/visitas/${v.id}`, ok: true, quem: D.E?.engenheiros?.find(x => x.nome === v.quem)?.id || '' }); }
   for (const a of D.atividades) if (no(a.data)) { const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId), fora = ['Visita', 'Apresentar o laudo'].includes(a.tipo), o = fora ? onde(c, s?.edId) : null; l.push({ id: a.id, aid: a.id, sid: a.servicoId, k: TIPO_TAR[a.tipo] || 'tar', tt: a.tipo, t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', data: a.data, hora: a.hora, min: duraTar(a), h: s ? `#/s/${s.id}/tarefas` : '', quem: a.quem || '', ok: !!a.feitoEm, local: o ? [o.endereco, o.cidade].filter(cheio).join(', ') : '', tel: fora ? c?.telefone : '' }); }
-  for (const v of D.vistorias) if (!v.servicoId && v.tipoLaudo !== 'croqui' && no(dataRef(v))) l.push({ id: `l-${v.id}`, k: 'vis', t: verificando(v) ? 'Revistoria' : 'Vistoria', s: cheio(v.cliente?.nome) ? v.cliente.nome.trim() : nomeTrab(v), data: dataRef(v), hora: '', h: `#/v/${v.id}`, ok: !!v.emitidoEm, quem: '' });
+  for (const v of D.vistorias) if (!v.servicoId && v.tipoLaudo !== 'croqui' && no(dataRef(v))) l.push({ id: `l-${v.id}`, k: 'vis', t: voltou(v) ? 'Revistoria' : 'Vistoria', s: cheio(v.cliente?.nome) ? v.cliente.nome.trim() : nomeTrab(v), data: dataRef(v), hora: '', h: `#/v/${v.id}`, ok: !!v.emitidoEm, quem: '' });
   const meus = l.filter(e => !quem || !e.quem || e.quem === quem);
   return Array.from({ length: 7 }, (_, i) => {
     const d = G.maisDias(ini, i), do1 = meus.filter(e => e.data === d), par = diaParado(d), com = do1.filter(e => /^\d\d:\d\d$/.test(e.hora || '')).map(e => { const de = minutos(e.hora); return { ...e, de, ate: Math.min(1439, de + (e.min || 60)) }; }).sort((a, b) => a.de - b.de || b.ate - a.ate);
@@ -100,7 +100,7 @@ export function doDia(D, nomeTrab, h = G.hojeISO()) {
   // laudo preparado antes, com a vistoria para hoje ou amanhã. O que foi aberto no próprio dia já está no alto da lista
   for (const v of D.vistorias) {
     const d = dataRef(v); if (v.tipoLaudo === 'croqui' || v.emitidoEm || (d !== h && d !== am) || G.diaDe(v.criadoEm) >= d || serv(v.servicoId)?.vistoria === d) continue;
-    l.push({ id: `l-${v.id}`, k: 'vistoria', d, hora: '', t: verificando(v) ? 'Revistoria' : 'Vistoria', s: [cheio(v.cliente.nome) ? v.cliente.nome.trim() : nomeTrab(v), nomeTipo(v)].filter(Boolean).join(' · '), h: `#/v/${v.id}`, local: cheio(v.imovel.endereco) ? v.imovel : null, tel: v.cliente.telefone, nome: '' });
+    l.push({ id: `l-${v.id}`, k: 'vistoria', d, hora: '', t: voltou(v) ? 'Revistoria' : 'Vistoria', s: [cheio(v.cliente.nome) ? v.cliente.nome.trim() : nomeTrab(v), nomeTipo(v)].filter(Boolean).join(' · '), h: `#/v/${v.id}`, local: cheio(v.imovel.endereco) ? v.imovel : null, tel: v.cliente.telefone, nome: '' });
   }
   for (const a of D.atividades) if (!a.feitoEm && a.data) {
     const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId);

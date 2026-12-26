@@ -71,14 +71,18 @@ function pares(v, c, ed) {
   const R = responsavel(c), l = [['Nome', 'cliente.nome', c, 'nome'], ['CPF ou CNPJ', 'cliente.cpf', c, 'doc'], ['Telefone', 'cliente.telefone', cheio(c.telefone) || !R ? c : R, 'telefone'], ['E-mail', 'cliente.email', cheio(c.email) || !R ? c : R, 'email']];
   if (ed && v.tipoLaudo === 'cautelar') { if (ed.tipo === 'obra') l.push(['Obra', 'cautelar.obra.desc', ed, 'nome'], ['Responsável pela obra', 'cautelar.obra.executora', ed, 'construtora'], ['Endereço da obra', 'cautelar.obra.endereco', ed, 'endereco'], ['Início da obra', 'cautelar.obra.inicio', ed, 'inicio']); }
   else if (ed && ed.tipo !== 'obra') {
-    const curto = ['compra', 'parecer'].includes(v.tipoLaudo);   // estes dois não perguntam a construtora nem a área do memorial
+    const curto = ['compra', 'parecer', 'locacao'].includes(v.tipoLaudo);   // estes não perguntam a construtora nem a área do memorial
     l.push(['Edificação', 'imovel.empreendimento', ed, 'nome'], ['Unidade', 'imovel.unidade', ed, 'unidade'], ...(curto ? [] : [['Construtora', 'imovel.construtora', ed, 'construtora']]), ['Endereço', 'imovel.endereco', ed, 'endereco'], ['Cidade', 'imovel.cidade', ed, 'cidade'], ...(curto ? [] : [['Área', 'imovel.areaMemorial', ed, 'area']]));
     if (v.inspecao) { l.push(...[['Início da ocupação', 'ocup'], ['Habite-se', 'habite'], ['Uso', 'uso'], ['Edificações', 'nEd'], ['Pavimentos', 'nPav'], ['Andares-tipo', 'nTipo'], ['Subsolos', 'nSub'], ['Unidades', 'nUn'], ['Elevadores', 'nElev'], ['Vagas', 'vagas'], ['Ambiente em volta', 'expo'], ['Observações da edificação', 'tipObs']].map(([r, k]) => [r, `inspecao.${k}`, ed, k])); if (R) l.push(['Responsável legal', 'inspecao.resp.nome', R, 'nome'], ['Documento do responsável', 'inspecao.resp.doc', R, 'doc']); }
   }
   return l;
 }
-// quem compra ainda não é dono; e quem já avaliou uma compra não é "interessado" nos outros laudos
-export const condicaoNo = (v, c) => (v.tipoLaudo === 'compra' ? (c.condicao === 'representante' ? c.condicao : 'interessado') : c.condicao === 'interessado' ? v.cliente.condicao : c.condicao);
+// quem compra ainda não é dono; quem já avaliou uma compra não é "interessado" nos outros laudos; e locador, locatário e administradora só existem na locação
+const DA_LOC = { locador: 'proprietario', locatario: 'responsavel', imobiliaria: 'representante' };
+export function condicaoNo(v, c) {
+  if (v.tipoLaudo === 'locacao') return DA_LOC[c.condicao] || c.condicao === 'representante' ? c.condicao : 'locador';
+  const k = DA_LOC[c.condicao] || c.condicao; return v.tipoLaudo === 'compra' ? (k === 'representante' ? k : 'interessado') : k === 'interessado' ? v.cliente.condicao : k;
+}
 // leva o cadastro para o laudo. tudo: também troca o que já estava preenchido
 export function paraLaudo(v, c, ed, tudo = false) {
   let n = 0; v.clienteId = c.id; v.edId = ed?.id || '';
@@ -134,7 +138,7 @@ function doLaudo(v) {
   let cli;
   // laudo do prédio pedido pelo síndico em nome próprio: o cliente é o condomínio, e o síndico entra como contato
   if (pred && ['Sr.', 'Sra.', ''].includes(trat) && c.condicao === 'sindico' && cheio(im.empreendimento)) cli = { perfil: 'cond', trat: 'Condomínio', condicao: 'sindico', nome: im.empreendimento.trim(), contatos: cheio(c.nome) ? [{ nome: c.nome.trim(), papel: 'Síndico(a)', trat, doc: c.cpf || '', ...contato, faz: ['laudo', 'aprova'] }] : [] };
-  else cli = { perfil: trat === 'Empresa' ? 'empresa' : trat === 'Condomínio' ? 'cond' : 'pessoa', trat, condicao: c.condicao, nome: (c.nome || '').trim(), doc: c.cpf || '', ...contato };
+  else cli = { perfil: trat === 'Empresa' ? 'empresa' : trat === 'Condomínio' ? 'cond' : 'pessoa', trat, condicao: c.condicao === 'locador' ? 'proprietario' : c.condicao, nome: (c.nome || '').trim(), doc: c.cpf || '', ...contato };
   const ed = O ? (cheio(O.desc) || cheio(O.endereco) ? { tipo: 'obra', nome: O.desc?.trim() || '', construtora: O.executora || '', endereco: O.endereco || '', inicio: O.inicio || '', cidade: im.cidade || '' } : null)
     : cheio(im.endereco) || cheio(im.empreendimento) ? { tipo: im.tipo || 'apartamento', nome: im.empreendimento || '', unidade: pred ? '' : im.unidade || '', construtora: im.construtora || '', endereco: im.endereco || '', cidade: im.cidade || '', area: im.areaMemorial || '' } : null;
   return { cli, ed };
@@ -158,16 +162,21 @@ export function cadastrar(v, lista) {
   return { c, ed, novo };
 }
 
-// ---------- vencimentos: documentos e próxima inspeção ----------
+// ---------- vencimentos: documentos, próxima inspeção e fim da locação ----------
 const maisMeses = (iso, m) => { const d = new Date(`${iso}T12:00`); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
 export function proximaInsp(v) { const m = Number(v.inspecao?.prox?.meses) || (v.inspecao && proximaSugerida(v).meses), d = dataRef(v); return m && d ? maisMeses(d, m) : ''; }
-// avisos do cliente em ordem de data: [{ tipo: 'doc'|'insp', ed, t, data, dias }]
+// avisos do cliente em ordem de data: [{ tipo: 'doc'|'insp'|'loc', ed, t, data, dias }]
 export function vencimentos(c, vs, hoje, ate = 60) {
   const out = [], dias = d => Math.round((new Date(`${d}T12:00`) - new Date(`${hoje}T12:00`)) / 864e5);
   for (const ed of c.edifs || []) {
     for (const d of docsDoEd(ed)) { const r = ed.docs?.[d.k]; if (r?.s === 'r' && r.val && dias(r.val) <= ate) out.push({ tipo: 'doc', ed, t: d.t, data: r.val, dias: dias(r.val) }); }
     const l = vs.filter(v => v.tipoLaudo === 'inspecao' && v.emitidoEm && v.edId === ed.id).sort((a, b) => dataRef(b).localeCompare(dataRef(a)))[0], p = l && proximaInsp(l);
     if (p && dias(p) <= Math.max(ate, 180)) out.push({ tipo: 'insp', ed, t: 'Próxima inspeção predial', data: p, dias: dias(p) });
+  }
+  // contrato de locação perto do fim: hora de combinar a vistoria de saída. O aviso some quando ela é criada, ou um mês depois da data
+  for (const v of vs) {
+    const f = v.tipoLaudo === 'locacao' && v.loc?.fase === 'ent' && v.emitidoEm && v.loc.contrato?.fim; if (!f || dias(f) > Math.max(ate, 45) || dias(f) < -30 || vs.some(x => x.origem === v.id || (x.loc?.ent && [v.id, v.origem].includes(x.loc.ent.id)))) continue;
+    out.push({ tipo: 'loc', vid: v.id, ed: (c.edifs || []).find(e => e.id === v.edId) || { nome: v.imovel?.empreendimento || '', unidade: v.imovel?.unidade || '', endereco: v.imovel?.endereco || '', tipo: v.imovel?.tipo || 'apartamento' }, t: 'Fim do contrato de locação', data: f, dias: dias(f) });
   }
   return out.sort((a, b) => a.data.localeCompare(b.data));
 }

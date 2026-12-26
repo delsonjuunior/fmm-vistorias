@@ -72,7 +72,7 @@ export async function compra(x = {}) {
 // ---------- parecer técnico: um documento de cada tipo ----------
 // número de processo impossível (sequencial e órgão zerados), só com o dígito certo, para não coincidir com um processo de verdade
 const PROC = async () => { const { numeroProcesso, processoConfere } = await import('../js/parecer.js'); for (let d = 1; d < 98; d++) { const n = numeroProcesso(`0000000${String(d).padStart(2, '0')}20268260000`); if (processoConfere(n)) return n; } return ''; };
-async function plantaTeste() {
+export async function plantaTeste() {
   const c = document.createElement('canvas'), id = `t41-f${db.uid()}`; c.width = 1200; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 800); g.strokeStyle = '#333'; g.lineWidth = 9; g.strokeRect(60, 60, 1080, 680); g.lineWidth = 6;
   [[60, 420, 700, 420], [700, 60, 700, 740], [420, 420, 420, 740], [700, 330, 1140, 330], [700, 540, 1140, 540]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
   g.fillStyle = '#555'; g.font = '30px sans-serif'; [['SALA', 330, 250], ['COZINHA', 180, 590], ['CORREDOR', 480, 590], ['DORM. 1', 860, 200], ['BANHEIRO', 850, 445], ['DORM. 2', 860, 650]].forEach(([t, x, y]) => g.fillText(t, x, y));

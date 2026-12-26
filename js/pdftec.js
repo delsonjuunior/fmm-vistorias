@@ -9,6 +9,7 @@ import { comVisita, resolvida, dataRef, emissaoPrazo } from './revisao.js';
 import { visita } from './pdfrevisao.js';
 import { listaClara, palavra } from './laudo.js';
 import { fraseAcomp } from './idas.js';
+import { ehSaida } from './roteiro-locacao.js';
 export { listaNormas };
 
 export const cheio = s => String(s ?? '').trim() !== '';
@@ -49,6 +50,9 @@ export function tabelaV(X, mm, cab, linhas, o) {
   const fx = mm.map(w => (w === '*' ? 0 : w * X.MM + 14.6)), sobra = (X.LARG - fx.reduce((a, b) => a + b, 0)) / (mm.filter(w => w === '*').length || 1), W = fx.map(w => w || sobra);
   return X.tabela(mm.map(w => (w === '*' ? '*' : w * X.MM)), [cab.map(([t, c]) => X.th(t, c ? { alignment: 'center' } : {})), ...linhas.map(l => (l[0]?.colSpan ? l : X.rowV(W, l)))], o);
 }
+// nome e endereço do imóvel, como saem na capa e na identificação
+export const ender = X => [X.im.endereco, X.im.cidade].filter(cheio).map(X.semPonto).join(' – ');
+export const nomeIm = X => [X.semPonto(X.im.empreendimento), X.semPonto(X.im.unidade)].filter(cheio).join(' · ') || X.semPonto(X.im.endereco) || '—';
 export const cel = (X, t, o = {}) => X.T(String(t), { alignment: 'center', ...o });
 export const codigo = (X, t) => cel(X, t, { bold: true, color: X.C.terra });
 export const topoCaixa = (X, cod, titulo, dir) => ({ columns: [...(cod ? [{ width: 'auto', text: cod, font: 'Mont', bold: true, fontSize: 10, color: X.C.terra }] : []), { width: '*', text: titulo, font: 'Mont', italics: true, fontSize: 8.6, margin: [0, 1.4, 0, 0] },
@@ -99,7 +103,7 @@ export function tabelaLocais(X, rot, w3 = 20) {
   const { tabela, th, T, MM, v } = X, c = t => T(String(t), { alignment: 'center' });
   return tabela(['*', 15 * MM, w3 * MM, 28 * MM, 35 * MM], [[th('Local'), th('Itens vistos', { alignment: 'center' }), th(rot[0], { alignment: 'center' }), th(rot[1], { alignment: 'center' }), th('Fichas')],
     ...X.ordem.map(a => {
-      const st = X.gruposDoAmbiente(a, v).flatMap(g => g.itens).map(i => a.itens[i.id]?.s || ''), q = k => st.filter(s => k.includes(s)).length, ncs = X.ncsOrd.filter(n => n.ambId === a.id), nc = comVisita(v) ? new Set(ncs.filter(n => !resolvida(v, n)).map(n => n.itemId)).size : q(['NC']), na = q(['NA', '']);
+      const st = X.gruposDoAmbiente(a, v).flatMap(g => g.itens).map(i => a.itens[i.id]?.s || ''), q = k => st.filter(s => k.includes(s)).length, ncs = X.ncsOrd.filter(n => n.ambId === a.id), nc = comVisita(v) && !ehSaida(v) ? new Set(ncs.filter(n => !resolvida(v, n)).map(n => n.itemId)).size : q(['NC']), na = q(['NA', '']);
       if (!existeLocal(X, a)) return [X.nomeA(a), { ...T(v.tipoLaudo === 'patologia' ? 'Não se aplica' : 'Não existe no local', { color: X.C.cinza }), colSpan: 4 }, '', '', ''];
       return [X.nomeA(a), c(q(['C', 'NC'])), T(String(nc), { alignment: 'center', bold: !!nc, color: nc ? X.C.terra : undefined }), c(na || '—'), ncs.map(n => X.nums[n.id]).join(' · ') || '—'];
     })]);
@@ -121,7 +125,7 @@ export function condicoes(X) {
   if (nao.length) out.push(`${nao.length > 1 ? 'Os seguintes locais não foram verificados, e a situação deles é' : 'O seguinte local não foi verificado, e a situação dele é'} desconhecida: ${listaClara(nao)}.`);
   if (vi.naoAcessados) out.push(`Não houve acesso a: ${inicialMin(semPonto(vi.naoAcessados))}. Este ${doc} não trata desses locais.`);
   const ac = fraseAcomp(X.v, X.porQuem); if (ac) out.push(ac);
-  if (comVisita(X.v)) out.push(`A ${visita(X.v)} de ${X.dataBR(dataRef(X.v))}${cheio(X.v.revistoria?.acompanhantes) ? ` foi acompanhada ${X.porQuem(X.v.revistoria.acompanhantes)} e` : ''} se limitou aos locais e aos itens indicados neste ${doc}.`);
+  if (comVisita(X.v) && !ehSaida(X.v)) out.push(`A ${visita(X.v)} de ${X.dataBR(dataRef(X.v))}${cheio(X.v.revistoria?.acompanhantes) ? ` foi acompanhada ${X.porQuem(X.v.revistoria.acompanhantes)} e` : ''} se limitou aos locais e aos itens indicados neste ${doc}.`);
   if (!out.length) out.push(X.vistos.length ? `Na data da vistoria, todos os locais relacionados neste ${doc} foram acessados.` : 'As condições de acesso na data da vistoria não foram registradas.');
   return out.join(' ');
 }

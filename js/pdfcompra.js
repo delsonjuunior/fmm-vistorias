@@ -20,8 +20,7 @@ const BASE = {
   sub: () => 'Estado do imóvel, prioridade dos reparos e o que esclarecer com o vendedor',
 };
 export const perfil = v => ({ ...BASE, sobre: `${palavra(v).toUpperCase()} TÉCNICO DE`, nome: `${Palavra(v)} Técnico de Vistoria para Compra de Imóvel` });
-const ender = X => [X.im.endereco, X.im.cidade].filter(cheio).map(X.semPonto).join(' – ');
-const nomeIm = X => [X.semPonto(X.im.empreendimento), X.semPonto(X.im.unidade)].filter(cheio).join(' · ') || X.semPonto(X.im.endereco) || '—';
+const { ender, nomeIm } = K;
 export const capa = X => ({ rot: 'IMÓVEL VISTORIADO', nome: nomeIm(X), linhas: [cheio(X.im.empreendimento) || cheio(X.im.unidade) ? ender(X) : X.im.cidade, X.nomeC && `Contratante: ${X.nomeC}`] });
 export const cabecalho = X => (nomeIm(X) === '—' ? '' : nomeIm(X));
 

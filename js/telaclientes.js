@@ -27,7 +27,7 @@ const iniciais = s => (String(s || '?').replace(PREFIXO, '').match(/\p{L}+/gu) |
 const fotoDe = x => x.fotoId || x.edifs?.find(e => e.fotoId)?.fotoId || '';
 const avatar = (x, g = '') => `<span class="av ${g}">${fotoDe(x) ? `<img data-foto="${fotoDe(x)}" alt="">` : esc(iniciais(R.nomeCli(x)))}</span>`;
 const fotos = () => C.app.querySelectorAll('[data-foto]').forEach(i => C.urlFoto(i.dataset.foto).then(u => { if (u) i.src = u; }));
-const textoAviso = a => (a.tipo === 'insp' ? `Próxima inspeção predial: ${a.data.slice(5, 7)}/${a.data.slice(0, 4)}${a.dias < 0 ? ' (passou da data)' : ''}` : `${a.t}: ${a.dias < 0 ? `vencido há ${plural(-a.dias, 'dia', 'dias')}` : a.dias ? `vence em ${plural(a.dias, 'dia', 'dias')}` : 'vence hoje'}`);
+const textoAviso = a => (a.tipo === 'loc' ? `${a.t}: ${C.dataBR(a.data)}${a.dias < 0 ? ' (passou da data)' : ''}` : a.tipo === 'insp' ? `Próxima inspeção predial: ${a.data.slice(5, 7)}/${a.data.slice(0, 4)}${a.dias < 0 ? ' (passou da data)' : ''}` : `${a.t}: ${a.dias < 0 ? `vencido há ${plural(-a.dias, 'dia', 'dias')}` : a.dias ? `vence em ${plural(a.dias, 'dia', 'dias')}` : 'vence hoje'}`);
 const sai = '<em class="sai">sai no laudo</em>';
 
 // ---------- formulários: cada campo grava na hora ----------
@@ -151,7 +151,7 @@ function abaDados() {
       ${campo(c, 'nome', `${{ cond: 'Nome do condomínio', empresa: 'Razão social' }[c.perfil] || 'Nome completo'} ${sai}`)}
       ${doc(c, c.perfil === 'pessoa' ? 'CPF' : 'CNPJ', c.perfil !== 'pessoa')}
       <div class="linha2 solta">${tel(c)}${campo(c, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>
-      ${cond ? '' : chips(c, 'condicao', `Relação com o imóvel ${sai}`, CONDICOES.map(o => [o.id, condDe(o.id, c.trat)]))}
+      ${cond ? '' : chips(c, 'condicao', `Relação com o imóvel ${sai}`, CONDICOES.filter(o => o.id !== 'locador' || c.condicao === o.id).map(o => [o.id, condDe(o.id, c.trat)]))}
       ${cond ? `<p class="mini">O endereço e os dados técnicos do prédio ficam em <a class="t" href="#/c/${c.id}/imoveis${c.edifs[0] ? `/${c.edifs[0].id}` : ''}">Imóveis</a>. Síndico, zelador e administradora ficam em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a>.</p>` : `<h2>Endereço para contrato e nota fiscal</h2>${cep(c)}${campo(c, 'endereco', 'Endereço')}${campo(c, 'cidade', 'Cidade/UF')}`}
       <details class="mais" ${nm ? 'open' : ''}><summary>Mais detalhes <small>${nm} de ${mais.length} preenchidos · não saem no laudo</small></summary><div class="form">
         ${chips(c, 'origem', 'Como chegou até a empresa', R.COMO_CHEGOU.map(x => [x, x]))}
@@ -322,7 +322,7 @@ function novoLaudo(cli, ed) {
   escolherTipo(cli, ed || null);
 }
 function escolherTipo(cli, ed) {
-  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'patologia', 'parecer', 'inspecao'], ts = OPCOES_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
+  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'locacao', 'patologia', 'parecer', 'inspecao'], ts = OPCOES_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
   const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc([...new Set([R.nomeCli(cli), ed && R.nomeEd(ed)].filter(Boolean))].join(' · '))}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}" data-to="${t.o || ''}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t, b.dataset.to); }; });
 }
@@ -332,6 +332,9 @@ async function comTipo(cli, ed, t, o = '') {
     const sv = doServ && G.tipoServ(doServ.tipo), l = sv?.docs || [], tem = new Set(feitos.map(v => v.parecer?.doc)), abre = d => comBase(cli, ed, t, d);
     if (o) return abre(o); if (sv?.laudo && l.length === 1) return abre(l[0]);
     return (await import('./telaparecer.js')).escolherEspecie(abre, [...l].sort((a, b) => tem.has(a) - tem.has(b)));
+  }
+  if (t === 'locacao') {   // a saída nasce da entrada. Quem contrata agora pode ser a outra parte: os dados dela entram, e o serviço fica ligado
+    const L = await import('./telalocacao.js'); return L.escolherFase((_, fase) => comBase(cli, ed, t, fase), async n => { L.outroContratante(n, () => R.paraLaudo(n, cli, ed, true)); await ligarServico(n, cli, ed); }, { edId: ed?.id, clienteId: cli.id });
   }
   if (t === 'cautelar') return C.modal('<h2>O que será vistoriado?</h2><p>Cada vizinho da obra tem o seu laudo. O endereço do vizinho você preenche na próxima tela.</p>', [{ t: 'Cancelar', f: () => {} }, { t: 'Via pública (uma rua)', f: () => comBase(cli, ed, t, 'viario') }, { t: 'Edificação (casa ou prédio)', prim: true, f: () => comBase(cli, ed, t, 'edificacao') }]);
   comBase(cli, ed, t);
@@ -347,8 +350,11 @@ async function criar(cli, ed, tipo, objeto, base) {
   R.paraLaudo(v, cli, ed, true); if (eng) Object.assign(v.responsavel, { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id });
   if (ed?.fotoId && !['cautelar', 'parecer'].includes(tipo)) { const f = await db.copiarFoto(ed.fotoId); if (f) v.fotosImovel.push({ id: f, leg: 'Fachada' }); }
   if (base) await R.levarEstrutura(base, v);
+  await ligarServico(v, cli, ed); await db.salvarVistoria(v); C.abrirTrab(v, '/dados');
+}
+// o trabalho aberto a partir de um serviço da Gestão leva a data combinada e o relato, e o serviço passa para "em execução"
+async function ligarServico(v, cli, ed) {
   if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; levarNotificacao(v, s); if (cheio(s.obs)) v.relato = s.obs.trim(); if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
-  await db.salvarVistoria(v); C.abrirTrab(v, '/dados');
 }
 
 // ---------- no laudo: escolher do cadastro, completar e comparar ----------

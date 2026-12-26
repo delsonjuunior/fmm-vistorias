@@ -8,7 +8,8 @@ import { ESPECIE, ehPar, capVazio } from './parecer.js';
 import { escolherEspecie } from './telaparecer.js';
 import { plural, listaTxt } from './analise.js';
 import { todasFotos, palavra } from './laudo.js';
-import { paraLaudo } from './clientes.js';
+import { paraLaudo, condicaoNo } from './clientes.js';
+import { ehSaida } from './roteiro-locacao.js';
 import { ambVazio, sairam, voltaram, TEMPO } from './desfazer.js';
 import { noTrabalho } from './guarda.js';
 import { iso } from './gestao.js';
@@ -24,6 +25,7 @@ export function trocarTipo(C, refazer) {
   const v = C.v(), par = ehPar(v), resp = par ? 0 : v.ambientes.reduce((n, a) => n + Object.keys(a.itens || {}).length, 0), { esc } = C;
   const caps = par ? v.parecer.caps.filter(c => c.k === 'txt' && !capVazio(v, c)).length : 0, qs = par ? v.parecer.ques.length : 0, conc = par && cheio(v.parecer.conc);
   if (v.ncs.length || caps || qs || conc || !v.ambientes.every(ambVazio)) return C.modal(`<h2>O tipo não troca mais</h2><p>Dá para trocar só enquanto ${par ? 'os capítulos estão vazios' : 'o checklist está vazio'}. Este ${palavra(v)} já tem ${listaTxt([resp && plural(resp, 'resposta', 'respostas'), caps && plural(caps, 'capítulo escrito', 'capítulos escritos'), qs && plural(qs, 'quesito', 'quesitos'), v.ncs.length && plural(v.ncs.length, 'ficha', 'fichas'), conc && 'a conclusão', !par && !resp && !v.ncs.length && 'fotos ou medidas'].filter(Boolean))}.</p><p>Para outro tipo, comece um trabalho novo. No alto da tela Dados dele, o botão de copiar traz o cliente e o imóvel deste.</p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Começar outro', prim: true, f: () => { location.hash = '#/nova'; } }]);
+  if (ehSaida(v)) return C.modal('<h2>Esta é a saída de uma locação</h2><p>Ela nasceu da vistoria de entrada e só serve para comparar com ela. Para outro tipo de documento, comece um trabalho novo.</p>', [{ t: 'Entendi', prim: true, f: () => {} }]);
   // entre a inspeção predial e a autovistoria, a troca é em Dados, sem perder nada
   const obj = v.tipoLaudo === 'cautelar' ? v.cautelar.objeto : ehAuto(v) ? 'auto' : '', op = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').flatMap(t => (t.id === 'cautelar' ? [[t.id, 'edificacao'], [t.id, 'viario']] : [[t.id, ''], ...(t.id === v.tipoLaudo ? [] : (t.mais || []).map(x => [t.id, x.o]))])).filter(([t, o]) => t !== v.tipoLaudo || (t === 'cautelar' && o !== obj));
   const m = C.modal(`<h2>Qual é o tipo certo?</h2><p class="mini">Agora: ${esc(nome(v.tipoLaudo, obj))}. O cliente, o imóvel, a data, as fotos gerais e a ART continuam.</p><div class="opcoes esq">${op.map(([t, o], i) => `<button class="btn sec" data-tt="${i}">${esc(nome(t, o))}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
@@ -37,6 +39,7 @@ function perde(C, v, t, o) {
   return [!fica && n && `a lista de locais, com ${plural(n, 'nome', 'nomes')}`, !fica && v.ambientes.some(a => a.extras?.length) && 'os itens que você incluiu no checklist',
     v.pavs.length && (t === 'cautelar' || (t === 'parecer' && v.pavs.some(p => !p.planta))) && 'os pavimentos e a amostra de unidades',
     v.compra && t !== 'compra' && !igual(v.compra, compraVazia()) && 'o que você anotou sobre a compra: documentos comparados, áreas, mudanças e conclusão',
+    v.loc && t !== 'locacao' && !igual(v.loc, C.novaVistoria('locacao', v.loc.fase).loc) && 'as partes, o contrato, as chaves e os medidores da locação',
     P && t !== 'parecer' && [P.assunto, P.obj, P.docs, P.refs, P.lim, ...Object.values(P.proc)].some(cheio) && 'o assunto, os dados do processo, as normas e os limites',
     v.inspecao && !igual({ ...v.inspecao, auto: { ...v.inspecao.auto, s: '' } }, inspecaoVazia()) && 'os dados da edificação, a manutenção e o histórico da inspeção predial', v.invest && !igual(v.invest, investVazia()) && 'o relato, a triagem e os ensaios da investigação',
     K && t !== 'cautelar' && !igual(K, zero) && 'os dados da obra vizinha, da descrição e do ocupante', K && t === 'cautelar' && ['uso', 'pavimentos', 'idade', 'estrutura', 'cobertura', 'padrao', 'conservacao', 'extensao', 'largura', 'pavimento', 'calcadas', 'drenagem', 'trafego'].some(k => K[k] !== zero[k]) && `a descrição d${K.objeto === 'viario' ? 'a via' : 'o imóvel'}`,
@@ -48,8 +51,8 @@ async function trocar(C, t, o, refazer) {
   const mudaIm = !v.edId && v.imovel.tipo === p0.imovel.tipo, n = C.novaVistoria(t, o || undefined, mudaIm ? '' : v.imovel.tipo), im = n.imovel.tipo, condicao = n.cliente.condicao, forn = { energia: n.vistoria.energia, agua: n.vistoria.agua, gas: n.vistoria.gas }, dia = n.vistoria.data;
   CONTINUA.forEach(k => { if (v[k] !== undefined) n[k] = v[k]; });
   n.imovel = { ...n.imovel, tipo: im }; if (!v.clienteId && v.cliente.condicao === p0.cliente.condicao) n.cliente = { ...n.cliente, condicao };
-  // quem avalia uma compra é "interessado"; nos outros tipos, não
-  if (t === 'compra' ? n.cliente.condicao !== 'representante' : n.cliente.condicao === 'interessado') n.cliente = { ...n.cliente, condicao };
+  // quem avalia uma compra é "interessado"; na locação, é locador, locatário ou administradora; nos outros tipos, nenhum desses
+  n.cliente = { ...n.cliente, condicao: condicaoNo({ tipoLaudo: t, cliente: { condicao } }, n.cliente) };
   for (const k in v.opcionais) if (v.opcionais[k] !== p0.opcionais[k] && !(k === 'art' && t === 'inspecao')) n.opcionais[k] = v.opcionais[k];   // só o que a pessoa mudou
   if (!rec || !REC.includes(era)) n.vistoria = { ...n.vistoria, ...forn };
   if (t !== 'parecer' && !cheio(n.vistoria.data)) n.vistoria = { ...n.vistoria, data: dia };   // o parecer aceita ficar sem data; os outros, não

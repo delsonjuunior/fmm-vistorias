@@ -6,6 +6,8 @@ import { fraseAgora, oQueVerificou, regularizados, mudancasInv, nomeEnsaio } fro
 import { listaClara, palavra } from './laudo.js';
 import { acharItem } from './roteiro.js';
 import { tempoFrase, varias, datasIdas } from './idas.js';
+import { ehSaida, ehLoc } from './roteiro-locacao.js';
+import { antesDoBem } from './locacao.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 const ponto = s => { s = String(s || '').trim(); return !s || /[.!?:]$/.test(s) ? s : `${s}.`; };
@@ -13,27 +15,30 @@ const minuscula = s => { s = String(s || '').trim(); return /^[A-ZÀ-Ú]{2}/.tes
 const dataBR = d => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const caut = v => v.tipoLaudo === 'cautelar';
 // nome da volta ao local, no meio da frase: "a revistoria", "a nova vistoria", "a nova medição"
-export const visita = v => (caut(v) ? 'nova vistoria' : v.revistoria?.tipo === 'ens' ? 'nova medição' : 'revistoria');
+export const visita = v => (ehSaida(v) ? 'vistoria de saída' : caut(v) ? 'nova vistoria' : v.revistoria?.tipo === 'ens' ? 'nova medição' : 'revistoria');
 const NOVO = '#3A2E29';
 
-const TERMOS = v => ({ inspecao: ['anomalia ou falha', 'anomalias e falhas'], patologia: ['manifestação', 'manifestações'], cautelar: ['anomalia', 'anomalias'], compra: ['ocorrência', 'ocorrências'], parecer: ['constatação', 'constatações'] }[v.tipoLaudo] || ['não conformidade', 'não conformidades']);
+const TERMOS = v => ({ inspecao: ['anomalia ou falha', 'anomalias e falhas'], patologia: ['manifestação', 'manifestações'], cautelar: ['anomalia', 'anomalias'], compra: ['ocorrência', 'ocorrências'], locacao: ['ocorrência', 'ocorrências'], parecer: ['constatação', 'constatações'] }[v.tipoLaudo] || ['não conformidade', 'não conformidades']);
 
 // ---------- etiquetas ----------
 const VERDE = '#3f7a4a', FORTE = '#A32A1E', AMAR = ['#F2D08A', '#E2B85A'];
 export function etiquetas(v, C) {
   if (!R.comVisita(v)) return null;
   const nova = ['NOVA', '#fff', C.graf, C.graf], x = ['NÃO VERIFICADA', C.graf, C.bege, C.bege];
+  if (ehSaida(v)) return { rn: ['JÁ EXISTIA', C.graf, null, C.bege2], ra: ['PIOROU', '#fff', C.terra, C.terra], rc: ['REPARADA', '#fff', VERDE, VERDE], rx: x, nova };
   if (R.modo(v) === 'cmp') return { rn: ['SEM ALTERAÇÃO', C.graf, null, C.bege2], ra: ['EVOLUIU', '#fff', C.terra, C.terra], rc: ['REPARADA', '#fff', VERDE, VERDE], rx: x, nova };
   const t = R.modo(v) === 'tec' ? 'RESOLVIDA' : 'CORRIGIDA';
   return { rc: [t, '#fff', VERDE, VERDE], rp: ['EM PARTE', C.graf, ...AMAR], rn: [`NÃO ${t}`, '#fff', C.terra, C.terra], ra: ['AGRAVADA', '#fff', FORTE, FORTE], rx: x, nova };
 }
 export const tagRes = (v, n) => (n.novaRev ? 'nova' : `r${n.rev?.s || 'x'}`);
 const corBorda = (X, n) => { const { v, C } = X, s = n.novaRev ? 'nova' : n.rev?.s || 'x', cmp = R.modo(v) === 'cmp'; return { nova: NOVO, c: VERDE, p: AMAR[1], n: cmp ? C.bege2 : C.terra, a: cmp ? C.terra : FORTE, x: C.bege2 }[s]; };
+// tipo da mudança, na vistoria de locação. Branco sobre cor escura ou texto escuro sobre cor clara, para ler também em preto e branco
+export const etiquetasMud = C => ({ mdano: ['DANO', '#fff', FORTE, FORTE], mfalta: ['FALTA', '#fff', C.graf, C.graf], malt: ['ALTERAÇÃO', C.graf, ...AMAR], mapu: ['A APURAR', '#fff', C.terra, C.terra], mdesg: ['DESGASTE', C.graf, C.bege, C.bege], msemb: ['SEM REGISTRO', C.graf, null, C.bege2], mja: ['JÁ EXISTIA', C.graf, null, C.bege2], mrep: ['REPARADA', '#fff', VERDE, VERDE], mnv: ['NÃO VERIFICADA', C.graf, C.bege, C.bege], mig: ['IGUAL À ENTRADA', C.graf, null, C.bege2] });   // mig: item da lista que não mudou
 // linhas da legenda, só com os resultados que aparecem neste laudo: [[etiquetas], explicação]. Duas etiquetas curtas dividem a linha
 export function legenda(v) {
   if (!R.comVisita(v)) return [];
   const r = R.resultado(v), E = etiquetas(v, {}), nome = visita(v), q = R.modo(v) === 'tec' ? 'resolvida' : 'corrigida';
-  const T = R.modo(v) === 'cmp' ? { n: 'continua igual à vistoria anterior', a: 'evoluiu desde a vistoria anterior', c: `reparo constatado na ${nome}` } : { c: `${q} até a ${nome}`, p: `${q} só em parte`, n: `não ${q} até a ${nome}`, a: 'agravou-se desde a vistoria anterior' };
+  const T = ehSaida(v) ? { n: 'já existia na entrada e continua igual', a: 'já existia na entrada e piorou', c: `reparo constatado na ${nome}` } : R.modo(v) === 'cmp' ? { n: 'continua igual à vistoria anterior', a: 'evoluiu desde a vistoria anterior', c: `reparo constatado na ${nome}` } : { c: `${q} até a ${nome}`, p: `${q} só em parte`, n: `não ${q} até a ${nome}`, a: 'agravou-se desde a vistoria anterior' };
   const l = [...Object.entries(T).filter(([k]) => r[k].length).map(([k, t]) => [`r${k}`, t]), ...(r.novas.length ? [['nova', `constatada pela primeira vez na ${nome}`]] : []), ...(r.x.length ? [['rx', `não verificada na ${nome}`]] : [])], out = [];
   for (const [k, t] of l) { const u = out.find(o => o[0].length === 1 && E[o[0][0]][0].length + E[k][0].length <= 17); if (u) { u[0].push(k); u[1] += `; ${t}`; } else out.push([[k], t]); }
   return out.map(([k, t]) => [k, `${t.charAt(0).toUpperCase()}${t.slice(1)}.`]);
@@ -41,7 +46,9 @@ export function legenda(v) {
 
 // ---------- histórico e apresentação ----------
 const sem = (v, d) => ponto(minuscula(d)).replace(/\.$/, '');
+const FASE_LOC = { ent: 'vistoria de entrada', sai: 'vistoria de saída', dur: 'vistoria' };
 export function textoHist(v, h) {
+  if (h.rev === 'R00' && ehLoc(v)) return `Emissão inicial, após a ${FASE_LOC[v.loc?.fase] || 'vistoria'} de ${dataBR(h.vistoria)}`;
   if (h.rev === 'R00') return v.tipoLaudo === 'parecer' && v.parecer?.vist !== 'sim' ? 'Emissão inicial' : varias(v) ? `Emissão inicial, após as visitas de ${datasIdas(v)}` : `Emissão inicial, após a vistoria de ${dataBR(h.vistoria)}`;
   if (h.tipo === 'comp') return `Correção do ${palavra(v)}${v.tipoLaudo === 'parecer' ? '' : ', sem nova vistoria'}${cheio(h.desc) ? `: ${sem(v, h.desc)}` : ''}`;
   if (h.tipo === 'ens') return `Nova medição, em ${dataBR(h.vistoria)}: comparação e revisão das causas`;
@@ -62,6 +69,7 @@ export function apresentacao(X) {
 }
 // linhas "Vistoria" e "Revistoria" da folha de controle
 export function linhasVisita(v, vistoria) {
+  if (ehLoc(v)) { const E = ehSaida(v) && v.loc.ent, n = FASE_LOC[v.loc?.fase] || 'vistoria', num = E && /[1-9]\d*\s*[-/]/.test(E.numero || '') ? `laudo ${E.numero}` : ''; return [...(E ? [['Vistoria de entrada', [dataBR(E.data) || 'data não informada', num].filter(Boolean).join(', ')]] : []), [`${n.charAt(0).toUpperCase()}${n.slice(1)}`, vistoria]]; }
   const l = R.visitas(v), rev = l.slice(1); if (!rev.length) return [['Vistoria', vistoria]];
   const nome = visita(v); return [['Vistoria', vistoria], [`${nome.charAt(0).toUpperCase()}${nome.slice(1)}`, rev.length > 1 ? rev.map(x => `${dataBR(x.data)} (${x.rev})`).join(' · ') : [dataBR(rev[0].data), tempoFrase(v.revistoria)].filter(Boolean).join(', ')]];
 }
@@ -71,9 +79,11 @@ const FRASE = {
   cor: { c: 'Correção verificada na', p: 'Corrigida só em parte, conforme a', n: 'Sem correção até a', x: 'Não verificada na' },
   tec: { c: 'Solução verificada na', p: 'Resolvida só em parte, conforme a', n: 'Não resolvida até a', a: 'Agravou-se, conforme a', x: 'Não verificada na' },
   cmp: { n: 'Sem alteração até a', a: 'Evoluiu, conforme a', c: 'Reparo constatado na', x: 'Não verificada na' },
+  sai: { n: 'Já existia na entrada e continua igual na', a: 'Já existia na entrada e piorou, conforme a', c: 'Reparo constatado na', x: 'Não verificada na' },
 };
 // o que se sabia do elemento antes de a ficha nova aparecer
 export function sabiaAntes(v, n) {
+  if (ehSaida(v)) return n.bem ? antesDoBem(v, n) : { C: 'Na entrada, o item estava em ordem.', NC: 'Na entrada, o item já tinha outro registro.', IN: 'Na entrada, o item não existia no local.', NA: 'Na entrada, o item não foi verificado. Por isso, não é possível dizer quando surgiu.', '': 'O local não fazia parte da vistoria de entrada.' }[R.antesDe(v, n)];
   const el = caut(v) || v.tipoLaudo === 'patologia' ? 'elemento' : 'item', a = R.antesDe(v, n);
   return { C: `Na vistoria anterior, o ${el} foi verificado e ${v.tipoLaudo === 'patologia' ? 'não tinha dano aparente' : caut(v) || v.tipoLaudo === 'inspecao' ? 'não tinha anomalia aparente' : v.tipoLaudo === 'compra' ? 'não tinha problema aparente' : 'estava conforme'}.`, NC: `Na vistoria anterior, o ${el} já tinha outro registro.`, IN: `Na vistoria anterior, o ${el} foi dado como inexistente no local.`,
     NA: `Na vistoria anterior, o ${el} não foi verificado. Por isso, não é possível dizer quando surgiu.`, '': 'O local não fazia parte da vistoria anterior.' }[a];
@@ -88,7 +98,7 @@ export function quadroMedidas(X, n) {
 export function bloco(X, n, todas) {
   const fotos = todas.filter(f => !f.im.par), pares = todas.filter(f => f.im.par);   // o par de foto normal e térmica ocupa a largura toda
   const { v, T, C, MM, LARG, tag, figura, grade, nums } = X, s = n.rev?.s || 'x', nome = visita(v), d = dataBR(n.rev?.em || R.dataRef(v)), cor = corBorda(X, n), L = LARG - 18;
-  const frase = n.novaRev ? `Constatada na ${nome} de ${d}. ${sabiaAntes(v, n)}` : `${FRASE[R.modo(v)][s]} ${nome} de ${d}.${s === 'x' && cheio(n.rev?.obs) ? ` Motivo: ${ponto(minuscula(n.rev.obs))}` : ''}`;
+  const frase = n.novaRev ? `Constatada na ${nome} de ${d}. ${sabiaAntes(v, n)}` : `${FRASE[ehSaida(v) ? 'sai' : R.modo(v)][s]} ${nome} de ${d}.${s === 'x' && cheio(n.rev?.obs) ? ` Motivo: ${ponto(minuscula(n.rev.obs))}` : ''}`;
   const hist = (n.revs || []).filter(r => r.s && !(n.rev?.em && r.em === n.rev.em)).map(r => `${r.rev}, em ${dataBR(r.em)}: ${minuscula(r.t || R.nomeRes(v, r.s))}${cheio(r.obs) ? ` (${ponto(minuscula(r.obs)).replace(/\.$/, '')})` : ''}`);
   const corpo = [{ text: `${nums[n.id]} · ${nome}`, font: 'Mont', fontSize: 6.6, color: C.cinza, margin: [0, 0, 0, 3] }, { columns: [{ width: 'auto', stack: [tag(tagRes(v, n))] }, { width: '*', text: frase, margin: [0, 0.6, 0, 0] }], columnGap: 6 }, ...quadroMedidas(X, n), ...(s !== 'x' && cheio(n.rev?.obs) ? [T(ponto(n.rev.obs), { margin: [0, 3, 0, 0] })] : []), ...(hist.length ? [T(`Antes: ${hist.join('; ')}.`, { fontSize: 8.4, color: C.cinza, margin: [0, 3, 0, 0] })] : [])];
   const w = 52 * MM, um = fotos.length === 1, resto = um ? [] : fotos;

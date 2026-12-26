@@ -13,7 +13,7 @@ export const QUANDO = [['auto', 'Conforme o laudo'], ['sempre', 'Sempre'], ['nun
 export const doApp = id => DE_FABRICA.has(id);
 export const quandoDe = e => (e.quando === 'auto' && !doApp(e.id) ? 'sempre' : e.quando) || (doApp(e.id) && !!e.marcado === DE_FABRICA.get(e.id) ? 'auto' : e.marcado ? 'sempre' : 'nunca');
 const ENTREGA = ['cel', 'trena', 'incl', 'martelo', 'tomada', 'multi', 'fiss', 'regua'];
-const POR_TIPO = { recebimento: ENTREGA, obra: ENTREGA, areas: ENTREGA, compra: ['cel', 'trena', 'incl', 'martelo', 'tomada', 'multi', 'fiss', 'umid'], inspecao: ['cel', 'trena', 'fiss', 'martelo'], cautelar: ['cel', 'trena', 'fiss'], patologia: ['cel', 'trena'], parecer: ['cel', 'trena'] };
+const POR_TIPO = { recebimento: ENTREGA, obra: ENTREGA, areas: ENTREGA, compra: ['cel', 'trena', 'incl', 'martelo', 'tomada', 'multi', 'fiss', 'umid'], locacao: ['cel', 'trena', 'tomada', 'fiss'], inspecao: ['cel', 'trena', 'fiss', 'martelo'], cautelar: ['cel', 'trena', 'fiss'], patologia: ['cel', 'trena'], parecer: ['cel', 'trena'] };
 const POR_TEMA = { umi: ['umid', 'termo'], fis: ['fiss'], rev: ['martelo'], cor: ['martelo', 'fiss'], agu: ['umid', 'endo'], mov: ['incl', 'fiss'] };
 export function equipamentosDoCaso(v, E = cfg.ler()) {
   const l = new Set([...(POR_TIPO[v.tipoLaudo] || []), ...(v.tipoLaudo === 'patologia' ? (v.invest?.temas || []).flatMap(k => POR_TEMA[k] || []) : [])]);

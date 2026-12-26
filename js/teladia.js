@@ -21,6 +21,7 @@ import { janelaHoras, naoPedir } from './horas.js';
 import { numArt } from './depois.js';
 import { acoesDepois } from './teladepois.js';
 import { acoesPrazo } from './telaintimacao.js';
+import { cabeGuia, rotuloEnvio } from './guiacliente.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase());
 let C = null, D = null, X = null, modo = '', ender = '', fila = null, aberto = '';   // ender: o endereço da tela aberta; X: as listas do dia; fila: { ks chaves na ordem, i posição } do modo um por um; aberto: a linha aberta na lista
@@ -62,7 +63,7 @@ function acoesDe(a) {
     case 'enviar': return [A('Abrir a proposta', `#/s/${s.id}/proposta`, true), S('Não fechou', 'perdeu')];
     case 'proposta': return [B('Retomar', () => escrever(s, c, true), true), S('Cliente aceitou', 'aceitou'), ...(G.tipoServ(s.tipo).mensal || !s.valor ? [] : [B('Negociar', () => janelaNegociar(C, D, s, re))]), S('Não fechou', 'perdeu')];
     case 'marcar': return [S('Marcar a data', 'vistoria', true), ...(G.ehVisita(s.tipo) ? [] : [abrir()])];
-    case 'vistoria': return [G.ehVisita(s.tipo) ? S('Registrar a visita', 'visitou', true) : abrir(true), S('Mudar a data', 'vistoria')];
+    case 'vistoria': { const g = cabeGuia(s) && s.vistoria > X.h ? rotuloEnvio(D, s) : ''; return [...(g ? [A(g, `#/s/${s.id}/guia`, true)] : []), G.ehVisita(s.tipo) ? S('Registrar a visita', 'visitou', !g) : abrir(!g), S('Mudar a data', 'vistoria')]; }
     case 'laudo': return [A('Abrir', a.h, true)];
     case 'passou': return [abrir(true), S('Mudar a data', 'vistoria')];
     case 'visitou': return [S('Registrar a visita', 'visitou', true), S('Mudar a data', 'vistoria')];

@@ -12,6 +12,7 @@ import { ehAuto } from './roteiro-inspecao.js';
 import { leiDe } from './autovistoria.js';
 import { regra } from './fixas.js';
 import { outras, quemFoi } from './idas.js';
+import { nome as nomePrazo } from './intimacao.js';
 
 // [chave, título na lista, nome curto no filtro], na ordem em que aparecem
 export const GRUPOS = [['trab', 'Laudos, pareceres e croquis', 'Trabalhos'], ['cli', 'Clientes, imóveis e contatos', 'Clientes'], ['serv', 'Serviços e propostas', 'Serviços'], ['fic', 'Fichas', 'Fichas'], ['ass', 'Demandas e visitas', 'Assessoria'], ['age', 'Tarefas', 'Agenda'], ['fin', 'Financeiro', 'Financeiro'], ['mod', 'Modelos de ficha', 'Modelos'], ['lixo', 'Excluídos', 'Excluídos'], ['app', 'Telas do app', 'Telas']];
@@ -43,7 +44,7 @@ function doTrabalho(v, nome) {
   p('Endereço', junta([im.empreendimento, im.unidade, im.endereco, im.cidade]), 'dados'); p('Construtora', im.construtora, 'dados'); p('Tipo', K ? 'Croqui' : nomeTipo(v));
   if (K) { p('Data', dia(v.criadoEm?.slice(0, 10))); p('Assunto', K.assunto); p('Observações', K.obs); p('Folhas', junta(K.folhas?.map(f => f.nome) || [])); } else {
     p('Vistoria', dia(dt), 'dados'); p('Quem acompanhou', junta([quemFoi(v), vi.representante]), 'dados'); p('Visitas ao local', junta([vi.feito, ...outras(v).map(x => [dia(x.data), x.feito].filter(Boolean).join(': '))], ' · '), 'dados'); p('Equipe', junta([v.responsavel?.nome, vi.equipe]), 'dados'); p('Locais não acessados', vi.naoAcessados, 'dados'); p('ART', v.responsavel?.art, 'art');
-    p('Ambientes', junta((v.ambientes || []).filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => nomeAmb(v, a)))); p('Fotos gerais', leg(v.fotosImovel), 'fotos'); p('Anexos', junta(textos(v.anexos), ' · '), 'anexos'); p('Revisões', junta(textos(v.historico, frase), ' · '), 'rev');
+    p('Ambientes', junta((v.ambientes || []).filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => nomeAmb(v, a)))); p('Fotos gerais', leg(v.fotosImovel), 'fotos'); p('Anexos', junta(textos(v.anexos), ' · '), 'anexos'); p('Revisões', junta(textos(v.historico, frase), ' · '), 'rev'); p('Lista de materiais', junta(textos(v.listaMat), ' · '), 'materiais');
     if (v.cautelar) p('Dados da cautelar', junta(textos(v.cautelar), ' · '), 'dados'); if (ehAuto(v)) p('Notificação da Prefeitura', junta([v.inspecao.auto.num, leiDe(v)?.nome], ' · '), 'dados');
     l.push(...[...partes(v.inspecao, INSP, ['Edificação e histórico', 'edif']), ...partes(v.invest, INV, ['Relato e triagem', 'relato']), ...partes(v.compra, COMPRA, ['Negócio e histórico', 'negocio']), ...partes(v.loc && { ...v.loc, ent: null }, LOC, ['Partes e contrato', 'dados'])].map(([r, x, h]) => [r, x, `${b}/${h}`]));
     if (v.loc) (v.ambientes || []).forEach(a => { p(`Móveis e acabamentos · ${a.nome}`, junta([...(a.bens || []).flatMap(b => [b.t, b.obs]), ...Object.values(a.acab || {}).map(x => x.m)], ' · '), `a/${a.id}`); });
@@ -69,7 +70,7 @@ function doCliente(c) {
 }
 function doServico(s, D, semValor) {
   const c = D.clientes.find(x => x.id === s.clienteId), ed = c?.edifs?.find(e => e.id === s.edId), h = `#/s/${s.id}`, n = c ? nomeCli(c) : '';
-  return { g: 'serv', k: `Serviço · ${nomeEtapa(s.etapa)}`, t: nomeServ(s, D.clientes), s: junta([n, s.numero && `proposta ${s.numero}`], ' · '), h, em: s.atualizadoEm || '', c: [['Cliente', n], ['Tipo', tipoServ(s.tipo).t], ['Proposta', s.numero], ['Imóvel', ed && junta([nomeEd(ed), ed.endereco, ed.cidade])], ['Vistoria', dia(s.vistoria)], ['Anotação', s.obs], ['Motivo', s.motivo], ['Valor', !semValor && s.valor ? brl(s.valor) : ''], ['Texto da proposta', junta(textos(s.prop, frase), ' · '), `${h}/proposta`], ['Horas', junta(textos(s.horas, frase), ' · ')], ['Registro da visita', s.reg ? junta(textos(s.reg, frase), ' · ') : '', `${h}/visita`]] };
+  return { g: 'serv', k: `Serviço · ${nomeEtapa(s.etapa)}`, t: nomeServ(s, D.clientes), s: junta([n, s.numero && `proposta ${s.numero}`], ' · '), h, em: s.atualizadoEm || '', c: [['Cliente', n], ['Tipo', tipoServ(s.tipo).t], ['Proposta', s.numero], ['Imóvel', ed && junta([nomeEd(ed), ed.endereco, ed.cidade])], ['Vistoria', dia(s.vistoria)], ['Anotação', s.obs], ['Motivo', s.motivo], ['Valor', !semValor && s.valor ? brl(s.valor) : ''], ['Texto da proposta', junta(textos(s.prop, frase), ' · '), `${h}/proposta`], ['Horas', junta(textos(s.horas, frase), ' · ')], ['Registro da visita', s.reg ? junta(textos(s.reg, frase), ' · ') : '', `${h}/visita`], ...(s.prazos || []).map(p => ['Prazo', junta([nomePrazo(p), p.num], ' · '), h]), ['Guia da visita', s.guia ? junta(textos(s.guia, frase), ' · ') : '', `${h}/guia`]] };
 }
 function daAssessoria(D) {
   const de = id => { const s = D.servicos.find(x => x.id === id), c = D.clientes.find(x => x.id === s?.clienteId); return s && { s, n: nomePredio(s, c), cx: [['Cliente', c && nomeCli(c)], ['Endereço', junta([predioDe(s, c)?.endereco, predioDe(s, c)?.cidade])]] }; };

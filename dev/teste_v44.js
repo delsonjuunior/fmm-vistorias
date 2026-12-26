@@ -154,6 +154,47 @@ export async function exemplos() {
 }
 export async function semExemplos() { for (const id of ['t44-ex1', 't44-ex2', 't44-ex3']) await db.excluir('servicos', id); await db.excluir('clientes', 't44-exc'); await limpar(); }
 
+// ---------- cópia de segurança, arquivo, revisão, laudo em um arquivo só e busca, com tudo o que a 4.4 guarda ----------
+// Só no endereço local e com o navegador vazio
+export async function copia() {
+  const [Q, ve] = caderno(), V37 = await import('./teste_v37.js'), Cp = await import('../js/copia.js'), loc = await import('../js/local.js'), L = await import('../js/laudo.js'), Rv = await import('../js/telarevisao.js'), B = await import('../js/busca.js'), { fotoTeste } = await import('./ajuda.js'), eq = (t, a, b) => ve(t, JSON.stringify(a) === JSON.stringify(b), [a, b]);
+  if ((await db.listarVistorias()).length || (await db.chavesFotos()).length || (await db.listar('servicos')).length) throw new Error('o navegador de teste tem outros dados'); const cp0 = await loc.ler('copiadas'), ul = localStorage.getItem('fmm-copia'), emp0 = structuredClone(cfg.bruto());
+  const muda = async (id, f) => { const s = await db.ler('servicos', id); f(s); await db.gravar('servicos', s); }, foto = async (t, x = {}) => { const id = `t44-cp-${t}`; await db.salvarFoto(id, await fotoTeste({ t, nome: `${t}.jpg` })); return { id, leg: `Legenda ${t}`, ...x }; }, tem = async () => new Set(await db.chavesFotos());
+  try {
+    await exemplos(); const h = G.hojeISO();
+    // o que se escreve nas telas novas
+    const reg = [await foto('visita1'), await foto('visita2')]; await muda('t44-ex1', s => { s.reg.fotos = reg; }); await muda('t44-ex2', s => { s.prazos[0].num = '1000123-45.2026.8.26.0562'; s.dil = { para: 'perito', em: h }; });
+    await muda('t44-ex3', s => { s.guia = { tempo: 'cerca de 3 horas', quem: [], mais: 'Técnico Exemplo', tx: { pede: 'Deixe a casa de máquinas aberta\nAvise os moradores da cobertura' }, em: h, data: s.vistoria, hora: s.hora }; });
+    const E = cfg.ler(); Object.assign(E, { guias: { invest: { tempo: '3 horas', depois: 'O laudo sai em 15 dias úteis.' } }, produtos: { 'x:selante': ['Produto Exemplo A', 'Produto Exemplo B'] }, cadPref: { ...E.cadPref, santos: { x: '12345' } } }); cfg.salvar(E);
+    const p = await db.lerVistoria('t44-piscina'), M = await import('../js/listamateriais.js'), mt = M.materiais(p)[0]; M.anotar(p, mt.id, 'q', '3 sacos'); M.anotar(p, mt.id, 'p', 'Argamassa Exemplo'); M.acrescentar(p, { t: 'Rejunte especial', f: 'fechar as juntas', e: '' });
+    const term = await foto('termica'); p.ncs[0].fotos[0].term = term; p.ncs[0].fotos[1] = { ...p.ncs[0].fotos[1], forn: 'cli', fornQ: 'Zelador Exemplo', fornEm: '2026-11-02' }; await db.salvarVistoria(p, false, true);
+    const a = await db.lerVistoria('t44-auto'), ass = await foto('ocupante'); a.inspecao.auto.ass = { id: ass.id, em: `${h}T12:00:00.000Z`, meta: null }; a.inspecao.auto.num = 'Intimação 77/2026'; await db.salvarVistoria(a, false, true);
+    const sd = await db.lerVistoria('t44-locs'), a1 = await foto('assloc'); sd.loc.ass = [{ ...(sd.loc.ass?.[0] || { k: 'locador', nome: 'Cliente Fictícia', res: '' }), img: a1.id, em: `${h}T12:00:00.000Z`, meta: null }]; await db.salvarVistoria(sd, false, true);
+    // tudo o que é foto está em algum registro, e tudo o que os registros citam existe
+    const chaves = await tem(), T0 = await Cp.lerTudo(), usa = [...new Set([...T0.vistorias.flatMap(L.todasFotos), ...T0.servicos.flatMap(G.arquivosDoServico)])]; eq('nenhuma foto citada falta', usa.filter(id => !chaves.has(id)), []); eq('e nenhuma ficou sem dono', [...chaves].filter(id => !usa.includes(id)), []);
+    ve('chaves, visor, assinaturas, térmica e visita estão na lista', [sd.loc.chFotos[0].id, sd.loc.med.luz.fotos[0].id, a1.id, ass.id, term.id, reg[0].id].every(id => usa.includes(id)));
+    // aparelho novo
+    const antes = await V37.retrato(), emp = JSON.stringify({ ...cfg.ler(), atualizadoEm: 0 }), l = []; for await (const x of Cp.partes('tudo')) l.push(new File([x.blob], `p${x.parte}.zip`, { type: 'application/zip' }));
+    await V37.esvaziar(); cfg.trocar(cfg.padrao()); let r = await Cp.abrir(l), f = await Cp.aplicar(r, true); ve('aparelho novo: volta igual', !f.n && await V37.retrato() === antes, f); eq('com os guias, os produtos e o cadastro da empresa', JSON.stringify({ ...cfg.ler(), atualizadoEm: 0 }) === emp, true);
+    for (const [t, id, n] of [['foto da visita', reg[1].id, 1], ['foto térmica do par', term.id, 1], ['assinatura do ocupante', ass.id, 1], ['assinatura da locação', a1.id, 1], ['foto das chaves', sd.loc.chFotos[0].id, 1]]) { await db.excluirFoto(id); eq(`${t} que não veio é avisada`, (await Cp.faltando()).n >= n, true); r = await Cp.abrir(l); f = await Cp.aplicar(r, false); eq(`${t} volta do arquivo`, [f.n, await V37.retrato() === antes], [0, true]); }
+    // um laudo em um arquivo só
+    for (const id of ['t44-locs', 't44-piscina', 't44-auto']) { const v = await db.lerVistoria(id), b = await db.exportarVistoria(v, L.todasFotos(v)), txt = await b.text(); await db.excluirVistoria(id); for (const x of L.todasFotos(v)) await db.excluirFoto(x); await db.importarVistoria(txt); const d = await db.lerVistoria(id), c = await tem(); eq(`${id} em um arquivo só: volta com as fotos`, [L.todasFotos(d).filter(x => !c.has(x)).length, L.todasFotos(d).length], [0, L.todasFotos(v).length]); }
+    // revisão: fotos só dela
+    const meio = await V37.retrato();
+    for (const [id, tipo] of [['t44-piscina', 'rep'], ['t44-auto', 'rep'], ['t44-auto', 'comp'], ['t44-locs', 'comp'], ['t44-loce', 'comp']]) {
+      const v = await db.lerVistoria(id); v.emitidoEm ||= h; const n = await Rv.copiarRevisao(v, tipo, h), c = await tem(), fv = new Set(L.todasFotos(v)), fn = L.todasFotos(n); eq(`${id}, revisão ${tipo}: fotos copiadas e nenhuma em comum`, [fn.filter(x => fv.has(x)).length, fn.filter(x => !c.has(x)).length], [0, 0]);
+      const txt = JSON.stringify(n); eq(`${id}, revisão ${tipo}: nada aponta para uma foto do anterior`, [...fv].filter(x => txt.includes(`"${x}"`)).filter(x => !(v.loc?.ent && JSON.stringify(v.loc.ent).includes(x))), []); if (id === 't44-piscina') { eq('a lista de materiais segue na revisão', JSON.stringify(n.listaMat), JSON.stringify(v.listaMat)); eq('a térmica também', !!n.ncs[0].fotos[0].term?.id && n.ncs[0].fotos[0].term.id !== term.id, true); }
+      for (const x of fn) await db.excluirFoto(x); await db.excluirVistoria(n.id);
+    }
+    eq('as revisões não mexeram nos anteriores', await V37.retrato() === meio, true);
+    const sem = s => { const o = JSON.parse(s); for (const g in o.T) for (const x of o.T[g]) delete x.atualizadoEm; return JSON.stringify(o); }; eq('e o laudo que veio em um arquivo só é igual ao que saiu', sem(meio) === sem(antes), true);
+    // a busca acha o que as telas novas guardam
+    const D = { ...await G.lerTudo(cfg.ler()), vistorias: await db.listarVistorias(), lixo: [] }, ind = B.indice(D, { nome: v => v.imovel.empreendimento || v.cliente.nome || v.id }), acha = q => B.procurar(ind, q).grupos.flatMap(g => g.l.map(e => e.h));
+    for (const [q, h1] of [['1000123-45.2026', '#/s/t44-ex2'], ['casa de máquinas aberta', '#/s/t44-ex3'], ['Rejunte especial', '#/v/t44-piscina'], ['Argamassa Exemplo', '#/v/t44-piscina'], ['Intimação 77', '#/v/t44-auto'], ['Locatária Fictícia', '#/v/t44-locs'], ['mancha salão', '#/s/t44-ex1']]) { const o = acha(q); ve(`busca por "${q}"`, o.some(x => x.startsWith(h1)), o.slice(0, 5)); }
+  } finally { await V37.esvaziar(); if (emp0) cfg.trocar(emp0); if (cp0) await loc.gravar(cp0); else await loc.apagar('copiadas'); if (ul === null) localStorage.removeItem('fmm-copia'); else localStorage.setItem('fmm-copia', ul); }
+  Q.sobrou = [(await db.chavesFotos()).length, (await db.listarVistorias()).length, (await db.listar('servicos')).length]; return Q;
+}
+
 // ---------- as telas da investigação: medições, objeto, objetivos e prioridade ----------
 // precisa de ajuda.js carregado e do painel à vista. Usa as telas como a pessoa usaria
 export async function telasInv() {

@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 4.3
+# FMM Vistorias — versão 4.4
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -282,7 +282,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **toque e digitação**: depois de digitar, o primeiro toque em um botão ou em outro campo já vale, mesmo quando a tela se atualiza ao sair do campo. No computador, a data pode ser digitada no ritmo de cada um, e o ano aceita dois números. Quem troca de tela rápido não vê mais a anterior voltar por cima. Em **Equipamentos**, adicionar e remover funcionam na primeira vez.
 36. Situação da empresa, agenda da semana e fechamento do mês (4.3):
    - **contas fixas**, em **Gestão › Financeiro**: o que a empresa paga todo mês, ou a cada tantos meses, é cadastrado uma vez, sem data para acabar. A despesa de cada mês aparece sozinha. Dá para reajustar a partir de um mês, pular um só, encerrar e marcar débito automático. O app também mostra as despesas que já se repetem e oferece torná-las fixas;
-   - **situação da empresa**: com o saldo do banco informado uma vez, a tela mostra a previsão do caixa em 30, 60 e 90 dias, só com o que já foi contratado; o mínimo que precisa entrar por mês; a meta; o que sobrou em cada mês; e quanto separar para o imposto. O app não consulta o banco: soma o que foi marcado como recebido e desconta o que foi pago;
+   - **caixa e decisões**: com o saldo do banco informado uma vez, a tela mostra a previsão do caixa em 30, 60 e 90 dias, só com o que já foi contratado; o mínimo que precisa entrar por mês; a meta; o que sobrou em cada mês; e quanto separar para o imposto. O app não consulta o banco: soma o que foi marcado como recebido e desconta o que foi pago;
    - **Fator R**, só para empresa do Simples: quanto a folha e o pró-labore pesam na receita dos doze meses anteriores ao atual (LC 123/2006, art. 18). É uma conta aproximada, para conversar com o contador;
    - **decisões**: quanto rende a hora de cada tipo de serviço, de onde vêm os clientes, por que não fecham e quanto tempo leva cada etapa. Com menos de três casos, o app diz que ainda não dá para concluir;
    - **fechar o mês**: uma página em PDF com entradas, saídas, resultado, meta, notas e atrasos, com a lista de lançamentos para o contador, se quiser. Se um lançamento do mês mudar depois do fechamento, o app avisa o que mudou;
@@ -292,6 +292,19 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **depois da entrega**: lembretes para apresentar o laudo, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente, cada um com a mensagem pronta. O pedido de avaliação é igual para todos, sem brinde nem desconto;
    - **filtros e carga** em **Serviços**: por tipo, pessoa e período, com as horas de laudo de cada um;
    - **comprovante** (foto ou PDF) na despesa e no recebimento, também na cópia de segurança e na planilha do Excel.
+37. Painel da empresa, vistoria de locação e laudos mais completos (4.4):
+   - **painel da empresa**: a primeira tela da Gestão resume o caixa, o mês, as propostas, o trabalho em andamento e as pendências, com o que pede atenção no topo. O início ganha uma linha, sem valores, que leva a ele. Em cada aparelho dá para escolher onde o app abre: nos laudos, em Meu dia ou no painel;
+   - **vistoria de locação**: entrada, saída ou durante o contrato, com as partes, as chaves, os medidores, os acabamentos e os móveis. A saída nasce da entrada, já com as fotos e as respostas dela, e cada mudança é separada em desgaste do uso, dano, alteração (autorizada ou não), falta ou o que já existia. O laudo compara as fotos lado a lado e não diz quem paga;
+   - **autovistoria**: finalidade da inspeção predial, com a lei da cidade, a notificação da Prefeitura, o prazo de garantia (decisão de quem assina), os serviços a fazer e a ciência do responsável pelo prédio;
+   - **prazos do processo e da Prefeitura**: o app conta os dias úteis, para no recesso de 20/12 a 20/01, mostra como chegou à data e avisa antes. Feriado da cidade ou do tribunal é somado à mão, e a contagem deve ser confirmada com o advogado;
+   - **visitas técnicas**: o levantamento e a orientação ganham o registro interno do que foi visto, com fotos, urgência e o serviço indicado, que já vira um pedido novo;
+   - **investigação**: medições da água pela altura, do nível dos quatro lados, do caimento e da abertura da fissura, com o desenho das leituras; os objetivos do laudo, com a resposta de cada um na conclusão; e o plano de ação com prioridade;
+   - **fotos**: dia e local da foto, de quem ela é (cliente, autos ou outra origem) e o par de foto normal e térmica do mesmo ponto;
+   - **mais de uma ida ao local**, com o tempo do dia e do dia anterior e o que foi feito em cada uma;
+   - **guia da visita para o cliente**: um PDF com o que vai acontecer no dia, quanto tempo leva e o que pedimos, com a mensagem pronta;
+   - **roteiro de campo para imprimir**: os locais, os itens, as perguntas e o que levar, com espaço para escrever à mão;
+   - **lista de materiais**: junta o que os tratamentos do laudo pedem, para o cliente comprar. As marcas são só as que a empresa digitar;
+   - **tutorial**: quem já conhecia uma tela vê só o que é novo nela.
 
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -331,6 +344,9 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/telaambientes.js`: janela que adiciona vários ambientes;
   - `js/fotodados.js`: dia, hora e local da foto;
   - `js/fotosgerais.js`: fotos gerais de cada ambiente e o que falta fotografar na cautelar;
+  - `js/origemfoto.js`, `js/parfoto.js` e `js/teladadosfoto.js`: de quem é a foto, o par de foto normal e térmica e a janela com os dados;
+  - `js/idas.js` e `js/telaidas.js`: idas ao local e o tempo em cada uma;
+  - `js/roteirocampo.js`, `js/telaroteiro.js` e `js/pdfroteiro.js`: roteiro de campo para imprimir;
   - `js/emissao.js`: confirmações antes de emitir, PDFs guardados e aviso de laudo emitido que mudou;
   - `js/pdfassinado.js`: passo a passo da assinatura digital e leitura do PDF assinado;
   - `js/aparelho.js` e `js/telaaparelho.js`: instalação, atualização, entrega de arquivos e a tela de teste do aparelho;
@@ -350,6 +366,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/gestao.js`: regras da gestão (etapas, prazos, parcelas, avisos, cálculo do preço, leitura de planilhas);
   - `js/telagestao.js`, `js/telaservico.js` e `js/telaprecos.js`: telas da gestão;
   - `js/tour.js`, `js/tutoriais.js` e `js/telatutoriais.js`: tutorial que destaca cada item, os textos por tela e a lista completa;
+  - `js/painel.js` e `js/telapainel.js`: regras e tela do painel da empresa;
   - `js/dia.js`, `js/teladia.js`, `js/agenda.js` e `js/icones.js`: Meu dia, choque de horário e ícones das listas;
   - `js/pedido.js` e `js/telapedido.js`: leitura do pedido colado e a tela do novo serviço;
   - `js/cartao.js`, `js/telataxas.js` e `js/negociar.js`: conta do cartão, taxas da empresa e negociação do pagamento;
@@ -359,6 +376,9 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/caixa.js`, `js/decisoes.js`, `js/telasituacao.js` e `js/pdfmes.js`: previsão do caixa, mínimo do mês, Fator R, decisões e fechamento do mês;
   - `js/telasemana.js`, `js/horas.js` e `js/prazo.js`: agenda da semana, horas de cada serviço e prazo possível;
   - `js/depois.js` e `js/teladepois.js`: lembretes e mensagens de depois da entrega;
+  - `js/intimacao.js` e `js/telaintimacao.js`: prazos do processo e da Prefeitura;
+  - `js/visitatecnica.js`, `js/telavisitatec.js` e `js/pdfvisita.js`: registro da visita de levantamento ou de orientação;
+  - `js/guiacliente.js`, `js/telaguia.js` e `js/pdfguia.js`: guia da visita para o cliente;
   - `js/assessoria.js`: regras da assessoria condominial (demandas, visitas e o que o condomínio pode ver);
   - `js/telaassessoria.js` e `js/telavisita.js`: telas do painel do prédio, das demandas, do envio e da visita do mês;
   - `js/pdfassessoria.js`: relatório para o condomínio em PDF;
@@ -375,11 +395,15 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/tecnico.js` e `js/analise.js`: telas e regras da inspeção predial e da investigação;
   - `js/catalogo.js`, `js/catalogo2.js` e `js/variacoes.js`: manifestações, causas prováveis e títulos;
   - `js/terapias.js` e `js/terapias2.js`: tratamentos e materiais;
+  - `js/listamateriais.js`, `js/telamateriais.js` e `js/pdfmateriais.js`: lista de materiais para o cliente;
   - `js/ensaios.js` e `js/hipoteses.js`: ensaios, medições e causas da investigação;
+  - `js/medicoes.js`, `js/telamedicoes.js` e `js/objetivos.js`: contas e desenhos das medições e os objetivos do laudo;
+  - `js/autovistoria.js` e `js/telaauto.js`: autovistoria pedida pela lei da cidade;
   - `js/roteiro-inspecao.js` e `js/roteiro-investigacao.js`: itens por local, documentos, prioridades, prazos e leis;
   - `js/normas.js`: título e ano das normas citadas;
   - `js/pdftec.js`, `js/pdfinspecao.js` e `js/pdfinvestigacao.js`: os dois laudos em PDF;
   - `js/roteiro-compra.js`, `js/compra.js`, `js/telacompra.js` e `js/pdfcompra.js`: itens, regras, telas e laudo da compra de imóvel usado;
+  - `js/roteiro-locacao.js`, `js/locacao.js`, `js/telalocacao.js` e `js/pdflocacao.js`: itens, regras, telas e laudo da vistoria de locação;
   - `js/parecer.js`, `js/telaparecer.js` e `js/pdfparecer.js`: regras, telas e PDF do parecer técnico e dos documentos de perícia;
   - `js/busca.js` e `js/telabusca.js`: regras e tela da busca única;
   - `js/revisao.js`, `js/telarevisao.js` e `js/pdfrevisao.js`: regras, telas e páginas da revistoria;
@@ -407,6 +431,8 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v41.js`: cria uma compra e um documento de cada tipo com dados fictícios (`compra()`, `parecer(tipo)`, `gravar()`, `limpar()`), mostra as folhas do PDF (`pdf()`, `verFolhas()`, `verPagina()`) e confere a busca (`busca()`), a troca de tipo e a cópia entre trabalhos (`trocas()`), a cópia de segurança, o arquivo e a lixeira (`guardar()`) e o cadastro (`cadastro()`).
 - `dev/teste_v42.js`: confere as contas do cartão, o QR Code, a leitura do pedido, os textos da proposta e as faltas (`regras()`), o link com respostas simuladas (`link()`), o caminho inteiro nas telas, do pedido ao recebimento (`telas()`), e a planilha de preços (`planilha()`). Cria clientes e serviços fictícios (`semear()`, `limpar()`).
 - `dev/teste_v43.js`: confere as contas fixas, a previsão do caixa, o mínimo do mês, o Fator R, as decisões, a agenda da semana, o prazo possível e os lembretes de depois da entrega (`regras()`), as contas fixas no banco do navegador (`fixaNoBanco()`) e a cópia de segurança de tudo isso (`copia()`, com o navegador vazio). `semear()` cria uma empresa fictícia com um ano de lançamentos e `limpar()` apaga tudo.
+- `dev/teste_v44.js`: confere o painel, a locação, a autovistoria, os prazos, as visitas, as medições, as fotos, o guia, o roteiro e a lista de materiais, em regras (`…Regras()`), telas (`…Telas()`) e PDFs (`…PDF()`), e a cópia de segurança (`copia()`). `comparar(endereço)` gera os mesmos laudos na versão publicada e na nova e aponta qualquer diferença.
+- `dev/mesa.js`: junta os testes e os atalhos em uma linha, sem abrir janelas nem baixar arquivos.
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.

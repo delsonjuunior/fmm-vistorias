@@ -203,9 +203,9 @@ export async function busca() {
 // ---------- troca de tipo: um trabalho trocado tem de ficar igual a um começado no tipo certo ----------
 // as trocas entre os tipos antigos estão em teste_v37.js; aqui, as que saem ou chegam no laudo de compra e no parecer
 import { CHECK, PARECERES } from './laudos_teste.js';
-const NOMES = { recebimento: /recebimento de im/i, obra: /recebimento de obra/i, areas: /áreas comuns/i, inspecao: /^Inspeção/i, cautelar: /cautelar de vizinhança: edifi/i, via: /cautelar de vizinhança: via/i, patologia: /Investigação/i, compra: /compra/i, parecer: /^Parecer/i }, ehP = t => PARECERES.includes(t);
+const NOMES = { recebimento: /recebimento de im/i, obra: /recebimento de obra/i, areas: /áreas comuns/i, inspecao: /^Inspeção/i, cautelar: /cautelar de vizinhança: edifi/i, via: /cautelar de vizinhança: via/i, patologia: /Investigação/i, compra: /compra/i, locacao: /locação/i, parecer: /^Parecer/i }, ehP = t => PARECERES.includes(t);
 export async function novoTrabalho(t) {
-  await ir('#/nova', 250); const k = ehP(t) ? 'parecer' : t === 'via' ? 'cautelar' : t; $(`[data-tl="${k}"]`).click(); await ate(() => (k === 'parecer' || k === 'cautelar' ? jan() : /#\/v\//.test(location.hash)), 2000);
+  await ir('#/nova', 250); const k = ehP(t) ? 'parecer' : t === 'via' ? 'cautelar' : t; $(`[data-tl="${k}"]`).click(); await ate(() => (['parecer', 'cautelar', 'locacao'].includes(k) ? jan() : /#\/v\//.test(location.hash)), 2000); if (k === 'locacao') $('[data-fl="ent"]').click();
   if (ehP(t)) $(`[data-ep="${t}"]`).click(); else if (k === 'cautelar') mb(t === 'via' ? /via|rua/i : /edifica/i).click(); await ate(() => /#\/v\//.test(location.hash) && $('main'), 2000); await pausa(150); return location.hash.split('/')[2];
 }
 const limpo = v => { const { id, criadoEm, vez, por, atualizadoEm, ...x } = structuredClone(v); x.ambientes.forEach(a => { delete a.id; }); x.parecer?.caps.forEach(c => { delete c.id; }); return x; };
@@ -214,7 +214,7 @@ export async function trocas(so = null) {
   const [Q, ve] = caderno(), novo = {}, n0 = erros.length, gravado = async id => { await ir(`#/v/${id}/dados`, 150); por('imovel.cidade', 'Santos/SP'); await pausa(420); return db.lerVistoria(id); };
   const usados = so || [...CHECK, ...PARECERES]; for (const t of usados) { const id = await novoTrabalho(t); novo[t] = limpo(await gravado(id)); await db.excluirVistoria(id); }
   for (const a of usados) for (const b of usados) {
-    if (a === b || (ehP(a) && ehP(b)) || (![a, b].some(x => ehP(x) || x === 'compra'))) continue; const id = await novoTrabalho(a); await ir(`#/v/${id}/dados`, 150); $('#trocat').click(); await pausa(60);
+    if (a === b || (ehP(a) && ehP(b)) || (![a, b].some(x => ehP(x) || ['compra', 'locacao'].includes(x)))) continue; const id = await novoTrabalho(a); await ir(`#/v/${id}/dados`, 150); $('#trocat').click(); await pausa(60);
     const op = $$('[data-tt]', jan()).find(x => NOMES[ehP(b) ? 'parecer' : b].test(x.innerText)); if (!op) { ve(`${a} → ${b}: opção na lista`, false, jan()?.innerText.slice(0, 200)); jan()?.remove(); await db.excluirVistoria(id); continue; }
     op.click(); await pausa(80); if (ehP(b)) { $(`[data-ep="${b}"]`, jan()).click(); await pausa(80); } if (jan()) { ve(`${a} → ${b}: sem nada preenchido, não pergunta`, false, jan().innerText.slice(0, 200)); jan().remove(); await db.excluirVistoria(id); continue; }
     await pausa(60); const d = difere(limpo(await gravado(id)), novo[b]); ve(`${a} → ${b}`, !d.length, d.slice(0, 4).join(' ; ')); await db.excluirVistoria(id);

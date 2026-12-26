@@ -1,4 +1,4 @@
-// Telas da gestão: painel, serviços, agenda e financeiro. As regras estão em gestao.js; o novo serviço, em telapedido.js; a ficha do serviço, em telaservico.js.
+// Telas da gestão: serviços, agenda e financeiro, e o que as outras telas usam delas. O painel fica em telapainel.js. As regras estão em gestao.js; o novo serviço, em telapedido.js; a ficha do serviço, em telaservico.js.
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -8,7 +8,7 @@ import * as Dc from './decisoes.js';
 import * as Cx from './caixa.js';
 import { plural } from './analise.js';
 import { esc, campo, area, chips, dinheiro, escolha, chave, ligarCampos, janela } from './campos.js';
-import { colunasMes, barras, CORES } from './graficos.js';
+import { barras, CORES } from './graficos.js';
 import { emAberto, naHora, janelaCobrar } from './cobrar.js';
 import { janelaBaixa, janelaNota, camposNota, limparNota, notaPadrao, noCartao } from './receber.js';
 import { provaDe, campoProva, ligarProva, fecharProva } from './comprovante.js';
@@ -33,46 +33,26 @@ export const ligarOlho = f => { const b = C.$('[data-olho]'); if (b) b.onclick =
 export const quando = n => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : n < 0 ? `há ${-n} dias` : `em ${n} dias`);
 export const tile = (t, v, s = '', al = '', h = '') => `<${h ? `a href="${h}"` : 'div'} class="tile"><span>${t}</span><b>${v}</b>${s ? `<small class="${al}">${s}</small>` : ''}</${h ? 'a' : 'div'}>`;
 
-// caixa de hoje e em 90 dias, para o painel e para o Meu dia. Sem o saldo, convida: true mostra o caminho
-export function cartaoCaixa(convida = true) {
-  if (!D.saldo) return convida ? '<a class="cx caixa-l" href="#/gestao/situacao"><span><b>Situação da empresa</b><small>Informe o saldo do banco e veja até quando o caixa aguenta.</small></span><i aria-hidden="true">›</i></a>' : '';
+// caixa de hoje e em 90 dias, para o Meu dia. Só aparece com o saldo informado
+export function cartaoCaixa() {
+  if (!D.saldo) return '';
   const P = G.precos(cfg.ler()), pv = Cx.previsao(D, P), f = Cx.frase(pv, Cx.minimo(D, P)), v = pv.partes.at(-1).v, al = f.tom === 'ok' ? '' : 'al';
   return `<a class="cx caixa-l" href="#/gestao/situacao"><span><small>Caixa hoje</small><b>${rs0(pv.ini)}</b></span><span><small>Em 90 dias, sem vender mais</small><b class="${al}">${al ? '⚠ ' : ''}${rs0(v)}</b></span><i aria-hidden="true">›</i></a>`;
 }
 
-// ---------- painel ----------
+// ---------- o que fazer agora ----------
 // com os valores escondidos, o aviso aparece sem o número
-export const semValor = t => (oculto() ? t.replace(/R\$\s[\d.,]+/g, 'R$ •••') : t);
+export const semValor = t => (oculto() ? t.replace(/R\$\s\d+(?:\.\d{3})*(?:,\d+)?/g, 'R$ •••') : t);
 export const linhaFaz = a => `<a class="faz ${a.n < 0 ? 'at' : ''}" href="${a.h}"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
 // "Fazer agora", junto por assunto. Com pouca coisa, tudo aberto; com muita, só o primeiro assunto
-function blocoFazer(x) {
+export function blocoFazer(x) {
   const gs = Dia.grupos(x.agora), linha = (t, l, k, ab, at = 0) => `<details ${ab ? 'open' : ''}><summary><i>${ico(k, 1.8)}</i><b>${t}</b>${at ? `<em class="al">${at === l.length ? 'em atraso' : `${at} em atraso`}</em>` : ''}</summary>${l.map(linhaFaz).join('')}</details>`;
   return `<h2>Fazer agora <small>${x.agora.length || ''}</small></h2>${gs.length || x.depois.length || x.acomp.length ? `<div class="fazer por-a">${gs.map((g, i) => linha(Dia.frase(g), g.l, Dia.ICONE[g.k], !i || x.agora.length < 7, Dia.atrasados(g.l))).join('')}
     ${x.depois.length ? linha('Próximos dias', x.depois, 'vistoria', false) : ''}${x.acomp.length ? linha('Para acompanhar', x.acomp, 'renovar', false) : ''}</div>` : '<p class="vazio">Nada pendente para os próximos dias.</p>'}
     ${x.agora.length > 1 ? '<a class="btn sec grande" href="#/dia/um">Fazer um por um</a>' : ''}${x.adiados.length ? `<a class="btn link" href="#/dia">${plural(x.adiados.length, 'aviso adiado', 'avisos adiados')}</a>` : ''}`;
 }
-export async function telaPainel(ctx) {
-  const vale = nesta(); await lerGestao(ctx); if (!vale()) return; const h = G.hojeISO(), mes = h.slice(0, 7), M = G.doMes(D.lancamentos, mes), ant = G.doMes(D.lancamentos, G.mesMais(mes, -1)), av = Dia.separar(D, C.nomeTrab), temAv = av.agora.length + av.depois.length + av.acomp.length + av.adiados.length, vazio = !D.servicos.length && !D.lancamentos.length && !D.atividades.length;
-  const aRec = D.lancamentos.filter(l => l.tipo === 'rec' && !l.pago && !l.semData), atraso = G.soma(aRec.filter(l => l.venc < h)), prox = aRec.filter(l => l.venc >= h).map(l => l.venc).sort()[0], props = D.servicos.filter(s => s.etapa === 'proposta'), cv = G.conversao(D.servicos), serie = G.serie(D.lancamentos, mes), temGraf = serie.some(x => x.rec || x.desp);
-  C.app.innerHTML = `${C.topo('Gestão')}<main class="pad gest">
-    <div class="atalhos"><a class="btn prim" href="#/gestao/novo">+ Novo serviço</a><button class="btn sec" data-nl="rec">+ Recebimento</button><button class="btn sec" data-nl="desp">+ Despesa</button><button class="btn sec" data-nt>+ Tarefa</button></div>
-    ${vazio ? `<section class="cx"><h2>Do pedido ao pagamento, em um lugar só</h2><ol class="lista-s"><li><b>Anote o pedido.</b> Cada serviço guarda o cliente, a proposta, a vistoria, o laudo e os pagamentos.</li><li><b>Monte o preço e a proposta.</b> Em Preços, traga a sua planilha de precificação ou preencha os valores.</li><li><b>Acompanhe.</b> Esta tela mostra o que fazer hoje, o que falta receber e quais propostas estão sem resposta.</li></ol><p class="mini">Os valores ficam só neste aparelho e na sua cópia de segurança.</p></section>` : `
-    <div class="tiles">${tile('Recebido no mês', rs0(M.recebido), `${G.MESES[+G.mesMais(mes, -1).slice(5) - 1]}: ${rs0(ant.recebido)}`, '', '#/gestao/financeiro')}
-      ${tile('A receber', rs0(G.soma(aRec)), atraso ? `⚠ ${rs0(atraso)} em atraso` : prox ? `próximo em ${G.dataBR(prox).slice(0, 5)}` : 'nada em aberto', atraso ? 'al' : '', '#/gestao/financeiro')}
-      ${tile('Propostas abertas', String(props.length), props.length ? rs0(G.soma(props)) : 'nenhuma', '', '#/gestao/servicos')}
-      ${tile('Propostas aceitas', cv.pct === null ? '–' : `${cv.pct}%`, cv.pct === null ? 'sem respostas ainda' : `${cv.sim} de ${cv.sim + cv.nao} em 12 meses`)}</div>
-    ${olho()}${cartaoCaixa()}`}
-    ${temAv || !vazio ? blocoFazer(av) : ''}
-    ${vazio ? '' : `<div class="duas-c"><section class="cx"><h2>Recebido e pago, 6 meses</h2>${temGraf ? (oculto() ? '<p class="vazio">Valores escondidos.</p>' : '<div id="gmes"></div>') : '<p class="vazio">O gráfico aparece depois do primeiro pagamento registrado.</p>'}</section>
-      <section class="cx"><h2>Serviços por etapa</h2><div id="gfun"></div><p class="mini">Quantidade e soma dos valores em cada etapa.</p></section></div>`}
-  </main>`;
-  const { app } = C;
-  if (app.querySelector('#gmes')) colunasMes(app.querySelector('#gmes'), serie);
-  if (app.querySelector('#gfun')) barras(app.querySelector('#gfun'), G.ETAPAS.slice(0, 5).map(([k, t]) => { const l = D.servicos.filter(s => s.etapa === k); return { t, v: l.length, r: String(l.length), h: '#/gestao/servicos', x: G.soma(l) ? rs0(G.soma(l)) : '' }; }));
-  const re = refazer(() => telaPainel(C)); ligarOlho(re); ligarNovos(re);
-}
 // botões "+ Recebimento", "+ Despesa" e "+ Tarefa"
-function ligarNovos(re, x = {}) {
+export function ligarNovos(re, x = {}) {
   C.app.querySelectorAll('[data-nl]').forEach(b => { b.onclick = () => janelaLanc(C, D, G.lancNovo({ tipo: b.dataset.nl, cat: b.dataset.nl === 'rec' ? 'Serviços' : '', nf: b.dataset.nl === 'rec' ? notaPadrao() : '', ...x }), re, true); });
   C.app.querySelectorAll('[data-nt]').forEach(b => { b.onclick = () => janelaTarefa(C, D, G.tarefaNova(), re, true); });
 }
@@ -239,7 +219,7 @@ export async function telaFinanceiro(ctx, mes) {
     <div class="tiles">${tile('Recebido', rs0(M.recebido))}${tile('A receber', rs0(M.aReceber))}${tile('Pago', rs0(M.pago))}${tile('A pagar', rs0(M.aPagar))}</div>
     <p class="res"><span>Resultado do mês <b>${rs(M.saldo)}</b></span>${M.previsto !== M.saldo ? `<span>Previsto até o fim <b>${rs(M.previsto)}</b></span>` : ''}</p>${M.velhos.length ? `<p class="res"><span class="al">Em atraso, de outros meses: <b>${[M.velhoRec && `${rs(M.velhoRec)} a receber`, M.velhoDesp && `${rs(M.velhoDesp)} a pagar`].filter(Boolean).join(' e ')}</b></span><span>Com eles, a previsão vai a <b>${rs(M.comVelhos)}</b></span></p>` : ''}${olho()}
     <div class="atalhos"><button class="btn prim" data-nl="rec">+ Recebimento</button><button class="btn sec" data-nl="desp">+ Despesa</button></div>
-    <nav class="linha3 bts vai" aria-label="Mais sobre o dinheiro da empresa"><a class="btn sec" href="#/gestao/financeiro/fixas">Contas fixas</a><a class="btn sec" href="#/gestao/situacao">Situação</a><a class="btn sec" href="#/gestao/situacao/fechar/${mes}">Fechar o mês</a></nav>
+    <nav class="linha3 bts vai" aria-label="Mais sobre o dinheiro da empresa"><a class="btn sec" href="#/gestao/financeiro/fixas">Contas fixas</a><a class="btn sec" href="#/gestao/situacao">Caixa</a><a class="btn sec" href="#/gestao/situacao/fechar/${mes}">Fechar o mês</a></nav>
     ${notas.length ? `<details class="mais notas" ${notas.length < 4 ? 'open' : ''}><summary>Notas fiscais a emitir <small>${notas.length}</small></summary><div class="lans">${notas.map(linhaNota).join('')}${notasF ? `<p class="mini">${notasF > 1 ? `Outras ${notasF} vencem em meses à frente: entram` : 'Outra vence em um mês à frente: entra'} aqui no mês do vencimento.</p>` : ''}</div></details>` : ''}
     ${velhos.length ? `<h2 class="al">Em atraso, de meses anteriores <small>${velhos.length}</small></h2><div class="lans">${velhos.map(x => linhaLanc(x, h)).join('')}</div>` : ''}
     <h2>Lançamentos do mês <small>${l.length}</small></h2>${M.l.length ? `<div class="chips filtros">${[['', 'Todos'], ['rec', 'Recebimentos'], ['desp', 'Despesas']].map(([k, t]) => `<button class="chip ${filtroFin === k ? 'on' : ''}" data-ff="${k}">${t}</button>`).join('')}</div>` : ''}

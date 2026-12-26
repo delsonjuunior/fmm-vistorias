@@ -9,6 +9,7 @@ import { plural } from './analise.js';
 import { esc, campo, ligarCampos, janela } from './campos.js';
 import { ico, icoAviso } from './icones.js';
 import { onde, contato, FAZ } from './agenda.js';
+import { avisoVersao } from './aparelho.js';
 import { palavra } from './laudo.js';
 import { situacao } from './pendencias.js';
 import { lerGestao, cli, serv, quando, semValor, rs, janelaTarefa, janelaLanc, cartaoCaixa } from './telagestao.js';
@@ -102,13 +103,13 @@ function janelaAdiar(a) {
 const item = a => { const k = M.chaveDe(a); return `<details class="dia-i ${a.n < 0 && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}" data-k="${esc(k)}" ${aberto === k ? 'open' : ''}><summary class="faz"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></summary><div class="dia-c"></div></details>`; };
 function telaLista(ass) {
   const gs = M.grupos(X.agora), n = X.agora.length, bloco = (t, l, x = item) => `<details class="mais"><summary>${t} <small class="n">${l.length}</small></summary><div class="fazer">${l.map(x).join('')}</div></details>`;
-  C.app.innerHTML = `${C.topo('Meu dia')}<main class="pad gest dia"><p class="dia-d">${maiu(new Date(`${X.h}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+  C.app.innerHTML = `${C.topo('Meu dia')}<main class="pad gest dia">${avisoVersao()}<p class="dia-d">${maiu(new Date(`${X.h}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
     ${n > 1 ? `<a class="btn prim grande" href="#/dia/um">Fazer um por um: ${n} itens</a>` : ''}
     <div class="atalhos"><a class="btn sec" href="#/gestao/novo">+ Novo serviço</a><button class="btn sec" data-nt>+ Tarefa</button></div>
     ${gs.map(g => `<section data-ass="${g.k}"><h2>${g.t} <small>${g.l.length}</small></h2><div class="fazer">${g.l.map(item).join('')}</div></section>`).join('') || `<div class="cx"><b>Tudo em dia.</b><p class="mini">Pedidos, compromissos, prazos, pagamentos e propostas aparecem aqui quando pedirem ação.${X.depois.length ? '' : ' Para começar, cadastre o próximo pedido em "+ Novo serviço".'}</p></div>`}
     ${X.depois.length ? bloco('Próximos dias', X.depois) : ''}${X.acomp.length ? bloco('Para acompanhar', X.acomp) : ''}
     ${X.adiados.length ? bloco('Adiados', X.adiados, a => `<div class="faz ad"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc([`volta em ${G.dataBR(a.ate).slice(0, 5)}`, a.s].join('\u00A0· '))}</small></span><button type="button" class="btn sec mini-btn" data-tz="${esc(M.chaveDe(a))}">Trazer de volta</button></div>`) : ''}
-    ${cartaoCaixa(false)}<a class="btn link" href="#/gestao/agenda">Abrir a agenda completa</a></main>`;
+    ${cartaoCaixa()}<a class="btn link" href="#/gestao/agenda">Abrir a agenda completa</a></main>`;
   const todos = new Map([...X.agora, ...X.depois, ...X.acomp].map(a => [M.chaveDe(a), a]));
   // os botões de cada linha só são montados quando ela abre. Uma linha aberta de cada vez
   const encher = d => { const a = todos.get(d.dataset.k), cx = d.querySelector('.dia-c'); if (!a || cx.firstChild) return; cx.innerHTML = `${detalhe(a)}<div class="prox-b">${botoes(a)}${adiavel(a) ? '<button type="button" class="btn link" data-adia>Adiar</button>' : ''}</div>`; ligarBotoes(cx, a); const b = cx.querySelector('[data-adia]'); if (b) b.onclick = () => janelaAdiar(a); };

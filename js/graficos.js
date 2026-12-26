@@ -1,16 +1,19 @@
 // Gráficos da gestão em SVG, sem biblioteca. Todo valor do gráfico também aparece em tabela.
 // Azul e terracota: par conferido para quem tem daltonismo (verde com terracota se confunde).
-import { brl, val, curto, MESES, nomeMes } from './gestao.js';
+import { brl, val, curto, MESES, nomeMes, entre, maisDias, dataBR } from './gestao.js';
 
 const NS = 'http://www.w3.org/2000/svg', el = (n, a = {}, pai) => { const e = document.createElementNS(NS, n); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); pai?.appendChild(e); return e; };
 export const CORES = { rec: '#2F6FB0', desp: '#B15C34', fraco: '#D9A98F' };
 const passo = max => { const b = 10 ** Math.floor(Math.log10(max || 1)); return [1, 2, 2.5, 5, 10].map(x => x * b / 2.5).find(x => max / x <= 4) || b * 4; };
 const mesCurto = m => MESES[+m.slice(5, 7) - 1].slice(0, 3);
 // a caixinha com os números, ao passar o mouse, tocar ou chegar com o teclado. linhas: [[texto, valor pronto, cor ou nada]]
+const cria = (n, t) => { const e = document.createElement(n); if (t) e.textContent = t; return e; };
+function encherDica(dica, W, xc, titulo, linhas) {
+  dica.replaceChildren(cria('b', titulo), ...linhas.map(([n, v, cor]) => { const l = cria('span'), i = cria('i'); if (cor) { i.style.background = cor; l.append(i); } l.append(cria('strong', v), ` ${n}`); return l; }));
+  dica.hidden = false; const w = dica.offsetWidth; dica.style.left = `${Math.max(0, Math.min(W - w, xc - w / 2))}px`;
+}
 function comDica(s, dica, W, g, xc, titulo, linhas) {
-  const cria = (n, t) => { const e = document.createElement(n); if (t) e.textContent = t; return e; };
-  const abre = () => { dica.replaceChildren(cria('b', titulo), ...linhas.map(([n, v, cor]) => { const l = cria('span'), i = cria('i'); if (cor) { i.style.background = cor; l.append(i); } l.append(cria('strong', v), ` ${n}`); return l; }));
-    dica.hidden = false; const w = dica.offsetWidth; dica.style.left = `${Math.max(0, Math.min(W - w, xc - w / 2))}px`; s.querySelectorAll('.graf-m').forEach(m => m.classList.toggle('on', m === g)); };
+  const abre = () => { encherDica(dica, W, xc, titulo, linhas); s.querySelectorAll('.graf-m').forEach(m => m.classList.toggle('on', m === g)); };
   const fecha = () => { dica.hidden = true; g.classList.remove('on'); };
   g.addEventListener('pointerenter', abre); g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fecha(); }); g.addEventListener('focus', abre); g.addEventListener('blur', fecha); g.addEventListener('click', abre);
 }
@@ -56,6 +59,26 @@ export function colunasZero(cx, dados, { rotulo, tab, larg = 56, alt = 190 }) {
       el('text', { x: xc, y: alt - (duas ? 22 : 6), 'text-anchor': 'middle', class: 'graf-e' }, g).textContent = d.t; if (d.s) el('text', { x: xc, y: alt - 6, 'text-anchor': 'middle', class: 'graf-e' }, g).textContent = d.s;
       comDica(s, dica, W, g, xc, d.tit || d.t, d.dica);
     });
+  });
+}
+
+// o saldo dia a dia, em degraus: azul acima do zero, terracota abaixo. pts: [{ d, v, rec, desp }], um por dia em que o saldo muda, a partir de hoje. marcas: [{ d, t }] embaixo. min: { d, v }, o ponto mais baixo, marcado quando preocupa: o valor e o dia ficam na frase embaixo do gráfico
+// Passar o mouse, tocar ou usar as setas do teclado mostra o dia. A conta inteira, em tabela, fica na tela do caixa
+let nLinha = 0;
+export function linhaDias(cx, pts, { fim, rotulo, marcas = [], min = null, alt = 112 }) {
+  cx.classList.add('graf'); cx.innerHTML = '<div class="graf-c baixa"></div>'; const box = cx.firstChild, ini = pts[0].d, dias = Math.max(1, entre(ini, fim)), id = `gl${++nLinha}`;
+  aoMudar(box, () => {
+    const W = box.clientWidth; if (!W) return; const vs = pts.map(p => p.v), mx = Math.max(0, ...vs), mn = Math.min(0, ...vs), T = 12, B = 20, y = v => T + ((mx - v) / (mx - mn || 1)) * (alt - T - B), x = d => (entre(ini, d) / dias) * W, z = y(0), linha = `M0,${y(pts[0].v)}${pts.slice(1).map(p => `H${x(p.d)}V${y(p.v)}`).join('')}H${W}`;
+    box.innerHTML = ''; const s = el('svg', { width: W, height: alt, viewBox: `0 0 ${W} ${alt}`, role: 'img', tabindex: 0, class: 'graf-x', 'aria-label': rotulo }, box), dica = novaDica(box), defs = el('defs', {}, s);
+    marcas.forEach((m, i) => { const xm = x(m.d); if (i && i < marcas.length - 1) el('line', { x1: xm, x2: xm, y1: T, y2: alt - B, stroke: '#EDE5DA', 'stroke-width': 1 }, s); el('text', { x: xm, y: alt - 5, 'text-anchor': !i ? 'start' : i === marcas.length - 1 ? 'end' : 'middle', class: 'graf-e' }, s).textContent = m.t; });
+    [['a', 0, z, CORES.rec], ['b', z, alt - z, CORES.desp]].forEach(([k, yy, hh, cor]) => { el('rect', { x: -2, y: yy, width: W + 4, height: Math.max(0, hh) }, el('clipPath', { id: id + k }, defs)); const g = el('g', { 'clip-path': `url(#${id}${k})` }, s); el('path', { d: `${linha}V${z}H0Z`, fill: cor, 'fill-opacity': 0.14 }, g); el('path', { d: linha, fill: 'none', stroke: cor, 'stroke-width': 2, 'stroke-linejoin': 'round' }, g); });
+    el('line', { x1: 0, x2: W, y1: z, y2: z, stroke: '#B9ACA0', 'stroke-width': 1 }, s);
+    if (min) el('circle', { cx: Math.min(W - 6, Math.max(6, x(min.d))), cy: Math.max(T, Math.min(alt - B, y(min.v))), r: 4.5, fill: min.v < 0 ? CORES.desp : CORES.rec, stroke: '#fff', 'stroke-width': 2 }, s);
+    const g = el('g', { visibility: 'hidden' }, s), fio = el('line', { y1: T, y2: alt - B, stroke: '#3A2E29', 'stroke-width': 1 }, g), pt = el('circle', { r: 4.5, stroke: '#fff', 'stroke-width': 2 }, g); let i = 0;
+    const mostrar = d => { let k = 0; pts.forEach((p, j) => { if (p.d <= d) k = j; }); i = k; const p = pts[k], xx = x(d), cor = p.v < 0 ? CORES.desp : CORES.rec, no = p.d === d; fio.setAttribute('x1', xx); fio.setAttribute('x2', xx); pt.setAttribute('cx', xx); pt.setAttribute('cy', y(p.v)); pt.setAttribute('fill', cor); g.setAttribute('visibility', 'visible'); encherDica(dica, W, xx, d === ini ? 'Hoje' : dataBR(d), [['no caixa', brl(p.v), cor], ...(no && p.rec ? [['entram', brl(p.rec)]] : []), ...(no && p.desp ? [['saem', brl(p.desp)]] : [])]); };
+    const some = () => { dica.hidden = true; g.setAttribute('visibility', 'hidden'); }, noPonto = e => { const px = e.clientX - box.getBoundingClientRect().left, p = pts.reduce((a, b) => (Math.abs(x(b.d) - px) < Math.abs(x(a.d) - px) ? b : a)); mostrar(Math.abs(x(p.d) - px) < 7 ? p.d : maisDias(ini, Math.max(0, Math.min(dias, Math.round((px / W) * dias))))); };
+    s.addEventListener('pointermove', noPonto); s.addEventListener('pointerdown', noPonto); s.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') some(); }); s.addEventListener('focus', () => { if (dica.hidden) mostrar(pts[0].d); }); s.addEventListener('blur', some);
+    s.addEventListener('keydown', e => { const n = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!n) return; e.preventDefault(); mostrar(pts[Math.max(0, Math.min(pts.length - 1, i + n))].d); });
   });
 }
 

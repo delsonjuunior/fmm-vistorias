@@ -21,14 +21,17 @@ const linha = x => {
 // "1 vistoria às 09:00 e 2 tarefas"
 const conta = l => { const v = l.filter(x => x.k === 'vistoria'), q = k => l.filter(x => x.k === k).length, e = q('entrega'), d = q('demanda'), t = q('tarefa'), vis = v.length && v.every(x => /^Visita/.test(x.t)); return listaTxt([v.length && `${plural(v.length, vis ? 'visita' : 'vistoria', vis ? 'visitas' : 'vistorias')}${v[0].hora ? `${v.length > 1 ? ', a primeira' : ''} às ${v[0].hora}` : ''}`, e && plural(e, 'entrega', 'entregas'), d && plural(d, 'demanda', 'demandas'), t && plural(t, 'tarefa', 'tarefas')].filter(Boolean)); };
 const CABEM = 4;   // em dia cheio, o resto fica recolhido para não empurrar a lista
-// x: compromissos do dia (agenda.js); sep: o que mais pede ação hoje (dia.js). O que já está na lista de compromissos não se repete nas linhas de assunto
-export function blocoHoje(x, sep = { agora: [] }) {
+// a linha do painel da empresa: só a contagem, sem valores nem assunto, porque esta tela é aberta na frente do cliente
+const linhaEmp = e => (e ? `<a class="hj-a" href="#/gestao"><i>${ico('painel', 1.8)}</i><b>Painel da empresa</b><em class="${e.urgente ? 'al' : ''}">${e.pontos ? plural(e.pontos, 'ponto de atenção', 'pontos de atenção') : e.falta.length ? '' : 'em dia'}</em><span aria-hidden="true">›</span></a>` : '');
+// x: compromissos do dia (agenda.js); sep: o que mais pede ação hoje (dia.js); emp: o resumo do painel (painel.js). O que já está na lista de compromissos não se repete nas linhas de assunto
+export function blocoHoje(x, sep = { agora: [] }, emp = null) {
   const ja = new Set(x.hoje.flatMap(y => [y.id, y.h])), gs = M.grupos(sep.agora.filter(a => a.g !== 'agenda' && !ja.has(a.id) && !(a.a === 'prazo' && ja.has(`e-${a.sid}`)) && !(a.a === 'abrir' && ja.has(a.h))));
-  if (!x.hoje.length && !x.amanha.length && !gs.length) return '';
+  if (!x.hoje.length && !x.amanha.length && !gs.length) return emp ? `<section class="hoje" aria-label="Gestão"><div class="fazer">${linhaEmp(emp)}</div></section>` : '';
   const corte = x.hoje.length > CABEM + 1 ? CABEM : x.hoje.length, resto = x.hoje.slice(corte), dia = new Date(`${x.h}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }), n = sep.agora.length;
   return `<section class="hoje" aria-label="Meu dia"><h2>Meu dia <small>${dia}</small></h2><div class="fazer">${x.hoje.slice(0, corte).map(linha).join('') || (gs.length ? '' : '<p class="hj-n">Nada para hoje.</p>')}${resto.length ? `<details><summary>Mais ${resto.length} de hoje</summary>${resto.map(linha).join('')}</details>` : ''}
     ${gs.map(g => { const at = M.atrasados(g.l); return `<a class="hj-a" href="#/dia/${g.k}"><i>${ico(M.ICONE[g.k], 1.8)}</i><b>${M.frase(g)}</b>${at ? `<em class="al">${at === g.l.length ? 'em atraso' : `${at} em atraso`}</em>` : ''}<span aria-hidden="true">›</span></a>`; }).join('')}
     ${n > 1 ? '<a class="hj-u" href="#/dia/um">Fazer um por um</a>' : ''}
+    ${linhaEmp(emp)}
     <a class="hj-f" href="#/gestao/agenda"><span>${x.amanha.length ? `Amanhã: ${esc(conta(x.amanha))}` : ''}</span><em>Agenda ›</em></a></div></section>`;
 }
 export function ligarHoje(C, refazer) {

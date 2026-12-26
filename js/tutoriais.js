@@ -95,13 +95,16 @@ export const TUT = {
   ] },
 
   // ---------- serviços, propostas e cobrança ----------
-  gestao: { g: 'ges', t: 'Painel da gestão', h: '#/gestao', p: [
-    ['.tiles', 'Números do mês', 'O que entrou, o que falta receber e as propostas abertas. Toque em um quadro para ver os detalhes.'],
+  gestao: { g: 'ges', t: 'Painel da empresa', h: '#/gestao', p: [
+    ['.pn .frase', 'A situação em uma frase', 'Quantos pontos pedem atenção e quais são. Verde quer dizer em dia; amarelo, atenção; vermelho, urgente.'],
+    ['.pn-cx', 'Caixa', 'Quanto há hoje, quanto falta receber e quanto deve haver em 90 dias, só com o que já foi contratado. Toque na linha para ver um dia.'],
+    ['.pn-l', 'Mês, propostas, trabalho e pendências', 'O sinal mostra se está em dia, e a frase diz o motivo. Toque em um quadro para abrir a lista.'],
     ['[data-olho]', 'Esconder valores', 'Cobre os valores na tela. Útil quando há um cliente por perto.'],
-    ['a.caixa-l', 'Caixa', 'Quanto a empresa tem hoje e quanto deve ter em 90 dias, só com o que já foi contratado. Toque para ver a conta.'],
-    [['main h2', /Fazer agora/], 'Fazer agora', 'O que espera por você, do mais urgente para o menos. Toque em um assunto para abrir a lista.', { mais: 1 }],
     [['main a.btn', /Novo serviço/], 'Novo serviço', 'Registre todo pedido que chega, mesmo sem certeza de fechar. O app acompanha até o recebimento.'],
-    [['main h2', /Serviços por etapa/], 'Serviços por etapa', 'Quantos pedidos estão em cada fase e quanto valem.', { mais: 1 }],
+    [['main h2', /Fazer agora/], 'Fazer agora', 'O que espera por você, do mais urgente para o menos. Toque em um assunto para abrir a lista.', { mais: 1 }],
+    [['main h2', /De onde veio o dinheiro/], 'De onde veio o dinheiro', 'Quanto cada tipo de serviço trouxe em 12 meses, e se a empresa depende de um cliente só.', { mais: 1 }],
+    [['main summary', /Como o app decide/], 'Como o app decide', 'A regra de cada sinal, para você conferir e confiar no que vê.'],
+    ['.pn-ab', 'Onde o app abre', 'No computador do escritório, o app pode abrir direto neste painel. A escolha vale só para o aparelho.'],
   ] },
   servicos: { g: 'ges', t: 'Serviços', h: '#/gestao/servicos', p: [
     [['main a.btn', /Novo serviço/], 'Novo serviço', 'Registre todo pedido que chega. Dá para colar a mensagem do cliente e deixar o app separar os dados.'],
@@ -179,8 +182,8 @@ export const TUT = {
     ['#fixas .lan', 'Mudar ou encerrar', 'Toque na conta. O valor novo vale a partir do mês que você escolher, e o que já foi pago não muda.'],
     ['main [data-par]', 'Despesas que se repetem', 'O app encontrou despesas iguais em vários meses. Torne fixa e não precise lançar de novo.', { em: '.lan' }],
   ] },
-  situacao: { g: 'ges', t: 'Situação da empresa', h: '#/gestao/situacao', p: [
-    ABAS('Situação mostra o dinheiro. Decisões mostra o que rende mais e por que as propostas não fecham. Fechar o mês gera a página do contador.', 'Três partes'),
+  situacao: { g: 'ges', t: 'Previsão do caixa', h: '#/gestao/situacao', p: [
+    ABAS('Caixa mostra o dinheiro. Decisões mostra o que rende mais e por que as propostas não fecham. Fechar o mês gera a página do contador.', 'Três partes'),
     ['.passos-c', 'Para começar', 'A previsão precisa do saldo do banco, das contas fixas e da porcentagem de imposto. Cada um é informado uma vez.'],
     ['#cxprev', 'Previsão do caixa', 'Quanto a empresa deve ter em 30, 60 e 90 dias. Conta só o que os clientes já contrataram: venda nova não entra.'],
     ['#cxprev .sal', 'Saldo de hoje', 'O app soma o que você recebe e desconta o que paga. De vez em quando, compare com o banco e corrija aqui.'],
@@ -188,14 +191,14 @@ export const TUT = {
     ['#cxres', 'O que sobrou em cada mês', 'As entradas menos as saídas. Toque em uma coluna para ver os valores daquele mês.'],
     ['#cxfr', 'Simples Nacional', 'Para empresa do Simples, mostra quanto a folha e o pró-labore pesam na receita. É um assunto para levar ao contador.'],
   ] },
-  'sit-decisoes': { g: 'ges', t: 'Situação: decisões', h: '#/gestao/situacao/decisoes', p: [
+  'sit-decisoes': { g: 'ges', t: 'Decisões', h: '#/gestao/situacao/decisoes', p: [
     ['main .filtros', 'Período', 'Os últimos 12 meses ou tudo desde o começo. Com poucos casos, o app diz que ainda não dá para concluir.'],
     ['#cxhora', 'Quanto rende cada hora', 'O que sobra de cada tipo de serviço, dividido pelas horas anotadas. Depende de anotar as horas ao terminar a vistoria e o laudo.'],
     ['#cxorig', 'De onde vêm os serviços', 'Quantos pedidos de cada origem fecharam. Toque em uma linha para ver quais são.'],
     ['#cxmot', 'Por que não fecham', 'Os motivos marcados em "Não fechou", do mais comum para o menos comum.'],
     ['#cxtempo', 'Quanto tempo leva', 'Do pedido até a proposta, a resposta, a entrega e o recebimento. Mostra onde o serviço fica parado.'],
   ] },
-  'sit-fechar': { g: 'ges', t: 'Situação: fechar o mês', h: '#/gestao/situacao/fechar', p: [
+  'sit-fechar': { g: 'ges', t: 'Fechar o mês', h: '#/gestao/situacao/fechar', p: [
     ['main .mes', 'Mês', 'Troque o mês pelas setas. O app lembra de fechar o anterior nos primeiros dias do mês.'],
     ['.sit-pend', 'Antes de fechar', 'O que ainda pode mudar o resultado: contas sem baixa, atrasos, notas e despesas sem categoria. Toque para resolver.'],
     ['main [data-f="obs"]', 'Observação do mês', 'Sai na página em PDF. Serve para explicar um mês fora do comum.', { em: '.fld' }],

@@ -24,7 +24,7 @@ export async function telaFixas(C) {
     ${vivas.length ? `<div class="lans" id="fixas">${vivas.map(linha).join('')}</div>` : ''}
     ${par.length ? `<h2>Despesas que já se repetem <small>${par.length}</small></h2><p class="mini">Aparecem em três ou mais dos últimos seis meses. Se continuam todo mês, viram conta fixa e você não precisa lançar de novo.</p><div class="lans">${par.map((x, i) => `<div class="lan cb"><span class="lan-t"><b>${esc(x.desc)}</b><small>${esc([x.cat, `${x.n} dos últimos 6 meses`].filter(Boolean).join('\u00A0· '))}</small></span><span class="lan-v">${rs(x.valor)}</span><span class="lan-b"><button type="button" class="btn sec mini-btn" data-par="${i}">Tornar fixa</button></span></div>`).join('')}</div>` : ''}
     ${fim.length ? `<details class="mais"><summary>Encerradas <small>${fim.length}</small></summary><div class="lans">${fim.map(linha).join('')}</div></details>` : ''}
-    ${vivas.length ? '<a class="btn link" href="#/gestao/situacao">Ver a situação da empresa</a>' : ''}</main>`;
+    ${vivas.length ? '<a class="btn link" href="#/gestao/situacao">Ver a previsão do caixa</a>' : ''}</main>`;
   const { app } = C; ligarOlho(re); app.querySelector('[data-nova]').onclick = () => janelaFixa(C, D, {}, re, true);
   app.querySelectorAll('[data-fx]').forEach(b => { b.onclick = () => janelaFixa(C, D, D.fixas.find(f => f.id === b.dataset.fx), re); });
   app.querySelectorAll('[data-par]').forEach(b => { b.onclick = () => { const x = par[+b.dataset.par], ab = x.abertas.map(l => l.venc).sort()[0], mm = G.mesMais(x.ult, 1); janelaFixa(C, D, { desc: x.desc, cat: x.cat, valor: x.valor, pri: ab || `${mm}-${String(Math.min(x.dia, 28)).padStart(2, '0')}`, abertas: x.abertas }, re, true); }; });

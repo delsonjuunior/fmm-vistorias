@@ -51,10 +51,10 @@ export function previsao(D, P, { h = G.hojeISO(), dias = 90 } = {}) {
   }
   mov.sort((a, b) => a.d.localeCompare(b.d) || b.v - a.v);
   const semData = G.soma(D.servicos.filter(s => ['fechado', 'execucao', 'entregue'].includes(s.etapa)), s => G.resumoServ(s, D.lancamentos).semLanc), em = d => G.r2((ini ?? 0) + G.soma(mov.filter(x => x.d <= d), x => x.v));
-  // o ponto mais baixo: no mesmo dia, o que sai é contado antes do que entra
-  let min = { v: ini ?? 0, d: h }; for (const d of new Set(mov.map(x => x.d))) { const v = G.r2(em(d) - G.soma(mov.filter(x => x.d === d && x.v > 0), x => x.v)); if (v < min.v) min = { v, d }; }
+  // o ponto mais baixo e o primeiro dia sem dinheiro: no mesmo dia, o que sai é contado antes do que entra
+  let min = { v: ini ?? 0, d: h }, zero = (ini ?? 0) < 0 ? h : ''; for (const d of new Set(mov.map(x => x.d))) { const v = G.r2(em(d) - G.soma(mov.filter(x => x.d === d && x.v > 0), x => x.v)); if (v < min.v) min = { v, d }; if (v < 0 && !zero) zero = d; }
   const partes = [30, 60, 90].filter(n => n <= dias).map((n, i, a) => { const de = i ? G.maisDias(h, a[i - 1]) : '', ate = G.maisDias(h, n), l = mov.filter(x => (!i || x.d > de) && x.d <= ate), s = (...k) => G.soma(l.filter(x => k.includes(x.k)), x => x.v); return { n, d: ate, rec: s('rec'), contas: s('desp', 'fixa'), imp: s('imp'), v: em(ate) }; });
-  return { ini, h, fim, mov, partes, min, atraso: G.r2(atraso), nAtraso, semData };
+  return { ini, h, fim, mov, partes, min, zero, atraso: G.r2(atraso), nAtraso, semData };
 }
 
 // ---------- quanto precisa entrar ----------
@@ -71,8 +71,8 @@ export const meta = (E, mn) => (E.meta > 0 ? { v: E.meta, minha: true } : { v: m
 // tom: 'al' (vai faltar), 'aten' (fica justo) ou 'ok'
 export function frase(pv, mn) {
   const dia = d => G.dataBR(d).slice(0, 5); if (pv.ini === null) return null;
-  if (pv.ini < 0) return { tom: 'al', t: 'O caixa está negativo hoje.' };
-  if (pv.min.v < 0) return { tom: 'al', t: `Com o que já está fechado, o dinheiro acaba em ${dia(pv.min.d)}.`, falta: -pv.min.v };
+  if (pv.ini < 0) return { tom: 'al', t: `O caixa está negativo hoje.${pv.min.v < pv.ini ? ` No pior dia, ${dia(pv.min.d)}, faltam ${G.brl0(-pv.min.v)}.` : ''}` };
+  if (pv.min.v < 0) return { tom: 'al', t: `Com o que já está fechado, o dinheiro acaba em ${dia(pv.zero)}${pv.zero === pv.min.d ? `: faltam ${G.brl0(-pv.min.v)}` : `. No pior dia, ${dia(pv.min.d)}, faltam ${G.brl0(-pv.min.v)}`}.` };
   const f = pv.partes.at(-1).v; if (mn.fixas && f < mn.fixas) return { tom: 'aten', t: 'Com o que já está fechado, o caixa chega perto de zero em 90 dias.' };
   if (mn.fixas && pv.min.v < mn.fixas) return { tom: 'aten', t: `O caixa aguenta os próximos 90 dias, mas fica justo em ${dia(pv.min.d)}.` };
   return { tom: 'ok', t: 'Com o que já está fechado, o caixa aguenta os próximos 90 dias.' };

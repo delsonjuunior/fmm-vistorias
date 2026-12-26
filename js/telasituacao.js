@@ -1,4 +1,4 @@
-// Situação da empresa: previsão do caixa e mínimo do mês; decisões; e o fechamento do mês. As regras estão em caixa.js, fixas.js e decisoes.js.
+// Caixa e decisões: previsão do caixa e mínimo do mês; o que rende e por que não fecha; e o fechamento do mês. As regras estão em caixa.js, fixas.js e decisoes.js.
 import * as cfg from './config.js';
 import * as G from './gestao.js';
 import * as Cx from './caixa.js';
@@ -6,18 +6,18 @@ import * as Dc from './decisoes.js';
 import { plural } from './analise.js';
 import { esc, area, dinheiro, ligarCampos, janela, telaArquivo } from './campos.js';
 import { colunasZero, barras, CORES } from './graficos.js';
-import { lerGestao, cli, rs, rs0, oculto, olho, ligarOlho, tile, linhaLanc, ligarLancs, filtrarServicos } from './telagestao.js';
+import { lerGestao, cli, rs, rs0, oculto, olho, ligarOlho, semValor, tile, linhaLanc, ligarLancs, filtrarServicos } from './telagestao.js';
 import { nomeCli } from './clientes.js';
 import { janelaSaldo } from './telafixas.js';
 import { nesta, refazer } from './guarda.js';
 
-const ABAS = [['', 'Situação'], ['decisoes', 'Decisões'], ['fechar', 'Fechar o mês']], TOM = { al: 'aviso forte', aten: 'aviso', ok: 'aviso bom', info: 'aviso neutro' };
-const pagina = (C, aba, corpo) => { C.app.innerHTML = `${C.topo('Situação da empresa', '#/gestao')}<nav class="abas" aria-label="Partes da situação da empresa">${ABAS.map(([k, t]) => `<a href="#/gestao/situacao${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><main class="pad gest sit">${corpo}</main>`; };
-const frase = f => (f ? `<p class="${TOM[f.tom]} frase" role="status">${f.tom === 'al' ? '⚠ ' : ''}${esc(f.t)}</p>` : ''), olhoAlto = () => `<div class="sit-o">${olho()}</div>`, escondido = '<p class="vazio">Valores escondidos.</p>';
-const dm = d => G.dataBR(d).slice(0, 5), mil = v => { const a = Math.abs(v), t = a >= 1000 ? `R$ ${(a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: a < 1e5 ? 1 : 0 })} mil` : `R$ ${Math.round(a)}`; return v < 0 ? `−${t}` : t; };
+const ABAS = [['', 'Caixa'], ['decisoes', 'Decisões'], ['fechar', 'Fechar o mês']], TOM = { al: 'aviso forte', aten: 'aviso', ok: 'aviso bom', info: 'aviso neutro', neu: 'aviso neutro' };
+const pagina = (C, aba, corpo) => { C.app.innerHTML = `${C.topo('Caixa e decisões', '#/gestao')}<nav class="abas" aria-label="Partes desta tela">${ABAS.map(([k, t]) => `<a href="#/gestao/situacao${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><main class="pad gest sit">${corpo}</main>`; };
+export const frase = f => (f ? `<p class="${TOM[f.tom]} frase" role="status">${f.tom === 'al' ? '⚠ ' : ''}${esc(semValor(f.t))}</p>` : ''), olhoAlto = () => `<div class="sit-o">${olho()}</div>`, escondido = '<p class="vazio">Valores escondidos.</p>';
+export const dm = d => G.dataBR(d).slice(0, 5); const mil = v => { const a = Math.abs(v), t = a >= 1000 ? `R$ ${(a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: a < 1e5 ? 1 : 0 })} mil` : `R$ ${Math.round(a)}`; return v < 0 ? `−${t}` : t; };
 export async function telaSituacao(C, aba = '', x = '') { return aba === 'decisoes' ? telaDecisoes(C) : aba === 'fechar' ? telaFechar(C, x) : telaCaixa(C); }
 
-// ---------- situação ----------
+// ---------- caixa ----------
 async function telaCaixa(C) {
   const vale = nesta(), D = await lerGestao(C); if (!vale()) return; const E = cfg.ler(), P = G.precos(E), h = G.hojeISO(), m = h.slice(0, 7), re = refazer(() => telaCaixa(C)), pv = Cx.previsao(D, P), mn = Cx.minimo(D, P, h), mt = Cx.meta(E, mn), R = Cx.resultados(D, h), rv = Cx.reserva(D, P, h), f = Cx.frase(pv, mn), S = D.saldo, M = G.doMes(D.lancamentos, m, h), mesN = G.MESES[+m.slice(5) - 1], Mes = mesN.replace(/^./, y => y.toUpperCase());
   const falta = [!S && ['saldo', 'Informe o saldo do banco', 'Quanto a empresa tem hoje, somando as contas.', 'Informar o saldo'], !D.fixas.length && ['fixas', 'Cadastre as contas fixas', 'O que a empresa paga todo mês: contador, internet, pró-labore.', 'Cadastrar'], !(P.imposto > 0) && ['imp', 'Escreva a porcentagem de imposto', 'Fica em Preços. Sem ela, a previsão não separa o dinheiro do imposto.', 'Escrever']].filter(Boolean);

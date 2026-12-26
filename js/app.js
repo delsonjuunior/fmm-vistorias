@@ -43,6 +43,8 @@ import * as Ass from './telaassessoria.js';
 import { telaPrecos } from './telaprecos.js';
 import { telaFixas } from './telafixas.js';
 import { telaSituacao } from './telasituacao.js';
+import { telaPainel } from './telapainel.js';
+import { resumo, usa } from './painel.js';
 import { montar as separarLancs } from './fixas.js';
 import * as Ia from './telaia.js';
 import { telaEmpresa } from './telaempresa.js';
@@ -253,7 +255,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '4.3';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '4.4';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -392,7 +394,7 @@ async function telaDaRota(p) {
   if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
   if (p[0] === 'tutoriais') { V = null; return telaTutoriais(CTX); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
-  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? telaAgenda(CTX, p[2]) : p[1] === 'financeiro' ? (p[2] === 'fixas' ? telaFixas(CTX) : Ges.telaFinanceiro(CTX, p[2])) : p[1] === 'situacao' ? telaSituacao(CTX, p[2], p[3]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
+  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? telaAgenda(CTX, p[2]) : p[1] === 'financeiro' ? (p[2] === 'fixas' ? telaFixas(CTX) : Ges.telaFinanceiro(CTX, p[2])) : p[1] === 'situacao' ? telaSituacao(CTX, p[2], p[3]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
   if (p[0] === 'v' && p[1]) {
     const relida = velha && !pendente, vale = nesta(); if (relida) V = null; velha = false;
@@ -460,7 +462,7 @@ let buscaIni = '';   // a busca continua na volta de um trabalho e some quando a
 async function telaInicio() {
   const vale = nesta(), [brutas, clientes, servicos, lancamentos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
   const lista = brutas.map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), num = new Map(lista.map((v, i) => [v, i]));
-  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), dia = separar({ clientes, servicos, ...separarLancs(lancamentos), atividades, demandas, visitas, vistorias: lista, E: cfg.ler() }, nomeTrab);
+  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), E = cfg.ler(), Dd = { clientes, servicos, ...separarLancs(lancamentos), atividades, demandas, visitas, vistorias: lista, E }, dia = separar(Dd, nomeTrab);
   const sit = new Map(lista.map(v => [v, situacao(v)]));
   const GR = [['todos', 'Todos'], ['andamento', 'Em andamento'], ['emitido', 'Emitidos'], ['croqui', 'Croquis']].map(([k, t]) => [k, t, lista.filter(v => k === 'todos' || sit.get(v).grupo === k).length]).filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro') || 'todos'; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
@@ -475,7 +477,7 @@ async function telaInicio() {
 
     ${Ap.avisoVersao()}${Ap.avisoInstalar()}
     <a class="btn prim grande" href="#/nova">+ Novo trabalho</a>
-    ${Ini.blocoHoje(dia.dia, dia)}
+    ${Ini.blocoHoje(dia.dia, dia, usa(Dd) ? resumo(Dd, E, dia) : null)}
     ${Copia.lembrete(lista)}
     <h2>Trabalhos neste aparelho <small>${lista.length}</small></h2>
     ${lista.length > 3 ? '<input class="txt-in" id="busca" type="search" placeholder="Nome, endereço, mês ou nº" aria-label="Procurar trabalho por nome, endereço, unidade, mês ou número do laudo">' : ''}
@@ -1922,6 +1924,8 @@ async function telaPrevia() {
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
 const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, volta, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX);
-Ap.ligarAparelho(CTX, () => { if (/^#?\/?$/.test(location.hash)) telaInicio(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
+Ap.ligarAparelho(CTX, () => { if (/^#?\/?(dia|gestao)?$/.test(location.hash) && !document.querySelector('.modal,.tour')) rota(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
 montarMenu(`Versão ${VERSAO}`); iniciarTour(CTX);
+// a tela em que o app abre neste aparelho, escolhida no fim do painel. Só vale quando o endereço chega sem página
+const abre = { dia: '#/dia', gestao: '#/gestao' }[localStorage.getItem('fmm-abre')]; if (abre && !location.hash) history.replaceState(null, '', abre);
 voltarResgate().catch(() => 0).then(n => { rota(); if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });

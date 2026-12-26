@@ -104,7 +104,7 @@ export function tabelaLocais(X, rot, w3 = 20) {
       return [X.nomeA(a), c(q(['C', 'NC'])), T(String(nc), { alignment: 'center', bold: !!nc, color: nc ? X.C.terra : undefined }), c(na || '—'), ncs.map(n => X.nums[n.id]).join(' · ') || '—'];
     })]);
 }
-export const fotosLocais = X => { const q = X.fotosAmb.length > 3 ? 4 : 3, w = Math.min((q === 4 ? 40 : 55) * X.MM, (X.LARG - (q - 1) * 4 * X.MM) / q); return X.grade(X.fotosAmb.map(({ a, f }) => X.figura(X.img[X.fid(f)], [w, w * 0.75], X.legGeral(f, `${X.nomeA(a)}${f.leg ? ` — ${f.leg}` : ''}`))), q); };
+export const fotosLocais = X => { const l = X.fotosAmb.map(({ a, f }) => ({ im: X.img[X.fid(f)], leg: X.legGeral(f, `${X.nomeA(a)}${f.leg ? ` — ${f.leg}` : ''}`) })), s = l.filter(x => !x.im.par), q = s.length > 3 ? 4 : 3, w = Math.min((q === 4 ? 40 : 55) * X.MM, (X.LARG - (q - 1) * 4 * X.MM) / q); return [...X.grade(s.map(x => X.figura(x.im, [w, w * 0.75], x.leg)), q), ...X.blocoFotos(l.filter(x => x.im.par), 'auto')]; };
 
 // Medida imediata em destaque dentro da ficha
 export const faixa = (X, rotulo, txt) => ({ table: { widths: ['*'], body: [[{ text: [{ text: `${rotulo.toUpperCase()}  `, font: 'Mont', bold: true, fontSize: 6.8, color: X.C.terra, characterSpacing: 0.7 }, ponto(txt)], fontSize: 9.1, fillColor: X.C.terraClaro }]] },

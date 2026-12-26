@@ -119,7 +119,8 @@ export function resumir(t, max = 280) {
 export const soltarFotos = async l => { for (const f of l) await db.excluirFoto(f.id).catch(() => 0); };
 export async function demandaDoItem(s, v, x, ate = '') {
   const n = x.n, fotos = []; let sem = 0;
-  try { for (const f of (n.fotos || []).slice(0, 4)) { const id = await db.copiarFoto(fotoLaudo(f)); if (id) fotos.push({ id, leg: f.leg || '' }); else sem++; } }
+  const todas = (n.fotos || []).flatMap(f => (f.term ? [f, { ...f.term, leg: ['Imagem térmica', f.term.leg].filter(cheio).join(': ') }] : [f]));
+  try { for (const f of todas.slice(0, 4)) { const id = await db.copiarFoto(fotoLaudo(f)); if (id) fotos.push({ id, leg: f.leg || '' }); else sem++; } }
   catch (e) { await soltarFotos(fotos); throw e; }
   const oque = resumir(n.descricao), porque = resumir(n.tec?.conseq);
   return { sem, d: demandaNova(s, { titulo: String(n.titulo || 'Item do laudo').trim(), local: [x.amb && nomeAmb(v, x.amb), n.local].filter(cheio).map(t => t.trim()).join(', '), sis: sisDe(n), prio: x.p, desc: n.descricao || '', lim: x.lim, ate, fotos,

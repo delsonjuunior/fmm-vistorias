@@ -87,7 +87,7 @@ export async function telaIa(ctx, sub, id) { C = ctx; const v = C.v(); return su
 // ---------- uma ficha ----------
 async function telaFicha(v, id) {
   const n = v.ncs.find(x => x.id === id); if (!n) { location.hash = `#/v/${v.id}`; return; }
-  const E = cfg.ler(), num = numerarNCs(v)[n.id], a = v.ambientes.find(x => x.id === n.ambId), K = `${v.id}:nc:${id}`, st = { modo: 'escrever', ft: [], resp: '', sug: null, uso: {}, ...lerS(K) }, camp = I.camposDaFicha(v, n), tem = camp.some(k => cheio(I.CAMPOS[k].ler(n))), fts = camp[0] === 'obsRev' ? n.rev?.fotos || [] : n.fotos;
+  const E = cfg.ler(), num = numerarNCs(v)[n.id], a = v.ambientes.find(x => x.id === n.ambId), K = `${v.id}:nc:${id}`, st = { modo: 'escrever', ft: [], resp: '', sug: null, uso: {}, ...lerS(K) }, camp = I.camposDaFicha(v, n), tem = camp.some(k => cheio(I.CAMPOS[k].ler(n))), fts = (camp[0] === 'obsRev' ? n.rev?.fotos || [] : n.fotos).flatMap(f => (f.term ? [f, f.term] : [f]));
   if (!tem) st.modo = 'escrever'; st.ft = st.ft.filter(f => fts.some(x => x.id === f)); let arqs = [];
   const refaz = () => { const y = scrollY; telaFicha(v, id).then(() => scrollTo(0, y)); }, guarda = () => guardaS(K, st), pedido = () => I.pedidoFicha(v, n, { modo: st.modo, fotos: st.ft.length, E: cfg.ler() });
   C.app.innerHTML = `${C.topo(`${num} com apoio de IA`, `#/v/${v.id}/nc/${n.id}`)}<main class="pad form ia">

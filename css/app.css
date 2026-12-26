@@ -97,6 +97,7 @@ input::-webkit-date-and-time-value{text-align:left}   /* no iPhone, a data vem c
 .faltas{font-size:13.5px;max-height:40vh;overflow:auto;padding-left:18px}
 .toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translate(-50%,40px);opacity:0;background:var(--graf);color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;transition:.25s;z-index:30;max-width:90vw;text-align:center;width:max-content;pointer-events:none}.toast.com{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 16px;text-align:left}.toast button{flex:none;min-height:44px;padding:0 12px;border:0;background:none;color:#F3C9AE;font:600 14px Mont,sans-serif;text-decoration:underline}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:759px){body:has(>.modal) .toast{bottom:auto;top:calc(12px + var(--st))}}   /* com uma janela aberta, os botões dela ficam embaixo: o aviso vai para o alto */
 @media (min-width:760px){.modal{align-items:center}.caixa{border-radius:18px}}
 @media print{.no-print,.topo,#toast{display:none!important}html,body{background:#fff}}
 /* v1.1: tipo de laudo, opcionais, croqui, PDF */
@@ -783,6 +784,13 @@ select.chip.on{background-color:var(--terra2);border-color:var(--terra);color:va
 body:has(.arr-b:not([hidden])) .toast{bottom:calc(128px + var(--sb))}
 .arr-n{display:flex;align-items:center;gap:14px;font-size:13.5px;font-weight:600}.arr-n span{flex:1}.arr-n .btn.link{min-height:36px;padding:6px 0;font-size:13px}
 .arr-bts{display:flex;gap:6px}.arr-bts .btn{flex:1 1 auto;min-width:0;padding:10px 6px;font-size:13.5px;white-space:nowrap}
+.arr-b2{margin-top:6px}body:has(.arr-b2):has(.arr-b:not([hidden])) .toast{bottom:calc(180px + var(--sb))}
+.arr-p{display:grid;grid-template-columns:1fr 1fr;gap:2px}.arr-f .arr-p img{aspect-ratio:1/2}
+/* cartão da foto: a linha dos dados (dia, local, de quem veio) é um botão. O par de foto normal e térmica ocupa duas colunas */
+.fotos .qf-b{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:0 9px;border:0;background:none;text-align:left;cursor:pointer}.fotos figure .qf-b .qf{flex:1;min-width:0;padding:0}.qf-b em{font:700 16px Mont,sans-serif;color:var(--terra)}
+.fotos .fig-par{grid-column:1/-1}.par-i{display:grid;grid-template-columns:1fr 1fr;gap:2px}@media (min-width:640px){.fotos .fig-par{grid-column:span 2}}
+.par-av{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin:2px 0;font-size:14px;font-weight:600}.par-av span{flex:1 1 180px}.par-av .btn.link{min-height:44px;padding:8px 0}
+.df-p{display:grid;grid-template-columns:1fr 1fr;gap:8px}.df-p figure{margin:0}.df-p img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#f3eee7}.df-p figcaption{padding-top:4px;font-size:13px;font-weight:600;text-align:center}
 /* cômodo por medidas */
 .cm-jan .fld{margin-top:8px}.cm-jan .fld[hidden]{display:none}.cm-jan .cm-med{grid-template-columns:repeat(auto-fit,minmax(88px,1fr));margin:10px 0 4px}.cm-jan .cm-med .fld{margin:0}.cm-jan .cm-med .fld input{font-size:17px;font-weight:600}
 #cmo{margin-top:10px}#cmo[hidden]{display:none}#cmv{display:block;width:100%;height:clamp(130px,23vh,210px);background:#fff;border:1.5px solid var(--linha);border-radius:12px;cursor:pointer;touch-action:manipulation}#cmo .chk{margin-top:8px}#cmo .chk[hidden]{display:none}

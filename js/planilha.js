@@ -23,7 +23,9 @@ const col = i => String.fromCharCode(65 + i);   // até 26 colunas
 const ordenadas = v => { const nums = numerarNCs(v); return { nums, ncs: [...v.ncs].sort((a, b) => parseInt(nums[a.id].slice(3), 10) - parseInt(nums[b.id].slice(3), 10)) }; };
 
 // nome de cada foto: o mesmo no .zip e na coluna "Fotos" da planilha
-const nomesFotos = (n, num) => [...n.fotos.map((f, i) => ({ f, nome: `${num}_foto${i + 1}.jpg` })), ...(n.rev?.fotos || []).map((f, i) => ({ f, nome: `${num}_revistoria${i + 1}.jpg` }))];
+// par de foto normal e térmica: dois arquivos, o segundo com "_termica" no nome
+const comTermica = (nome, f) => [{ f, nome }, ...(f.term ? [{ f: f.term, nome: nome.replace(/(\.\w+)$/, '_termica$1') }] : [])];
+const nomesFotos = (n, num) => [...n.fotos.flatMap((f, i) => comTermica(`${num}_foto${i + 1}.jpg`, f)), ...(n.rev?.fotos || []).flatMap((f, i) => comTermica(`${num}_revistoria${i + 1}.jpg`, f))];
 
 // opções da coluna "Situação". Na cautelar, só existe depois de uma nova vistoria: é a comparação com a anterior
 const situacoes = v => (v.tipoLaudo === 'cautelar' ? Object.values(resultados(v)).map(t => t[0]) : ['Pendente', 'Em reparo', ...Object.entries(resultados({ tipoLaudo: v.tipoLaudo })).filter(([k]) => k !== 'x').map(([, t]) => t[0])]);
@@ -107,18 +109,18 @@ export async function planilhaNCs(v) {
 // Fotos como saem no laudo (com marcações e enquadramento), numeradas pela não conformidade, mais fotos gerais e croquis.
 export async function zipFotos(v, lerFoto) {
   const { nums, ncs } = ordenadas(v), arq = [], usados = new Set();
-  const por = async (nome, id) => { const b = id && await lerFoto(id); if (!b) return; let n = nome, k = 2; while (usados.has(n)) n = nome.replace(/(\.\w+)$/, `_${k++}$1`); usados.add(n); arq.push({ nome: n, dados: b }); };
-  for (const [i, f] of fotosCaps(v).entries()) await por(`Capitulos/Foto_${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));   // o número é o mesmo do documento
+  const por = async (nome, id) => { const b = id && await lerFoto(id); if (!b) return; let n = nome, k = 2; while (usados.has(n)) n = nome.replace(/(\.\w+)$/, `_${k++}$1`); usados.add(n); arq.push({ nome: n, dados: b }); }, foto = async (nome, f) => { for (const x of comTermica(nome, f)) await por(x.nome, fotoLaudo(x.f)); };
+  for (const [i, f] of fotosCaps(v).entries()) await foto(`Capitulos/Foto_${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, f);   // o número é o mesmo do documento
   const pasta = { AN: 'Anomalias', MP: 'Manifestacoes', OC: 'Ocorrencias', CT: 'Constatacoes' }[prefixo(v)] || 'Nao_conformidades';
   for (const n of ncs) for (const x of nomesFotos(n, nums[n.id])) await por(`${pasta}/${x.nome}`, fotoLaudo(x.f));
-  for (const [i, e] of (v.invest?.ens || []).entries()) for (const [k, f] of e.fotos.entries()) await por(`Ensaios/${codEnsaio(i)}_foto${k + 1}.jpg`, fotoLaudo(f));
+  for (const [i, e] of (v.invest?.ens || []).entries()) for (const [k, f] of e.fotos.entries()) await foto(`Ensaios/${codEnsaio(i)}_foto${k + 1}.jpg`, f);
   let k = 0;
   for (const a of ambientesOrdenados(v)) {
     const l = fotosGerais(a); if (l.length) k++;
-    for (const [i, f] of l.entries()) await por(`Ambientes/${String(k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}${l.length > 1 ? `_${i + 1}` : ''}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
+    for (const [i, f] of l.entries()) await foto(`Ambientes/${String(k).padStart(2, '0')}_${nomeArq(nomeAmb(v, a))}${l.length > 1 ? `_${i + 1}` : ''}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, f);
   }
-  for (const [i, f] of (v.fotosImovel || []).entries()) await por(`Imovel/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
-  for (const [i, f] of (v.fotosObra || []).entries()) await por(`Obra_vizinha/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, fotoLaudo(f));
+  for (const [i, f] of (v.fotosImovel || []).entries()) await foto(`Imovel/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, f);
+  for (const [i, f] of (v.fotosObra || []).entries()) await foto(`Obra_vizinha/${String(i + 1).padStart(2, '0')}${f.leg ? `_${nomeArq(f.leg)}` : ''}.jpg`, f);
   for (const p of plantas(v)) { const b = await lerFoto(p.planta.id); if (b) await por(`Croqui/${nomeArq(p.nome) || 'planta_geral'}.${/png/.test(b.type) ? 'png' : 'jpg'}`, p.planta.id); }
   return arq.length ? { blob: await criarZip(arq), n: arq.length } : null;
 }

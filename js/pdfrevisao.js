@@ -85,14 +85,15 @@ export function quadroMedidas(X, n) {
     ...l.map(m => [m.rot, T(u(m.ini, m.un), c), ...meio.map(d => T(u(m.meio.find(x => x[0] === d)?.[1], m.un), c)), T(u(m.agora, m.un), { ...c, bold: true }), T(m.ini ? R.txtDif(m.dif, m.un) : 'sem medida anterior', { ...c, bold: m.mudou, color: m.mudou ? C.terra : undefined })])]), fontSize: 9, margin: [0, 4, 0, 3] }];
 }
 // caixa da revistoria, encostada na ficha. fotos: [{ im, leg }]
-export function bloco(X, n, fotos) {
+export function bloco(X, n, todas) {
+  const fotos = todas.filter(f => !f.im.par), pares = todas.filter(f => f.im.par);   // o par de foto normal e térmica ocupa a largura toda
   const { v, T, C, MM, LARG, tag, figura, grade, nums } = X, s = n.rev?.s || 'x', nome = visita(v), d = dataBR(n.rev?.em || R.dataRef(v)), cor = corBorda(X, n), L = LARG - 18;
   const frase = n.novaRev ? `Constatada na ${nome} de ${d}. ${sabiaAntes(v, n)}` : `${FRASE[R.modo(v)][s]} ${nome} de ${d}.${s === 'x' && cheio(n.rev?.obs) ? ` Motivo: ${ponto(minuscula(n.rev.obs))}` : ''}`;
   const hist = (n.revs || []).filter(r => r.s && !(n.rev?.em && r.em === n.rev.em)).map(r => `${r.rev}, em ${dataBR(r.em)}: ${minuscula(r.t || R.nomeRes(v, r.s))}${cheio(r.obs) ? ` (${ponto(minuscula(r.obs)).replace(/\.$/, '')})` : ''}`);
   const corpo = [{ text: `${nums[n.id]} · ${nome}`, font: 'Mont', fontSize: 6.6, color: C.cinza, margin: [0, 0, 0, 3] }, { columns: [{ width: 'auto', stack: [tag(tagRes(v, n))] }, { width: '*', text: frase, margin: [0, 0.6, 0, 0] }], columnGap: 6 }, ...quadroMedidas(X, n), ...(s !== 'x' && cheio(n.rev?.obs) ? [T(ponto(n.rev.obs), { margin: [0, 3, 0, 0] })] : []), ...(hist.length ? [T(`Antes: ${hist.join('; ')}.`, { fontSize: 8.4, color: C.cinza, margin: [0, 3, 0, 0] })] : [])];
   const w = 52 * MM, um = fotos.length === 1, resto = um ? [] : fotos;
   return { table: { widths: ['*'], body: [[{ stack: [um ? { columns: [{ width: '*', stack: corpo }, { width: w, stack: [figura(fotos[0].im, [w, 39 * MM], fotos[0].leg)] }], columnGap: 4 * MM } : { stack: corpo },
-    ...(resto.length ? [{ stack: grade(resto.map(f => figura(f.im, [(L - 8 * MM) / 3, 39 * MM], f.leg)), 3, L), margin: [0, 6, 0, -3] }] : [])], fontSize: 9.1 }]], dontBreakRows: fotos.length < 7 }, unbreakable: fotos.length < 7,
+    ...(resto.length ? [{ stack: grade(resto.map(f => figura(f.im, [(L - 8 * MM) / 3, 39 * MM], f.leg)), 3, L), margin: [0, 6, 0, -3] }] : []), ...(pares.length ? [{ stack: pares.map(f => figura(f.im, [L, 54 * MM], f.leg)), margin: [0, 6, 0, -3] }] : [])], fontSize: 9.1 }]], dontBreakRows: fotos.length + 3 * pares.length < 7 }, unbreakable: fotos.length + 3 * pares.length < 7,
     layout: { hLineWidth: () => 0.6, vLineWidth: i => (i === 0 ? 2.8 : 0.6), hLineColor: () => C.linha, vLineColor: i => (i === 0 ? cor : C.linha), paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 5, paddingBottom: () => 5 } };
 }
 

@@ -1,4 +1,4 @@
-// Fotos: mudar a ordem, passar para outra parte do laudo e excluir com "Desfazer".
+// Fotos: mudar a ordem, passar para outra parte do laudo, dizer de quem são, juntar a normal com a térmica e excluir com "Desfazer".
 import { nomeAmb, idsFoto, palavra } from './laudo.js';
 import { ehPar, titCap } from './parecer.js';
 import { ncsOrdenadas, codEnsaio, nomeEnsaio, plural } from './analise.js';
@@ -6,7 +6,9 @@ import { fotosGerais, listaGerais } from './fotosgerais.js';
 import { verificando } from './revisao.js';
 import { escolher } from './tecnico.js';
 import { sairam, voltaram, TEMPO } from './desfazer.js';
-import { noTrabalho } from './guarda.js';
+import { noTrabalho, juntarPares } from './guarda.js';
+import { acharPares, separar, naOrdem } from './parfoto.js';
+import { janelaOrigem } from './teladadosfoto.js';
 
 // Tira as fotos da lista, com "Desfazer" no aviso. pega(v): a lista dentro do trabalho; ids: códigos das fotos; nome: "foto" ou "página"
 export function excluirFotos(C, pega, ids, refazer, nome = 'foto') {
@@ -33,7 +35,10 @@ export function listasDeFotos(v) {
     ...(v.tipoLaudo === 'cautelar' ? [{ k: 'obra', t: 'Fotos da obra vizinha', s: '', n: v.fotosObra?.length || 0, volta: `${b}/fotosobra`, pega: w => (w.fotosObra ??= []) }] : []),
     { k: 'art', t: 'Páginas da ART', s: '', n: v.artFotos.length, volta: `${b}/art`, pega: w => w.artFotos, so: true }];   // so: não troca fotos com as outras
 }
-export const botaoArrumar = (C, k, n, min = 1) => (n >= min ? `<a class="btn link arr-l" href="#/v/${C.v().id}/arrumar/${C.esc(k)}">${k === 'art' ? 'Mudar a ordem das páginas' : `Arrumar as fotos: ordem ou outr${ehPar(C.v()) ? 'o lugar' : 'a ficha'}`}</a>` : '');
+// pares de foto normal e térmica que o app reconheceu na lista e a pessoa ainda não juntou
+const daLista = k => w => listasDeFotos(w).find(x => x.k === k)?.pega(w), avisoPares = (k, l) => { const n = acharPares(l).length; return n ? `<p class="par-av"><span>${n > 1 ? `Há ${n} pares` : 'Há um par'} de foto normal e térmica.</span><button type="button" class="btn link" data-pares="${k}">${n > 1 ? 'Juntar os pares' : 'Juntar'}</button></p>` : ''; };
+export const ligarPares = (C, refaz) => C.app.querySelectorAll('[data-pares]').forEach(b => { b.onclick = () => juntarPares(daLista(b.dataset.pares), refaz); });
+export const botaoArrumar = (C, k, n, min = 1) => (n >= min ? `${k === 'art' || n < 2 ? '' : avisoPares(C.esc(k), daLista(k)(C.v()))}<a class="btn link arr-l" href="#/v/${C.v().id}/arrumar/${C.esc(k)}">${k === 'art' ? 'Mudar a ordem das páginas' : `Arrumar as fotos: ordem ou outr${ehPar(C.v()) ? 'o lugar' : 'a ficha'}`}</a>` : '');
 
 let aberta = '', sel = new Set();   // sel: fotos escolhidas na tela aberta
 export function telaArrumar(C, k) {
@@ -41,17 +46,18 @@ export function telaArrumar(C, k) {
   const chave = `${v.id}/${k}`, nome = aqui.so ? 'página' : 'foto'; if (aberta !== chave) { aberta = chave; sel = new Set(); } sel = new Set(l.map(f => f.id).filter(id => sel.has(id)));
   app.innerHTML = `${C.topo(aqui.so ? 'Ordem das páginas' : 'Arrumar as fotos', aqui.volta)}<main class="pad form arr">
     <p class="mini"><b class="t">${esc(aqui.t)}</b>${aqui.s ? `<br>${esc(aqui.s)}` : ''}</p>
-    <p class="mini">${l.length ? `Toque nas ${nome}s para escolher. ${aqui.so ? 'Depois, mude a ordem.' : `Depois, mude a ordem, passe para outra parte do ${palavra(v)} ou exclua.`}` : `Não há mais ${nome}s aqui.`}</p>
-    <div class="arr-g">${l.map((f, i) => `<button type="button" class="arr-f" data-af="${esc(f.id)}"><img data-foto="${esc(f.vis || f.enqId || f.id)}" alt=""><b></b><small>${esc(f.leg || '')}</small></button>`).join('')}</div>
+    <p class="mini">${l.length ? `Toque nas ${nome}s para escolher. ${aqui.so ? 'Depois, mude a ordem.' : `Depois, mude a ordem, passe para outra parte do ${palavra(v)}, diga de quem são ou exclua.`}` : `Não há mais ${nome}s aqui.`}</p>${aqui.so ? '' : avisoPares(esc(k), l)}
+    <div class="arr-g">${l.map((f, i) => `<button type="button" class="arr-f" data-af="${esc(f.id)}">${f.term ? `<span class="arr-p">${[f, f.term].map(x => `<img data-foto="${esc(x.vis || x.enqId || x.id)}" alt="">`).join('')}</span>` : `<img data-foto="${esc(f.vis || f.enqId || f.id)}" alt="">`}<b></b><small>${esc(f.leg || (f.term ? 'Normal e térmica' : ''))}</small></button>`).join('')}</div>
     <a class="btn prim grande" href="${aqui.volta}">Concluir ›</a>
     <div class="arr-b" hidden><div class="arr-n"><span role="status"></span><button type="button" class="btn link" id="atudo">Escolher todas</button><button type="button" class="btn link" id="alimpa">Limpar</button></div>
-      <div class="arr-bts"><button type="button" class="btn sec" id="aant">‹ Antes</button><button type="button" class="btn sec" id="adep">Depois ›</button>${aqui.so ? '' : '<button type="button" class="btn sec" id="apas">Passar para…</button>'}<button type="button" class="btn sec perigo" id="aexc">Excluir</button></div></div></main>`;
+      <div class="arr-bts"><button type="button" class="btn sec" id="aant">‹ Antes</button><button type="button" class="btn sec" id="adep">Depois ›</button>${aqui.so ? '' : '<button type="button" class="btn sec" id="apas">Passar para…</button>'}<button type="button" class="btn sec perigo" id="aexc">Excluir</button></div>${aqui.so ? '' : '<div class="arr-bts arr-b2"><button type="button" class="btn sec" id="aori">De quem é</button><button type="button" class="btn sec" id="apar">Juntar normal e térmica</button></div>'}</div></main>`;
   const g = $('.arr-g'), bts = new Map([...app.querySelectorAll('[data-af]')].map(b => [b.dataset.af, b]));
   app.querySelectorAll('[data-foto]').forEach(im => C.urlFoto(im.dataset.foto).then(u => { im.src = u; }));
   const pintar = () => {
     l.forEach((f, i) => { const b = bts.get(f.id), on = sel.has(f.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `${nome} ${i + 1}${f.leg ? `, ${f.leg}` : ''}`); b.querySelector('b').textContent = i + 1; });
     const n = sel.size, ix = l.map((f, i) => (sel.has(f.id) ? i : -1)).filter(i => i >= 0);
     $('.arr-b').hidden = !n; $('.arr-n span').textContent = plural(n, 'escolhida', 'escolhidas'); $('#atudo').hidden = n === l.length;
+    if ($('#apar')) { const e = l.filter(f => sel.has(f.id)), ps = e.filter(f => f.term).length, sep = ps > 0 && ps === n; $('#apar').textContent = sep ? (n > 1 ? 'Separar os pares' : 'Separar o par') : 'Juntar normal e térmica'; $('#apar').disabled = !(sep || (n === 2 && !ps)); $('#aori').textContent = n > 1 ? 'De quem são' : 'De quem é'; }
     $('#aant').disabled = ix.every((i, j) => i === j); $('#adep').disabled = ix.every((i, j) => i === l.length - ix.length + j);
   };
   bts.forEach((b, id) => { b.onclick = () => { if (!sel.delete(id)) sel.add(id); pintar(); }; });
@@ -63,7 +69,13 @@ export function telaArrumar(C, k) {
   };
   $('#aant').onclick = () => andar(-1); $('#adep').onclick = () => andar(1);
   $('#atudo').onclick = () => { l.forEach(f => sel.add(f.id)); pintar(); }; $('#alimpa').onclick = () => { sel.clear(); pintar(); };
-  const refazer = () => telaArrumar(C, k);
+  const refazer = () => telaArrumar(C, k); ligarPares(C, refazer);
+  if ($('#aori')) $('#aori').onclick = () => janelaOrigem(C, l.filter(f => sel.has(f.id)), () => { sel.clear(); refazer(); C.toast('Origem guardada. Ela sai na legenda.'); });
+  // duas fotos escolhidas viram um par; pares escolhidos voltam a ser fotos separadas
+  if ($('#apar')) $('#apar').onclick = () => {
+    const e = l.filter(f => sel.has(f.id)); if (e.every(f => f.term)) { e.forEach(f => separar(l, f.id)); sel.clear(); C.salvar(); refazer(); return C.toast(e.length > 1 ? 'Pares separados.' : 'Par separado.'); }
+    sel.clear(); juntarPares(aqui.pega, refazer, [naOrdem(...e)]);
+  };
   $('#aexc').onclick = () => { const n = sel.size; C.confirmar(n > 1 ? `Excluir ${n} ${nome}s?` : `Excluir esta ${nome}?`, 'Excluir', () => excluirFotos(C, aqui.pega, [...sel], refazer, nome)); };
   if ($('#apas')) $('#apas').onclick = () => {
     const op = listasDeFotos(v).filter(x => x.k !== k && !x.so && (!x.quando || !aqui.quando || x.quando === aqui.quando)), perto = x => (aqui.amb && x.amb === aqui.amb ? 0 : 1);

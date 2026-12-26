@@ -126,7 +126,7 @@ export function dadosFicha(v, n) {
 }
 // modo: 'escrever' cria os textos; 'melhorar' só arruma os que já existem
 export function pedidoFicha(v, n, { modo = 'escrever', fotos = 0, E = {} } = {}) {
-  const l = pessoais(v, E), todos = camposDaFicha(v, n), campos = modo === 'melhorar' ? todos.filter(k => cheio(CAMPOS[k].ler(n))) : todos, f = familia(v), leg = (daVolta(v, n) ? n.rev?.fotos || [] : n.fotos).map(x => x.leg).filter(cheio);
+  const l = pessoais(v, E), todos = camposDaFicha(v, n), campos = modo === 'melhorar' ? todos.filter(k => cheio(CAMPOS[k].ler(n))) : todos, f = familia(v), leg = (daVolta(v, n) ? n.rev?.fotos || [] : n.fotos).flatMap(x => [x.leg, cheio(x.term?.leg) && `imagem térmica: ${x.term.leg}`]).filter(cheio);
   const base = semDados(quadro([['Tipo de trabalho', nomeTipoL(v)], ['Tipo de imóvel', nomeIm(v)], ...dadosFicha(v, n), ['Legendas das fotos', leg.join('; ')], ['Anotação de quem fez a vistoria', n.anot]]), l);
   const texto = `Ajude a escrever uma ficha de ${DOC(v)} de engenharia no Brasil. Um profissional habilitado vai conferir tudo e decidir o que usar.
 

@@ -179,7 +179,7 @@ export function corpo(X) {
     const lidas = lei.filter(Boolean), res = cheio(e.res) ? frase(e.res) : conj?.t ? ponto(conj.t) : lidas.length === 1 ? frase(lidas[0].t) : lidas.length ? 'As leituras estão no quadro acima.' : 'Não informado.';
     out.push({ unbreakable: true, stack: [p([B('Resultado: '), res]), ...(E?.l || cheio(e.lim) ? [p([B('Limite do ensaio: '), [E?.l && ponto(E.l), cheio(e.lim) && `Nesta medição: ${ponto(minuscula(e.lim))}`].filter(Boolean).join(' ')], { fontSize: 9.4, color: C.texto2 })] : [])] });
     const fs = (e.fotos || []).filter(f => X.img[X.fid(f)]).map((f, k) => ({ im: X.img[X.fid(f)], leg: X.legFoto(`${A.codEnsaio(i)}.${k + 1}`, f, e.data) }));
-    if (fs.length) out.push(...(fs.length === 1 ? X.grade([X.figura(fs[0].im, [92 * MM, 62 * MM], fs[0].leg)], 1) : X.blocoFotos(fs, 'auto')));
+    if (fs.length) out.push(...(fs.length === 1 && !fs[0].im.par ? X.grade([X.figura(fs[0].im, [92 * MM, 62 * MM], fs[0].leg)], 1) : X.blocoFotos(fs, 'auto')));
   });
 
   // ===== 10. CAUSAS =====

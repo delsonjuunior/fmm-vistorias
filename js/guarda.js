@@ -1,6 +1,7 @@
 // Gravação segura: fotos que chegam aos poucos, tela trocada no meio do caminho, aparelho sem espaço e erros inesperados.
 import * as db from './db.js';
 import { dadosDaFoto, pedirLocal } from './fotodados.js';
+import { acharPares, juntar } from './parfoto.js';
 
 let C = null, janela = null;
 export const ligarGuarda = ctx => { C = ctx; };
@@ -65,9 +66,9 @@ export async function voltarResgate() {
 }
 
 // prepara e guarda uma foto ou imagem. Devolve o código dela, ou null se não deu (a pessoa já foi avisada)
-export async function guardarFoto(f, max = 2000, av = andamento('Guardando a foto…'), calada = false) {
+export async function guardarFoto(f, max = 2000, av = andamento('Guardando a foto…'), calada = false, info = null) {
   try {
-    let b; try { b = await db.prepararFoto(f, max); } catch (e) { console.error(e); if (!calada) C.toast('Esta foto não abriu. Escolha uma imagem JPG ou PNG.', 5000); return null; }
+    let b; try { b = await db.prepararFoto(f, max, info); } catch (e) { console.error(e); if (!calada) C.toast('Esta foto não abriu. Escolha uma imagem JPG ou PNG.', 5000); return null; }
     const id = db.uid(); try { await db.salvarFoto(id, b); } catch (e) { naoGravou(e, 'A foto'); return calada ? false : null; } return id;
   } finally { if (!calada) av.fim(); }
 }
@@ -79,14 +80,22 @@ export function completarLocal(id, foto, achar) {
 // várias fotos para uma lista do trabalho. achar(v) devolve a lista dentro do trabalho; depois() redesenha a tela; cam: vieram da câmera; leg: legenda já escrita
 export async function receberFotos(files, achar, depois, max = 2000, cam = false, leg = '') {
   const fs = [...files], id = C.v()?.id, onde = !!C.v()?.opcionais?.fotoLocal, volta = naTela(depois); if (!fs.length || !id) return;
-  const av = andamento(fs.length > 1 ? `Guardando a foto 1 de ${fs.length}…` : 'Guardando a foto…'); let ruins = 0, i = 0;
+  const av = andamento(fs.length > 1 ? `Guardando a foto 1 de ${fs.length}…` : 'Guardando a foto…'), novas = new Set(); let ruins = 0, i = 0;
   for (const f of fs) {
     if (i++) av.texto(`Guardando a foto ${i} de ${fs.length}…`);
-    const dados = await dadosDaFoto(f, cam, onde), foto = await guardarFoto(f, max, av, true); if (foto === false) break; if (!foto) { ruins++; continue; }
+    const dados = await dadosDaFoto(f, cam, onde), foto = await guardarFoto(f, max, av, true, dados.orig); if (foto === false) break; if (!foto) { ruins++; continue; }
     if (!await noTrabalho(id, v => { const l = achar(v); if (!l) return false; l.push({ id: foto, leg, ...dados }); })) { await db.excluirFoto(foto); break; }   // a ficha foi excluída nesse meio-tempo
+    novas.add(foto);
     if (cam && onde && !dados.gps) completarLocal(id, foto, v => achar(v)?.find(x => x.id === foto));
   }
-  av.fim(); volta(); if (ruins) C.toast(ruins === 1 ? 'Uma foto não abriu e ficou de fora. Use JPG ou PNG.' : `${ruins} fotos não abriram e ficaram de fora. Use JPG ou PNG.`, 6000);
+  av.fim(); volta(); if (ruins) return C.toast(ruins === 1 ? 'Uma foto não abriu e ficou de fora. Use JPG ou PNG.' : `${ruins} fotos não abriram e ficaram de fora. Use JPG ou PNG.`, 6000);
+  // chegou uma foto normal com a térmica do mesmo ponto: o app oferece juntar
+  const v = C.v(), l = v?.id === id && max === 2000 ? achar(v) : null, n = acharPares(l).filter(p => p.some(x => novas.has(x))).length; if (n) C.toast(n > 1 ? `Há ${n} pares de foto normal e térmica.` : 'Há um par de foto normal e térmica.', 9000, { t: n > 1 ? 'Juntar os pares' : 'Juntar', f: () => juntarPares(achar, depois) });
+}
+// junta os pares achados numa lista, com "Desfazer". pega(v): a lista dentro do trabalho; refaz: redesenha a tela
+export function juntarPares(pega, refaz, quais = null) {
+  const v = C.v(), id = v?.id, l = v && pega(v), volta = naTela(refaz), des = (quais || acharPares(l)).map(([a, b]) => juntar(l, a, b)).filter(Boolean); if (!des.length) return;
+  C.salvar(); volta(); C.toast(des.length > 1 ? `${des.length} pares juntos: cada um sai no documento lado a lado.` : 'Par junto: as duas saem no documento lado a lado.', 7000, { t: 'Desfazer', f: async () => { if (await noTrabalho(id, w => { const x = pega(w); return [...des].reverse().map(f => f(x)).some(Boolean); })) C.rota(); } });
 }
 
 // ---------- erros inesperados: a tela nunca fica em branco, e o registro ajuda a descobrir o motivo ----------

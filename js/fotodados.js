@@ -24,8 +24,8 @@ function tiff(d, b) {
   const fracao = (c, i = 0) => { const o = b + u32(c.v) + i * 8, q = u32(o + 4); return q ? u32(o) / q : NaN; };
   const q0 = quadro(u32(b + 4)), ex = q0[0x8769] ? quadro(u32(q0[0x8769].v)) : {}, gp = q0[0x8825] ? quadro(u32(q0[0x8825].v)) : {}, r = {};
   // só o momento da foto: a data de alteração do arquivo mudaria com qualquer edição
-  const t = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(texto(ex[0x9003]) || texto(ex[0x9004]));
-  if (t && +t[1] > 1999 && +t[2] > 0 && +t[2] < 13 && +t[3] > 0 && +t[3] < 32 && +t[4] < 24 && +t[5] < 60) r.em = `${t[1]}-${t[2]}-${t[3]}T${t[4]}:${t[5]}`;
+  const t = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)(?::(\d\d))?/.exec(texto(ex[0x9003]) || texto(ex[0x9004]));
+  if (t && +t[1] > 1999 && +t[2] > 0 && +t[2] < 13 && +t[3] > 0 && +t[3] < 32 && +t[4] < 24 && +t[5] < 60) { r.em = `${t[1]}-${t[2]}-${t[3]}T${t[4]}:${t[5]}`; if (t[6]) r.s = +t[6]; }
   if (gp[2] && gp[4]) {
     const g = (c, ref, neg) => (fracao(c) + fracao(c, 1) / 60 + (fracao(c, 2) || 0) / 3600) * (texto(ref).toUpperCase() === neg ? -1 : 1), la = g(gp[2], gp[1], 'S'), lo = g(gp[4], gp[3], 'W'), pr = gp[31] ? Math.round(fracao(gp[31])) : 0;
     if (Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) && !(pr > LONGE)) r.gps = [+la.toFixed(5), +lo.toFixed(5), pr || 0];
@@ -36,8 +36,8 @@ function tiff(d, b) {
 // dados para guardar com a foto. cam: veio da câmera agora. local: a opção está ligada no laudo.
 // Foto da galeria sem a data dentro do arquivo fica sem data: a do arquivo pode ser a do envio ou a da cópia
 export async function dadosDaFoto(arq, cam = false, local = false) {
-  const x = await lerExif(arq), agora = cam && Math.abs(Date.now() - (arq.lastModified || Date.now())) < 6e5, em = x.em || (agora ? carimbo(new Date()) : '');
-  return { ...(em ? { em } : {}), ...(local && x.gps ? { gps: x.gps } : {}) };
+  const x = await lerExif(arq), agora = cam && Math.abs(Date.now() - (arq.lastModified || Date.now())) < 6e5, em = x.em || (agora ? carimbo(new Date()) : ''), s = x.em ? x.s : agora ? new Date().getSeconds() : undefined;
+  return { ...(em ? { em } : {}), ...(local && x.gps ? { gps: x.gps } : {}), orig: { ...(!cam && arq.name ? { n: arq.name.slice(-60) } : {}), ...(em && s !== undefined ? { s } : {}) } };   // orig: o nome na câmera e os segundos, para achar os pares (parfoto.js)
 }
 
 // pede o local ao aparelho. Devolve [latitude, longitude, erro em metros], ou { erro } se não deu: 1 = não autorizado

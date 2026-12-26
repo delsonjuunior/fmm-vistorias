@@ -116,8 +116,9 @@ export const limparTestes = () => tx('fotos', 'readwrite', s => s.delete(IDBKeyR
 export const espacoDados = est => (est?.usageDetails ? est.usageDetails.indexedDB || 0 : Math.max(0, (est?.usage || 0) - 15e6));
 
 // Reduz a foto para no máx. 2000 px (≈200 dpi numa largura de 25 cm), JPEG 85%. O app guarda só esta cópia.
-export async function prepararFoto(file, max = 2000) {
-  const bmp = await abrirImagem(file), W = bmp.naturalWidth || bmp.width, H = bmp.naturalHeight || bmp.height;
+// info: recebe em d o tamanho que a imagem tinha antes de ser reduzida
+export async function prepararFoto(file, max = 2000, info = null) {
+  const bmp = await abrirImagem(file), W = bmp.naturalWidth || bmp.width, H = bmp.naturalHeight || bmp.height; if (info) info.d = [W, H];
   const k = Math.min(1, max / Math.max(W, H));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));

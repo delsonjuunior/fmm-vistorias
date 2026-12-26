@@ -22,6 +22,8 @@ import { lerPos } from './numero.js';
 import { diaFoto, quandoFoto, ondeFoto } from './fotodados.js';
 import { fotosGerais } from './fotosgerais.js';
 import * as IDA from './idas.js';
+import { recebida, textoOrigem, resumoOrigem } from './origemfoto.js';
+import { textoPar } from './parfoto.js';
 
 const MM = 72 / 25.4;
 const W = 595.28, H = 841.89;
@@ -143,7 +145,14 @@ function aplicarCores(cor, cor2) {
 
 // ---------- imagens ----------
 // prop: corta as bordas para chegar ao formato (foto em pé usa o formato em pé); cantos: arredondados; borda: contorno fino
-async function jpeg(blob, max = 1400, q = 0.8, { prop = null, cantos = false, borda = false } = {}) {
+const jpeg = async (blob, max = 1400, q = 0.8, acab = {}) => { const cv = await quadroFoto(blob, max, acab); return { url: cv.toDataURL('image/jpeg', q), w: cv.width, h: cv.height }; };
+// foto normal e térmica do mesmo ponto numa imagem só, lado a lado e com a mesma altura. A altura é a da maior: a térmica tem poucos pontos
+async function jpegPar(b1, b2, max, q, acab) {
+  const c = [await quadroFoto(b1, max, acab), await quadroFoto(b2, max, acab)], h = Math.round(Math.min(max * 0.6, Math.max(...c.map(x => x.height)))), ws = c.map(x => Math.round(x.width * h / x.height)), vao = Math.round(h * 0.03), cv = document.createElement('canvas');
+  cv.width = ws[0] + vao + ws[1]; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, h); g.imageSmoothingQuality = 'high'; g.drawImage(c[0], 0, 0, ws[0], h); g.drawImage(c[1], ws[0] + vao, 0, ws[1], h);
+  return { url: cv.toDataURL('image/jpeg', q), w: cv.width, h, par: true };
+}
+async function quadroFoto(blob, max, { prop = null, cantos = false, borda = false } = {}) {
   const bmp = await createImageBitmap(blob); let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
   if (prop) { const r = sw < sh ? 1 / prop : prop; if (sw / sh > r) { sx = (sw - sh * r) / 2; sw = sh * r; } else { sy = (sh - sw / r) / 2; sh = sw / r; } }
   const k = Math.min(1, max / Math.max(sw, sh));
@@ -154,7 +163,7 @@ async function jpeg(blob, max = 1400, q = 0.8, { prop = null, cantos = false, bo
   g.save(); if (r) { contorno(0); g.clip(); }
   g.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h); g.restore();
   if (linha) { contorno(linha / 2); g.lineWidth = linha; g.strokeStyle = '#b9aca0'; g.stroke(); }
-  return { url: cv.toDataURL('image/jpeg', q), w, h };
+  return cv;
 }
 // logo e marca d'água (alfa < 1): JPEG sobre fundo branco. Um PNG com transparência é refeito ponto a ponto a cada montagem do arquivo e, num logo grande, isso levava segundos.
 async function sobreBranco(blob, max = 1000, alfa = 1) {
@@ -300,8 +309,11 @@ function grade(figs, porLinha, larg = LARG) {
 // título junto da primeira linha do que vem depois: não sobra um título sozinho no fim da folha
 // (dentro do bloco, o título não pode pedir quebra de página: o pdfmake perde o conteúdo e deixa a folha em branco)
 const comTitulo = ({ headlineLevel, ...t }, blocos) => (blocos.length ? [{ stack: [t, { ...blocos[0], unbreakable: false }], unbreakable: true }, ...blocos.slice(1)] : [{ headlineLevel, ...t }]);
+// par de foto normal e térmica: sozinho na linha e na largura toda, para cada imagem ter o tamanho de uma foto comum. alt: a altura em mm
+const ehDuplo = f => !!f.im.par, linhaPar = (f, larg = LARG, alt = 62) => figura(f.im, [larg, alt * MM], f.leg);
 function blocoFotos(fotos, lay, larg = LARG) {
   if (!fotos.length) return [];
+  if (fotos.some(ehDuplo)) { const out = [], solta = l => { if (l.length) out.push(...blocoFotos(l, l.length === 1 ? [[1, 62, 0.72]] : lay, larg)); return []; }; let l = []; for (const f of fotos) if (ehDuplo(f)) { l = solta(l); out.push(linhaPar(f, larg)); } else l.push(f); solta(l); return out; }
   const G = 4 * MM, fig = (f, caixa, fixa) => figura(f.im, caixa, f.leg, fixa);
   if (lay === 'destaque') {
     const [a, b, c, ...resto] = fotos, wg = (larg - G) * 0.64, wp = larg - G - wg;
@@ -433,13 +445,14 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const ncsFotos = so ? ncsOrd.filter(n => n.id === so) : ncsOrd;
   const usados = (v.equipamentos || []).map(id => cfg.equipamento(id)).filter(Boolean), eqs = so ? [] : ordenarEq([...usados]);
   const idsArt = so ? [] : [...(op.art ? v.artFotos || [] : []), ...(v.anexos || []).flatMap(a => a.pags)].map(f => f.id);   // páginas da ART e dos outros anexos
-  const ids = [...ncsFotos.flatMap(n => [...n.fotos.map(fid), ...(rev ? (n.rev?.fotos || []).map(fid) : [])]),
-    ...(so ? [] : [...ambs.flatMap(a => fotosGerais(a).map(fid)), ...(op.fotosImovel ? (v.fotosImovel || []).map(fid) : []), ...(caut ? [...(v.fotosObra || []), v.cautelar.situacao?.img].filter(Boolean).map(fid) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => (e.fotos || []).map(fid)) : []), ...fotosCaps(v).map(fid)])];
+  const saem = [...ncsFotos.flatMap(n => [...n.fotos, ...(rev ? n.rev?.fotos || [] : [])]),
+    ...(so ? [] : [...ambs.flatMap(fotosGerais), ...(op.fotosImovel ? v.fotosImovel || [] : []), ...(caut ? [...(v.fotosObra || []), v.cautelar.situacao?.img].filter(Boolean) : []), ...(TEC === INVE ? (v.invest?.ens || []).flatMap(e => e.fotos || []) : []), ...fotosCaps(v)])];
+  const ids = saem.map(fid), termica = new Map(saem.filter(f => f.term).map(f => [fid(f), fid(f.term)]));
   const total = ids.length + idsArt.length + eqs.filter(e => e.fotoId).length;
   let k = 0;
   const [ladoFoto, qFoto] = LAY.FOTO[L.qualidade] || LAY.FOTO.m, acab = { prop: LAY.PROP[L.prop], cantos: L.cantos === 'redondos', borda: L.borda }, idSit = caut && v.cautelar.situacao?.img ? fid(v.cautelar.situacao.img) : null;
   const naGrade = new Set(ambs.flatMap(a => { const l = fotosGerais(a); return l.length > 1 ? l.map(fid) : []; }));   // saem pequenas, em grade: menos pontos, e o PDF não fica pesado
-  for (const id of ids) { etapa(`Preparando as fotos… ${++k} de ${total}`); const b = await lerFoto(id); if (b) img[id] = await jpeg(b, naGrade.has(id) ? Math.min(ladoFoto, 1150) : ladoFoto, qFoto, id === idSit ? {} : acab); }
+  for (const id of ids) { etapa(`Preparando as fotos… ${++k} de ${total}`); const b = await lerFoto(id), t = b && termica.has(id) ? await lerFoto(termica.get(id)) : null; if (b) img[id] = await (t ? jpegPar(b, t, ladoFoto, qFoto, acab) : jpeg(b, naGrade.has(id) ? Math.min(ladoFoto, 1150) : ladoFoto, qFoto, id === idSit ? {} : acab)); }
   // foto da capa: a escolhida no laudo; senão a primeira do imóvel; senão a primeira foto geral de um ambiente
   let fotoCapa = null;
   const daCapa = [...(v.fotosImovel || []), ...(v.fotosObra || []), ...ambs.flatMap(fotosGerais), ...fotosCaps(v)].find(f => f.id === v.fotoCapa);
@@ -524,10 +537,12 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   // "Foto 3 — porta da sala · 12/12/2026, 10h32 · -23.96083, -46.33361". A hora e o local entram se o laudo pedir; só a data, se o layout pedir.
   // Vale o dia em que a foto foi tirada. A data da vistoria só é usada em foto que não traz o dia, e só se o layout pede a data
   const maisIdas = IDA.varias(v);   // com mais de uma ida ao local, a foto de outro dia sempre mostra a data
-  const quandoOnde = (f, d) => { const dia = diaFoto(f) || d, q = op.fotoHora && f?.em ? quandoFoto(f) : (L.legData && dia) || (maisIdas && diaFoto(f) && dia !== d) ? dataBR(dia) : '', o = op.fotoLocal ? ondeFoto(f) : ''; return `${q ? `\u00a0· ${q}` : ''}${o ? `\u00a0· ${o}` : ''}`; };
-  const legFoto = (num, f, d = vi.data, rot = 'Foto') => `${rot} ${num}${f.leg ? ` — ${f.leg}` : ''}${quandoOnde(f, d)}`;
+  // Foto que não foi tirada pela equipe diz sempre de quem veio e de quando é. O par diz qual é a normal e qual é a térmica
+  const quandoOnde = (f, d) => { const dia = diaFoto(f) || d, q = recebida(f) ? textoOrigem(f) : op.fotoHora && f?.em ? quandoFoto(f) : (L.legData && dia) || (maisIdas && diaFoto(f) && dia !== d) ? dataBR(dia) : '', o = op.fotoLocal ? ondeFoto(f) : ''; return `${q ? `\u00a0· ${q}` : ''}${o ? `\u00a0· ${o}` : ''}`; };
+  const doPar = f => (f.term && img[fid(f)]?.par ? textoPar(f) : ''), comPar = (t, f) => (doPar(f) ? `${t.replace(/[.\s]+$/, '')}. ${doPar(f)}` : t);
+  const legFoto = (num, f, d = vi.data, rot = 'Foto') => (f.leg || recebida(f) || !doPar(f) ? comPar(`${rot} ${num}${f.leg ? ` — ${f.leg}` : ''}${quandoOnde(f, d)}`, f) : `${rot} ${num} — ${doPar(f)}${quandoOnde(f, d)}`);
   // foto geral do ambiente. Na revisão, a que foi tirada em outro dia leva a data, para não se confundir com as da primeira vistoria
-  const legGeral = (f, t = f.leg || 'Foto geral') => { const q = quandoOnde(f, vi.data), dia = diaFoto(f); return `${t}${q || (rev && dia && dia !== vi.data ? `\u00a0· ${dataBR(dia)}` : '')}`; };
+  const legGeral = (f, t = f.leg || 'Foto geral') => { const q = quandoOnde(f, vi.data), dia = diaFoto(f); return comPar(`${t}${q || (rev && dia && dia !== vi.data ? `\u00a0· ${dataBR(dia)}` : '')}`, f); };
 
   // ===== monta o documento (chamado nas duas passadas) =====
   function montar(info) {
@@ -604,6 +619,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     // histórico: as emissões anteriores (guardadas ao criar a revisão) e a atual
     const hist = [...(v.historico || []), REV.atual(v, hoje())].map(h => [h.rev, h.emitido || h.data, REV.textoHist(v, h)]);
     const prox = proxRev(v.revisao), quemRep = caut ? v.cautelar.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso) && `${v.cautelar.ocupante} (${(v.cautelar.ocupanteCond || 'ocupante').toLowerCase()})` : (x => x && `${x} (${P.execRot.toLowerCase()})`)((rev ? RV : vi).representante);
+    const dEles = resumoOrigem(saem.filter(f => img[fid(f)]));
     const semVist = par && !temVistoria(v), qIdas = semVist ? null : IDA.quadroIdas(v), temp = !qIdas && IDA.tempoFrase(vi);
     const acomp = semVist ? [] : [rev ? RV.acompanhantes : qIdas ? '' : vi.acompanhantes, quemRep], [lVist, ...lRev] = REV.linhasVisita(v, `${TEC ? datasVist(X) : IDA.datasIdas(v)}${temp ? `, ${temp}` : ''}`);
     if (lRev.length && RV.acompanhantes && !quemRep) { lRev[0][1] += `, acompanhada ${porQuem(RV.acompanhantes)}`; acomp.length = 0; }
@@ -612,7 +628,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         [femRT ? 'Responsável técnica' : 'Responsável técnico', `${rt.nome} · ${rt.titulo} · ${rt.crea}`],
         ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
         ...(temA ? [['ART', `nº ${r.art || '—'} (anexo ${LET.get('art')})`]] : []), ...(semVist ? [] : [lVist, ...(TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : [])]), ...lRev,
-        ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())]] : [])]),
+        ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())]] : []), ...(dEles ? [['Fotos recebidas', dEles]] : [])]),
       ...(qIdas ? [h3('Visitas ao local'), tabela(qIdas.col.map((c, i) => (i === qIdas.col.length - 1 ? '*' : [22, 36, 44][c] * MM)), [qIdas.cab.map(t => th(t)), ...qIdas.linhas.map(l => l.map(NH))])] : []),
       h3('Histórico de revisões'),
       tabela([20 * MM, 28 * MM, '*'], [[th('Revisão', { alignment: 'center' }), th('Data', { alignment: 'center' }), th('Descrição')],
@@ -670,8 +686,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         if (!rev) dados.push(espera());
       }
       // fotos: o layout diz quantas ficam ao lado do texto e quantas entram na ficha; com um arranjo escolhido nesta ficha, todas saem embaixo
-      const lay = n.lay && n.lay !== 'auto' && LAY.acharGrade(n.lay, E).k === n.lay ? n.lay : null, LI = LARG - 18, A = LAY.arranjoFicha(lay ? [] : fotos, L, LI / MM, !!TEC);
-      const lado = fotos.slice(0, A.lado), dentro = fotos.slice(0, A.dentro), baixo = fotos.slice(A.lado + A.dentro), cx = A.cx.map(x => x * MM), wf = A.wf * MM; let corpo = dados;
+      const lay = n.lay && n.lay !== 'auto' && LAY.acharGrade(n.lay, E).k === n.lay ? n.lay : null, LI = LARG - 18, pares = lay ? [] : fotos.filter(ehDuplo), soltas = lay || !pares.length ? fotos : fotos.filter(f => !ehDuplo(f)), A = LAY.arranjoFicha(lay ? [] : soltas, L, LI / MM, !!TEC);   // os pares saem na largura da ficha, depois das outras fotos
+      const lado = soltas.slice(0, A.lado), dentro = soltas.slice(0, A.dentro), baixo = [...soltas.slice(A.lado + A.dentro), ...pares.slice(2)], cx = A.cx.map(x => x * MM), wf = A.wf * MM; let corpo = dados;
       if (TEC && !lado.length) corpo = [...(DT.a.length ? [{ columns: [{ width: '*', stack: loc }, { width: '*', stack: DT.a }], columnGap: 5 * MM }] : loc), ...DT.b];
       if (dentro.length) {
         const w = (LI - (A.cols - 1) * 4 * MM) / A.cols, g = grade(dentro.map(f => figura(f.im, [w, A.h * MM], f.leg)), A.cols, LI);
@@ -681,10 +697,11 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       const topo = { columns: [{ width: 'auto', text: num, font: 'Mont', bold: true, fontSize: 11, color: C.terra }, { width: '*', text: n.titulo, font: 'Mont', italics: true, fontSize: 8.6, margin: [0, 2, 0, 0] },
         ...(n.destaque ? [{ width: 'auto', stack: [tag(n.destaque)], margin: [0, 1, 0, 0] }] : []), ...(resolvida(v, n) ? ['rc'] : TEC ? TEC.tags(n) : ['nc']).map(k => ({ width: 'auto', stack: [tag(k)], margin: [0, 1, 0, 0] }))], columnGap: 7 };
       const bR = rev ? REV.bloco(X, n, fotosR) : null, antes = bR && baixo.length;   // resultado da revistoria: logo abaixo da ficha e das fotos dela
-      const fotosB = baixo.length ? [...blocoFotos(baixo, lay || LAY.gradeSobra(baixo, L)), { text: '', margin: [0, 0, 0, antes ? 1 : 6] }] : [];
+      const fotosB = baixo.length ? [...blocoFotos(baixo, lay || LAY.gradeSobra(baixo.filter(f => !ehDuplo(f)), L)), { text: '', margin: [0, 0, 0, antes ? 1 : 6] }] : [];
       const an = !resolvida(v, n) && TEC?.analise(X, n), temAn = !!an?.stack?.length, junto = temAn && cabe(X, an.alt);   // análise: bloco próprio, encostado na ficha
       const cols = [...(colFotos.length ? [{ width: wf, stack: colFotos }] : []), { width: '*', stack: corpo, fontSize: 9.1 }]; if (L.fiLado === 'dir') cols.reverse();
-      const out = [{ stack: [...(cab || []), { table: { widths: ['*'], body: [[{ stack: [topo], fillColor: C.off }], [{ columns: cols, columnGap: 4 * MM }]] },
+      const duplas = pares.slice(0, 2).map(f => linhaPar(f, LI, 58 * (LAY.TAM[L.fiTam] || 1)));
+      const out = [{ stack: [...(cab || []), { table: { widths: ['*'], body: [[{ stack: [topo], fillColor: C.off }], [duplas.length ? { stack: [{ columns: cols, columnGap: 4 * MM }, { stack: duplas, margin: [0, 6, 0, -3] }] } : { columns: cols, columnGap: 4 * MM }]] },
         layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.linha, vLineColor: () => C.linha, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: i => (i === 0 ? 5 : 8), paddingBottom: i => (i === 0 ? 4 : 3) } }],
         unbreakable: true, margin: [0, 0, 0, antes ? 4 : bR || temAn ? 0 : baixo.length ? 4 : 10] }];
       if (antes) out.push(...fotosB);
@@ -705,7 +722,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     // uma foto fica centrada; duas ou mais, em grade, com as legendas. Em mais de uma linha, a legenda diz o ambiente: a segunda linha pode cair na folha seguinte
     const gradeGeral = a => {
       const g = fotosAmb.filter(x => x.a === a), l = g.map(({ f }) => ({ im: img[fid(f)], leg: legGeral(f, g.length > 3 ? `${nomeA(a)} — ${f.leg || 'foto geral'}` : undefined) })), k = LAY.TAM[L.fiTam] || 1; if (!l.length) return [];
-      return l.length === 1 ? [{ ...centro([figura(l[0].im, cxGeral, l[0].leg)]), margin: [0, 4, 0, 6] }] : blocoFotos(l, l.length === 2 ? [[2, 58 * k]] : l.length === 4 ? [[2, 48 * k]] : LAY.gradeSobra(l, L));
+      return l.length === 1 && !ehDuplo(l[0]) ? [{ ...centro([figura(l[0].im, cxGeral, l[0].leg)]), margin: [0, 4, 0, 6] }] : blocoFotos(l, l.length === 2 ? [[2, 58 * k]] : l.length === 4 ? [[2, 48 * k]] : LAY.gradeSobra(l, L));
     };
     // quadro do ambiente: nome, fotos gerais e tabela. Com uma foto, tudo na mesma folha; com mais, o nome fica com a primeira linha de fotos
     const quadroAmb = (a, cab, tab, n) => {

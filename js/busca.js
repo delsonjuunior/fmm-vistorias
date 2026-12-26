@@ -34,7 +34,7 @@ const COMPRA = { confronto: ['Documentos e áreas', ['conf', 'areas']], mudancas
 // c: o que é do próprio registro, [nome do campo, texto, endereço]. cx: o contexto, que ajuda a achar ("infiltração Farol") e sozinho não basta:
 // sem isso, o nome de um cliente traria todas as fichas e todos os contatos dele. O que aparece no cartão também é contexto
 function doTrabalho(v, nome) {
-  const b = `#/v/${v.id}`, c = v.cliente || {}, im = v.imovel || {}, vi = v.vistoria || {}, K = v.croqui, P = v.parecer, dt = v.revistoria?.data || vi.data || '', t = nome(v), leg = l => junta((l || []).map(f => f.leg), ' · '), l = [];
+  const b = `#/v/${v.id}`, c = v.cliente || {}, im = v.imovel || {}, vi = v.vistoria || {}, K = v.croqui, P = v.parecer, dt = v.revistoria?.data || vi.data || '', t = nome(v), leg = l => junta((l || []).flatMap(f => [f.leg, f.term?.leg, f.fornQ]), ' · '), l = [];
   const p = (r, x, h = '') => l.push([r, x, h ? `${b}/${h}` : b]);
   p('Número', semNumero(v) ? '' : v.numero); p('Contratante', junta([c.nome, c.repr], ' · '), 'dados'); p('CPF ou CNPJ', c.cpf, 'dados'); p('Telefone', c.telefone, 'dados'); p('E-mail', c.email, 'dados');
   p('Endereço', junta([im.empreendimento, im.unidade, im.endereco, im.cidade]), 'dados'); p('Construtora', im.construtora, 'dados'); p('Tipo', K ? 'Croqui' : nomeTipo(v));

@@ -113,18 +113,17 @@ export function numeroRepetido(v, todos) {
   return todos.find(x => x.id !== v.id && x.tipoLaudo !== 'croqui' && chaveNumero(x.numero) === k && raiz(x) !== raiz(v)) || null;
 }
 
-export const idsFoto = f => [f.id, f.vis, f.enqId];
+export const idsFoto = f => [f.id, f.vis, f.enqId, ...(f.term ? [f.term.id, f.term.vis, f.term.enqId] : [])];   // e a térmica, quando a foto é um par
 export const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId, ...(p.hist || []).flatMap(idsPlanta)] : []);
+// as fotos com legenda, de todas as listas do trabalho
+export const listaFotos = v => [...(v.ambientes || []).flatMap(fotosGerais), ...(v.ncs || []).flatMap(n => [...n.fotos, ...(n.rev?.fotos || [])]), ...(v.fotosImovel || []), ...(v.fotosObra || []), ...(v.invest?.ens || []).flatMap(e => e.fotos || []), ...(v.parecer?.caps || []).flatMap(c => c.fotos || [])];
 // Todas as fotos da vistoria (para excluir, copiar ou exportar)
 export function todasFotos(v) {
   return [...new Set([
-    ...v.ambientes.flatMap(a => fotosGerais(a).flatMap(idsFoto)),
-    ...v.ncs.flatMap(n => [...n.fotos.flatMap(idsFoto), ...(n.rev?.fotos || []).flatMap(idsFoto)]),
-    ...(v.fotosImovel || []).flatMap(idsFoto), ...(v.artFotos || []).map(f => f.id),
+    ...listaFotos(v).flatMap(idsFoto), ...(v.artFotos || []).map(f => f.id),
     ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta)),
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
-    ...(v.invest?.ens || []).flatMap(e => (e.fotos || []).flatMap(idsFoto)), ...(v.parecer?.caps || []).flatMap(c => (c.fotos || []).flatMap(idsFoto)),
-    ...(v.anexos || []).flatMap(a => a.pags.map(p => p.id)), ...(v.fotosObra || []).flatMap(idsFoto), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
+    ...(v.anexos || []).flatMap(a => a.pags.map(p => p.id)), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
     v.assinatura?.id, v.cautelar?.assOcupante?.id, ...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]),   // e os PDFs já gerados, que ficam guardados, com o assinado digitalmente
   ].filter(Boolean))];
 }

@@ -53,7 +53,9 @@ import { telaAnexos, cartaoAnexos } from './telaanexos.js';
 import * as Lixo from './lixeira.js';
 import * as Ini from './inicio.js';
 import { trocarTipo, podeTrocar } from './trocartipo.js';
-import { excluirFotos, botaoArrumar, telaArrumar } from './arrumarfotos.js';
+import { excluirFotos, botaoArrumar, ligarPares, telaArrumar } from './arrumarfotos.js';
+import { janelaDados } from './teladadosfoto.js';
+import { recebida, linhaOrigem } from './origemfoto.js';
 import { umaLinha, ehTexto } from './campos.js';
 import { ligarGuarda, naTela as soAqui, nesta, refazer, noTrabalho, receberFotos, naoGravou, escolherVersao, telaErro, resgatar, soltarResgate, voltarResgate } from './guarda.js';
 import * as Em from './emissao.js';
@@ -74,7 +76,7 @@ import { diasDeIda } from './idas.js';
 import { lerPos } from './numero.js';
 import { proximoNumero, nomeMes } from './gestao.js';
 import { fotosGerais, listaGerais, partesDaFoto, faltaFotografar, dizerNaPrimeira } from './fotosgerais.js';
-import { numeroRepetido, semNumero, numerarNCs, porNum, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsPlanta, prefixo, nadaVerificado, textoNada, motivoContra, preMarcadas, FORN, pedeForn, fotoLaudo, palavra, Palavra, naPalavra } from './laudo.js';
+import { numeroRepetido, semNumero, numerarNCs, porNum, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsFoto, idsPlanta, prefixo, nadaVerificado, textoNada, motivoContra, preMarcadas, FORN, pedeForn, fotoLaudo, palavra, Palavra, naPalavra } from './laudo.js';
 
 // ---------- máscaras: telefone, CPF/CNPJ ----------
 const digitos = s => String(s || '').replace(/\D/g, '');
@@ -826,15 +828,21 @@ function removerAmbiente(a, aoFim = () => { const y = scrollY; telaVistoria(); s
 const slug = s => String(s || 'imovel').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\W+/g, '_');
 // Fotos: a original fica em f.id; a cópia enquadrada em f.enqId (ajustes em f.enq); a cópia com as marcações em f.vis (formas em f.anot).
 // dia, hora e local vêm da câmera (fotodados.js). O dia fica em destaque quando não é o da vistoria: pode ser a foto errada
-const linhaFoto = (f, id = f?.id) => (f?.em || f?.gps ? `<small class="qf" data-qf="${id}">${f.em ? `${diasDeIda(V).includes(diaFoto(f)) ? quandoFoto(f) : `<b class="t">${quandoFoto(f)}</b> · outro dia`}` : ''}${f.gps ? `${f.em ? ' · ' : ''}com local` : ''}</small>` : '');
-const figFoto = (f, i, legPh, alt = '', pre = '', mais = '') => `<figure><div class="foto-cx"><img data-foto="${f.vis || f.enqId || f.id}" data-${pre}anot="${i}" alt="${alt}">
-      ${f.vis || f.enqId ? `<span class="marca-anot">${[f.enqId && 'enquadrada', f.vis && 'anotada'].filter(Boolean).join(' · ')}</span>` : ''}
-      <div class="foto-bts"><button class="foto-anot" data-${pre}anot="${i}">✎ ${f.vis ? 'Marcas' : 'Anotar'}</button><button class="foto-anot" data-${pre}enq="${i}">⛶ Enquadrar</button></div></div>
-      ${linhaFoto(f)}${umaLinha(f.leg, `aria-label="Legenda da foto ${i + 1}" data-${pre}leg="${i}" placeholder="${legPh}"`, 'leg')}${mais}
+const linhaFoto = (f, id = f?.id) => (recebida(f) ? `<small class="qf" data-qf="${id}">${esc(linhaOrigem(f).replace(/^./, c => c.toUpperCase()))}</small>` : f?.em || f?.gps ? `<small class="qf" data-qf="${id}">${f.em ? `${diasDeIda(V).includes(diaFoto(f)) ? quandoFoto(f) : `<b class="t">${quandoFoto(f)}</b> · outro dia`}` : ''}${f.gps ? `${f.em ? ' · ' : ''}com local` : ''}</small>` : '');
+const caixaFoto = (f, i, alt, pre, rot = '') => { const m = [rot, f.enqId && 'enquadrada', f.vis && 'anotada'].filter(Boolean).join(' · '); return `<div class="foto-cx"><img data-foto="${f.vis || f.enqId || f.id}" data-${pre}anot="${i}" alt="${alt}">
+      ${m ? `<span class="marca-anot">${m}</span>` : ''}
+      <div class="foto-bts"><button class="foto-anot" data-${pre}anot="${i}">✎ ${f.vis ? 'Marcas' : 'Anotar'}</button><button class="foto-anot" data-${pre}enq="${i}">⛶ Enquadrar</button></div></div>`; };
+// par de foto normal e térmica (parfoto.js): um cartão com as duas. A linha de baixo abre os dados da foto; na imagem da situação da obra, a origem já é a legenda
+const figFoto = (f, i, legPh, alt = '', pre = '', mais = '') => `<figure${f.term ? ' class="fig-par"' : ''}>${f.term ? `<div class="par-i">${caixaFoto(f, i, alt, pre, 'normal')}${caixaFoto(f.term, `${i}t`, `${alt} térmica`.trim(), pre, 'térmica')}</div>` : caixaFoto(f, i, alt, pre)}
+      ${pre === 'sit-' ? linhaFoto(f) : `<button type="button" class="qf-b" data-${pre}dados="${i}" aria-label="Dados da foto ${i + 1}">${linhaFoto(f) || `<small class="qf" data-qf="${f.id}">Dados da foto</small>`}<em>›</em></button>`}${umaLinha(f.leg, `aria-label="Legenda da foto ${i + 1}" data-${pre}leg="${i}" placeholder="${legPh}"`, 'leg')}${f.term ? umaLinha(f.term.leg, `aria-label="O que a térmica mostra na foto ${i + 1}" data-${pre}tleg="${i}" placeholder="O que a térmica mostra (opcional)"`, 'leg') : ''}${mais}
       <button class="x" data-${pre}xf="${i}" aria-label="Excluir foto">×</button></figure>`;
 function ligarFotos(lista, depois, pre = '') {
+  const qual = s => { const f = lista[parseInt(s, 10)]; return s.endsWith('t') ? f?.term : f; };   // "2" é a foto; "2t", a térmica do par
+  app.querySelectorAll(`[data-${pre}dados]`).forEach(el => el.onclick = () => janelaDados(CTX, lista, +el.getAttribute(`data-${pre}dados`), depois));
+  app.querySelectorAll(`[data-${pre}tleg]`).forEach(el => el.oninput = () => { const t = lista[+el.getAttribute(`data-${pre}tleg`)]?.term; if (t) { t.leg = el.value; salvar(); } });
+  ligarPares(CTX, depois);
   app.querySelectorAll(`[data-${pre}anot]`).forEach(el => el.onclick = async () => {
-    const f = lista[+el.getAttribute(`data-${pre}anot`)]; if (!f) return;
+    const f = qual(el.getAttribute(`data-${pre}anot`)); if (!f) return;
     const r = await anotarFoto({ src: await urlFoto(f.enqId || f.id), itens: f.anot || [] });
     if (!r) return;
     if (f.vis) { soltarFoto(f.vis); urls.delete(f.vis); }
@@ -843,7 +851,7 @@ function ligarFotos(lista, depois, pre = '') {
     salvar(); depois();
   });
   app.querySelectorAll(`[data-${pre}enq]`).forEach(el => el.onclick = async () => {
-    const f = lista[+el.getAttribute(`data-${pre}enq`)]; if (!f) return;
+    const f = qual(el.getAttribute(`data-${pre}enq`)); if (!f) return;
     const abrir = async () => {
       const r = await enquadrarFoto({ src: await urlFoto(f.id), params: f.enq || null });
       if (!r) return;
@@ -856,7 +864,7 @@ function ligarFotos(lista, depois, pre = '') {
     else abrir();
   });
 }
-const excluirFotoAnot = f => [f.id, f.vis, f.enqId].forEach(soltarFoto);
+const excluirFotoAnot = f => idsFoto(f).forEach(soltarFoto);
 
 // ---------- para emitir: o que falta, com o caminho para resolver ----------
 let repetido = { id: '', nome: '' };   // outro laudo deste aparelho com o mesmo número

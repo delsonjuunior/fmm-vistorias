@@ -13,6 +13,7 @@ import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
 import { classeFissura, acharAnom } from './roteiro-cautelar.js';
 import { abertosDaFicha, temAberto, semConferir } from './ia.js';
 import { faltasIdas } from './idas.js';
+import { recebida, diaOrigem } from './origemfoto.js';
 import { fotosGerais, semFotoDe, nomesPartes } from './fotosgerais.js';
 import { ehPar, especie, usaProcesso, temVistoria, respondido, capPronto, capVazio, capFichas, titCap, semCitas, quesitosPorGrupo, processoConfere, normasSemLista } from './parecer.js';
 
@@ -271,6 +272,14 @@ function equipamentos(v, x, out) {
   out.push({ sec: 'dados', g: 'a', t: 'Equipamentos usados', det: falta.length ? `há medida que costuma pedir ${listaTxt(falta)}; marque o que foi usado` : `confirme a lista que sai no ${palavra(v)}`, acao: 'eq' });
 }
 // ART, fotos gerais, anexos e assinatura: iguais em todos os documentos
+// fotos que não foram tiradas pela equipe: o documento precisa dizer de quem vieram e de quando são
+function fotosRecebidas(v, por) {
+  const de = (l, link) => (l || []).filter(recebida).map(f => [f, link]), l = [...(v.parecer?.caps || []).flatMap(c => de(c.fotos, `cap/${c.id}/fotos`)), ...v.ncs.flatMap(n => [...de(n.fotos, `nc/${n.id}/fotos`), ...de(n.rev?.fotos, `nc/${n.id}/fotos`)]), ...v.ambientes.flatMap(a => de(fotosGerais(a), `a/${a.id}/gerais`)),
+    ...(v.invest?.ens || []).flatMap(e => de(e.fotos, `ensaios/${e.id}`)), ...(v.opcionais?.fotosImovel ? de(v.fotosImovel, 'fotos') : []), ...(v.tipoLaudo === 'cautelar' ? de(v.fotosObra, 'fotosobra') : [])];
+  const quem = l.filter(([f]) => f.forn === 'out' && !String(f.fornQ || '').trim()), dia = l.filter(([f]) => !diaOrigem(f));
+  if (quem.length) por('anexos', 'a', 'De quem são as fotos recebidas', quem[0][1], `${plural(quem.length, 'foto', 'fotos')} sem dizer de quem veio`);
+  if (dia.length) por('anexos', 'a', 'Data das fotos recebidas', dia[0][1], `${plural(dia.length, 'foto', 'fotos')} sem o dia em que ${dia.length > 1 ? 'foram tiradas' : 'foi tirada'}`);
+}
 function fim(v, x, por, out, UMA) {
   const op = v.opcionais || {}, doc = palavra(v), insp = ehInsp(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', vazio = s => !String(s || '').trim();
   // Todo contrato de serviço de engenharia, até o verbal, precisa de ART (Lei 6.496/1977, arts. 1º a 3º)
@@ -278,6 +287,7 @@ function fim(v, x, por, out, UMA) {
   if (op.art && vazio(v.responsavel.art)) por('anexos', 'r', 'Número da ART', 'art');
   if (op.art && !v.artFotos.length) por('anexos', 'r', 'PDF da ART', 'art', 'não foi enviado');
   if (op.fotosImovel && !v.fotosImovel.length) por('anexos', 'a', `Fotos gerais d${via ? 'a via' : insp ? 'a edificação' : ehPar(v) ? 'o local' : 'o imóvel'}`, 'fotos', 'a opção está ligada, mas não há foto', UMA);
+  fotosRecebidas(v, por);
   (v.anexos || []).forEach((a, i) => { const nome = vazio(a.t) ? `${i + 1}º anexo` : `Anexo "${a.t}"`; if (!a.pags.length) por('anexos', 'a', nome, 'anexos', `sem páginas: não sai no ${doc}`); else if (vazio(a.t)) por('anexos', 'r', nome, 'anexos', 'sem título'); });
   // assinatura: não tem tela própria, é resolvida na tela de emissão
   if (!v.assinatura) out.push({ sec: 'ass', g: 'r', t: `Assinatura do ${doc}`, det: 'você assina ao gerar o PDF', acao: 'assinar' });

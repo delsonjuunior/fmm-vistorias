@@ -13,6 +13,7 @@ import { caixaRelato, ligarRelato } from './caso.js';
 import { textoPedido, responsavel } from './clientes.js';
 import { pedirDocs } from './pedirdocs.js';
 import { hojeISO } from './gestao.js';
+import { cartaoLista } from './telamateriais.js';
 
 const V = () => C.v(), esc = s => C.esc(s), I = k => C.btnI(k), cheio = s => String(s ?? '').trim() !== '';
 
@@ -105,6 +106,7 @@ function telaReparos() {
   const linha = x => { const c = custoDe(x.n); return `<a class="cartao fino" href="#/v/${v.id}/nc/${x.n.id}/quando"><b>${x.num} · ${esc(x.n.titulo || 'sem título')}</b><span>${esc(x.amb ? nomeAmb(v, x.amb) : '')} · ${esc(x.sis)}</span><span class="mini">${porteDe(x.n) ? esc(nomePorte(x.n)) : falta('sem o tamanho do serviço')}${c ? ` · ${textoCusto(c)}` : ''}${x.n.tec?.antes ? ' · esclarecer com o vendedor' : ''}</span></a>`; };
   pagina('Reparos', `<div class="como-marcar"><span>${plural(l.length, 'ocorrência a resolver', 'ocorrências a resolver')}${fim ? `. ${plural(fim, 'já resolvida', 'já resolvidas')}` : ''}</span>${I('quandoCompra')}</div>
     ${[1, 2, 3, 0].map(p => { const g = l.filter(x => x.p === p), s = somaCusto(g); return g.length ? `<h2>${p ? `<span class="prio p${p}">${p}</span> ${QUANDO[p][0]}` : 'Sem prioridade'} <small>${g.length}</small></h2>${p ? `<p class="mini">${QUANDO[p][1]}${s.com ? ` <b>Custo informado: ${textoCusto(s)}</b>${s.com < s.tot ? ` (${s.com} de ${s.tot})` : ''}.` : ''}</p>` : ''}<div class="lista">${g.map(linha).join('')}</div>` : ''; }).join('') || `<p class="vazio">${fim ? 'Não falta nada: tudo foi resolvido.' : 'Nenhuma ocorrência registrada.'}</p>`}
+    ${cartaoLista(v)}
     ${S.com ? `<p class="mini"><b>Custo informado no total:</b> ${textoCusto(S)}${S.com < S.tot ? `, em ${S.com} das ${S.tot} ocorrências` : ''}. O texto avisa que é referência, e não orçamento.</p>` : ''}
     <h2>Situação de cada sistema ${I('sistemasCompra')}</h2>
     <div class="sis-c">${E.map(x => `<div><span>${esc(x.nome)}${x.fichas.length ? `<small>${x.fichas.map(f => f.num).join(', ')}</small>` : ''}</span><span class="prio ${COR[x.st]}">${nomeEstado(x.st)}</span></div>`).join('') || '<p class="mini">Responda os itens da vistoria para ver a situação de cada sistema.</p>'}</div>`);

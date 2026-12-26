@@ -16,6 +16,7 @@ import * as Auto from './telaauto.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
 import { AMBIENTES_COMPRA, LOCAIS_COMPRA, ROTULOS_COMPRA, MOTIVOS_COMPRA } from './roteiro-compra.js';
 import * as Comp from './telacompra.js';
+import { cartaoLista } from './telamateriais.js';
 import { LOCAIS_LOC, AMBIENTES_LOC, ROTULOS_LOC, ROTULOS_SAI, MOTIVOS_LOC, ehLoc, ehSaida } from './roteiro-locacao.js';
 import * as Loc from './telalocacao.js';
 import * as Par from './telaparecer.js';
@@ -446,7 +447,8 @@ function telaPlano() {
   const v = V(), l = planoDeAcao(v), linha = x => `<a class="cartao fino" href="#/v/${v.id}/nc/${x.n.id}/prioridade"><b>${x.num} · ${esc(x.n.titulo || 'sem título')}</b><span>${esc(x.amb ? nomeAmb(v, x.amb) : '')} · ${esc(x.sis)}</span><span class="mini">${x.p ? `${x.gut ? `GUT ${x.gut}` : falta('sem notas GUT')} · ${x.prazo === '' ? falta('sem prazo') : `<b${limiteDe(v, x.n)?.venc ? ' class="t"' : ''}>${textoPrazoDe(v, x.n)}</b>`}${x.n.tec?.origem ? ` · ${esc(nomeOrigem(x.n.tec.origem))}` : ` · ${falta('sem origem')}`}` : falta('escolher a prioridade')}</span></a>`;
   const fim = v.ncs.length - l.length;
   pagina('Plano de ação', `<div class="como-marcar"><span>${plural(l.length, 'item', 'itens')}, na ordem de execução${fim ? `. ${plural(fim, 'já resolvido', 'já resolvidos')}` : ''}</span>${I('planoInsp')}</div>
-    ${[1, 2, 3, 0].map(p => { const g = l.filter(x => x.p === p); return g.length ? `<h2>${prio(p)} <small>${g.length}</small></h2>${p ? `<p class="mini">${PATAMARES[p]}</p>` : ''}<div class="lista">${g.map(linha).join('')}</div>` : ''; }).join('') || `<p class="vazio">${fim ? 'Não falta nada: tudo foi resolvido.' : 'Nenhuma anomalia registrada.'}</p>`}`);
+    ${[1, 2, 3, 0].map(p => { const g = l.filter(x => x.p === p); return g.length ? `<h2>${prio(p)} <small>${g.length}</small></h2>${p ? `<p class="mini">${PATAMARES[p]}</p>` : ''}<div class="lista">${g.map(linha).join('')}</div>` : ''; }).join('') || `<p class="vazio">${fim ? 'Não falta nada: tudo foi resolvido.' : 'Nenhuma anomalia registrada.'}</p>`}
+    ${cartaoLista(v)}`);
 }
 
 // por que o app sugere aquele prazo
@@ -660,6 +662,7 @@ function telaTerapia() {
     ${sT.length ? `<div class="fld"><span>Ligados às causas confirmadas e prováveis</span><div class="chips">${sT.map(k => `<button class="chip" data-tmais="${k}">+ ${esc(terapia(k).t)}</button>`).join('')}</div></div>` : ''}
     <button class="btn sec" id="tbusca">+ Procurar outro tratamento</button>
     ${texto('Orientação complementar', 'invest.trExtra', 'ex.: refazer a pintura só depois de 30 dias sem mancha')}
+    ${cartaoLista(v)}
     <h2>Investigação complementar ${I('invComp')}</h2>
     ${sE.length ? varias('Ensaios que ainda ajudam', 'invest.inv', sE.map(k => [k, ENSAIOS[k].t])) : '<p class="mini">Nenhum ensaio pendente para as causas em aberto.</p>'}
     <button class="btn sec" id="ibusca">+ Procurar outro ensaio</button>

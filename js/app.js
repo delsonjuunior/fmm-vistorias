@@ -44,6 +44,7 @@ import * as Srv from './telaservico.js';
 import { INFO_VIS } from './telavisitatec.js';
 import { INFO_GUIA } from './telaguia.js';
 import { INFO_MAT, telaMateriais, botaoLista } from './telamateriais.js';
+import { botaoRoteiro, ligarRoteiro } from './telaroteiro.js';
 import { cartaoHoras } from './horas.js';
 import { telaAgenda } from './telasemana.js';
 import * as Ass from './telaassessoria.js';
@@ -784,7 +785,7 @@ function telaVistoria() {
         ${organizando && a.tipo !== 'G' && a.tipo !== 'P' ? `<div class="ordem"><button data-sobe="${i}" aria-label="Subir ${esc(a.nome)}">▲</button><button data-desce="${i}" aria-label="Descer ${esc(a.nome)}">▼</button></div>
         <button class="rem" data-rem="${a.id}" aria-label="Remover ${esc(a.nome)} do ${palavra(V)}" title="Remover do ${palavra(V)}">🗑</button>` : ''}</div>`;
     }).join('')}</div>
-    ${temAmb || (pf && !Tec.ehCompra(V) && !loc) ? `<button class="btn sec larga" id="addamb">+ Adicionar ${nomeAmbs()[1]}</button>` : ''}
+    ${temAmb || (pf && !Tec.ehCompra(V) && !loc) ? `<button class="btn sec larga" id="addamb">+ Adicionar ${nomeAmbs()[1]}</button>` : ''}${pedeSair() ? botaoRoteiro(V) : ''}
     <h2>${pf ? pf.lista : caut ? 'Anomalias registradas' : 'Não conformidades'} <small>${V.ncs.length}</small></h2>
     <div class="lista grade">${[...V.ncs].sort(porNum(nums)).map(n => {
       const a = V.ambientes.find(x => x.id === n.ambId);
@@ -792,7 +793,7 @@ function telaVistoria() {
     }).join('') || `<p class="vazio">Nenhuma ${termoNC()} registrada.</p>`}</div>
     ${pf ? Tec.cartoesDepois().replace(/<\/h2>/, '</h2><div class="lista grade">') + '</div>' : ''}`}
     <div class="acoes">
-      ${pedeSair() ? `<a class="btn sec grande" id="sair" href="#/v/${V.id}/sair">Antes de sair do local${nSair ? ` <small>${plural(nSair, 'ponto', 'pontos')}</small>` : ''}</a>` : ''}
+      ${par && pedeSair() ? botaoRoteiro(V) : ''}${pedeSair() ? `<a class="btn sec grande" id="sair" href="#/v/${V.id}/sair">Antes de sair do local${nSair ? ` <small>${plural(nSair, 'ponto', 'pontos')}</small>` : ''}</a>` : ''}
       <a class="btn prim grande" id="fin" href="#/v/${V.id}/pend">Finalizar e gerar o PDF</a>
       ${loc && V.loc.fase === 'ent' && V.emitidoEm ? '<button class="btn sec" id="saidanova">Fazer a vistoria de saída</button>' : ''}
       ${V.emitidoEm ? `<button class="btn sec" id="revnova">${Rev.rotuloCriar(V)}</button>` : ''}
@@ -812,7 +813,7 @@ function telaVistoria() {
     const blob = await db.exportarVistoria(V, todasFotos(V));
     entregar(blob, par ? `${slug(especie(V).t).toLowerCase()}_${slug(nomeTrab(V)).slice(0, 40)}_${V.revisao}_${hojeLocal()}.json` : `vistoria_${slug(V.imovel.empreendimento || V.imovel.endereco)}_${slug(V.imovel.unidade)}_${V.revisao}_${V.vistoria.data}.json`);
   };
-  $('#del').onclick = excluirTrab;
+  $('#del').onclick = excluirTrab; ligarRoteiro(CTX);
   if (par) return Par.ligarPainel(telaVistoria);
   if ($('#locais')) $('#locais').onclick = () => Tec.criarLocais(telaVistoria);
   if ($('#organiza')) $('#organiza').onclick = () => { const y = scrollY; organizando = !organizando; telaVistoria(); scrollTo(0, y); $('#organiza')?.focus({ preventScroll: true }); };
@@ -1888,7 +1889,7 @@ async function previaFicha(n, num) {
 }
 
 // abre o arquivo dentro do app: no iPhone, com o app instalado, sair para o PDF não tem botão de voltar
-const verArquivo = async (b, nome, idPdf = '', dig = false) => { const id0 = V.id; return (await import('./campos.js')).telaArquivo({ ...CTX, entregar: async (...a) => { const ok = await entregar(...a); if (ok) await pdfSaiu(id0, idPdf, dig); return ok; } }, b, nome); };
+const verArquivo = async (b, nome, idPdf = '', dig = false) => { const id0 = V.id; return (await import('./campos.js')).telaArquivo({ ...CTX, imprime: false, entregar: async (...a) => { const ok = await entregar(...a); if (ok) await pdfSaiu(id0, idPdf, dig); return ok; } }, b, nome); };
 // o PDF saiu do app (enviado ou salvo): daí em diante ele não é trocado por outro, e mudar o laudo pede uma escolha. dig: foi o arquivo assinado digitalmente
 const pdfSaiu = (id, idPdf, dig = false) => (idPdf ? noTrabalho(id, v => { const e = (v.emitidos || []).find(x => x.id === idPdf), x = dig ? e?.dig : e; if (!x || x.entregue) return false; x.entregue = new Date().toISOString(); if (e === v.emitidos.at(-1)) v.mudaOk = false; }) : null);
 

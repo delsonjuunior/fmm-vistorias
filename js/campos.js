@@ -43,10 +43,13 @@ export function janela(C, titulo, html, ok, { t = 'Salvar', outro = null } = {})
   b.onclick = async () => { b.disabled = true; try { if (await ok(m) !== false) m.remove(); } finally { b.disabled = false; } }; return m;
 }
 // mostra um PDF ou uma imagem dentro do app: funciona igual no celular, no iPhone e no computador
+// "Imprimir" só aparece no computador, onde o navegador abre o PDF com o botão de impressão. No celular, a impressão fica em Salvar › compartilhar. C.imprime === false tira o botão (PDF do laudo: a entrega precisa ficar registrada)
 export async function telaArquivo(C, b, nome, tipo = b.type) {
-  const t = document.createElement('div'); t.className = 'tela-cheia ver-arq'; t.innerHTML = `<div class="tc-topo"><b>${esc(nome)}</b><div class="tc-bt"><button class="btn sec" data-b>Salvar</button><button class="btn prim" data-f>Fechar</button></div></div><div class="tc-corpo"><div class="previa"></div></div>`;
+  const pc = C.imprime !== false && (/pdf/.test(tipo) || /\.pdf$/i.test(nome)) && navigator.pdfViewerEnabled && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const t = document.createElement('div'); t.className = 'tela-cheia ver-arq'; t.innerHTML = `<div class="tc-topo"><b>${esc(nome)}</b><div class="tc-bt">${pc ? '<button class="btn sec" data-imp>Imprimir</button>' : ''}<button class="btn sec" data-b>Salvar</button><button class="btn prim" data-f>Fechar</button></div></div><div class="tc-corpo"><div class="previa"></div></div>`;
   document.body.appendChild(t); const cx = t.querySelector('.previa'); let pdf = null; const { guardarVoltar } = await import('./seguro.js');
   const sair = () => { t.remove(); pdf?.fechar(); soltar(); }, soltar = guardarVoltar(sair); t.querySelector('[data-f]').onclick = sair; t.querySelector('[data-b]').onclick = () => C.entregar(b, /\.\w{2,5}$/.test(nome) ? nome : `${nome.slice(0, 80)}.${{ 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[tipo] || 'jpg'}`);   // a foto aberta leva a legenda como nome
+  if (pc) t.querySelector('[data-imp]').onclick = () => { const u = URL.createObjectURL(b); if (!window.open(u, '_blank')) C.toast('O navegador bloqueou a outra aba. Toque em "Salvar" e imprima pelo arquivo.', 5000); setTimeout(() => URL.revokeObjectURL(u), 600000); };
   if (/pdf/.test(tipo) || /\.pdf$/i.test(nome)) { try { pdf = await (await import('./artpdf.js')).folhasNaTela(b, cx); } catch (e) { cx.innerHTML = `<p class="vazio">Não foi possível abrir o PDF: ${esc(e.message)}. Use "Salvar".</p>`; } }
   else { const i = document.createElement('img'); i.src = URL.createObjectURL(b); i.alt = nome; cx.appendChild(i); }
 }

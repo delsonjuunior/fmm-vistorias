@@ -43,6 +43,7 @@ export const TUT = {
     ['main a[href="#/dia/um"]', 'Fazer um por um', 'Mostra um item por vez, com o botão que resolve cada um. Bom para começar o dia.'],
     ['section[data-ass]', 'Itens por assunto', 'Pedidos, compromissos, prazos, dinheiro, propostas e tarefas. Toque em um item para abrir as opções dele.'],
     ['main [data-nt]', 'Nova tarefa', 'Anote o que não pode esquecer. Com data, ela aparece aqui no dia certo.'],
+    ['main [data-nr]', 'Reunião com o cliente', 'Marca o dia, cria a sala do Google Meet e monta a mensagem com o link.', N],
     [['main summary', /Próximos dias/], 'Próximos dias', 'O que vem pela frente. Quando chega o dia, o item sobe sozinho para a lista de cima.'],
     [['main a', /agenda completa/], 'Agenda', 'Todos os compromissos em ordem de data, com a opção de levar para o calendário do aparelho.'],
   ] },
@@ -67,6 +68,7 @@ export const TUT = {
   cliente: { g: 'cli', t: 'Ficha do cliente: dados', h: '#/c/{c}', p: [
     ABAS('Dados, imóveis, documentos, laudos, serviços e contatos. Deslize para o lado para ver todas.'),
     ['.tiles', 'Resumo', 'Serviços em aberto, valor a receber e laudos. Toque em um quadro para abrir a lista.'],
+    ['#creu', 'Reunião', 'Marca uma conversa por vídeo, por telefone ou presencial, e avisa o cliente.', N],
     ['#novol', 'Novo laudo', 'Já abre com os dados deste cliente e do imóvel preenchidos.'],
     [['main h2', /Dados do cliente/], 'Dados do cliente', 'O que está escrito aqui sai nos laudos e nas propostas. O app salva sozinho.', { mais: 2 }],
     ['main [data-cep]', 'Buscar endereço', 'Escreva o CEP e toque aqui para o app preencher o endereço e a cidade. Precisa de internet.', { em: '.linha2' }],
@@ -155,6 +157,7 @@ export const TUT = {
   ] },
   'serv-tar': { g: 'ges', t: 'Serviço: tarefas e horas', h: '#/s/{s}/tarefas', p: [
     ['#tnova', 'Tarefas', 'Lembretes ligados a este serviço. Com data, aparecem em Meu dia.'],
+    ['#treu', 'Agendar reunião', 'Apresentar a proposta, combinar a vistoria ou explicar o laudo, pelo Google Meet ou pessoalmente.', N],
     [['main h2', /Horas gastas/], 'Horas gastas', 'Anote o tempo de vistoria, análise e laudo. Ajuda a saber se o preço cobriu o trabalho.', { mais: 1 }],
     ['#hprev', 'Horas previstas', 'Quanto o serviço deve levar. Com isso, o app calcula a data em que o laudo fica pronto e avisa se passar do prazo.', N],
   ] },
@@ -180,12 +183,27 @@ export const TUT = {
     ['main [data-colar]', 'Colar a resposta', 'O app separa os textos e você aprova um por um.'],
   ] },
   agenda: { g: 'ges', t: 'Agenda: semana', h: '#/gestao/agenda/semana', p: [
-    ['.visoes', 'Semana ou lista', 'A semana mostra os horários de cada dia. A lista mostra tudo em ordem de data, com o que está atrasado no começo.', N],
+    ['.visoes', 'Semana, mês ou lista', 'A semana mostra os horários de cada dia. O mês mostra os dias cheios e os livres. A lista põe tudo em ordem de data.', N],
     ['.ag-f .chips', 'De quem', 'Mostra os compromissos da equipe toda ou de uma pessoa só.', N],
     ['.cx.semana', 'Os dias', 'Cada linha é um dia, das 8 h às 18 h. Toque em um compromisso para abrir ou em um horário vazio para marcar algo ali.', N],
     ['.enc', 'Mesmo horário', 'O app avisa quando dois compromissos caem juntos e já sugere outro horário.', N],
     ['main [data-nt]', 'Nova tarefa', 'Um lembrete com data e horário. Vistorias, visitas e prazos de entrega entram sozinhos, a partir dos serviços.'],
+    ['main [data-nr]', 'Agendar reunião', 'Marca a conversa com o cliente, cria a sala do Google Meet e monta a mensagem com o link.', N],
+    ['.gg-l', 'Google Agenda', 'Liga o app à sua conta do Google. O que você marca aqui aparece lá, e o que está lá aparece aqui.', N],
     ['#agprazo', 'Quando dá para entregar', 'Soma as horas que faltam nos laudos e diz em que dia um pedido novo ficaria pronto. Olhe aqui antes de prometer um prazo.', N],
+  ] },
+  'agenda-mes': { g: 'ges', t: 'Agenda: mês', h: '#/gestao/agenda/mes', p: [
+    ['.ms', 'O mês inteiro', 'Cada cor é um tipo de compromisso. Toque em um dia para ver o que há nele.'],
+    ['.ms-l', 'O dia escolhido', 'Toque em um compromisso para abrir. "Marcar neste dia" já leva a data.'],
+    ['nav.mes', 'Outros meses', 'Use as setas para ir e voltar.'],
+    ['main [data-nr]', 'Agendar reunião', 'Marca a conversa com o cliente no dia escolhido e cria a sala do Google Meet.'],
+  ] },
+  'agenda-google': { g: 'ges', t: 'Google Agenda', h: '#/gestao/agenda/google', p: [
+    ['.gg-p', 'Quatro passos, uma vez só', 'Copie o texto do app, cole no Google, publique e traga o endereço. É mais fácil no computador.'],
+    ['.gg-s', 'Como está a ligação', 'Mostra a conta e a última conversa com o Google. "Atualizar agora" busca as novidades na hora.'],
+    ['#ggmanda', 'O que vai para o Google', 'Escolha entre vistorias, prazos, reuniões e tarefas. Laudos, fotos e valores nunca vão.'],
+    ['#ggver', 'O que aparece aqui', 'Marque as suas agendas do Google que o app deve mostrar. Nelas, ele só lê.'],
+    ['#ggcod', 'Outro aparelho seu', 'Leva a mesma ligação para o celular ou o tablet, com um código.', { em: '.cx' }],
   ] },
   'agenda-lista': { g: 'ges', t: 'Agenda: lista', h: '#/gestao/agenda/lista', p: [
     ['main .tar-l', 'Compromisso', 'Toque para abrir o serviço, a visita ou a tarefa.'],
@@ -790,13 +808,14 @@ export const TUT = {
 // ---------- qual tutorial é o de cada tela ----------
 const PAINEL = { recebimento: 'v-rec', obra: 'v-rec', areas: 'v-rec', cautelar: 'v-caut', inspecao: 'v-insp', patologia: 'v-inv', compra: 'v-compra', locacao: 'v-loc', parecer: 'v-par', croqui: 'v-croqui' };
 const CONC = { inspecao: 't-conc-insp', patologia: 't-conc-inv', compra: 't-conc-compra', locacao: 't-conc-loc', parecer: 't-conc-par' };
-const emLista = () => { try { return localStorage.getItem('fmm-agenda') === 'lista'; } catch { return false; } };   // a agenda abre como a pessoa deixou da última vez (telasemana.js)
+// a agenda abre como a pessoa deixou da última vez (telasemana.js)
+const daAgenda = c => { const q = c || (() => { try { return localStorage.getItem('fmm-agenda') || ''; } catch { return ''; } })(); return ['lista', 'mes', 'google'].includes(q) ? `agenda-${q}` : /^\d{4}-\d{2}$/.test(q) ? 'agenda-mes' : 'agenda'; };
 export function telaDe(p, v = null) {
   const [a, b, c, d, e] = p, k = (() => {
     if (!a) return 'inicio';
     if (a === 'dia') return b === 'um' ? 'umporum' : 'dia';
     if (a === 'c') return !c ? 'cliente' : c === 'imoveis' && d ? 'cli-imovel' : `cli-${c}`;
-    if (a === 'gestao') return { servicos: 'servicos', novo: 'novoserv', agenda: c === 'lista' || (!c && emLista()) ? 'agenda-lista' : 'agenda', financeiro: c === 'fixas' ? 'fixas' : 'financeiro', situacao: c ? `sit-${c}` : 'situacao', assessoria: 'predios', precos: c && c !== 's' ? `precos-${c}` : 'precos' }[b] || 'gestao';
+    if (a === 'gestao') return { servicos: 'servicos', novo: 'novoserv', agenda: daAgenda(c), financeiro: c === 'fixas' ? 'fixas' : 'financeiro', situacao: c ? `sit-${c}` : 'situacao', assessoria: 'predios', precos: c && c !== 's' ? `precos-${c}` : 'precos' }[b] || 'gestao';
     if (a === 's') return { proposta: 'serv-prop', valores: 'serv-val', tarefas: 'serv-tar', guia: 'serv-guia', visita: 'serv-vis', ia: 'serv-ia' }[c] || 'serv';
     if (a === 'a') return !c ? 'predio' : c === 'd' ? 'pr-demanda' : c === 'visitas' && d ? 'pr-visita' : `pr-${c}`;
     if (a === 'empresa') return !b ? 'empresa' : b === 'layout' && c ? 'emp-layout-ed' : b === 'equipamentos' ? 'emp-equip' : `emp-${b}`;

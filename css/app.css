@@ -996,3 +996,10 @@ details.mais>summary small.n{display:inline;margin-left:4px}.caixa .form>h2:not(
 .resumo-m .chip{cursor:default}
 @media (min-width:560px){.acb{grid-template-columns:120px minmax(0,1.35fr) minmax(0,1fr)}.acb>b{grid-column:auto}.acb input,.acb small{grid-column:2/-1}}
 @media (min-width:760px){.par-es{max-width:640px}}
+/* 4.5: reunião com o cliente */
+.rapidos button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--linha);border-radius:20px;background:#fff;font:600 13px Mont,sans-serif;color:var(--terra-t);cursor:pointer}.rapidos:empty{display:none}
+.reu-t{display:grid;gap:8px}.reu-t .chips{gap:6px}.reu-t .chip{min-height:38px;padding:6px 12px;font-size:13px}
+.reu-l{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:#fff}.reu-l i{display:grid;color:var(--terra-t)}.reu-l svg{width:22px;height:22px}.reu-l b,.reu-l small{display:block}.reu-l small{font-size:13px;color:var(--cinza);overflow-wrap:anywhere}.reu-l .btn.link{padding:8px 4px}
+.reu-c{display:grid;gap:8px}.reu-c .btn{min-height:46px}@media (min-width:480px){.reu-c{grid-template-columns:minmax(0,1fr) auto;align-items:end}}
+.atalhos.tres{grid-template-columns:repeat(3,1fr)}.atalhos.marcar{margin:12px 0}.atalhos.marcar .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px}.atalhos.marcar svg{width:18px;height:18px}@media (max-width:479px){.atalhos.marcar svg{display:none}}
+.reu-a{display:grid;gap:8px;margin:10px 0}.gg-lk{display:grid;justify-items:start}.gg-lk .btn.link{padding-left:0;text-align:left}

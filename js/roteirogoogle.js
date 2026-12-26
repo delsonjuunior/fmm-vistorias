@@ -39,7 +39,7 @@ function agenda() {
 function oi() {
   var c = agenda(), meu = c.getId(), l = CalendarApp.getAllCalendars().filter(function (x) { return x.getId() !== meu; });
   return { ok: true, versao: VERSAO, conta: CalendarApp.getDefaultCalendar().getId(), agenda: { id: meu, nome: c.getName() },
-    outras: l.map(function (x) { return { id: x.getId(), nome: x.getName(), cor: x.getColor(), minha: x.isOwnedByMe() }; }) };
+    sala: temSala(), outras: l.map(function (x) { return { id: x.getId(), nome: x.getName(), cor: x.getColor(), minha: x.isOwnedByMe() }; }) };
 }
 
 // Recebe o que mudou no app, grava na agenda dele e devolve o que está marcado.
@@ -56,11 +56,11 @@ function juntar(p) {
     (p.por || []).forEach(function (x) { feito.push({ i: x.i, r: por(c, mapa, x) }); if (++q % 10 === 0) Utilities.sleep(400); });
     var meus = Object.keys(mapa).map(function (i) { return resumo(mapa[i], i); }), fora = soltos.map(function (e) { return resumo(e, '', 'app'); });
     (p.ver || []).forEach(function (id) { fora = fora.concat(deFora(id, p)); });
-    return { ok: true, versao: VERSAO, agenda: c.getId(), feito: feito, meus: meus, fora: fora, agora: Date.now() };
+    return { ok: true, versao: VERSAO, agenda: c.getId(), sala: temSala(), feito: feito, meus: meus, fora: fora, agora: Date.now() };
   } finally { trava.releaseLock(); }
 }
 
-// Um compromisso do app. x: { i código, v versão, t título, d dia ou de e ate, l local, o descrição, av avisos em minutos, f forçar }
+// Um compromisso do app. x: { i código, v versão, t título, d dia ou de e ate, l local, o descrição, av avisos em minutos, f forçar, s criar a sala do Meet }
 function por(c, mapa, x) {
   var e = mapa[x.i], m = e ? marca(e) : null, op = { description: x.o || '', location: x.l || '' };
   if (e && !x.f) {
@@ -77,7 +77,21 @@ function por(c, mapa, x) {
   e.removeAllReminders();
   (x.av || []).forEach(function (n) { e.addPopupReminder(n); });
   anotar(e, x, x.d ? ['D' + x.d, ''] : [String(x.de), String(x.ate)]);
+  if (x.s) sala(c, e);
   mapa[x.i] = e; return 'ok';
+}
+
+// Sala do Google Meet: só nasce se o serviço "Google Calendar API" foi acrescentado a este projeto. Sem ele, o resto funciona igual.
+function temSala() { return typeof Calendar !== 'undefined'; }
+function sala(c, e) {
+  if (!temSala() || e.getTag('sala')) return;
+  try {
+    var ag = c.getId(), id = e.getId().split('@')[0], v = null, n;
+    for (n = 0; !v && n < 3; n++) { try { v = Calendar.Events.get(ag, id); } catch (x) { Utilities.sleep(500); } }
+    if (v && !v.hangoutLink) v = Calendar.Events.patch({ conferenceData: { createRequest: { requestId: Utilities.getUuid(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } }, ag, id, { conferenceDataVersion: 1, sendUpdates: 'none' });
+    for (n = 0; v && !v.hangoutLink && n < 5; n++) { Utilities.sleep(600); v = Calendar.Events.get(ag, id); }
+    if (v && v.hangoutLink) e.setTag('sala', v.hangoutLink);
+  } catch (x) { console.warn(x); }
 }
 
 // A marca que o app deixa no compromisso: código, versão e o horário que ele gravou.
@@ -90,7 +104,7 @@ function horario(e) { return e.isAllDayEvent() ? ['D' + escreve(e.getAllDayStart
 
 function resumo(e, i, onde) {
   var h = horario(e), m = i ? marca(e) : null, o = { t: e.getTitle(), l: e.getLocation(), u: e.getLastUpdated().getTime() };
-  if (i) { o.i = i; o.v = m.v; o.m = mexido(h, m); } else { o.c = onde; o.g = e.getId(); }
+  if (i) { o.i = i; o.v = m.v; o.m = mexido(h, m); if (e.getTag('sala')) o.s = e.getTag('sala'); } else { o.c = onde; o.g = e.getId(); }
   if (h[0].charAt(0) === 'D') { o.d = h[0].slice(1); o.da = escreve(e.getAllDayEndDate()); } else { o.de = Number(h[0]); o.ate = Number(h[1]); }
   if (!i && e.isRecurringEvent()) o.rep = true;
   return o;

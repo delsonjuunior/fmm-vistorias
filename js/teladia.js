@@ -8,7 +8,7 @@ import * as Ass from './assessoria.js';
 import { plural } from './analise.js';
 import { esc, campo, ligarCampos, janela } from './campos.js';
 import { ico, icoAviso } from './icones.js';
-import { onde, contato, FAZ, falaHora } from './agenda.js';
+import { onde, lugar, contato, FAZ, falaHora } from './agenda.js';
 import { janelaGoogle } from './telagagenda.js';
 import { avisoVersao } from './aparelho.js';
 import { palavra } from './laudo.js';
@@ -23,6 +23,7 @@ import { numArt } from './depois.js';
 import { acoesDepois } from './teladepois.js';
 import { acoesPrazo } from './telaintimacao.js';
 import { cabeGuia, rotuloEnvio } from './guiacliente.js';
+import { janelaReuniao, novaReuniao, acoesReuniao, comoFoi } from './telareuniao.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase());
 let C = null, D = null, X = null, modo = '', ender = '', fila = null, aberto = '';   // ender: o endereço da tela aberta; X: as listas do dia; fila: { ks chaves na ordem, i posição } do modo um por um; aberto: a linha aberta na lista
@@ -55,7 +56,7 @@ function acoesDe(a) {
   const B = (tx, f, p) => ({ t: tx, f, p }), A = (tx, h, p) => ({ t: tx, h, p }), S = (tx, ac, p) => B(tx, () => noServico(C, s.id, ac, re), p), dataL = B('Mudar a data', () => outraData('Mudar o vencimento', l.venc, async d => { l.venc = d; await G.gravarLanc(l); }, 'Vence em'));
   const doc = s ? G.nomeDoc(s.tipo) : 'laudo', tl = s && G.tipoServ(s.tipo).laudo, abrir = p => (v ? A(`Abrir o ${palavra(v)}`, `#/v/${v.id}${situacao(v).tela || ''}`, p) : S(tl ? `Começar o ${doc}` : 'Começar', 'laudo', p));
   switch (a.a) {
-    case 'tarefa': { const msg = s && c && t.tipo === 'Ligar ou escrever' && ['contato', 'proposta'].includes(s.etapa); return [...(msg ? [B('Escrever', () => escrever(s, c, s.etapa === 'proposta'), true)] : []), B('Feito', () => feito(t), !msg), B('Mudar a data', () => outraData('Mudar a data da tarefa', t.data, async d => { t.data = d; await db.gravar('atividades', t); })), B('Editar', () => janelaTarefa(C, D, t, re))]; }
+    case 'tarefa': { if (t.meio && G.ehReuniao(t)) { const r = acoesReuniao(C, D, t, re); return [...r, B('Feito', () => feito(t), !r.some(x => x.p)), B('Mudar', () => janelaTarefa(C, D, t, re))]; } const msg = s && c && t.tipo === 'Ligar ou escrever' && ['contato', 'proposta'].includes(s.etapa); return [...(msg ? [B('Escrever', () => escrever(s, c, s.etapa === 'proposta'), true)] : []), B('Feito', () => feito(t), !msg), B('Mudar a data', () => outraData('Mudar a data da tarefa', t.data, async d => { t.data = d; await db.gravar('atividades', t); })), B('Editar', () => janelaTarefa(C, D, t, re))]; }
     case 'nota': return [B('Já emiti', () => janelaNota(C, D, l, re), true), B('Não precisa', () => semNota(l))];
     case 'receber': return [B('Cobrar', () => janelaCobrar(C, D, l, re), true), B('Recebi', () => janelaBaixa(C, D, l, re)), B('QR Code', () => janelaQr(C, { valor: l.valor, sub: [l.desc, c && R.nomeCli(c)].filter(cheio).join('\u00A0· '), fechou: re, recebi: () => janelaBaixa(C, D, l, re, { forma: 'PIX' }) })), dataL];
     case 'pagar': return [B('Paguei', () => janelaBaixa(C, D, l, re), true), dataL];
@@ -83,16 +84,16 @@ function acoesDe(a) {
 }
 // o que ajuda a resolver sem abrir outra tela: contato, endereço, relato, valor e datas
 function detalhe(a) {
-  const s = servDe(a), c = cliDe(a), l = lancDe(a), t = tarDe(a), ed = c?.edifs.find(e => e.id === s?.edId), out = [], por = (r, v) => { if (cheio(v)) out.push([r, v]); }, vai2 = ['vistoria', 'marcar', 'passou', 'visitou', 'laudo'].includes(a.a) || t?.tipo === 'Visita', loc = a.local || (vai2 ? onde(c, s?.edId) : null);
+  const s = servDe(a), c = cliDe(a), l = lancDe(a), t = tarDe(a), ed = c?.edifs.find(e => e.id === s?.edId), out = [], por = (r, v) => { if (cheio(v)) out.push([r, v]); }, vai2 = ['vistoria', 'marcar', 'passou', 'visitou', 'laudo'].includes(a.a) || t?.tipo === 'Visita', loc = a.local || (vai2 ? onde(c, s?.edId) : t?.meio ? lugar(t, c, s?.edId) : null);
   if (['pedido', 'enviar', 'proposta'].includes(a.a)) { por('Serviço', s.titulo || G.tipoServ(s.tipo).t); if (a.a !== 'proposta') por('Pedido em', G.dataBR(s.criadoEm)); por('Imóvel', ed && [R.nomeEd(ed) !== R.nomeCli(c) && R.nomeEd(ed), ed.cidade].filter(cheio).join(', ')); }
   if (a.a === 'proposta' || a.a === 'enviar') { por('Valor', s.valor ? rs(s.valor) : ''); por('Enviada em', s.propEm && G.dataBR(s.propEm)); por('Vale até', s.validade && G.dataBR(s.validade)); }
   if (l) { por(l.pago ? 'Recebido em' : 'Vence em', G.dataBR(l.pago || l.venc)); por('Cobrado em', (l.cobr || []).map(d => G.dataBR(d).slice(0, 5)).join(', ')); por('Observação', l.obs); }
-  if (loc) por('Endereço', [loc.endereco, loc.cidade].filter(cheio).join(', ')); if (t) por('Observação', t.obs); if (a.pk === 'art') por('Nº da ART', numArt(D, s)); if (a.pk) por('Entregue em', s.entregueEm && G.dataBR(s.entregueEm));
+  if (t?.meio) por('Como', comoFoi(t)); if (loc) por('Endereço', [loc.endereco, loc.cidade].filter(cheio).join(', ')); if (t) por('Observação', t.obs); if (a.pk === 'art') por('Nº da ART', numArt(D, s)); if (a.pk) por('Entregue em', s.entregueEm && G.dataBR(s.entregueEm));
   const p = a.tel !== undefined ? { tel: a.tel, nome: '' } : contato(c, QUEM[a.a] || FAZ[t?.tipo] || 'aprova'), tel = String(p.tel || '').replace(/\D/g, ''), rota = loc && R.linkRota(loc), pn = cheio(p.nome) ? ` para ${esc(p.nome.trim().split(' ')[0])}` : '';
   return `${out.length ? `<dl class="dia-f">${out.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${a.a === 'pedido' && cheio(s.obs) ? `<blockquote>${esc(s.obs)}</blockquote>` : ''}${a.nota ? `<p class="mini">${esc(a.nota)}</p>` : ''}
     <div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar${pn}</a>` : ''}${s ? `<a href="#/s/${s.id}">${ico('doc', 1.8)}Serviço</a>` : ''}${c ? `<a href="#/c/${c.id}">${ico('contato', 1.8)}Cliente</a>` : ''}</div>`;
 }
-const botoes = a => acoesDe(a).map((x, i) => (x.h ? `<a class="btn ${x.p ? 'prim' : 'sec'}" href="${x.h}">${esc(x.t)}</a>` : `<button type="button" class="btn ${x.p ? 'prim' : 'sec'}" data-da="${i}">${esc(x.t)}</button>`)).join('');
+const botoes = a => acoesDe(a).map((x, i) => (x.h ? `<a class="btn ${x.p ? 'prim' : 'sec'}" href="${esc(x.h)}" ${x.fora ? 'target="_blank" rel="noopener"' : ''}>${esc(x.t)}</a>` : `<button type="button" class="btn ${x.p ? 'prim' : 'sec'}" data-da="${i}">${esc(x.t)}</button>`)).join('');
 const ligarBotoes = (cx, a) => { const l = acoesDe(a); cx.querySelectorAll('[data-da]').forEach(b => { b.onclick = () => l[+b.dataset.da].f(); }); };
 // compromisso com hora não se adia: muda-se a data
 const adiavel = a => !['vistoria', 'laudo'].includes(a.a);
@@ -109,8 +110,8 @@ function telaLista(ass) {
   const gs = M.grupos(X.agora), n = X.agora.length, goo = D.google.filter(e => e.data === X.h), bloco = (t, l, x = item) => `<details class="mais"><summary>${t} <small class="n">${l.length}</small></summary><div class="fazer">${l.map(x).join('')}</div></details>`;
   C.app.innerHTML = `${C.topo('Meu dia')}<main class="pad gest dia">${avisoVersao()}<p class="dia-d">${maiu(new Date(`${X.h}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
     ${n > 1 ? `<a class="btn prim grande" href="#/dia/um">Fazer um por um: ${n} itens</a>` : ''}
-    <div class="atalhos"><a class="btn sec" href="#/gestao/novo">+ Novo serviço</a><button class="btn sec" data-nt>+ Tarefa</button></div>
-    ${gs.map(g => `<section data-ass="${g.k}"><h2>${g.t} <small>${g.l.length}</small></h2><div class="fazer">${g.l.map(item).join('')}</div></section>`).join('') || `<div class="cx"><b>Tudo em dia.</b><p class="mini">Pedidos, compromissos, prazos, pagamentos e propostas aparecem aqui quando pedirem ação.${X.depois.length ? '' : ' Para começar, cadastre o próximo pedido em "+ Novo serviço".'}</p></div>`}
+    <div class="atalhos tres"><a class="btn sec" href="#/gestao/novo">+ Serviço</a><button class="btn sec" data-nt>+ Tarefa</button><button class="btn sec" data-nr>+ Reunião</button></div>
+    ${gs.map(g => `<section data-ass="${g.k}"><h2>${g.t} <small>${g.l.length}</small></h2><div class="fazer">${g.l.map(item).join('')}</div></section>`).join('') || `<div class="cx"><b>Tudo em dia.</b><p class="mini">Pedidos, compromissos, prazos, pagamentos e propostas aparecem aqui quando pedirem ação.${X.depois.length ? '' : ' Para começar, cadastre o próximo pedido em "+ Serviço".'}</p></div>`}
     ${goo.length ? `<h2>No Google, hoje <small>${goo.length}</small></h2><div class="fazer dep">${goo.map(e => `<button type="button" class="faz" data-gg="${esc(e.id)}"><i>${ico('agenda')}</i><span><b>${esc(e.t)}</b><small>${esc([e.hora ? `às ${falaHora(e.hora)}` : 'dia todo', e.s].join('\u00A0· '))}</small></span></button>`).join('')}</div>` : ''}${X.depois.length ? bloco('Próximos dias', X.depois) : ''}${X.acomp.length ? bloco('Para acompanhar', X.acomp) : ''}
     ${X.adiados.length ? bloco('Adiados', X.adiados, a => `<div class="faz ad"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc([`volta em ${G.dataBR(a.ate).slice(0, 5)}`, a.s].join('\u00A0· '))}</small></span><button type="button" class="btn sec mini-btn" data-tz="${esc(M.chaveDe(a))}">Trazer de volta</button></div>`) : ''}
     ${cartaoCaixa()}<a class="btn link" href="#/gestao/agenda">Abrir a agenda completa</a></main>`;
@@ -119,7 +120,7 @@ function telaLista(ass) {
   const encher = d => { const a = todos.get(d.dataset.k), cx = d.querySelector('.dia-c'); if (!a || cx.firstChild) return; cx.innerHTML = `${detalhe(a)}<div class="prox-b">${botoes(a)}${adiavel(a) ? '<button type="button" class="btn link" data-adia>Adiar</button>' : ''}</div>`; ligarBotoes(cx, a); const b = cx.querySelector('[data-adia]'); if (b) b.onclick = () => janelaAdiar(a); };
   C.app.querySelectorAll('.dia-i').forEach(d => { if (d.open) encher(d); d.ontoggle = () => { if (d.open) { encher(d); aberto = d.dataset.k; C.app.querySelectorAll('.dia-i[open]').forEach(o => { if (o !== d) o.open = false; }); } else if (aberto === d.dataset.k) aberto = ''; }; });
   C.app.querySelectorAll('[data-gg]').forEach(b => { b.onclick = () => janelaGoogle(C, goo.find(e => e.id === b.dataset.gg), re); });
-  C.app.querySelector('[data-nt]').onclick = () => janelaTarefa(C, D, G.tarefaNova(), re, true);
+  C.app.querySelector('[data-nt]').onclick = () => janelaTarefa(C, D, G.tarefaNova(), re, true); C.app.querySelector('[data-nr]').onclick = () => janelaReuniao(C, D, novaReuniao(D), re, true);
   C.app.querySelectorAll('[data-tz]').forEach(b => { b.onclick = () => { const a = X.adiados.find(y => M.chaveDe(y) === b.dataset.tz); M.adiar(a); re(); }; });
   const g = ass && C.app.querySelector(`[data-ass="${CSS.escape(ass)}"]`); if (g) setTimeout(() => g.scrollIntoView({ block: 'start' }), 60);
 }

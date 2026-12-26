@@ -52,7 +52,7 @@ export const falaHora = t => { const [a, b] = (typeof t === 'number' ? hhmm(t) :
 export const segunda = d => { const n = new Date(`${d}T12:00`).getDay(); return G.maisDias(d, n ? 1 - n : -6); };
 // no domingo, a semana que interessa é a que começa no dia seguinte
 export const semanaDe = (h = G.hojeISO()) => segunda(new Date(`${h}T12:00`).getDay() ? h : G.maisDias(h, 1));
-export const TIPO_TAR = { Visita: 'vis', 'Escrever o laudo': 'laudo', 'Apresentar o laudo': 'apr' };
+export const TIPO_TAR = { Visita: 'vis', 'Reunião': 'reu', 'Escrever o laudo': 'laudo', 'Apresentar o laudo': 'apr' };
 const outraPessoa = (a, b) => !!a.quem && !!b.quem && a.quem !== b.quem;
 // os sete dias a partir da segunda-feira ini. Cada dia: com (o que tem hora), sem (o que só tem data), livre ('dia', 'manha', 'tarde' ou '') e par (feriado ou domingo).
 // k: vis (vistoria e visita), laudo (horas de escrever), apr (apresentar o laudo), tar, entrega, demanda, prazo, google (só leitura). ok: já feito. quem: só o que é de uma pessoa e o que não tem responsável
@@ -66,7 +66,7 @@ export function semana(D, ini, { quem = '', h = G.hojeISO(), agora = 0, nomeTrab
   for (const e of eventosAssess(D, h)) if (no(e.data)) l.push({ ...e, k: e.k || 'vis' });
   for (const e of eventosPrazo(D, h, true)) if (no(e.data)) l.push(e);
   for (const v of D.visitas || []) if (no(v.feitaEm)) { const c = cli(v.clienteId); l.push({ id: `a-${v.id}`, sid: v.servicoId, k: 'vis', t: 'Visita técnica', s: c ? R.nomeCli(c) : '', data: v.feitaEm, hora: v.data === v.feitaEm ? v.hora : '', min: v.dur || 180, h: `#/a/${v.servicoId}/visitas/${v.id}`, ok: true, quem: D.E?.engenheiros?.find(x => x.nome === v.quem)?.id || '' }); }
-  for (const a of D.atividades) if (no(a.data)) { const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId), fora = ['Visita', 'Apresentar o laudo'].includes(a.tipo), o = fora ? onde(c, s?.edId) : null; l.push({ id: a.id, aid: a.id, sid: a.servicoId, k: TIPO_TAR[a.tipo] || 'tar', tt: a.tipo, t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', data: a.data, hora: a.hora, min: duraTar(a), h: s ? `#/s/${s.id}/tarefas` : '', quem: a.quem || '', ok: !!a.feitoEm, local: o ? [o.endereco, o.cidade].filter(cheio).join(', ') : '', tel: fora ? c?.telefone : '' }); }
+  for (const a of D.atividades) if (no(a.data)) { const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId), fora = a.tipo === 'Visita' || G.ehReuniao(a), o = lugar(a, c, s?.edId); l.push({ id: a.id, aid: a.id, sid: a.servicoId, k: TIPO_TAR[a.tipo] || 'tar', tt: a.tipo, t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', data: a.data, hora: a.hora, min: duraTar(a), h: s ? `#/s/${s.id}/tarefas` : '', quem: a.quem || '', ok: !!a.feitoEm, local: o ? [o.endereco, o.cidade].filter(cheio).join(', ') : '', tel: fora ? c?.telefone : '', ...(a.meio ? { meio: G.meioDe(a), link: a.link || '' } : {}) }); }
   for (const v of D.vistorias) if (!v.servicoId && v.tipoLaudo !== 'croqui' && no(dataRef(v))) l.push({ id: `l-${v.id}`, k: 'vis', t: voltou(v) ? 'Revistoria' : 'Vistoria', s: cheio(v.cliente?.nome) ? v.cliente.nome.trim() : nomeTrab(v), data: dataRef(v), hora: '', h: `#/v/${v.id}`, ok: !!v.emitidoEm, quem: '' });
   for (const e of D.google || []) if (no(e.data)) l.push(e);
   const meus = l.filter(e => !quem || !e.quem || e.quem === quem);
@@ -94,9 +94,11 @@ export function vagaNoDia(D, d, min, { desde = EXPED[0] * 60, quem = '', id = ''
 // ---------- o que é de hoje ----------
 // endereço só do imóvel do serviço, ou do único imóvel do cliente: na dúvida, o app não adivinha para onde ir
 export const onde = (c, edId) => { const e = c?.edifs?.find(x => x.id === edId) || (!edId && c?.edifs?.length === 1 ? c.edifs[0] : null); return e && cheio(e.endereco) ? { endereco: e.endereco, cidade: e.cidade } : null; };
+// onde é a tarefa: só a visita e a reunião presencial têm endereço. O que a pessoa escreveu vale mais que o do imóvel
+export const lugar = (a, c, edId) => (a.tipo !== 'Visita' && G.meioDe(a) !== 'pres' ? null : cheio(a.local) ? { endereco: a.local, cidade: '' } : onde(c, edId));
 // quem chamar: a pessoa que cuida daquilo (abre o imóvel, aprova, recebe a cobrança), depois quem responde pelo cliente
 export const contato = (c, faz) => { if (!c) return {}; const k = (c.contatos || []).find(x => x.faz?.includes(faz) && cheio(x.telefone)) || [R.responsavel(c)].find(x => cheio(x?.telefone)); return k ? { tel: k.telefone, nome: k.nome } : { tel: c.telefone, nome: '' }; };
-export const FAZ = { Visita: 'visita', 'Ligar ou escrever': 'aprova', 'Enviar proposta': 'aprova', 'Pedir documentos': 'aprova', Entregar: 'laudo', 'Apresentar o laudo': 'laudo', Cobrar: 'cobra' };
+export const FAZ = { Visita: 'visita', 'Reunião': 'aprova', 'Ligar ou escrever': 'aprova', 'Enviar proposta': 'aprova', 'Pedir documentos': 'aprova', Entregar: 'laudo', 'Apresentar o laudo': 'laudo', Cobrar: 'cobra' };
 // D: { clientes, servicos, atividades, vistorias, demandas, visitas }. Devolve o que é de hoje, o que vem amanhã e o que atrasou
 export function doDia(D, nomeTrab, h = G.hojeISO()) {
   const am = G.maisDias(h, 1), l = [], cli = id => D.clientes.find(c => c.id === id), serv = id => D.servicos.find(s => s.id === id);
@@ -112,7 +114,7 @@ export function doDia(D, nomeTrab, h = G.hojeISO()) {
   }
   for (const a of D.atividades) if (!a.feitoEm && a.data) {
     const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId);
-    l.push({ id: a.id, k: 'tarefa', tt: a.tipo, d: a.data, hora: a.hora || '', t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', h: s ? `#/s/${s.id}/tarefas` : '#/gestao/agenda', ...(['Visita', 'Apresentar o laudo'].includes(a.tipo) ? { local: onde(c, s?.edId) } : {}), ...(FAZ[a.tipo] ? contato(c, FAZ[a.tipo]) : {}) });
+    l.push({ id: a.id, k: 'tarefa', tt: a.tipo, d: a.data, hora: a.hora || '', t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', h: s ? `#/s/${s.id}/tarefas` : '#/gestao/agenda', ...(a.tipo === 'Visita' || G.meioDe(a) === 'pres' ? { local: lugar(a, c, s?.edId) } : {}), ...(a.meio ? { meio: G.meioDe(a), link: a.link || '' } : {}), ...(FAZ[a.tipo] ? contato(c, FAZ[a.tipo]) : {}) });
   }
   const ordem = ['vistoria', 'prazo', 'entrega', 'demanda', 'tarefa'], no = f => l.filter(f).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || ordem.indexOf(a.k) - ordem.indexOf(b.k));
   return { h, hoje: no(x => x.d === h), amanha: no(x => x.d === am), atraso: no(x => x.d < h) };

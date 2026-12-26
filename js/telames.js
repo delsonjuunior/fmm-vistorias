@@ -8,8 +8,8 @@ import { esc } from './campos.js';
 import { ico } from './icones.js';
 
 const { cheio } = R, DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-// quatro tons: vistoria e visita, trabalho no laudo, data de entrega ou prazo, e o resto. O nome sempre aparece escrito na lista do dia
-const tom = e => ({ vis: 'vis', laudo: 'laudo', apr: 'laudo', entrega: 'data', demanda: 'data', prazo: 'data', google: 'goo' }[e.k] || 'tar'), nomeE = e => e.c || e.t;
+// quatro tons: vistoria, visita e reunião, trabalho no laudo, data de entrega ou prazo, e o resto. O nome sempre aparece escrito na lista do dia
+const tom = e => ({ vis: 'vis', reu: 'vis', laudo: 'laudo', apr: 'laudo', entrega: 'data', demanda: 'data', prazo: 'data', google: 'goo' }[e.k] || 'tar'), nomeE = e => e.c || e.t;
 const dia = d => `${DIAS[new Date(`${d}T12:00`).getDay()]}, ${+d.slice(8)} de ${G.MESES[+d.slice(5, 7) - 1]}`;
 
 // as três visões da agenda

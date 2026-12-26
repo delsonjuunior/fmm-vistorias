@@ -5,6 +5,7 @@ import * as cfg from './config.js';
 import * as loc from './local.js';
 import * as G from './gestao.js';
 import * as Gg from './gagenda.js';
+import { semSala } from './reuniao.js';
 
 const CH = 'gcal', LOTE = 20, ANTES = 45, DEPOIS = 400, VER = [35, 120];   // dias que o app acompanha na agenda dele e nas outras
 let C = null, indo = null, relogio = null, tentou = 0, outraVez = 0; const curiosos = new Set();   // outraVez: 1 algo foi gravado aqui durante a conversa; 2 ficou uma mudança do Google por aplicar
@@ -13,7 +14,7 @@ const avisa = x => curiosos.forEach(f => f(x));
 
 // ---------- a situação, só deste aparelho ----------
 // env: o que já foi mandado · fora: compromissos lidos · mud: o que o Google mudou no app · sum: apagados lá · pegar: criados lá que passaram a ser do app
-const vazio = url => ({ id: CH, url, agenda: '', env: {}, fora: [], mud: [], sum: [], pegar: [], em: '', erro: null, versao: 0 });
+const vazio = url => ({ id: CH, url, agenda: '', env: {}, fora: [], mud: [], sum: [], pegar: [], em: '', erro: null, versao: 0, sala: false });
 export async function situacao() { const { url } = Gg.ler(cfg.ler()), s = await loc.ler(CH).catch(() => null); return s && s.url === url ? { ...vazio(url), ...s } : vazio(url); }
 let naMao = null;   // a situação que a conversa em andamento está usando: quem mexe em um aviso no meio dela mexe nesta mesma, e nada se perde
 export const guardar = async f => { const lida = naMao || await situacao(), s = naMao || lida; f(s); await loc.gravar(s); return s; };
@@ -66,10 +67,11 @@ async function rodar() {
       const por = [...l.filter(x => forca.has(x.i)).map(x => ({ ...x, f: true })), ...p.por.filter(x => !forca.has(x.i) && !espera.has(x.i))]; if (volta && !por.length && !p.tirar.length) break;
       const lote = por.slice(0, LOTE), tirar = p.tirar.slice(0, LOTE), fim = l.reduce((a, x) => (x.data > a ? x.data : a), G.maisDias(h, DEPOIS)); avisa({ falta: por.length });
       const r = await pedir(o, { faz: 'juntar', de: zero(G.maisDias(h, -ANTES)), ate: zero(G.maisDias(fim, 2)), por: lote.map(Gg.envio), tirar, pegar, ver: volta ? [] : o.ver.map(v => v.id), vde: zero(G.maisDias(h, -VER[0])), vate: zero(G.maisDias(h, VER[1])) });
-      if (saiu()) return null; s.versao = r.versao; if (volta) r.fora = [...r.fora.filter(e => e.c === 'app'), ...deLa]; else deLa = r.fora.filter(e => e.c !== 'app');
+      if (saiu()) return null; s.versao = r.versao; s.sala = !!r.sala; if (volta) r.fora = [...r.fora.filter(e => e.c === 'app'), ...deLa]; else deLa = r.fora.filter(e => e.c !== 'app');
       if (s.agenda && s.agenda !== r.agenda) { s.agenda = r.agenda; s.env = {}; forca.clear(); continue; }   // a agenda do app foi apagada no Google e nasceu outra: manda tudo de novo
       s.agenda = r.agenda; const v = Gg.lerVolta(D, l, s.env, r, h, Gg.compromissos(D, E, G.maisDias(h, -ANTES))); s.env = v.env; s.pegar = s.pegar.filter(x => !pegar.includes(x)); for (const x of lote) forca.delete(x.i); v.forcar.forEach(forcar);
       s.sum = [...s.sum.filter(i => s.env[i]?.sumiu), ...v.sumidos]; s.fora = v.fora;
+      for (const x of v.salas) { const a = await db.ler('atividades', x.i.slice(2)); if (!a || !semSala(a)) continue; a.link = x.link; a.sala = 'google'; await db.gravar('atividades', a); mudou = true; }   // lê de novo: a pessoa pode ter mudado a reunião durante a conversa. Só preenche o link que faltava, sem esperar ela sair do campo
       if (v.mudar.length && parada()) {
         for (const m of v.mudar) {
           const a = Gg.levar(D, m.i, m.q); if (!a) { espera.add(m.i); continue; } await db.gravar(a.loja, a.o); mudou = true; forcar(m.i);

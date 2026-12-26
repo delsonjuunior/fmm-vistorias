@@ -13,7 +13,8 @@ import { emAberto, naHora, janelaCobrar } from './cobrar.js';
 import { janelaBaixa, janelaNota, camposNota, limparNota, notaPadrao, noCartao } from './receber.js';
 import { provaDe, campoProva, ligarProva, fecharProva } from './comprovante.js';
 import { janelaFixa, vezes } from './telafixas.js';
-import { eventos, choque, diaParado, duraTar, duras } from './agenda.js';
+import { eventos, choque, diaParado, duraTar, duras, lugar } from './agenda.js';
+import { janelaReuniao, novaReuniao, comoFoi, faltaSala } from './telareuniao.js';
 import * as Dia from './dia.js';
 import * as Pz from './prazo.js';
 import { ico, icoAviso } from './icones.js';
@@ -58,8 +59,10 @@ export function blocoFazer(x) {
 // botões "+ Recebimento", "+ Despesa" e "+ Tarefa"
 export function ligarNovos(re, x = {}) {
   C.app.querySelectorAll('[data-nl]').forEach(b => { b.onclick = () => janelaLanc(C, D, G.lancNovo({ tipo: b.dataset.nl, cat: b.dataset.nl === 'rec' ? 'Serviços' : '', nf: b.dataset.nl === 'rec' ? notaPadrao() : '', ...x }), re, true); });
-  C.app.querySelectorAll('[data-nt]').forEach(b => { b.onclick = () => janelaTarefa(C, D, G.tarefaNova(), re, true); });
+  C.app.querySelectorAll('[data-nt]').forEach(b => { b.onclick = () => janelaTarefa(C, D, G.tarefaNova(), re, true); }); C.app.querySelectorAll('[data-nr]').forEach(b => { b.onclick = () => janelaReuniao(C, D, novaReuniao(D), re, true); });
 }
+// os dois botões que marcam algo na agenda
+export const botoesMarcar = () => `<div class="atalhos marcar"><button type="button" class="btn prim" data-nt>+ Nova tarefa</button><button type="button" class="btn sec" data-nr>${ico('video', 1.8)}Agendar reunião</button></div>`;
 
 // ---------- janelas: lançamento e tarefa ----------
 const opServ = () => [['', 'Nenhum'], ...[...D.servicos].sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).map(s => [s.id, [cli(s.clienteId) && R.nomeCli(cli(s.clienteId)), G.nomeServ(s, D.clientes)].filter(Boolean).join('\u00A0· ')])];
@@ -122,19 +125,19 @@ export function avisoChoque(dados, x) {
   return { bate: k.bate.length, html: `${k.bate.length ? `<div class="aviso forte"><b>Já existe compromisso neste horário:</b><ul class="lista-s">${k.bate.map(l).join('')}</ul></div>` : ''}${k.dia.length ? `<div class="mini">${k.bate.length ? 'Também' : 'Já marcado'} neste dia:<ul class="lista-s">${k.dia.map(l).join('')}</ul></div>` : ''}${dia ? `<p class="mini">${dia}</p>` : ''}` };
 }
 export function janelaTarefa(ctx, dados, a, depois, novo = false) {
-  C = ctx; D = dados; const x = { ...a }, eq = cfg.ler().engenheiros.filter(e => cheio(e.nome)); let m;
+  C = ctx; D = dados; if (G.ehReuniao(a)) return janelaReuniao(C, D, a, depois, novo); const x = { ...a }, eq = cfg.ler().engenheiros.filter(e => cheio(e.nome)); let m;
   const dur = () => (x.hora ? escolha({ dur: duraTar(x) }, 'dur', 'Duração', duras(duraTar(x))) : '');
   const html = () => `${chips(x, 'tipo', 'Tipo', G.TAREFAS.map(t => [t, t]), true)}${campo(x, 'titulo', 'O que fazer', `placeholder="${esc(x.tipo && x.tipo !== 'Outra' ? x.tipo : 'ex.: conferir as fotos do laudo')}" autocomplete="off"`)}<div class="linha2">${campo(x, 'data', 'Data', '', 'date')}${campo(x, 'hora', 'Hora (opcional)', '', 'time')}</div><div data-dur>${dur()}</div><div data-chq role="status"></div>
     ${a.servicoId && novo ? '' : escolha(x, 'servicoId', 'Serviço ligado', opServ())}${eq.length > 1 ? escolha(x, 'quem', 'Quem faz', [['', 'Não definido'], ...eq.map(e => [e.id, e.nome])]) : ''}${area(x, 'obs', 'Observação', 'placeholder="ex.: levar a escada; portaria pede documento"')}`;
   const chq = () => { const b = m.querySelector('[data-chq]'), c = x.data && (x.hora || x.tipo === 'Visita') ? avisoChoque(D, { data: x.data, hora: x.hora, id: a.id, quem: x.quem, min: duraTar(x) }) : { bate: 0, html: '' }; b.innerHTML = c.html; m.querySelector('.mbot .prim').textContent = c.bate ? 'Marcar assim mesmo' : 'Salvar'; };
   // a duração só aparece com hora marcada. Ela começa pela do tipo de tarefa e muda junto com ele, até a pessoa escolher outra
   const ligDur = () => { const s = m.querySelector('[data-dur] select'); if (s) s.onchange = () => { x.dur = +s.value; chq(); }; };
-  const montar = () => { const f = m.querySelector('.form'); f.innerHTML = html(); ligarCampos(f, x, k => { if (k === 'servicoId') x.clienteId = serv(x.servicoId)?.clienteId || ''; if (k === 'hora') { const d = f.querySelector('[data-dur]'); if (!!x.hora !== !!d.firstElementChild) { d.innerHTML = dur(); ligDur(); } } if (['data', 'hora', 'quem'].includes(k)) chq(); }, k => { if (k === 'tipo') montar(); }); ligDur(); chq(); };
+  const montar = () => { const f = m.querySelector('.form'); f.innerHTML = html(); ligarCampos(f, x, k => { if (k === 'servicoId') x.clienteId = serv(x.servicoId)?.clienteId || ''; if (k === 'hora') { const d = f.querySelector('[data-dur]'); if (!!x.hora !== !!d.firstElementChild) { d.innerHTML = dur(); ligDur(); } } if (['data', 'hora', 'quem'].includes(k)) chq(); }, k => { if (k !== 'tipo') return; if (!G.ehReuniao(x)) return montar(); m.remove(); if (G.TAREFAS.includes(x.titulo) || !cheio(x.titulo)) x.titulo = x.tipo === 'Reunião' ? '' : x.tipo; janelaReuniao(C, D, { ...x }, depois, novo, { virou: true }); }); ligDur(); chq(); };   // reunião tem janela própria: cliente, sala e convite
   m = janela(C, novo ? 'Nova tarefa' : 'Tarefa', html(), async () => { if (!x.hora) delete x.dur; if (!cheio(x.titulo)) x.titulo = x.tipo === 'Outra' ? '' : x.tipo; if (!cheio(x.titulo)) { C.toast('Escreva o que fazer.'); return false; } await db.gravar('atividades', x); depois(); },
     novo ? {} : { outro: { t: 'Excluir', f: () => C.confirmar(`Excluir a tarefa "${x.titulo}"?`, 'Excluir', async () => { await db.excluir('atividades', a.id); depois(); }) } });
-  montar();
+  montar(); return m;
 }
-export const linhaTarefa = (a, semCli = false) => { const c = semCli === true ? null : cli(a.clienteId), n = a.data ? G.entre(G.hojeISO(), a.data) : null; return `<div class="tar ${a.feitoEm ? 'ok' : n !== null && n < 0 ? 'at' : ''}"><button type="button" class="tar-c" data-tf="${a.id}" aria-label="${a.feitoEm ? 'Reabrir' : 'Marcar como feita'}: ${esc(a.titulo)}">${a.feitoEm ? '✓' : ''}</button><button type="button" class="tar-t" data-te="${a.id}"><b>${esc(a.titulo || a.tipo)}</b><small>${esc([a.data ? `${G.dataBR(a.data).slice(0, 5)}${a.hora ? ` às ${a.hora}` : ''}${a.feitoEm ? '' : ` · ${quando(n)}`}` : 'sem data', c && R.nomeCli(c)].filter(Boolean).join('\u00A0· '))}</small></button></div>`; };
+export const linhaTarefa = (a, semCli = false) => { const c = semCli === true ? null : cli(a.clienteId), n = a.data ? G.entre(G.hojeISO(), a.data) : null; return `<div class="tar ${a.feitoEm ? 'ok' : n !== null && n < 0 ? 'at' : ''}"><button type="button" class="tar-c" data-tf="${a.id}" aria-label="${a.feitoEm ? 'Reabrir' : 'Marcar como feita'}: ${esc(a.titulo)}">${a.feitoEm ? '✓' : ''}</button><button type="button" class="tar-t" data-te="${a.id}"><b>${esc(a.titulo || a.tipo)}</b><small>${esc([a.data ? `${G.dataBR(a.data).slice(0, 5)}${a.hora ? ` às ${a.hora}` : ''}${a.feitoEm ? '' : ` · ${quando(n)}`}` : 'sem data', a.meio && comoFoi(a), c && R.nomeCli(c)].filter(Boolean).join('\u00A0· '))}</small>${a.meio && faltaSala(a) ? '<em class="junto">⚠ falta criar a sala</em>' : ''}</button></div>`; };
 export function ligarTarefas(re, cx = C.app) {
   cx.querySelectorAll('[data-tf]').forEach(b => { b.onclick = async () => { const a = D.atividades.find(x => x.id === b.dataset.tf); a.feitoEm = a.feitoEm ? '' : G.hojeISO(); await db.gravar('atividades', a); re(); }; });
   cx.querySelectorAll('[data-te]').forEach(b => { b.onclick = () => janelaTarefa(C, D, D.atividades.find(x => x.id === b.dataset.te), re); });
@@ -183,7 +186,7 @@ function blocoCarga(cx, l, quem, escolher) {
 
 // ---------- agenda ----------
 // leva para o calendário do aparelho, tudo ou um compromisso só. l: o que vem de eventos() ou de tarefaEv()
-const tarefaEv = a => ({ id: a.id, t: [a.titulo || a.tipo, cli(a.clienteId) && R.nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), data: a.data, hora: a.hora, min: duraTar(a), obs: a.obs });
+const tarefaEv = a => { const o = a.meio && lugar(a, cli(a.clienteId), serv(a.servicoId)?.edId); return { id: a.id, t: [a.titulo || a.tipo, cli(a.clienteId) && R.nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), data: a.data, hora: a.hora, min: duraTar(a), obs: [a.link && `Link da reunião: ${a.link}`, a.obs].filter(cheio).join('\n'), ...(a.link || o ? { local: a.link || [o.endereco, o.cidade].filter(cheio).join(', ') } : {}) }; };
 export function paraCalendario(ctx, dados, l) {
   C = ctx; D = dados; const h = G.hojeISO(), v = l.filter(e => e.data >= h).map(e => (e.s ? { ...e, t: `${e.t}: ${e.s}`, obs: cheio(e.tel) ? `Contato: ${e.tel}` : '' } : e)); if (!v.length) return C.toast('Não há nada marcado daqui para a frente.');
   C.entregar(G.ics(v), l.length === 1 ? `${`${G.dataBR(v[0].data).slice(0, 5).replace('/', '-')} ${v[0].t}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').slice(0, 90).trim()}.ics` : `Agenda FMM ${h}.ics`);
@@ -195,7 +198,7 @@ export async function telaLista(ctx) {
   const junto = x => (x.data >= h && x.hora && choque(D, x).bate.length ? '<em class="junto">⚠ no mesmo horário de outro compromisso</em>' : '');   // dois compromissos que se encontram aparecem marcados nos dois
   const itens = [...tar.map(a => ({ d: a.data || '9', hr: a.hora || '99', x: (y => y.replace(/<\/small><\/button>/, `</small>${junto({ id: a.id, data: a.data, hora: a.hora, quem: a.quem, min: duraTar(a) })}</button>`))(a.data >= h ? linhaTarefa(a).replace(/<\/div>$/, `${botCal(a.id, a.titulo || a.tipo)}</div>`) : linhaTarefa(a)) })), ...ev.map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev ${e.data < h ? 'at' : ''}"><a class="tar-l" href="${e.h}"><i class="tar-c">${ico(e.k || 'vistoria', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small>${e.k ? '' : junto(e)}</span></a>${e.data >= h ? botCal(e.id, `${e.t}, ${e.s}`) : ''}</div>` })), ...D.google.filter(e => e.data >= h).map(e => ({ d: e.data, hr: e.hora || '00', x: `<div class="tar ev"><button type="button" class="tar-l" data-gg="${esc(e.id)}"><i class="tar-c gg-i">${ico('agenda', 2)}</i><span class="tar-t"><b>${esc(e.t)}${e.hora ? ` às ${esc(e.hora)}` : ''}</b><small>${esc([`${G.dataBR(e.data).slice(0, 5)} · ${quando(G.entre(h, e.data))}`, e.s].join('\u00A0· '))}</small></span></button></div>` }))].sort((a, b) => a.d.localeCompare(b.d) || a.hr.localeCompare(b.hr));
   const S = [['Atrasadas', d => d < h], ['Hoje', d => d === h], ['Próximos 7 dias', d => d > h && d <= G.maisDias(h, 7)], ['Depois', d => d > G.maisDias(h, 7) && d !== '9'], ['Sem data', d => d === '9']];
-  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest">${visoes('lista')}${avisosGoogle(D, cfg.ler(), D.gsit)}<button class="btn prim grande" data-nt>+ Nova tarefa</button>${linhaSituacao(cfg.ler(), D.gsit)}
+  C.app.innerHTML = `${C.topo('Agenda')}<main class="pad gest">${visoes('lista')}${avisosGoogle(D, cfg.ler(), D.gsit)}${botoesMarcar()}${linhaSituacao(cfg.ler(), D.gsit)}
     ${S.map(([t, f]) => { const l = itens.filter(i => f(i.d)); return l.length ? `<h2 class="${t === 'Atrasadas' ? 'al' : ''}">${t} <small>${l.length}</small></h2><div class="tars">${l.map(i => i.x).join('')}</div>` : ''; }).join('') || '<p class="vazio">Nada marcado. Vistorias, visitas, prazos de entrega e demandas da assessoria aparecem aqui sozinhos.</p>'}
     ${itens.length ? '<button class="btn sec grande" id="aics">Levar tudo para o calendário do aparelho</button><p class="mini">O app gera um arquivo de calendário com o que está marcado daqui para a frente. Abra o arquivo para incluir no Google Agenda, no calendário do iPhone ou no Outlook. Para levar um compromisso só, use o botão ao lado dele. Se algo mudar aqui, leve de novo.</p><p class="mini">O lembrete toca um dia e uma hora antes; no que não tem hora, às 9 h da véspera e às 9 h do dia. Alguns calendários, como o Google Agenda, podem usar no lugar o aviso padrão da sua conta: confira no primeiro que levar.</p>' : ''}
     ${feitas.length ? `<details class="mais"><summary>Feitas <small>as últimas ${feitas.length}</small></summary><div class="tars">${feitas.map(linhaTarefa).join('')}</div></details>` : ''}</main>`;

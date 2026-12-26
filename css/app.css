@@ -944,6 +944,7 @@ details.mais>summary small.n{display:inline;margin-left:4px}.caixa .form>h2:not(
 .fazer.dep .faz.resolv i{background:#e6f0ea;color:#256b4c}
 .fazer.dep .faz.resolv.na i{background:#f0ebe4;color:#6b5e57}
 .fazer.dep .faz em{font-size:18px}
+.fazer.dep .faz em.pz-q{font-size:12px}.fazer.dep .faz.resolv em.pz-q{font-size:18px}
 /* carga de cada pessoa, na lista de serviços */
 .cgs{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 .cg{display:flex;flex-direction:column;gap:5px;width:100%;padding:11px 12px;border:1px solid var(--linha);border-radius:12px;background:#fff;font:inherit;color:var(--graf);text-align:left;cursor:pointer}

@@ -20,6 +20,7 @@ import { janelaNegociar } from './negociar.js';
 import { janelaHoras, naoPedir } from './horas.js';
 import { numArt } from './depois.js';
 import { acoesDepois } from './teladepois.js';
+import { acoesPrazo } from './telaintimacao.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase());
 let C = null, D = null, X = null, modo = '', ender = '', fila = null, aberto = '';   // ender: o endereço da tela aberta; X: as listas do dia; fila: { ks chaves na ordem, i posição } do modo um por um; aberto: a linha aberta na lista
@@ -73,6 +74,7 @@ function acoesDe(a) {
     case 'concluir': return [S('Concluir o serviço', 'concluir', true)];
     case 'horas': return [B('Anotar as horas', () => janelaHoras(C, s, v, re), true), B('Não anotar neste serviço', async () => { await naoPedir(s.id); await re(); C.toast('O app não pede mais as horas deste serviço.', 6000, { t: 'Desfazer', f: async () => { await naoPedir(s.id, false); re(); } }); })];
     case 'depois': return acoesDepois(C, D, s, a.pk, re);
+    case 'proc': return acoesPrazo(C, D, a.id, re);
     case 'renovar': return [B('Novo serviço', () => { sessionStorage.setItem('fmm-tipo-novo', 'insp'); vai(`#/gestao/novo/${a.cid}/${a.eid}`); }, true), A('Abrir o imóvel', a.h)];
     default: return [A('Abrir', a.h, true)];
   }
@@ -100,7 +102,7 @@ function janelaAdiar(a) {
 }
 
 // ---------- lista ----------
-const item = a => { const k = M.chaveDe(a); return `<details class="dia-i ${a.n < 0 && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}" data-k="${esc(k)}" ${aberto === k ? 'open' : ''}><summary class="faz"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></summary><div class="dia-c"></div></details>`; };
+const item = a => { const k = M.chaveDe(a); return `<details class="dia-i ${(a.n < 0 || a.al) && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}" data-k="${esc(k)}" ${aberto === k ? 'open' : ''}><summary class="faz"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></summary><div class="dia-c"></div></details>`; };
 function telaLista(ass) {
   const gs = M.grupos(X.agora), n = X.agora.length, bloco = (t, l, x = item) => `<details class="mais"><summary>${t} <small class="n">${l.length}</small></summary><div class="fazer">${l.map(x).join('')}</div></details>`;
   C.app.innerHTML = `${C.topo('Meu dia')}<main class="pad gest dia">${avisoVersao()}<p class="dia-d">${maiu(new Date(`${X.h}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
@@ -131,7 +133,7 @@ function telaUm() {
     const b = C.app.querySelector('[data-de-novo]'); if (b) b.onclick = () => { fila = null; telaUm(); }; C.app.querySelector('.um-c h2').focus({ preventScroll: true }); return;
   }
   C.app.innerHTML = `${C.topo('Um por um', '#/dia')}<main class="pad gest dia"><div class="um-p"><span>${fila.i + 1} de ${n}</span><i><b style="width:${Math.round((100 * (fila.i + 1)) / n)}%"></b></i></div>
-    <section class="cx um-c ${a.n < 0 && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}"><span class="mini t">${G.ASSUNTOS.find(y => y[0] === a.g)[1]} · ${quando(a.n)}</span><h2 tabindex="-1">${esc(semValor(a.t))}</h2><p>${esc(a.s)}</p>${detalhe(a)}<div class="prox-b" data-bts>${botoes(a)}</div></section>
+    <section class="cx um-c ${(a.n < 0 || a.al) && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}"><span class="mini t">${G.ASSUNTOS.find(y => y[0] === a.g)[1]} · ${quando(a.n)}</span><h2 tabindex="-1">${esc(semValor(a.t))}</h2><p>${esc(a.s)}</p>${detalhe(a)}<div class="prox-b" data-bts>${botoes(a)}</div></section>
     <div class="linha3 bts um-n"><button type="button" class="btn sec" data-u="ant" ${ant < 0 ? 'disabled' : ''}>‹ Voltar</button><button type="button" class="btn sec" data-u="adiar" ${adiavel(a) ? '' : 'disabled'}>Adiar</button><button type="button" class="btn sec" data-u="pular">Pular ›</button></div></main>`;
   ligarBotoes(C.app.querySelector('[data-bts]'), a); const muda = i => { fila.i = i; telaUm(); scrollTo(0, 0); };
   C.app.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => (b.dataset.u === 'ant' ? muda(ant) : b.dataset.u === 'pular' ? muda(fila.i + 1) : janelaAdiar(a)); }); C.app.querySelector('.um-c h2').focus({ preventScroll: true });

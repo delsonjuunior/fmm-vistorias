@@ -14,6 +14,7 @@ import * as TG from './telagestao.js';
 import { emAberto } from './cobrar.js';
 import { ativo as assessAtiva } from './assessoria.js';
 import { linkTudo } from './menu.js';
+import { prazos, levarNotificacao } from './intimacao.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let C = null, c = null, vs = [], servs = [], lancs = [];   // o que o app empresta às telas, o cliente aberto, os trabalhos, os serviços e os recebimentos dele
@@ -127,8 +128,8 @@ function situacaoCli(h) {
   const px = R.vencimentos({ edifs: c.edifs.map(e => ({ ...e, docs: {} })) }, vs, h, 36500).find(a => a.tipo === 'insp'), pred = c.edifs.some(R.ehPredio), mes = d => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
   const quando = d => { const m = Math.round(d / 30.44); return d < 0 ? 'passou da data' : m < 1 ? 'neste mês' : m < 24 ? `em ${plural(m, 'mês', 'meses')}` : `em ${plural(Math.round(m / 12), 'ano', 'anos')}`; };
   // o próximo passo dos serviços abertos: a data mais próxima ou, sem data, o que falta no último mexido
-  const dia = d => (d === h ? 'hoje' : d === G.maisDias(h, 1) ? 'amanhã' : `em ${G.dataBR(d).slice(0, 5)}`), passos = ab.flatMap(s => [['contato', 'proposta', 'fechado'].includes(s.etapa) && s.vistoria && [s.vistoria, 'vistoria'], ['fechado', 'execucao'].includes(s.etapa) && s.entrega && [s.entrega, 'entrega']].filter(Boolean)).sort((a, b) => a[0].localeCompare(b[0]))[0];
-  const passo = passos ? (passos[0] < h ? `⚠ ${passos[1]} atrasada` : `${passos[1]} ${dia(passos[0])}`) : ab.length ? { contato: 'falta a proposta', proposta: 'esperando resposta', fechado: assessAtiva(ab[0]) ? 'contrato fechado' : 'falta a vistoria', execucao: 'em execução', entregue: 'falta encerrar' }[ab[0].etapa] : '';
+  const dia = d => (d === h ? 'hoje' : d === G.maisDias(h, 1) ? 'amanhã' : `em ${G.dataBR(d).slice(0, 5)}`), passos = ab.flatMap(s => [['contato', 'proposta', 'fechado'].includes(s.etapa) && s.vistoria && [s.vistoria, 'vistoria'], ['fechado', 'execucao'].includes(s.etapa) && s.entrega && [s.entrega, 'entrega'], ...prazos({ vistorias: vs }, s).filter(x => !x.ok).map(x => [x.f < h ? x.v : x.f, 'prazo'])].filter(Boolean)).sort((a, b) => a[0].localeCompare(b[0]))[0];
+  const passo = passos ? (passos[0] < h ? `⚠ ${passos[1] === 'prazo' ? 'prazo vencido' : `${passos[1]} atrasada`}` : `${passos[1]} ${dia(passos[0])}`) : ab.length ? { contato: 'falta a proposta', proposta: 'esperando resposta', fechado: assessAtiva(ab[0]) ? 'contrato fechado' : 'falta a vistoria', execucao: 'em execução', entregue: 'falta encerrar' }[ab[0].etapa] : '';
   return { px, html: `<div class="tiles">${TG.tile('Serviços em aberto', String(ab.length), passo || (fim ? plural(fim, 'concluído', 'concluídos') : 'nenhum ainda'), passo[0] === '⚠' ? 'al' : '', lk('servicos'))}
     ${TG.tile('A receber', TG.rs0(G.soma(rec)), atraso ? `⚠ ${TG.rs0(atraso)} em atraso` : prox ? (prox === h ? 'vence hoje' : `vence em ${G.dataBR(prox).slice(0, 5)}`) : 'nada em aberto', atraso ? 'al' : '', lk('servicos'))}
     ${TG.tile('Laudos', String(vs.length), and ? `${and} em andamento` : ult ? `o último em ${G.dataBR(ult)}` : 'nenhum ainda', '', lk('laudos'))}
@@ -310,9 +311,9 @@ function abaContatos(id = '') {   // id: o contato que abre já aberto
 
 // ---------- novo laudo com os dados do cadastro ----------
 let doServ = null, feitos = [];   // serviço da gestão que pediu o laudo: o laudo nasce ligado a ele. feitos: os que ele já tem
-export async function novoLaudoDoServico(ctx, cli, ed, tipo, serv, ja = []) {
+export async function novoLaudoDoServico(ctx, cli, ed, tipo, serv, ja = [], doc = '') {
   C = ctx; c = cli; vs = (await db.listarVistorias()).filter(v => v.clienteId === cli.id).map(C.normalizar); doServ = serv; feitos = ja; if (!ed && cli.edifs.length === 1) ed = cli.edifs[0];
-  if (tipo) return comTipo(cli, ed, tipo); escolherTipo(cli, ed || null);
+  if (tipo) return comTipo(cli, ed, tipo, doc); escolherTipo(cli, ed || null);
 }
 function novoLaudo(cli, ed) {
   doServ = null;
@@ -329,7 +330,7 @@ async function comTipo(cli, ed, t, o = '') {
   if (t === 'inspecao' && (o || doServ?.tipo === 'auto')) return comBase(cli, ed, t, 'auto');   // o serviço de autovistoria já abre o laudo com essa finalidade
   if (t === 'parecer') {   // o serviço já diz qual é o documento; quando pode ter mais de um, o que ainda não foi feito vem primeiro
     const sv = doServ && G.tipoServ(doServ.tipo), l = sv?.docs || [], tem = new Set(feitos.map(v => v.parecer?.doc)), abre = d => comBase(cli, ed, t, d);
-    if (sv?.laudo && l.length === 1) return abre(l[0]);
+    if (o) return abre(o); if (sv?.laudo && l.length === 1) return abre(l[0]);
     return (await import('./telaparecer.js')).escolherEspecie(abre, [...l].sort((a, b) => tem.has(a) - tem.has(b)));
   }
   if (t === 'cautelar') return C.modal('<h2>O que será vistoriado?</h2><p>Cada vizinho da obra tem o seu laudo. O endereço do vizinho você preenche na próxima tela.</p>', [{ t: 'Cancelar', f: () => {} }, { t: 'Via pública (uma rua)', f: () => comBase(cli, ed, t, 'viario') }, { t: 'Edificação (casa ou prédio)', prim: true, f: () => comBase(cli, ed, t, 'edificacao') }]);
@@ -346,7 +347,7 @@ async function criar(cli, ed, tipo, objeto, base) {
   R.paraLaudo(v, cli, ed, true); if (eng) Object.assign(v.responsavel, { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id });
   if (ed?.fotoId && !['cautelar', 'parecer'].includes(tipo)) { const f = await db.copiarFoto(ed.fotoId); if (f) v.fotosImovel.push({ id: f, leg: 'Fachada' }); }
   if (base) await R.levarEstrutura(base, v);
-  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; if (cheio(s.obs)) v.relato = s.obs.trim(); if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
+  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; levarNotificacao(v, s); if (cheio(s.obs)) v.relato = s.obs.trim(); if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
   await db.salvarVistoria(v); C.abrirTrab(v, '/dados');
 }
 

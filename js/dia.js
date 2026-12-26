@@ -16,8 +16,8 @@ export function adiados(h = G.hojeISO()) { let o = {}; try { o = JSON.parse(loca
 export function adiar(a, ate = '') { const o = adiados(); if (ate) o[chaveDe(a)] = ate; else delete o[chaveDe(a)]; try { localStorage.setItem(CH, JSON.stringify(o)); } catch { /* sem espaço */ } }
 
 // ---------- listas ----------
-// pedido e proposta pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
-const paraAgora = a => a.a === 'concluir' || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
+// pedido, proposta e prazo de processo apertado (al) pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
+const paraAgora = a => a.a === 'concluir' || a.al || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
 export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
   const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...avisosCaixa(D, h), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
   // laudo preparado antes, sem serviço, com a vistoria para hoje ou amanhã: também é compromisso

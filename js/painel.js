@@ -4,6 +4,7 @@ import * as G from './gestao.js';
 import * as Cx from './caixa.js';
 import * as Pz from './prazo.js';
 import { ativo, demandasDe } from './assessoria.js';
+import { abertos } from './intimacao.js';
 import { plural, listaTxt } from './analise.js';
 
 // tom: 'al' pede ação já, 'aten' pede atenção, 'ok' está em dia, 'neu' é só para acompanhar e 'info' ainda não dá para dizer
@@ -51,7 +52,8 @@ export function areaVendas(D, av, h = G.hojeISO()) {
 export function areaTrabalho(D, E, h = G.hojeISO()) {
   const r = Pz.simular(D, E, { h }), an = D.servicos.filter(s => emAndamento(s) && s.tipo !== 'visita'), atr = an.filter(s => s.entrega && s.entrega < h).length, passa = r.l.filter(x => x.passa && x.entrega >= h).length, dem = D.servicos.filter(ativo).flatMap(s => demandasDe(D, s.id)).filter(d => d.etapa !== 'conf' && d.ate && d.ate < h).length;
   const fim = r.l.map(x => x.fim).filter(Boolean).sort().at(-1) || '', px = an.map(s => s.entrega).filter(d => d && d >= h).sort()[0], o = { k: 'trabalho', t: 'Trabalho', o: 'o trabalho', h: '#/gestao/servicos', ...(r.falta ? { q: `${G.n1(r.falta)} h` } : { n: an.length }), r: r.falta ? `de laudo pela frente, em ${plural(r.l.length, 'serviço', 'serviços')}` : an.length === 1 ? 'serviço em andamento' : 'serviços em andamento' };
-  const l = [atr && plural(atr, 'entrega passou do prazo', 'entregas passaram do prazo'), dem && plural(dem, 'demanda de condomínio está atrasada', 'demandas de condomínio estão atrasadas')].filter(Boolean); if (l.length) return { ...o, tom: atr ? 'al' : 'aten', s: frase(l) };
+  const pz = abertos(D), venc = pz.filter(x => x.v < h).length, logo = pz.filter(x => x.v >= h && x.f <= h).length;   // os do processo e o da Prefeitura
+  const l = [venc && plural(venc, 'prazo de processo ou da Prefeitura venceu', 'prazos de processo ou da Prefeitura venceram'), logo && plural(logo, 'prazo de processo ou da Prefeitura vence nos próximos dias', 'prazos de processo ou da Prefeitura vencem nos próximos dias'), atr && plural(atr, 'entrega passou do prazo', 'entregas passaram do prazo'), dem && plural(dem, 'demanda de condomínio está atrasada', 'demandas de condomínio estão atrasadas')].filter(Boolean); if (l.length) return { ...o, tom: atr || venc ? 'al' : 'aten', s: frase(l), ...(venc || logo ? { h: '#/dia/prazo' } : {}) };
   if (passa) return { ...o, tom: 'aten', s: `${plural(passa, 'entrega não cabe', 'entregas não cabem')} no prazo, com ${plural(r.pd, 'hora', 'horas')} de laudo por dia.` };
   if (!an.length) return { ...o, tom: 'aten', s: 'Nenhum serviço em andamento.' };
   return { ...o, tom: 'ok', s: [px && `Próxima entrega em ${dm(px)}.`, r.falta && fim && `Tudo fica pronto em ${dm(fim)}, com ${plural(r.pd, 'hora', 'horas')} por dia.`, r.sem.length && `${plural(r.sem.length, 'serviço ainda não tem', 'serviços ainda não têm')} horas previstas.`].filter(Boolean).join(' ') || 'Nenhuma entrega com data marcada.' };

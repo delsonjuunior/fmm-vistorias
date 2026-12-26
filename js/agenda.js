@@ -5,6 +5,7 @@ import * as R from './clientes.js';
 import { eventosAssess } from './assessoria.js';
 import { verificando, dataRef } from './revisao.js';
 import { nomeTipo } from './parecer.js';
+import { eventosPrazo } from './intimacao.js';
 
 const { cheio } = R;
 
@@ -18,7 +19,7 @@ export function eventos(D, h = G.hojeISO()) {
     if (!['fechado', 'execucao', 'contato', 'proposta'].includes(s.etapa)) continue;
     if (s.vistoria && s.vistoria >= h) { const { sid, c, n, cid, ...v } = daVistoria(D, s); l.push(v); }
     if (s.entrega && ['fechado', 'execucao'].includes(s.etapa)) l.push({ id: `e-${s.id}`, t: G.tipoServ(s.tipo).mensal ? 'Prazo do serviço' : `Entregar o ${G.nomeDoc(s.tipo)}`, s: `${R.nomeCli(D.clientes.find(x => x.id === s.clienteId) || { nome: 'Cliente' })} · ${G.tipoServ(s.tipo).t}`, data: s.entrega, h: `#/s/${s.id}`, k: 'entrega' });
-  } return [...l, ...eventosAssess(D, h)];
+  } return [...l, ...eventosPrazo(D, h), ...eventosAssess(D, h)];
 }
 
 // ---------- dois compromissos no mesmo horário ----------
@@ -61,6 +62,7 @@ export function semana(D, ini, { quem = '', h = G.hojeISO(), agora = 0, nomeTrab
     if (['entregue', 'fim'].includes(s.etapa) && no(s.entregueEm) && s.tipo !== 'visita') l.push({ id: `f-${s.id}`, sid: s.id, k: 'entrega', t: `${G.nomeDoc(s.tipo).replace(/^./, x => x.toUpperCase())} entregue`, s: v.n, data: s.entregueEm, h: v.h, quem: v.quem, ok: true });
   }
   for (const e of eventosAssess(D, h)) if (no(e.data)) l.push({ ...e, k: e.k || 'vis' });
+  for (const e of eventosPrazo(D, h, true)) if (no(e.data)) l.push(e);
   for (const v of D.visitas || []) if (no(v.feitaEm)) { const c = cli(v.clienteId); l.push({ id: `a-${v.id}`, sid: v.servicoId, k: 'vis', t: 'Visita técnica', s: c ? R.nomeCli(c) : '', data: v.feitaEm, hora: v.data === v.feitaEm ? v.hora : '', min: v.dur || 180, h: `#/a/${v.servicoId}/visitas/${v.id}`, ok: true, quem: D.E?.engenheiros?.find(x => x.nome === v.quem)?.id || '' }); }
   for (const a of D.atividades) if (no(a.data)) { const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId), fora = ['Visita', 'Apresentar o laudo'].includes(a.tipo), o = fora ? onde(c, s?.edId) : null; l.push({ id: a.id, aid: a.id, sid: a.servicoId, k: TIPO_TAR[a.tipo] || 'tar', tt: a.tipo, t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', data: a.data, hora: a.hora, min: duraTar(a), h: s ? `#/s/${s.id}/tarefas` : '', quem: a.quem || '', ok: !!a.feitoEm, local: o ? [o.endereco, o.cidade].filter(cheio).join(', ') : '', tel: fora ? c?.telefone : '' }); }
   for (const v of D.vistorias) if (!v.servicoId && v.tipoLaudo !== 'croqui' && no(dataRef(v))) l.push({ id: `l-${v.id}`, k: 'vis', t: verificando(v) ? 'Revistoria' : 'Vistoria', s: cheio(v.cliente?.nome) ? v.cliente.nome.trim() : nomeTrab(v), data: dataRef(v), hora: '', h: `#/v/${v.id}`, ok: !!v.emitidoEm, quem: '' });
@@ -91,6 +93,7 @@ export const FAZ = { Visita: 'visita', 'Ligar ou escrever': 'aprova', 'Enviar pr
 export function doDia(D, nomeTrab, h = G.hojeISO()) {
   const am = G.maisDias(h, 1), l = [], cli = id => D.clientes.find(c => c.id === id), serv = id => D.servicos.find(s => s.id === id);
   for (const e of eventos(D, h)) {
+    if (e.k === 'prazo') { l.push({ id: e.id, k: e.k, d: e.data, hora: '', t: e.t, s: e.s, h: e.h, sid: e.sid }); continue; }
     const s = serv(e.sid || e.id.slice(2)), c = cli(s.clienteId), v = !e.sid && D.vistorias.find(x => x.servicoId === s.id && !x.emitidoEm);
     l.push({ id: e.id, k: e.k || 'vistoria', d: e.data, hora: e.hora || '', t: e.t, s: e.s, h: v ? `#/v/${v.id}` : e.h, sid: s.id, ...(e.k ? {} : { local: onde(c, s.edId), ...contato(c, 'visita') }) });
   }
@@ -103,6 +106,6 @@ export function doDia(D, nomeTrab, h = G.hojeISO()) {
     const s = serv(a.servicoId), c = cli(a.clienteId || s?.clienteId);
     l.push({ id: a.id, k: 'tarefa', tt: a.tipo, d: a.data, hora: a.hora || '', t: a.titulo || a.tipo, s: c ? R.nomeCli(c) : '', h: s ? `#/s/${s.id}/tarefas` : '#/gestao/agenda', ...(['Visita', 'Apresentar o laudo'].includes(a.tipo) ? { local: onde(c, s?.edId) } : {}), ...(FAZ[a.tipo] ? contato(c, FAZ[a.tipo]) : {}) });
   }
-  const ordem = ['vistoria', 'entrega', 'demanda', 'tarefa'], no = f => l.filter(f).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || ordem.indexOf(a.k) - ordem.indexOf(b.k));
+  const ordem = ['vistoria', 'prazo', 'entrega', 'demanda', 'tarefa'], no = f => l.filter(f).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || ordem.indexOf(a.k) - ordem.indexOf(b.k));
   return { h, hoje: no(x => x.d === h), amanha: no(x => x.d === am), atraso: no(x => x.d < h) };
 }

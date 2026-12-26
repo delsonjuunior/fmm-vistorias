@@ -7,6 +7,7 @@ import { avisosAssess, ehAssess } from './assessoria.js';
 import { dataDeExcel } from './xlsx.js';
 import { embutida, taxasVazias } from './cartao.js';
 import { montar, pular } from './fixas.js';
+import { avisosPrazo, prazos } from './intimacao.js';
 
 // ---------- dinheiro, datas ----------
 export const r2 = n => Math.round((Number(n) || 0) * 100 + 1e-7) / 100;
@@ -185,6 +186,7 @@ export function avisos(D, h = hojeISO()) {
     if (a.tipo === 'insp' && D.servicos.some(s => s.edId === a.ed.id && aberto(s) && ['insp', 'auto'].includes(s.tipo))) continue;   // a renovação já está em andamento
     const insp = a.tipo === 'insp'; por('acomp', insp ? 8 : 9, insp ? 'renovar' : 'doc', insp ? 'Oferecer nova inspeção predial' : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, insp ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data, { cid: c.id, eid: a.ed.id, a: insp ? 'renovar' : 'abrir' });
   }
+  out.push(...avisosPrazo(D, h));   // os do processo e o da notificação da Prefeitura
   for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= 45) por('acomp', 8, 'equip', `Calibração ${n(e.calVal) < 0 ? 'vencida' : 'perto de vencer'}`, [e.nome, e.modelo].filter(cheio).join(' · '), '#/empresa/equipamentos', e.calVal, { a: 'abrir' });
   return out.sort((a, b) => a.u - b.u || a.d.localeCompare(b.d));
 }
@@ -203,6 +205,7 @@ export function faltas(s, D) {
   if (!sv.mensal && !['entregue', 'fim'].includes(s.etapa) && !s.entregueEm) por(s.tipo === 'visita' ? 'Visita sem registro' : 'Entrega sem registro', lk, 'entrega');
   if (r.falta > 0) por(`Falta receber ${brl(r.falta)}`, `${lk}/valores`); if (r.semLanc > 0) por(`${brl(r.semLanc)} sem lançar em Valores`, `${lk}/valores`); if (!s.valor && !r.R.length) por('Sem valor informado', `${lk}/valores`);
   const nf = r.R.filter(l => l.nf === 'emitir').length; if (nf) por(plural(nf, 'nota fiscal por emitir', 'notas fiscais por emitir'), `${lk}/valores`);
+  for (const x of prazos(D, s)) if (!x.ok && x.tipo !== 'dil' && !x.vid) por(`Prazo em aberto: ${x.t.replace(/^./, y => y.toLowerCase())}`, x.h);
   const t = D.atividades.filter(a => a.servicoId === s.id && !a.feitoEm); if (t.length) por(`${plural(t.length, 'tarefa em aberto', 'tarefas em aberto')}: ${t.slice(0, 2).map(a => a.titulo || a.tipo).join(', ')}${t.length > 2 ? '…' : ''}`, `${lk}/tarefas`);
   return out;
 }

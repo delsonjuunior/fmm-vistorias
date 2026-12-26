@@ -18,6 +18,7 @@ import { duraServ, DURAS } from './agenda.js';
 import { EM_QUE } from './horas.js';
 import { criar } from './depois.js';
 import { blocoDepois, ligarDepois } from './teladepois.js';
+import { blocoPrazos, ligarPrazos } from './telaintimacao.js';
 
 const { cheio } = R;
 let C = null, D = null, s = null, aba = '', onde = '', depois = null;   // onde: o endereço da ficha aberta. depois: quem abriu uma janela do serviço de outra tela (Meu dia) e quer a tela dele de volta
@@ -27,10 +28,11 @@ const re = async () => { if (depois) return depois(); if (location.hash !== onde
 const outroNome = () => { const n = G.nomeDoc(s.tipo); return n === 'documento' && !G.tipoServ(s.tipo).docs ? 'laudo' : n; };   // serviço sem documento próprio: o botão continua "Novo laudo"
 
 // uma ação da ficha, feita a partir de outra tela. fim(): refaz a tela de quem chamou
-export async function noServico(ctx, id, acao, fim, x) { C = ctx; await db.gravarAdiados(); D = await lerGestao(ctx); s = D.servicos.find(y => y.id === id); if (!s) return fim(); aba = ''; depois = fim; return ACOES[acao](x); }
+export async function noServico(ctx, id, acao, fim, x) { C = ctx; await db.gravarAdiados(); D = await lerGestao(ctx); s = D.servicos.find(y => y.id === id); if (!s) return fim(); aba = ''; depois = fim === re ? null : fim; return ACOES[acao](x); }   // chamada pela própria ficha: quem refaz a tela é ela mesma
 export async function telaServico(ctx, id, a = '') {
   const h = location.hash; C = ctx; depois = null; await db.gravarAdiados(); const d = await lerGestao(ctx); if (location.hash !== h) return; D = d; onde = h; s = D.servicos.find(x => x.id === id); if (!s) { location.hash = '#/gestao/servicos'; return; }
-  aba = a; ({ proposta: abaProposta, valores: abaValores, tarefas: abaTarefas }[a] || abaResumo)();
+  const pz = a === 'prazos'; aba = pz ? '' : a; ({ proposta: abaProposta, valores: abaValores, tarefas: abaTarefas }[a] || abaResumo)();
+  if (pz) requestAnimationFrame(() => C.app.querySelector('#sprazos')?.scrollIntoView({ block: 'center' }));   // vindo de um aviso: já para no prazo
 }
 function pagina(corpo) {
   const c = cliente(), tar = D.atividades.filter(x => x.servicoId === s.id && !x.feitoEm), r = G.resumoServ(s, D.lancamentos), A = [['', 'Resumo'], ['proposta', 'Proposta'], ['valores', 'Valores', r.D.length + r.R.length], ['tarefas', 'Tarefas e horas', tar.length]], i = s.etapa === 'perdido' ? -1 : G.ETAPAS.findIndex(e => e[0] === s.etapa);
@@ -77,7 +79,7 @@ function proximo() {
 function abaResumo() {
   const c = cliente(), ed = imovel(), l = laudos(), [tit, txt, bts] = proximo(), E = cfg.ler(), eq = E.engenheiros.filter(e => cheio(e.nome)), soltos = D.vistorias.filter(v => !v.servicoId && v.clienteId && v.clienteId === s.clienteId && v.tipoLaudo !== 'croqui'), falta = s.etapa === 'entregue' || s.etapa === 'fim' || (s.etapa === 'execucao' && l.length && l.every(v => v.emitidoEm)) ? G.faltas(s, D) : [], bate = s.vistoria >= G.hojeISO() && !Ass.ehAssess(s) ? avisoChoque(D, { data: s.vistoria, hora: s.hora, id: `v-${s.id}`, quem: s.resp, min: duraServ(s) }) : null, tl = G.tipoServ(s.tipo).laudo, preso = Ass.ehAssess(s) && (Ass.demandasDe(D, s.id).length || Ass.visitasDe(D, s.id).length), datas = !Ass.ehAssess(s) || s.vistoria || s.entrega;   // na assessoria, as visitas e os prazos ficam no painel do prédio
   pagina(`<section class="prox"><h2>${esc(tit)}</h2>${txt ? `<p>${esc(semValor(txt))}</p>` : ''}<div class="prox-b">${bts.map(([t, a, p]) => `<button type="button" class="btn ${p ? 'prim' : 'sec'}" data-ac="${a}">${t}</button>`).join('')}</div></section>
-    ${falta.length ? `<details class="mais" ${s.etapa === 'fim' ? '' : 'open'}><summary>${s.etapa === 'fim' ? 'Ficou pendente' : 'O que falta para concluir'} <small class="n">${falta.length}</small></summary>${listaFaltas(falta)}</details>` : ''}${blocoDepois(D, s)}
+    ${falta.length ? `<details class="mais" ${s.etapa === 'fim' ? '' : 'open'}><summary>${s.etapa === 'fim' ? 'Ficou pendente' : 'O que falta para concluir'} <small class="n">${falta.length}</small></summary>${listaFaltas(falta)}</details>` : ''}${blocoPrazos(D, s)}${blocoDepois(D, s)}
     ${c ? `<a class="cartao fino" href="#/c/${c.id}"><b>${esc(R.nomeCli(c))}</b><span>${esc([R.nomePerfil(c.perfil), (R.responsavel(c)?.nome && c.perfil === 'cond') ? R.responsavel(c).nome : c.telefone].filter(cheio).join('\u00A0· '))} · abrir a ficha</span></a>` : '<div class="aviso">Este serviço está sem cliente.</div>'}
     <h2>${G.tipoServ(s.tipo).docs ? 'Documentos' : 'Laudos'} <small>${l.length || ''}</small></h2>${l.length ? `<div class="lista">${l.map(v => `${C.cartaoTrab(v)}<button class="btn link solta" data-sl="${v.id}">Tirar deste serviço</button>`).join('')}</div>` : `<p class="mini">O ${tl ? G.nomeDoc(s.tipo) : 'laudo, parecer ou relatório'} aberto por aqui já nasce com os dados do cliente e do imóvel.</p>`}
     <div class="linha2 bts"><button class="btn sec" data-ac="laudo2">+ Novo ${outroNome()}</button><button class="btn sec" data-ac="ligar" ${soltos.length ? '' : 'disabled'}>Ligar um já feito</button></div>
@@ -94,7 +96,7 @@ function abaResumo() {
     <details class="mais"><summary>Histórico <small>${plural(s.hist?.length || 0, 'mudança de etapa', 'mudanças de etapa')}</small></summary><ul class="lista-s">${(s.hist || []).map(h => `<li>${G.dataBR(h.em)}: ${esc(G.nomeEtapa(h.e))}${h.obs ? ` (${esc(h.obs)})` : ''}</li>`).join('')}</ul></details>
     <div class="acoes">${['fim', 'perdido'].includes(s.etapa) ? '' : '<button class="btn sec" data-ac="perdeu">O cliente não fechou ou desistiu</button>'}<button class="btn perigo" data-ac="excluir">Excluir o serviço</button></div>`);
   ligarCampos(C.$('#sdados'), s, k => { if (k === 'tipo' && s.enviado) delete s.enviado.tx; guardar(); }, k => { if (['tipo', 'edId', 'vistoria', 'hora', 'entrega', 'titulo'].includes(k)) db.gravarAdiados().then(() => (k === 'entrega' && s.entrega ? vencerNaEntrega(s.entrega) : 0)).then(re); });
-  C.app.querySelectorAll('[data-ac]').forEach(b => { b.onclick = () => ACOES[b.dataset.ac](); }); ligarFaltas(C.app); ligarAceite(C, s, re); ligarDepois(C, D, s, re);
+  C.app.querySelectorAll('[data-ac]').forEach(b => { b.onclick = () => ACOES[b.dataset.ac](); }); ligarFaltas(C.app); ligarAceite(C, s, re); ligarPrazos(C, D, s, re); ligarDepois(C, D, s, re);
   C.app.querySelectorAll('[data-sl]').forEach(b => { b.onclick = async () => { await db.mudarVistoria(b.dataset.sl, v => { v.servicoId = ''; }); re(); }; });
 }
 // o pagamento combinado para a entrega acompanha a data dela
@@ -109,6 +111,9 @@ const ACOES = {
   abrir: () => { const l = laudos(), v = l.find(x => !x.emitidoEm) || l.find(x => x.mudou) || l[0]; if (v) C.abrirTrab(v, situacao(v).tela || ''); },
   laudo: async () => { if (!G.tipoServ(s.tipo).laudo) { G.mudarEtapa(s, 'execucao'); await grava(); return re(); } const l = laudos(); if (l.length) return ACOES.abrir(); ACOES.laudo2(); },
   laudo2: async () => { const c = cliente(); if (!c) return C.toast('Ligue o serviço a um cliente primeiro.'); (await import('./telaclientes.js')).novoLaudoDoServico(C, c, imovel(), G.tipoServ(s.tipo).laudo, s, laudos()); },
+  // um documento certo, pedido pelo prazo do processo: os quesitos, o parecer ou o laudo
+  documento: async doc => { const c = cliente(); if (!c) return C.toast('Ligue o serviço a um cliente primeiro.'); return (await import('./telaclientes.js')).novoLaudoDoServico(C, c, imovel(), 'parecer', s, laudos(), doc); },
+  entregarAte: async d => { s.entrega = d; await grava(); await vencerNaEntrega(d); re(); },
   ligar: () => { const l = D.vistorias.filter(v => !v.servicoId && v.clienteId === s.clienteId && v.tipoLaudo !== 'croqui').sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), m = C.modal(`<h2>Ligar um já feito</h2><div class="opcoes esq rola">${l.map(v => `<button class="btn sec" data-v="${v.id}">${esc(nomeTipo(v))}<small>${esc(`${palavra(v)} ${rotuloNum(v)} ${v.revisao} · ${C.nomeTrab(v)}`)}</small></button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
     m.querySelectorAll('[data-v]').forEach(b => { b.onclick = async () => { m.remove(); await db.mudarVistoria(b.dataset.v, v => { v.servicoId = s.id; }); if (s.etapa === 'fechado') { G.mudarEtapa(s, 'execucao'); await grava(); } re(); }; }); },
   lancar: () => janelaLanc(C, D, G.lancNovo({ servicoId: s.id, clienteId: s.clienteId, valor: G.resumoServ(s, D.lancamentos).semLanc, desc: `${G.tipoServ(s.tipo).t}`, cat: 'Serviços', nf: notaPadrao() }), re, true),

@@ -12,9 +12,10 @@ import { nesta, refazer } from './guarda.js';
 import { janelaMensagem, destinos, ola } from './cobrar.js';
 import { lerGestao, cli, serv, janelaTarefa, paraCalendario, telaLista } from './telagestao.js';
 import { noServico } from './telaservico.js';
+import { janelaVer } from './telaintimacao.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase()), DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], sem = d => new Date(`${d}T12:00`).getDay(), nomeDia = d => `${DIAS[sem(d)]}, ${+d.slice(8)} de ${G.MESES[+d.slice(5, 7) - 1]}`;
-const ICO = { vis: 'vistoria', laudo: 'escreve', apr: 'apresenta', entrega: 'entrega', demanda: 'demanda' }, icone = e => ICO[e.k] || icoTarefa(e.tt);
+const ICO = { vis: 'vistoria', laudo: 'escreve', apr: 'apresenta', entrega: 'entrega', demanda: 'demanda', prazo: 'prazo' }, icone = e => ICO[e.k] || icoTarefa(e.tt);
 let C = null, D = null, quem = '', mudou = null, voltar = () => {};   // quem: a pessoa escolhida no filtro. mudou: o compromisso que acabou de trocar de horário, para avisar o cliente ou desfazer
 
 const CH = 'fmm-agenda', prefere = v => { try { if (v) localStorage.setItem(CH, v); return localStorage.getItem(CH) || 'semana'; } catch { return v || 'semana'; } };
@@ -80,7 +81,7 @@ function janelaHoras() { const E = cfg.ler(), x = { h: Pz.porDia(E) }, m = janel
 
 // ---------- janelas ----------
 function janelaEv(e) {
-  if (!e) return; const s = e.sid && serv(e.sid), c = s && cli(s.clienteId), a = e.aid && D.atividades.find(x => x.id === e.aid), p = cfg.ler().engenheiros.find(x => x.id === e.quem), k = e.id.slice(0, 2), rota = cheio(e.local) && R.linkRota({ endereco: e.local }), tel = String(e.tel || '').replace(/\D/g, ''), l = [['Quando', `${maiu(nomeDia(e.data))}${e.de === undefined ? '' : `, ${faixa(e)}`}`], ['Cliente', e.n || e.s], ['Quem vai', p?.nome], ['Endereço', e.local], ['Observação', a?.obs]].filter(x => cheio(x[1]));
+  if (!e) return; if (e.k === 'prazo') return janelaVer(C, D, serv(e.sid), e.id.slice(2), voltar); const s = e.sid && serv(e.sid), c = s && cli(s.clienteId), a = e.aid && D.atividades.find(x => x.id === e.aid), p = cfg.ler().engenheiros.find(x => x.id === e.quem), k = e.id.slice(0, 2), rota = cheio(e.local) && R.linkRota({ endereco: e.local }), tel = String(e.tel || '').replace(/\D/g, ''), l = [['Quando', `${maiu(nomeDia(e.data))}${e.de === undefined ? '' : `, ${faixa(e)}`}`], ['Cliente', e.n || e.s], ['Quem vai', p?.nome], ['Endereço', e.local], ['Observação', a?.obs]].filter(x => cheio(x[1]));
   const bt = [], por = (t, f, prim) => bt.push({ t, f, prim }), muda = k === 'v-' && !e.ok && !['entregue', 'fim'].includes(s?.etapa);
   if (a) { por(a.feitoEm ? 'Reabrir' : 'Feito', async () => { a.feitoEm = a.feitoEm ? '' : G.hojeISO(); await db.gravar('atividades', a); voltar(); }, !a.feitoEm); por('Mudar', () => janelaTarefa(C, D, a, voltar)); } else { if (muda) por('Mudar a data ou a hora', () => noServico(C, s.id, 'vistoria', voltar)); por(k === 'a-' ? 'Abrir a visita' : k === 'd-' ? 'Abrir a demanda' : k === 'l-' ? 'Abrir o laudo' : 'Abrir o serviço', () => { location.hash = e.h; }, true); }
   const m = C.modal(`<h2>${esc(e.c && e.c !== e.t ? `${e.t}: ${e.c}` : e.t)}</h2><dl class="dia-f">${l.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar</a>` : ''}${a && s ? `<a href="#/s/${s.id}">${ico('doc', 1.8)}Serviço</a>` : ''}${c ? `<a href="#/c/${c.id}">${ico('contato', 1.8)}Cliente</a>` : ''}</div>${e.data >= G.hojeISO() && !e.ok ? '<button type="button" class="btn link" data-cal>Levar para o calendário do aparelho</button>' : ''}`, [{ t: 'Fechar', f: () => {} }, ...bt]);

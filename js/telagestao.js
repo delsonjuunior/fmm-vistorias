@@ -43,7 +43,7 @@ export function cartaoCaixa() {
 // ---------- o que fazer agora ----------
 // com os valores escondidos, o aviso aparece sem o número
 export const semValor = t => (oculto() ? t.replace(/R\$\s\d+(?:\.\d{3})*(?:,\d+)?/g, 'R$ •••') : t);
-export const linhaFaz = a => `<a class="faz ${a.n < 0 ? 'at' : ''}" href="${a.h}"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
+export const linhaFaz = a => `<a class="faz ${a.n < 0 || a.al ? 'at' : ''}" href="${a.h}"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></a>`;
 // "Fazer agora", junto por assunto. Com pouca coisa, tudo aberto; com muita, só o primeiro assunto
 export function blocoFazer(x) {
   const gs = Dia.grupos(x.agora), linha = (t, l, k, ab, at = 0) => `<details ${ab ? 'open' : ''}><summary><i>${ico(k, 1.8)}</i><b>${t}</b>${at ? `<em class="al">${at === l.length ? 'em atraso' : `${at} em atraso`}</em>` : ''}</summary>${l.map(linhaFaz).join('')}</details>`;

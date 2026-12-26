@@ -144,4 +144,5 @@ export const DOCS_INV = [
   { k: 'manual', t: 'Manual de uso e manutenção (NBR 14037)', g: 'ms', obs: 'Prazos de garantia e cuidados', frase: 'o manual de uso e manutenção' },
 ];
 
-export const investVazia = () => ({ temas: [], motivo: '', desc: '', idade: '', sist: '', tri: {}, sint: {}, hist: [], unTot: '', unVis: '', ens: [], hip: [], imed: '', trs: [], trExtra: '', nr: [], nrExtra: '', inv: [], invExtra: '', ques: [], conc: '' });
+// nomeObj: o que foi vistoriado ("piscina"), que dá nome ao laudo; sub: subtítulo da capa; objs: objetivos [{ id, k, t, r }] (ver objetivos.js)
+export const investVazia = () => ({ temas: [], nomeObj: '', sub: '', objs: [], motivo: '', desc: '', idade: '', sist: '', tri: {}, sint: {}, hist: [], unTot: '', unVis: '', ens: [], hip: [], imed: '', trs: [], trExtra: '', nr: [], nrExtra: '', inv: [], invExtra: '', ques: [], conc: '' });

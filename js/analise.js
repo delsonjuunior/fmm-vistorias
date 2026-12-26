@@ -15,7 +15,9 @@ export const ehInsp = v => v?.tipoLaudo === 'inspecao';
 export const ehInv = v => v?.tipoLaudo === 'patologia';
 export const ehCompra = v => v?.tipoLaudo === 'compra';
 export const ehTec = v => ehInsp(v) || ehInv(v) || ehCompra(v);   // laudos com análise técnica em cada ficha (n.tec)
-export const comPlano = v => ehInsp(v) || ehCompra(v);            // prioridade e tratamento ficam na ficha; na investigação, ficam no laudo
+export const comPlano = v => ehInsp(v) || ehCompra(v);            // causa, origem e tratamento ficam na ficha; na investigação, ficam no laudo
+// na investigação, a prioridade é da ficha, mas não é obrigatória: os laudos feitos até a 4.3 saem como antes
+export const comPrioridade = v => comPlano(v) || (ehInv(v) && (v.ncs || []).some(n => patamar(n)));
 
 const cheio = s => String(s ?? '').trim() !== '';
 const dataBR = d => (d ? String(d).split('-').reverse().join('/') : '');
@@ -48,8 +50,8 @@ export function aplicarManif(n, id, v) {
   if (t.man !== id) { t.vs = []; t.causas = []; t.ok = false; }
   if (!n.titManual) n.titulo = tituloFicha(id, t.vs, v);
   troca(t, 'conseq', m.q || '', a?.q || '', ''); troca(t, 'imed', m.i || '', a?.i || '', '');
+  if (comPlano(v) || ehInv(v)) { troca(t, 'pc', m.p || '', a?.p || '', ''); if (!ehCompra(v)) troca(t, 'gut', [...(m.g || [0, 0, 0])], a?.g || [0, 0, 0], [0, 0, 0]); }
   if (comPlano(v)) {
-    troca(t, 'pc', m.p || '', a?.p || '', ''); if (ehInsp(v)) troca(t, 'gut', [...(m.g || [0, 0, 0])], a?.g || [0, 0, 0], [0, 0, 0]);
     troca(t, 'trs', [...(m.tr || [])], a?.tr || [], []); troca(t, 'ens', [...(m.en || [])], a?.en || [], []);
     troca(n, 'requisito', m.n || '', a?.n || '', '');
   }
@@ -202,6 +204,7 @@ export function conclusaoInv(v) {
   if (cheio(I.imed)) out.push(`Medida imediata: ${ponto(I.imed)}`);
   const T = tratamentos(v);
   if (T.length && falta) out.push(`A recuperação deve seguir a sequência indicada neste laudo: ${listaTxt(T.map(x => `${x.cod} (${minuscula(semPonto(x.t.t))})`))}.`);
+  if (comPrioridade(v) && falta) { const pl = planoDeAcao(v), p1 = pl.filter(x => x.p === 1); out.push(`${p1.length ? `${p1.length > 1 ? 'Devem ser tratadas primeiro as manifestações' : 'Deve ser tratada primeiro a manifestação'} de prioridade 1: ${cita(p1)}. ` : ''}${pl.length > 1 ? 'A prioridade e o prazo de cada uma estão' : 'O prazo está'} no item 11.`); }
   return out;
 }
 // na investigação revisada: ensaios incluídos agora e causas que mudaram de situação (ou são novas)

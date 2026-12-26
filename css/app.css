@@ -411,9 +411,12 @@ i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
 /* leituras dos ensaios e linha do tempo */
 .pt{display:grid;grid-template-columns:1fr 40px;gap:0 6px;align-items:center;border:1px solid var(--linha);border-radius:10px;background:#fff;padding:10px 6px 10px 12px}
 .pt-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.md-l{border:1px solid var(--linha);border-radius:10px;background:#fff;padding:8px 10px 10px;margin:0 0 8px}.md-t{display:flex;align-items:center;gap:6px;margin:0 0 6px}.md-t b{flex:1}.md-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}.md-p label{display:block;text-align:center}.md-p small{display:block;color:var(--cinza);font-size:12px;margin-bottom:2px}.md-p input{width:100%;min-width:0;height:44px;border:1.5px solid var(--linha);border-radius:10px;font:600 16px Mont,sans-serif;text-align:center;background:#fff;padding:0 2px}
+.md-d svg{display:block;width:100%;max-width:640px;height:auto;margin:8px auto;background:#fff;border:1px solid var(--linha);border-radius:10px;padding:6px 4px}.md-d:empty{display:none}
 .pt-c .fld{margin:0}.pt-l{grid-column:1}.pt .cat-x{grid-column:2;grid-row:1}
 @media (max-width:600px){.pt-c .larga{grid-column:1/-1}}
 .ler{font-size:13px;margin:8px 0 0;color:var(--graf)}.ler.ok{color:#256b4c}.ler.al{color:#A32A1E}
+.obj-l{display:grid;grid-template-columns:22px 1fr 40px;gap:8px;align-items:start}.obj-l>b{padding-top:12px;color:var(--terra-t);text-align:right}
 .hist-l{display:grid;grid-template-columns:120px 1fr 40px;gap:8px}
 .hist-l input,.hist-l textarea{border:1.5px solid var(--linha);border-radius:10px;padding:10px;font:16px Mont,sans-serif;min-width:0;width:100%;background:#fff}
 .conf span{font-weight:600}

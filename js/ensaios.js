@@ -1,7 +1,9 @@
 // Ensaios e medições: para que servem, como fazer, como ler e o que não mostram. Textos próprios.
 // Chaves: t título; ins equipamento da lista do app; on quem faz ('v' na vistoria, 'e' especialista); p para que serve; c passos; r como ler; l limite; n norma;
-// cols colunas da tabela [chave, rótulo, tipo, casas]; calc(linha) devolve { t: texto, s: 'ok' | 'al' | '' }; soma(linhas) devolve a leitura do conjunto.
+// cols colunas da tabela [chave, rótulo, tipo, casas]; calc(linha, ensaio) devolve { t: texto, s: 'ok' | 'al' | '' }; soma(linhas, ensaio) devolve a leitura do conjunto.
+// colsDe(ensaio) colunas que mudam com a forma de medir; des(ensaio, largura, tela) desenho; so: havendo a leitura do conjunto, ela basta como resultado.
 import { lerNum } from './numero.js';
+import { desenhoAltura, desenhoGrade, diaTxt, gradeNova, lerAltura, lerCaim, lerCaims, lerGrade, lerTrecho } from './medicoes.js';
 const N = x => lerNum(x);
 const F = (x, d = 1) => Number(x).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d });
 const G = [['p', 'Ponto'], ['v', 'Resultado'], ['o', 'Observação']];
@@ -57,7 +59,7 @@ export const ENSAIOS = {
     r: 'Selo rompido em até 48 horas indica movimento ativo. Abertura que vai e volta indica temperatura; a que só cresce indica movimento em andamento.', l: 'Poucos dias não mostram o efeito da chuva nem da estação do ano.', n: '',
     cols: [['p', 'Fissura'], ['d', 'Data', 'd'], ['v', 'Abertura (mm)', 'n', 2], ['o', 'Observação']],
     soma: L => {
-      const g = {}; for (const r of L) { const v = N(r.v); if (v !== null && r.d) (g[r.p || 'Fissura'] ??= []).push([r.d, v]); }
+      const g = {}; for (const r of L) { const v = N(r.v); if (v !== null && r.d) (g[r.p || 'Fissura'] ??= []).push([diaTxt(r.d) || r.d, v]); }
       const t = Object.entries(g).filter(([, a]) => a.length > 1).map(([k, a]) => { a.sort((x, y) => (x[0] < y[0] ? -1 : 1)); const d = a[a.length - 1][1] - a[0][1]; return [k, d, a.length]; });
       return t.length ? { t: t.map(([k, d, n]) => `${k}: ${Math.abs(d) < 0.05 ? 'sem variação' : `${d > 0 ? 'abriu' : 'fechou'} ${F(Math.abs(d), 2)} mm`} em ${n} leituras`).join('; ') + '.', s: t.some(x => x[1] >= 0.05) ? 'al' : 'ok' } : null;
     } },
@@ -66,16 +68,20 @@ export const ENSAIOS = {
     r: 'A literatura de fundações (Bjerrum, 1963) associa desníveis perto de 1/300 do vão a fissuras em paredes e perto de 1/150 a danos na estrutura.', l: 'Uma medida isolada pode mostrar imperfeição da obra. O recalque se confirma com repetição.', n: '',
     cols: [['p', 'Trecho'], ['v', 'Desnível (mm)', 'n'], ['d', 'Distância (m)', 'n', 2], ['o', 'Observação']],
     calc: r => { const v = N(r.v), d = N(r.d); return !v || !d ? null : { t: `Relação de 1/${Math.round((d * 1000) / Math.abs(v))}`, s: (d * 1000) / Math.abs(v) <= 300 ? 'al' : '' }; } },
+  lados: { t: 'Nível por lados e pontos', ins: '', on: 've', so: true, p: 'Mostra qual canto ou trecho está mais baixo, com todos os pontos no mesmo desenho.',
+    c: ['Pôr o nível a laser em um lugar firme e não mexer nele até o fim.', 'Dividir cada lado em pontos com a mesma distância entre si.', 'Apoiar a régua em cada ponto e ler a altura do laser, em milímetros.', 'Digitar as leituras na ordem, no sentido horário.', 'No fim, repetir o primeiro ponto: se o valor mudou, o aparelho saiu do lugar.'],
+    r: 'Com laser e régua, a leitura maior é a do ponto mais baixo. O desenho mostra se o desnível é de um canto, de um lado inteiro ou de um trecho só.', l: 'Mostra a diferença entre os pontos no dia da medida. Não separa o que é da obra do que cedeu depois: para isso, repetir a medida nos mesmos pontos.', n: '',
+    cols: [], soma: (L, e) => (r => (r.t ? r : null))(lerGrade(e?.grade)), des: (e, W) => desenhoGrade(e.grade, W) },
   prumo: { t: 'Medição do prumo', ins: 'incl', on: 'v', p: 'Mostra a inclinação de muro, parede ou pilar.',
     c: ['Encostar o prumo ou o nível a laser no ponto mais alto.', 'Medir o afastamento no topo e na base.', 'Anotar a altura medida.', 'Repetir no mesmo ponto depois de semanas.'],
     r: 'Inclinação para fora, crescente, em muro que segura terra é sinal de alerta.', l: 'Reboco irregular altera a medida: medir em mais de um ponto.', n: '',
     cols: [['p', 'Ponto'], ['v', 'Desaprumo (mm)', 'n'], ['h', 'Altura (m)', 'n', 2], ['o', 'Observação']],
     calc: r => { const v = N(r.v), h = N(r.h); return !v || !h ? null : { t: `${F(v / h)} mm por metro de altura`, s: '' }; } },
   caim: { t: 'Verificação do caimento', ins: 'incl', on: 'v', p: 'Mostra se a água corre para o ralo.',
-    c: ['Medir o desnível entre o ponto afastado e o ralo.', 'Medir a distância.', 'Jogar água e marcar as poças.'],
+    c: ['Medir o desnível entre o ponto afastado e o ralo.', 'Medir a distância.', 'Com inclinômetro, apoiar o aparelho no sentido da queda e ler o ângulo ou a porcentagem.', 'Jogar água e marcar as poças.'],
     r: 'A NBR 9575 pede pelo menos 1% em direção aos coletores nas áreas descobertas e 0,5% em calhas e áreas internas.', l: 'Média boa pode esconder poça no meio: confirmar com água.', n: 'ABNT NBR 9575',
-    cols: [['p', 'Trecho'], ['v', 'Desnível (mm)', 'n'], ['d', 'Distância (m)', 'n', 2], ['o', 'Observação']],
-    calc: r => { const v = N(r.v), d = N(r.d); if (v === null || !d) return null; const c = v / (d * 10); return { t: `Caimento de ${F(c, 2)}%`, s: c < 0.5 ? 'al' : c < 1 ? '' : 'ok' }; } },
+    cols: [['p', 'Trecho'], ['v', 'Desnível (mm)', 'n'], ['d', 'Distância (m)', 'n', 2], ['o', 'Observação']], so: true,
+    colsDe: e => (e.modo ? [['p', 'Trecho'], e.modo === 'g' ? ['g', 'Ângulo (°)', 'n', 2] : ['c', 'Caimento (%)', 'n', 2], ['o', 'Observação']] : null), calc: lerCaim, soma: lerCaims },
   lamina: { t: 'Teste com lâmina de água', ins: '', on: 've', p: 'Mostra se a impermeabilização do piso deixa passar água.',
     c: ['Tampar o ralo e as saídas.', 'Encher com alguns centímetros de água e marcar o nível.', 'Observar o ambiente de baixo e os vizinhos.', 'Para aceitar uma impermeabilização nova, manter por no mínimo 72 horas (NBR 9574).', 'Testar depois a parede, separada do piso.'],
     r: 'Umidade do outro lado durante o teste confirma a passagem pelo piso.', l: 'Não separa falha do piso e do ralo, a não ser com testes em etapas. Conferir antes se a laje suporta o peso da água.', n: 'ABNT NBR 9574; ABNT NBR 9575',
@@ -133,6 +139,12 @@ export const ENSAIOS = {
     r: 'Se a piscina baixa mais que o balde, há vazamento (até 1 mm por dia fica dentro do erro da medida). Perda maior com a bomba ligada aponta para o retorno; desligada, para a sucção.', l: 'Chuva, vento forte e uso anulam o teste.', n: '',
     cols: [['p', 'Situação da bomba'], ['hr', 'Horas', 'n'], ['a', 'Piscina baixou (mm)', 'n'], ['b', 'Balde baixou (mm)', 'n'], ['m2', 'Área da piscina (m²)', 'n']],
     calc: r => { const h = N(r.hr), a = N(r.a), b = N(r.b), m = N(r.m2); if (!h || a === null || b === null) return null; const d = ((a - b) * 24) / h; return d > 1 ? { t: `Perde ${F(d)} mm por dia além da evaporação${m ? ` (${F(d * m, 0)} litros por dia)` : ''}`, s: 'al' } : { t: 'Perda compatível com a evaporação', s: 'ok' }; } },
+  altura: { t: 'Perda de água pela altura', ins: '', on: 'v', so: true, p: 'Mostra em que altura a água para de baixar, e por isso onde procurar a falha.',
+    c: ['Desligar a bomba e fechar o enchimento.', 'Escolher um ponto da borda e medir dele até a água.', 'Repetir uma ou duas vezes por dia, no mesmo ponto, com a hora.', 'Deixar ao lado um balde com água: o que ele baixar é a evaporação.', 'Continuar até o nível parar ou passar da peça mais baixa.'],
+    r: 'A perda quase para quando a água chega à altura da falha. Comparar essa altura com a dos refletores, retornos, skimmer e dreno. Se ela não para, a falha está no fundo ou na tubulação.',
+    l: 'Chuva, uso e enchimento mudam o nível. Com menos água em cima da falha, a perda também diminui: confirmar o ponto com corante. Não esvaziar piscina de vinil ou de fibra sem consultar o fabricante.', n: '',
+    cols: [['d', 'Data', 'd'], ['h', 'Hora', 'h'], ['v', 'Da borda até a água (cm)', 'n', 1], ['e', 'Evaporação desde a última leitura (mm)', 'n'], ['o', 'Observação']],
+    calc: (r, e) => lerTrecho(r, e?.pts), soma: (L, e) => (r => (r.t ? r : null))(lerAltura(L, e?.area)), des: (e, W, tela) => desenhoAltura(e.pts, W, tela) },
   reserv: { t: 'Teste de nível do reservatório', ins: '', on: 've', p: 'Mostra se o reservatório perde água.',
     c: ['Encher e fechar a entrada e a saída.', 'Marcar o nível e esperar pelo menos 12 horas.', 'Medir quanto baixou.', 'Observar se o nível para em alguma altura.'],
     r: 'Nível que baixa com tudo fechado confirma a perda. A altura em que ele para indica a posição da falha.', l: 'Registro com passagem dá resultado falso: conferir antes.', n: '',
@@ -156,6 +168,23 @@ export const ENSAIOS = {
   prova: { t: 'Verificação de carga ou prova de carga', ins: '', on: 'e', p: 'Mostra se a peça suporta a carga de uso.', c: ['Levantar as cargas reais.', 'Fazer o cálculo com o projeto ou com a armadura medida.', 'Quando o cálculo não bastar, fazer prova de carga acompanhada.'], r: 'O parecer informa a carga permitida.', l: 'Prova de carga exige projeto e responsável técnico.', n: 'ABNT NBR 6118; ABNT NBR 9607', cols: G },
 };
 export const ensaio = id => (ENSAIOS[id] ? { id, ...ENSAIOS[id] } : null);
+export const colsEnsaio = e => ENSAIOS[e.tp]?.colsDe?.(e) || ENSAIOS[e.tp]?.cols || [['p', 'Ponto'], ['v', 'Resultado']];
+export const desenhoEnsaio = (e, W, tela = false) => { try { return ENSAIOS[e.tp]?.des?.(e, W, tela) || ''; } catch { return ''; } };
+export const nLeituras = e => (e.tp === 'lados' ? lerGrade(e.grade).n : (e.pts || []).length);
+// linha com alguma leitura: no ensaio com hora, a data e a hora entram sozinhas e não contam
+export const temLeitura = (e, r) => { const c = colsEnsaio(e); return c.some(([k, , tp]) => !(tp === 'h' || (tp === 'd' && c.some(x => x[2] === 'h'))) && String(r[k] ?? '').trim() !== ''); };
+const dd = n => String(n).padStart(2, '0');
+export const pontoNovo = (tp, h = new Date()) => (tp === 'altura' ? { d: `${h.getFullYear()}-${dd(h.getMonth() + 1)}-${dd(h.getDate())}`, h: `${dd(h.getHours())}:${dd(h.getMinutes())}` } : {});
+export const registroNovo = tp => (tp === 'lados' ? { pts: [], grade: gradeNova() } : { pts: tp && ENSAIOS[tp]?.cols ? [pontoNovo(tp)] : [] });
+// ensaios que ajudam no tema do relato, além dos que cada causa pede
+export const DO_TEMA = { agu: ['altura', 'balde', 'lados'], mov: ['lados', 'prumo'] };
 // resultado de cada linha e do conjunto, já em texto; usado na tela e no laudo
-export const lerLinha = (id, r) => { try { return ENSAIOS[id]?.calc?.(r) || null; } catch { return null; } };
-export const lerConjunto = (id, L) => { try { return ENSAIOS[id]?.soma?.(L || []) || null; } catch { return null; } };
+// e: o registro do ensaio, para o que não está nas linhas (valor de referência, pontos por lado)
+export const lerLinha = (id, r, e = null) => { try { return ENSAIOS[id]?.calc?.(r, e) || null; } catch { return null; } };
+export const lerConjunto = (id, L, e = null) => { try { return ENSAIOS[id]?.soma?.(L || [], e) || null; } catch { return null; } };
+// o resultado do ensaio, na mesma ordem do laudo: o que a pessoa escreveu, a leitura do conjunto ou a única leitura feita
+export function resultadoEnsaio(e) {
+  if (String(e.res || '').trim()) return String(e.res).trim();
+  const c = lerConjunto(e.tp, e.pts, e); if (c?.t) return c.t;
+  const l = (e.pts || []).map(r => lerLinha(e.tp, r, e)).filter(Boolean); return l.length === 1 ? l[0].t : '';
+}

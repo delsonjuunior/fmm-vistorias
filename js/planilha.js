@@ -4,7 +4,7 @@ import { numerarNCs, nomeAmb, fotoLaudo, plantas, prefixo, ambientesOrdenados, p
 import { fotosGerais } from './fotosgerais.js';
 import { acharItem, grupoDoItem } from './roteiro.js';
 import { acharAnom } from './roteiro-cautelar.js';
-import { ehInsp, ehInv, ehCompra, planoDeAcao, limiteDe, nomeSis, nomeOrigem, nomeNatureza, codTratamentos, codEnsaio } from './analise.js';
+import { ehInsp, ehInv, ehCompra, comPrioridade, planoDeAcao, limiteDe, nomeSis, nomeOrigem, nomeNatureza, codTratamentos, codEnsaio } from './analise.js';
 import { comVisita, dataRef, medidasRev, modo, resultados, nomeRes } from './revisao.js';
 import { minuscula } from './catalogo.js';
 import { textoPrazo } from './roteiro-inspecao.js';
@@ -33,7 +33,7 @@ const dataExcel = iso => { const [a, m, d] = String(iso).slice(0, 10).split('-')
 
 export async function planilhaNCs(v) {
   const insp = ehInsp(v), inv = ehInv(v), compra = ehCompra(v), par = ehPar(v), caut = v.tipoLaudo === 'cautelar', via = caut && v.cautelar?.objeto === 'viario', E = cfg.ler(), { nums, ncs: naOrdem } = ordenadas(v);
-  const plano = insp || compra ? planoDeAcao(v, true) : [], ncs = plano.length ? plano.map(x => x.n) : naOrdem, pl = n => plano.find(x => x.n === n);   // a inspeção e a compra seguem a ordem do plano de ação
+  const prio = inv && comPrioridade(v), plano = insp || compra || prio ? planoDeAcao(v, true) : [], ncs = plano.length ? plano.map(x => x.n) : naOrdem, pl = n => plano.find(x => x.n === n);   // a inspeção, a compra e a investigação com prioridade seguem a ordem do plano de ação
   const acompanha = !caut && !(par && v.parecer.doc !== 'rel');   // no parecer, só o relatório acompanha serviço em andamento
   const rv = comVisita(v), temSit = acompanha || (caut && rv), SIT = situacoes(v), vazia = caut ? nomeRes(v, 'x') : 'Pendente';
   // na investigação com medição nova, a ficha mostra a comparação nas observações; a situação do reparo continua com quem acompanha
@@ -49,10 +49,11 @@ export async function planilhaNCs(v) {
   const fotos = ['Fotos', 24, n => nomesFotos(n, nums[n.id]).map(x => x.nome).join('\n')];
   const acomp = (prazo = () => '') => [...colsMed, ['Situação', 17, sit, 6], ['Responsável pelo reparo', 24, () => '', 6], ['Prazo', 13, prazo, 7], ['Concluído em', 13, () => '', 7], ['Observações', 34, obs, 6]];
   const causasDe = n => v.invest.hip.filter(h => h.st !== 'desc' && h.ncs.includes(n.id)), une = l => l.filter(Boolean).join('\n');
-  const cols = insp ? [['Nº', 8, n => nums[n.id], 5], ['Prioridade', 11, n => pl(n).p || 'a definir', 5], ['GUT', 7, n => pl(n).gut || '', 5], ['Local', 24, n => nomeAmb(v, pl(n).amb)], ['Sistema', 20, nomeSis], ['Anomalia ou falha', 32, n => n.titulo], ['Descrição', 46, n => n.descricao], ['Origem', 20, n => nomeOrigem(n.tec?.origem)],
-      ['Medida imediata', 30, n => n.tec?.imed || ''], ['Tratamento', 36, n => une([...codTratamentos(v, n.tec?.trs).map(x => `${x.cod} ${x.t.t}`), n.tec?.rec])], ['Ensaio ou avaliação', 28, n => une((n.tec?.ens || []).map(k => ensaio(k)?.t))], ['Prazo sugerido', 13, n => (pl(n).prazo === '' ? '' : textoPrazo(pl(n).prazo)), 5], fotos, ...acomp(n => (l => (l && !pl(n).fim ? dataExcel(l.d) : ''))(limiteDe(v, n)))]
-    : inv ? [['Nº', 8, n => nums[n.id], 5], ['Local', 24, n => nomeAmb(v, v.ambientes.find(a => a.id === n.ambId))], ['Tema', 20, n => grupoDoItem(n.itemId)?.nome || ''], ['Manifestação', 32, n => n.titulo], ['Descrição', 46, n => n.descricao], ['Consequência', 34, n => n.tec?.conseq || ''],
-      ['Causa', 34, n => une(causasDe(n).map(h => h.t))], ['Situação da causa', 15, n => une(causasDe(n).map(h => SITUACAO_HIP[h.st]?.[0])), 5], ['Origem e natureza', 24, n => une(causasDe(n).map(h => [nomeOrigem(h.o), minuscula(nomeNatureza(h.nt))].filter(Boolean).join(', ')))], ['Medida imediata', 30, n => n.tec?.imed || ''], fotos, ...acomp()]
+  const gut = ['GUT', 7, n => pl(n).gut || '', 5], prazoS = ['Prazo sugerido', 13, n => (pl(n).prazo === '' ? '' : textoPrazo(pl(n).prazo)), 5], ate = n => (l => (l && !pl(n).fim ? dataExcel(l.d) : ''))(limiteDe(v, n));
+  const cols = insp ? [['Nº', 8, n => nums[n.id], 5], ['Prioridade', 11, n => pl(n).p || 'a definir', 5], gut, ['Local', 24, n => nomeAmb(v, pl(n).amb)], ['Sistema', 20, nomeSis], ['Anomalia ou falha', 32, n => n.titulo], ['Descrição', 46, n => n.descricao], ['Origem', 20, n => nomeOrigem(n.tec?.origem)],
+      ['Medida imediata', 30, n => n.tec?.imed || ''], ['Tratamento', 36, n => une([...codTratamentos(v, n.tec?.trs).map(x => `${x.cod} ${x.t.t}`), n.tec?.rec])], ['Ensaio ou avaliação', 28, n => une((n.tec?.ens || []).map(k => ensaio(k)?.t))], prazoS, fotos, ...acomp(ate)]
+    : inv ? [['Nº', 8, n => nums[n.id], 5], ...(prio ? [['Prioridade', 11, n => pl(n).p || 'a definir', 5], gut] : []), ['Local', 24, n => nomeAmb(v, v.ambientes.find(a => a.id === n.ambId))], ['Tema', 20, n => grupoDoItem(n.itemId)?.nome || ''], ['Manifestação', 32, n => n.titulo], ['Descrição', 46, n => n.descricao], ['Consequência', 34, n => n.tec?.conseq || ''],
+      ['Causa', 34, n => une(causasDe(n).map(h => h.t))], ['Situação da causa', 15, n => une(causasDe(n).map(h => SITUACAO_HIP[h.st]?.[0])), 5], ['Origem e natureza', 24, n => une(causasDe(n).map(h => [nomeOrigem(h.o), minuscula(nomeNatureza(h.nt))].filter(Boolean).join(', ')))], ['Medida imediata', 30, n => n.tec?.imed || ''], ...(prio ? [prazoS] : []), fotos, ...(prio ? acomp(ate) : acomp())]
     : compra ? [['Nº', 8, n => nums[n.id], 5], ['Prioridade', 11, n => pl(n).p || 'a definir', 5], ['Quando resolver', 18, n => QUANDO[pl(n).p]?.[0] || '', 5], ['Local', 28, n => [nomeAmb(v, pl(n).amb), n.local].filter(Boolean).join(': ')], ['Sistema', 20, nomeSis], ['Ocorrência', 32, n => n.titulo], ['Descrição', 46, n => n.descricao],
       ['Medida imediata', 30, n => n.tec?.imed || ''], ['Serviço recomendado', 36, n => une([...codTratamentos(v, n.tec?.trs).map(x => `${x.cod} ${x.t.t}`), n.tec?.rec])], ['Tamanho do serviço', 18, nomePorte, 5], ...(ncs.some(custoDe) ? [['Faixa de custo', 20, n => textoCusto(custoDe(n)), 5]] : []), fotos, ...acomp()]
     : par ? [['Nº', 8, n => nums[n.id], 5], ['Constatação', 34, n => n.titulo], ['Local', 30, n => n.local], ['Descrição', 56, n => n.descricao], ...(ncs.some(med) ? [['Medido', 11, med, 5]] : []), fotos, ...(acompanha ? acomp() : [])]

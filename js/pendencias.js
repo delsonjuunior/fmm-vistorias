@@ -2,7 +2,8 @@
 // g: 'r' = faz falta no laudo; 'a' = vale conferir. O app avisa, mas quem decide emitir é o profissional.
 import { progressoAmbiente, numerarNCs, nomeAmb, plantaDoAmb, ambientesOrdenados, prefixo, contarItens, nadaVerificado, semForn, docsRespondidos, preMarcadas, motivoContra, palavra } from './laudo.js';
 import { docsDe, acharItem, instrumento, FISSUROMETRO, COM_MEDIDA } from './roteiro.js';
-import { ehInsp, ehInv, ehCompra, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
+import { objetivos, respostaDe } from './objetivos.js';
+import { ehInsp, ehInv, ehCompra, comPrioridade, resumoDocs, resumoManut, prazoDe, acimaDoTeto, evidencias, nomeEnsaio, codEnsaio, naoInspecionados, plural, listaTxt } from './analise.js';
 import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
@@ -182,13 +183,15 @@ function coletar(v, x = {}) {
     const ligadas = new Set(at.flatMap(h => h.ncs)), soltas = J.hip.length ? v.ncs.filter(n => !ligadas.has(n.id)).length : 0;
     if (soltas) por('tec', 'a', 'Fichas sem causa', 'causas', `${plural(soltas, 'ficha', 'fichas')} sem ligação com uma causa`);
     if (!J.ens.length) por('tec', 'a', 'Ensaios e medições', 'ensaios', 'sem ensaio, a causa fica como hipótese');
-    const leAuto = e => !!lerConjunto(e.tp, e.pts) || (e.pts || []).some(r => lerLinha(e.tp, r));   // sem resultado escrito, o laudo usa a leitura automática
+    const leAuto = e => !!lerConjunto(e.tp, e.pts, e) || (e.pts || []).some(r => lerLinha(e.tp, r, e));   // sem resultado escrito, o laudo usa a leitura automática
     J.ens.forEach((e, i) => {
       const d = vazio(e.res) && !leAuto(e) ? ['r', 'sem o resultado', AQUI] : !e.ambId ? ['a', 'sem o local', AQUI] : ensaio(e.tp)?.ins && !v.equipamentos.includes(ensaio(e.tp).ins) && vazio(e.instr) && vazio(e.quem) ? ['a', 'sem o instrumento usado'] : vazio(e.res) ? ['a', 'o laudo usa a leitura automática, confira'] : null;
       if (d) por('tec', d[0], `${codEnsaio(i)} · ${nomeEnsaio(e)}`, `ensaios/${e.id}`, d[1], d[2]);
     });
     if (!J.trs.length && vazio(J.trExtra)) por('tec', at.some(h => ['conf', 'prov'].includes(h.st)) ? 'r' : 'a', 'Recuperação', 'terapia/trs', 'nenhum tratamento indicado');
     if (at.some(h => h.st !== 'conf') && !J.inv.length && vazio(J.invExtra)) por('tec', 'a', 'Investigação complementar', 'terapia/invest.invExtra', 'há causa sem confirmação');
+
+    J.objs.forEach((o, i) => { if (vazio(o.t)) { if (!vazio(o.r)) por('tec', 'a', `Objetivo ${i + 1}`, 'relato/objs', 'há resposta sem o objetivo'); return; } const r = respostaDe(v, o), ab = temAberto(o.t) || temAberto(r); if (vazio(r) || ab) por('tec', 'r', `Objetivo ${objetivos(v).indexOf(o) + 1}`, ab && temAberto(o.t) ? 'relato/objs' : `conc/invest.objs.${i}.r`, vazio(r) ? 'sem resposta' : `falta completar ${ab}`); });
     J.ques.forEach((q, i) => { if (vazio(q.r) || temAberto(q.r)) por('tec', 'r', `Quesito ${i + 1}`, `conc/invest.ques.${i}.r`, vazio(q.r) ? 'sem resposta' : `falta completar ${temAberto(q.r)}`); });
   }
   // trecho entre colchetes não pode ir para o laudo; texto que veio da IA precisa de conferência
@@ -238,6 +241,7 @@ function coletar(v, x = {}) {
       if (!k.ok) pf('a', 'conferi', 'análise ainda não conferida');
     }
     if (inv && !fim && vazio(n.tec?.conseq)) pf('a', 'efeito', 'sem a consequência');
+    if (inv && !fim && comPrioridade(v)) { if (!patamar(n)) pf('a', 'prioridade', 'sem a prioridade, e outras fichas têm'); else if (prazoDe(n) === '') pf('a', 'prioridade', 'sem o prazo'); else if (acimaDoTeto(n)) pf('a', 'prioridade', 'prazo acima do limite da prioridade'); }
     if (caut && !via) { const an = acharAnom('edificacao', n.anom), cl = classeFissura(n.abertura); if (an?.fis && vazio(n.abertura) && (!rev || n.novaRev)) pf('a', 'abertura', 'sem a abertura', AQUI); if (an?.fis && cl && cl.k !== an.k) pf('a', 'titulo', `o tipo é ${an.t.toLowerCase()}, mas ${n.abertura} mm é ${cl.t.toLowerCase()}`); }
     if (rev && !n.novaRev && !n.rev?.s) pf('r', 'revistoria', caut ? 'sem a comparação' : 'sem o resultado da revistoria', AQUI);
     if (rev && !n.novaRev && n.rev?.s && !n.rev.em) {

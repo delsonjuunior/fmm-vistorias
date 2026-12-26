@@ -23,7 +23,7 @@ export function criarRevisao(C) {
 }
 // grava a revisão nova, com cópia só das fotos que ela usa
 export async function copiarRevisao(v, tipo, hoje = hojeISO()) {
-  const n = R.novaRevisao(v, tipo, { id: db.uid(), hoje, prazoDe: ehInsp(v) ? prazoDe : undefined });
+  const n = R.novaRevisao(v, tipo, { id: db.uid(), hoje, prazoDe: ehInsp(v) || ehInv(v) ? prazoDe : undefined });
   let txt = JSON.stringify(n);
   for (const id of todasFotos(n)) { const b = await db.lerFoto(id); if (!b) continue; const novo = db.uid(); await db.salvarFoto(novo, b); txt = txt.split(`"${id}"`).join(`"${novo}"`); }
   const cp = JSON.parse(txt); await db.salvarVistoria(cp); return cp;

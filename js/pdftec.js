@@ -5,7 +5,7 @@ import { ensaio } from './ensaios.js';
 import { minuscula, constatou } from './catalogo.js';
 import { listaNormas } from './normas.js';
 import { medidas, datasVistoria } from './analise.js';
-import { comVisita, resolvida, dataRef } from './revisao.js';
+import { comVisita, resolvida, dataRef, emissaoPrazo } from './revisao.js';
 import { visita } from './pdfrevisao.js';
 import { listaClara, palavra } from './laudo.js';
 export { listaNormas };
@@ -126,6 +126,11 @@ export function condicoes(X) {
 }
 export const amostraTxt = X => { const { v, pl, dataBR } = X, am = v.amostra, un = v.pavs.filter(p => p.tipo === 'unidade'), menos = un.length < Number(am?.minimo); return am?.unidades?.length && un.length ? `As unidades privativas foram vistoriadas por amostragem: ${pl(un.length, 'unidade', 'unidades')} de um total de ${am.total}, ${un.length === 1 ? 'escolhida' : 'escolhidas'} por sorteio em ${dataBR(am.data)}. O mínimo adotado, de ${am.minimo}, é o maior valor entre 3 unidades, 10% do total e uma unidade de cada tipo de planta. ${menos ? 'A quantidade vistoriada ficou abaixo desse mínimo, e por isso o resultado não pode ser estendido às demais unidades.' : 'A amostra orienta a verificação das demais unidades, mas não substitui a vistoria delas.'}` : ''; };
 export const datasVist = X => datasVistoria(X.v);
+// de quando o prazo conta: na revisão, o que já constava do laudo anterior continua contando da emissão dele
+export function contaPrazo(X, rv) {
+  const b = emissaoPrazo(X.v, '');
+  return rv ? `A data mostra até quando o serviço deve começar. Para o que já constava do laudo anterior, o prazo continua contando da emissão dele; para o que é novo ou mudou de prazo, conta da emissão ${b.rev ? `da revisão ${b.rev}` : 'desta revisão'}.` : `O prazo conta a partir da emissão ${b.rev ? `da revisão ${b.rev}, em ${X.dataBR(b.data)},` : 'deste laudo'} e indica até quando o serviço deve começar.`;
+}
 // Resumo na folha da apresentação: linhas "assunto: situação"; as vazias não entram
 export const quadroResumo = (X, l) => { l = l.filter(x => x && cheio(x[1])); return l.length ? [X.kv(l)] : []; };
 export { terapia, ensaio, minuscula, QUEM_TER, TIPO_TER };

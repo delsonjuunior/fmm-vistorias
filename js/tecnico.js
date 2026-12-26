@@ -5,7 +5,9 @@ import * as db from './db.js';
 import * as cfg from './config.js';
 import { MANIF, manif, buscarManif, SISTEMAS, semAcento, minuscula, variacoes } from './catalogo.js';
 import { TERAPIAS, terapia, material, TIPO_TER, QUEM_TER } from './terapias.js';
-import { ENSAIOS, ensaio, lerLinha, lerConjunto } from './ensaios.js';
+import { ENSAIOS, DO_TEMA, ensaio, lerLinha, lerConjunto, colsEnsaio, nLeituras, pontoNovo, registroNovo } from './ensaios.js';
+import { diaTxt } from './medicoes.js';
+import { antesDasLeituras, desenhoDaTela, ligarMedicoes } from './telamedicoes.js';
 import { HIPOTESES, PERGUNTAS, hipotese, triagem } from './hipoteses.js';
 import { LOCAIS_INSP, AMBIENTES_INSP, gruposInspecao, ROTULOS_INSP, MOTIVOS_INSP, ORIGENS, CRITERIOS, patamar, PATAMARES, GUT, PRAZOS, textoPrazo, TETO, produtoGUT, prazoSugerido,
   GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
@@ -15,7 +17,7 @@ import * as Comp from './telacompra.js';
 import * as Par from './telaparecer.js';
 import { ehPar } from './parecer.js';
 import { refazerEquip, caixaRelato, ligarRelato } from './caso.js';
-import { ehInsp, ehInv, ehCompra, ehTec, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
+import { ehInsp, ehInv, ehCompra, ehTec, comPrioridade, tecDe, tecVazio, tituloFicha, aplicarManif, origensSugeridas, nomeOrigem, nomeNatureza, medidas, pedeMedidas, areaDe, avisoFissura, prazoDe, limiteDe, textoPrazoDe, planoDeAcao, resumoDocs, resumoManut, sistemas, conclusaoAuto,
   evidencias, nomeEnsaio, codEnsaio, ncsOrdenadas, locaisReais, pctVisitado, plural, listaTxt, artNome } from './analise.js';
 import { nomeAmb, palavra } from './laudo.js';
 import { resolvida } from './revisao.js';
@@ -26,6 +28,7 @@ import { hojeISO } from './gestao.js';
 import { receberFotos } from './guarda.js';
 import { excluirFotos, botaoArrumar } from './arrumarfotos.js';
 import { umaLinha, ehTexto } from './campos.js';
+import { objeto, objetosDe, tituloDe as tituloObj, subtituloAuto, objetivos, prontos, respostaAuto } from './objetivos.js';
 export { ehInsp, ehInv, ehCompra, ehTec, tecVazio, aplicarManif, medidas };
 export { descricaoTec } from './analise.js';
 
@@ -97,6 +100,10 @@ export const INFO_TEC = {
   terapiaInv: ['Recuperação', 'Monte a sequência dos serviços. A regra é tratar primeiro a causa, depois o dano e por último o acabamento.\nO app traz os tratamentos ligados às causas confirmadas e prováveis. Use as setas para mudar a ordem.'],
   naoRec: ['Reparos não recomendados', 'São os serviços que costumam ser feitos e não resolvem. Avisar no laudo evita gasto à toa.\nMarque só os que têm relação com este caso.'],
   invComp: ['Investigação complementar', 'Liste os ensaios que faltam para confirmar ou descartar as hipóteses em aberto.\nQuando a causa ainda é provável, esta parte vem antes do reparo definitivo.'],
+  objInv: ['O que foi vistoriado', 'Diga em poucas palavras o que foi investigado: piscina, fachada, muro de arrimo.\n- A capa passa a trazer "Inspeção de piscina" no lugar de "Investigação de manifestações patológicas".\n- O problema vai no subtítulo.\n- Em branco, o laudo sai com o título de sempre.\nO tipo do trabalho continua o mesmo: investigação, pela ABNT NBR 13752.'],
+  objsInv: ['Objetivos do laudo', 'Transforme o pedido do contratante em uma lista curta, de 2 a 5 objetivos. Cada um deve poder ser respondido no fim.\n- Bom: "Localizar a região da perda de água".\n- Vago: "Avaliar a piscina".\nA lista sai no item 2 do laudo e cada objetivo é respondido no começo da conclusão. Com a lista vazia, o laudo sai com o objetivo de sempre.'],
+  respObj: ['Resposta dos objetivos', 'O app sugere a resposta com o que já está no laudo: causas, ensaios, medida imediata e sequência de recuperação.\n- Confira cada uma. Toque em "Usar e editar" para mudar o texto.\n- Se não foi possível responder, diga por quê e o que falta verificar.\nObjetivo sem resposta aparece nas pendências.'],
+  prioInv: ['Prioridade e prazo', 'A prioridade diz a urgência do reparo e limita o prazo:\n- 1: até 90 dias.\n- 2: até 1 ano.\n- 3: até 2 anos.\nAs notas GUT só ordenam os serviços dentro do mesmo nível.\nO app sugere pela manifestação escolhida: confira. Se nenhuma ficha tiver prioridade, o laudo sai sem esse quadro.'],
   quesitos: ['Quesitos', 'São perguntas que o contratante ou o advogado pediu para o laudo responder.\n- Copie a pergunta como foi escrita.\n- Responda de forma direta e cite o item do laudo.\n- Se não for possível responder, diga por quê.\nSem perguntas, deixe em branco: a seção não aparece no laudo.'],
 };
 
@@ -182,12 +189,12 @@ export function cartoesDepois() {
     return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', !l.length && v.ncs.length ? 'tudo resolvido' : l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção'))}`;
   }
   const J = v.invest, q = s => J.hip.filter(h => h.st === s).length;
-  return `<h2>Análise</h2>${cartao('ensaios', 'Ensaios e medições', J.ens.length ? plural(J.ens.length, 'registro', 'registros') : 'umidade, percussão, estanqueidade e outros')}${cartao('causas', 'Causas', J.hip.length ? `${plural(q('conf'), 'confirmada', 'confirmadas')} · ${plural(q('prov'), 'provável', 'prováveis')} · ${q('aberta')} em aberto · ${plural(q('desc'), 'descartada', 'descartadas')}` : falta('analisar as causas'))}${cartao('terapia', 'Recuperação', J.trs.length ? plural(J.trs.length, 'tratamento', 'tratamentos') : 'medida imediata, tratamento e o que evitar')}${cartao('conc', 'Quesitos e conclusão', `${J.ques.length ? `${plural(J.ques.length, 'quesito', 'quesitos')} · ` : ''}${cheio(J.conc) ? 'texto editado' : 'texto automático'}`)}`;
+  return `<h2>Análise</h2>${cartao('ensaios', 'Ensaios e medições', J.ens.length ? plural(J.ens.length, 'registro', 'registros') : 'umidade, percussão, estanqueidade e outros')}${cartao('causas', 'Causas', J.hip.length ? `${plural(q('conf'), 'confirmada', 'confirmadas')} · ${plural(q('prov'), 'provável', 'prováveis')} · ${q('aberta')} em aberto · ${plural(q('desc'), 'descartada', 'descartadas')}` : falta('analisar as causas'))}${cartao('terapia', 'Recuperação', J.trs.length ? plural(J.trs.length, 'tratamento', 'tratamentos') : 'medida imediata, tratamento e o que evitar')}${cartao('conc', 'Quesitos e conclusão', `${objetivos(v).length ? `${plural(objetivos(v).length, 'objetivo', 'objetivos')} · ` : ''}${J.ques.length ? `${plural(J.ques.length, 'quesito', 'quesitos')} · ` : ''}${cheio(J.conc) ? 'texto editado' : 'texto automático'}`)}`;
 }
 
 // complemento de cada linha na lista de registros do painel
 export function resumoNC(n) {
-  if (ehInv(V()) || resolvida(V(), n)) return ''; if (ehCompra(V())) return Comp.resumoFicha(n); const p = patamar(n), z = prazoDe(n);
+  if (resolvida(V(), n)) return ''; if (ehCompra(V())) return Comp.resumoFicha(n); const p = patamar(n), z = prazoDe(n); if (!p && !comPrioridade(V())) return '';
   return p ? ` · <b class="t">Prioridade ${p}</b>${z === '' ? '' : ` · ${textoPrazoDe(V(), n).toLowerCase()}`}` : ' · <b class="t">sem prioridade</b>';
 }
 
@@ -226,15 +233,8 @@ export const secao = (k, t, resumo, ok, html) => `<details class="tec-sec" data-
 export function fichaDepois(n) {
   const v = V(), t = tecDe(n), m = manif(t.man);
   const efeito = `<label class="fld"><span class="rot"><span>Se nada for feito</span>${I('efeito')}</span><textarea data-t="conseq" rows="2">${esc(t.conseq)}</textarea></label><label class="fld"><span>Medida imediata (deixe em branco se não houver)</span><textarea data-t="imed" rows="2" placeholder="ex.: isolar a área e retirar o que está solto">${esc(t.imed)}</textarea></label>`;
-  if (ehInv(v)) return `<h2>Consequência</h2>${secao('efeito', 'Consequência e medida imediata', cheio(t.imed) ? 'há medida imediata' : cheio(t.conseq) ? 'texto sugerido, confira' : 'o que acontece se nada for feito', cheio(t.conseq), efeito)}<p class="mini">A causa, a origem e o reparo ficam nas telas "Causas" e "Recuperação", porque uma causa pode explicar várias fichas.</p>`;
-  const cs = m?.c || [], og = origensSugeridas(n), p = patamar(n), g = produtoGUT(t.gut), z = prazoDe(n), sug = prazoSugerido(p, t.gut), cr = CRITERIOS.find(c => c.k === t.pc);
-  const causas = `<div class="rot"><span>Marque o que combina com o que você viu</span>${I('causasFicha')}</div>
-    ${cs.map(([c, me, si, en], i) => `<label class="causa"><input type="checkbox" data-cz="${i}" ${t.causas.includes(c) ? 'checked' : ''}><span><b>${esc(c)}</b><small>${esc(me)}</small>${si ? `<small><b>Reforça:</b> ${esc(minuscula(si))}</small>` : ''}${en ? `<small><b>Confirma ou descarta:</b> ${esc(minuscula(ensaio(en)?.t || ''))}</small>` : ''}</span></label>`).join('') || '<p class="mini">Escolha a manifestação no início da ficha para ver as causas mais comuns.</p>'}
-    <label class="fld"><span>Outra causa provável, com as suas palavras</span><textarea data-t="causaTxt" rows="2">${esc(t.causaTxt)}</textarea></label>`;
-  const origem = `<div class="rot"><span>De onde vem o problema?</span>${I('origem')}</div>
-    ${og.filter(k => k !== t.origem).length && !t.origem ? `<div class="aviso">Sugestão pela causa marcada: ${og.map(k => `<button class="btn mini-btn" data-ogs="${k}">Aceitar: ${esc(nomeOrigem(k))}</button>`).join(' ')}</div>` : ''}
-    <div class="crits">${Object.entries(ORIGENS).map(([k, [a, d]]) => `<button class="crit ${t.origem === k ? 'on' : ''}" data-og="${k}"><span><b>${esc(a)}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
-  const prioridade = `<div class="rot"><span>Por que precisa ser resolvido?</span>${I('prioridade')}</div>
+  const p = patamar(n), g = produtoGUT(t.gut), z = prazoDe(n), sug = prazoSugerido(p, t.gut), cr = CRITERIOS.find(c => c.k === t.pc), txPrio = p ? `Prioridade ${p} · ${z === '' ? 'sem prazo' : textoPrazo(z)}${cr ? ` · ${esc(minuscula(cr.t))}` : ''}` : '';
+  const prioridade = `<div class="rot"><span>Por que precisa ser resolvido?</span>${I(ehInv(v) ? 'prioInv' : 'prioridade')}</div>
     <div class="crits">${CRITERIOS.map(c => `<button class="crit ${t.pc === c.k ? 'on' : ''}" data-pc="${c.k}"><span class="prio p${c.p}">${c.p}</span><span>${esc(c.t)}</span></button>`).join('')}</div>
     <div class="rot"><span>Notas para ordenar os serviços (GUT)</span>${I('gut')}</div>
     ${GUT.map(([, nome, tx], i) => `<div class="gut"><b>${nome}</b><div class="gut-b">${tx.map((x, j) => `<button class="${t.gut[i] === j + 1 ? 'on' : ''}" data-gu="${i}" data-x="${j + 1}" aria-label="${nome} ${j + 1}: ${x}">${j + 1}</button>`).join('')}</div><small>${esc(tx[t.gut[i] - 1] || 'escolha de 1 a 5')}</small></div>`).join('')}
@@ -242,6 +242,15 @@ export function fichaDepois(n) {
     <div class="rot"><span>Prazo para resolver</span>${I('prazo')}</div>
     <div class="chips">${PRAZOS.map(([d, x]) => `<button class="chip ${z !== '' && Number(z) === d ? 'on' : ''}" data-pz="${d}">${x}${sug === d ? ' <small>(sugerido)</small>' : ''}</button>`).join('')}</div>
     ${p && z !== '' && z > TETO[p] ? `<div class="aviso">Para a prioridade ${p}, a empresa usa prazo de até ${textoPrazo(TETO[p]).replace(/^Até /, '')}. Confira se o prazo maior se justifica.</div>` : ''}`;
+  if (ehInv(v)) return `<h2>Prioridade e consequência</h2><div class="tec-secs">${secao('prioridade', 'Prioridade e prazo', txPrio || 'opcional: escolher o motivo', !!p && z !== '', prioridade + (p ? '<button class="btn link" id="semprio">Deixar esta ficha sem prioridade</button>' : ''))}
+    ${secao('efeito', 'Consequência e medida imediata', cheio(t.imed) ? 'há medida imediata' : cheio(t.conseq) ? 'texto sugerido, confira' : 'o que acontece se nada for feito', cheio(t.conseq), efeito)}</div><p class="mini">A causa, a origem e o reparo ficam nas telas "Causas" e "Recuperação", porque uma causa pode explicar várias fichas.</p>`;
+  const cs = m?.c || [], og = origensSugeridas(n);
+  const causas = `<div class="rot"><span>Marque o que combina com o que você viu</span>${I('causasFicha')}</div>
+    ${cs.map(([c, me, si, en], i) => `<label class="causa"><input type="checkbox" data-cz="${i}" ${t.causas.includes(c) ? 'checked' : ''}><span><b>${esc(c)}</b><small>${esc(me)}</small>${si ? `<small><b>Reforça:</b> ${esc(minuscula(si))}</small>` : ''}${en ? `<small><b>Confirma ou descarta:</b> ${esc(minuscula(ensaio(en)?.t || ''))}</small>` : ''}</span></label>`).join('') || '<p class="mini">Escolha a manifestação no início da ficha para ver as causas mais comuns.</p>'}
+    <label class="fld"><span>Outra causa provável, com as suas palavras</span><textarea data-t="causaTxt" rows="2">${esc(t.causaTxt)}</textarea></label>`;
+  const origem = `<div class="rot"><span>De onde vem o problema?</span>${I('origem')}</div>
+    ${og.filter(k => k !== t.origem).length && !t.origem ? `<div class="aviso">Sugestão pela causa marcada: ${og.map(k => `<button class="btn mini-btn" data-ogs="${k}">Aceitar: ${esc(nomeOrigem(k))}</button>`).join(' ')}</div>` : ''}
+    <div class="crits">${Object.entries(ORIGENS).map(([k, [a, d]]) => `<button class="crit ${t.origem === k ? 'on' : ''}" data-og="${k}"><span><b>${esc(a)}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
   const trat = `<div class="rot"><span>Tratamento${t.trs.length ? ' <small>(toque no nome para ver o passo a passo)</small>' : ''}</span>${I('tratFicha')}</div>
     ${t.trs.map(id => terapia(id)).filter(Boolean).map(x => linhaCat(x.id, x.t, `${TIPO_TER[x.tp]} · ${QUEM_TER[x.qm]}`, 't')).join('') || '<p class="mini">Nenhum tratamento escolhido.</p>'}
     <button class="btn sec" id="tmais">+ Acrescentar tratamento</button>
@@ -256,7 +265,7 @@ export function fichaDepois(n) {
   return `<h2>Análise da anomalia</h2>
     <div class="tec-secs">${secao('causas', 'Causas prováveis', sNc || 'marcar as que combinam', !!nc, causas)}
     ${secao('origem', 'Origem', t.origem ? esc(nomeOrigem(t.origem)) : og.length ? 'há uma sugestão para aceitar' : 'escolher', !!t.origem, origem)}
-    ${secao('prioridade', 'Prioridade e prazo', p ? `Prioridade ${p} · ${z === '' ? 'sem prazo' : textoPrazo(z)}${cr ? ` · ${esc(minuscula(cr.t))}` : ''}` : 'escolher o motivo', !!p && z !== '', prioridade)}
+    ${secao('prioridade', 'Prioridade e prazo', txPrio || 'escolher o motivo', !!p && z !== '', prioridade)}
     ${secao('efeito', 'Consequência e medida imediata', cheio(t.imed) ? 'há medida imediata' : cheio(t.conseq) ? 'sem medida imediata' : 'escrever', cheio(t.conseq), efeito)}
     ${secao('trat', 'Tratamento e ensaios', sNt || 'escolher', !!nt || cheio(t.rec), trat)}
     ${normas}</div>
@@ -292,6 +301,7 @@ export function ligarFicha(n, it, redesenhar, refazDesc) {
   app.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { t.pc = b.dataset.pc; grava(); });
   app.querySelectorAll('[data-gu]').forEach(b => b.onclick = () => { t.gut = [...t.gut]; t.gut[+b.dataset.gu] = +b.dataset.x; grava(); });
   app.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => { const d = +b.dataset.pz; t.prazo = d === prazoSugerido(patamar(n), t.gut) ? '' : d; grava(); });
+  if ($('#semprio')) $('#semprio').onclick = () => { Object.assign(t, { pc: '', gut: [0, 0, 0], prazo: '' }); grava(); };
   app.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => verTratamento(b.dataset.tv));
   app.querySelectorAll('[data-nv]').forEach(b => b.onclick = () => verEnsaio(b.dataset.nv));
   app.querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { t.trs = t.trs.filter(x => x !== b.dataset.tx); grava(); });
@@ -466,14 +476,20 @@ export function incluirHip(k) {
 const temasInv = J => J.temas.filter(k => PERGUNTAS[k]);
 const candidatas = J => temasInv(J).flatMap(k => triagem(k, J.tri[k] || {}).slice(0, 5)).filter(x => !J.hip.some(h => h.k === x.h.id));
 const cartHip = (x, bt = '+ Investigar') => `<div class="cat-l"><div class="cat-n"><b>${esc(x.h.t)}</b><small>Combina: ${esc(x.sinais.map(minuscula).join('; '))}</small>${x.contra.length ? `<small>Não combina: ${esc(x.contra.map(minuscula).join('; '))}</small>` : ''}</div><button class="btn mini-btn" data-hin="${x.h.id}">${bt}</button></div>`;
+const tituloCapa = v => { const t = tituloObj(v); return t ? `Na capa: <b>Laudo Técnico de ${esc(t.curto)}</b>` : 'Em branco, a capa traz "Investigação de manifestações patológicas".'; };
 function telaRelato() {
   const v = V(), J = v.invest, de = manter(telaRelato), cand = candidatas(J), ex = v.imovel.tipo === 'edificio' || v.imovel.tipo === 'apartamento';
   const txtUn = () => { const pct = pctVisitado(v); return pct === null ? 'Deixe em branco se só uma unidade foi investigada.' : pct > 100 ? 'Há mais unidades visitadas do que existentes. Confira os números.' : `${String(pct).replace('.', ',')}% das unidades.`; };
   pagina('Relato e triagem', `
     <h2>O que será investigado ${I('temasInv')}</h2>
     <div class="temas" data-alvo="temas">${TEMAS.map(t => `<button class="crit ${J.temas.includes(t.k) ? 'on' : ''}" data-tema="${t.k}"><span><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span></button>`).join('')}</div>
+    <div class="fld" data-alvo="nomeobj"><span class="rot"><span>O que foi vistoriado, em poucas palavras</span>${I('objInv')}</span><div class="chips">${objetosDe(J.temas).map(o => `<button class="chip ${objeto(v).toLowerCase() === o ? 'on' : ''}" data-obj="${esc(o)}">${esc(o)}</button>`).join('')}</div>${umaLinha(J.nomeObj, 'data-c="invest.nomeObj" id="nomeobj" aria-label="O que foi vistoriado" placeholder="ex.: piscina, muro de arrimo, fachada dos fundos"')}</div>
+    <p class="mini" id="titcapa">${tituloCapa(v)}</p>
+    ${linhaT('Subtítulo da capa (opcional)', 'invest.sub', subtituloAuto(v))}
     <h2>Pedido e relato ${I('motivoInv')}</h2>${caixaRelato(v, 'invest.motivo')}
     ${texto('O que o contratante pediu', 'invest.motivo', 'ex.: descobrir a origem da mancha no teto do dormitório e indicar o reparo')}
+    <div class="fld" data-alvo="objs"><span class="rot"><span>Objetivos do laudo</span>${I('objsInv')}</span>${J.objs.map((o, i) => `<div class="obj-l"><b>${i + 1}</b>${umaLinha(o.t, `data-c="invest.objs.${i}.t" aria-label="Objetivo ${i + 1}" placeholder="ex.: localizar a região da perda de água"`)}<button class="rem" data-ox="${i}" aria-label="Excluir o objetivo ${i + 1}">🗑</button></div>`).join('')}
+      <div class="linha2"><button class="btn sec" id="oprontos">+ Escolher da lista</button><button class="btn sec" id="omais">+ Escrever outro</button></div></div>
     ${texto('O que se sabe da construção', 'invest.sist', 'ex.: estrutura de concreto, paredes de bloco cerâmico, banheiro da unidade de cima sobre o dormitório')}
     <div class="linha2">${linhaT('Idade aproximada do imóvel (anos)', 'invest.idade', '', 'inputmode="numeric"')}<span></span></div>
     ${temasInv(J).map(k => `<h2>${esc(TEMAS.find(t => t.k === k).t)}: triagem ${I('triagem')}</h2>${PERGUNTAS[k].map(([p, t, ops]) => varias(t, `invest.tri.${k}.${p}`, Object.entries(ops))).join('')}`).join('')}
@@ -486,6 +502,18 @@ function telaRelato() {
     ${ex ? `<h2>Unidades visitadas ${I('unidInv')}</h2><div class="linha2">${linhaT('Unidades existentes', 'invest.unTot', '', 'inputmode="numeric"')}${linhaT('Unidades visitadas', 'invest.unVis', '', 'inputmode="numeric"')}</div><p class="mini" id="unpct">${txtUn()}</p>` : ''}`);
   ligarCampos(de); const { app } = C; indice(partesDosTitulos()); ligarRelato(C, v);
   app.querySelectorAll('[data-c^="invest.un"]').forEach(el => el.addEventListener('input', () => { C.$('#unpct').textContent = txtUn(); }));
+  const capa = () => { C.$('#titcapa').innerHTML = tituloCapa(v); app.querySelector('[data-c="invest.sub"]').placeholder = subtituloAuto(v); app.querySelectorAll('[data-obj]').forEach(b => b.classList.toggle('on', objeto(v).toLowerCase() === b.dataset.obj)); };
+  C.$('#nomeobj').addEventListener('input', capa);
+  app.querySelectorAll('[data-obj]').forEach(b => b.onclick = () => { J.nomeObj = objeto(v).toLowerCase() === b.dataset.obj ? '' : b.dataset.obj; C.$('#nomeobj').value = J.nomeObj; C.salvar(); capa(); });
+  app.querySelectorAll('[data-ox]').forEach(b => b.onclick = () => { const o = J.objs[+b.dataset.ox], tira = () => { J.objs.splice(J.objs.indexOf(o), 1); C.salvar(); de(); }; if (cheio(o.r)) C.confirmar('Excluir este objetivo e a resposta dele?', 'Excluir', tira); else tira(); });
+  C.$('#omais').onclick = () => { J.objs.push({ id: db.uid(), k: '', t: '', r: '' }); C.salvar(); de(); [...app.querySelectorAll('.obj-l textarea')].at(-1)?.focus(); };
+  C.$('#oprontos').onclick = () => {
+    const l = prontos(v); if (!l.length) return C.toast('Todos os objetivos da lista já foram incluídos.');
+    const m = C.modal(`<h2>Objetivos do laudo</h2><p class="mini">Marque o que o contratante quer saber. Depois, ajuste o texto.</p><div class="opcoes">${l.map((o, i) => `<label class="chk"><input type="checkbox" data-op="${i}"> <span>${esc(o.t)}</span></label>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Incluir', prim: true, f: () => {
+      const q = [...m.querySelectorAll('[data-op]:checked')].map(i => l[+i.dataset.op]); if (!q.length) return C.toast('Nenhum objetivo marcado.');
+      J.objs = J.objs.filter(o => cheio(o.t) || cheio(o.r)); J.objs.push(...q.map(o => ({ id: db.uid(), k: o.k, t: o.t, r: '' }))); C.salvar(); de();
+    } }]);
+  };
   const ligaCand = () => app.querySelectorAll('[data-hin]').forEach(b => b.onclick = () => { incluirHip(b.dataset.hin); C.salvar(); C.toast('Causa incluída. Veja em "Causas".'); de(); });
   ligaCand();
   // as causas mudam a cada resposta, sem redesenhar a tela
@@ -500,9 +528,11 @@ function telaRelato() {
   C.$('#hmais').onclick = () => { J.hist.push({ d: '', t: '' }); C.salvar(); de(); [...app.querySelectorAll('.hist-l input:first-child')].at(-1)?.focus(); };
 }
 
+// valor e tipo do campo de uma leitura. Data escrita de outro jeito continua como texto, para não se perder
+const valorPt = (x, tp) => (tp === 'h' ? `type="time" value="${esc(x || '')}"` : tp === 'd' && (!cheio(x) || diaTxt(x)) ? `type="date" value="${diaTxt(x)}"` : `value="${esc(x || '')}"${tp === 'n' ? ' inputmode="decimal"' : ''}`);
 function novoEnsaio(tp) {
   const v = V(), e = ENSAIOS[tp], eq = e?.ins ? cfg.equipamento(e.ins) : null;
-  const x = { id: db.uid(), tp, nome: tp ? '' : 'Outro ensaio', ambId: '', ncs: [], data: v.vistoria.data, instr: eq ? [eq.nome, eq.modelo].filter(Boolean).join(' ') : '', quem: '', pts: tp && e.cols ? [{}] : [], res: '', lim: '', fotos: [] };
+  const x = { id: db.uid(), tp, nome: tp ? '' : 'Outro ensaio', ambId: '', ncs: [], data: v.vistoria.data, instr: eq ? [eq.nome, eq.modelo].filter(Boolean).join(' ') : '', quem: '', ...registroNovo(tp), res: '', lim: '', fotos: [] };
   v.invest.ens.push(x);
   if (eq && !v.equipamentos.includes(eq.id)) { v.equipamentos.push(eq.id); x.eq = eq.id; C.toast(`${eq.nome} incluído nos equipamentos do laudo.`); }
   C.salvar(); location.hash = `#/v/${v.id}/ensaios/${x.id}`;
@@ -512,9 +542,10 @@ function telaEnsaios(id) {
   const de = manter(() => telaEnsaios()), feitos = new Set(J.ens.map(e => e.tp)), ligadas = new Map();
   // sugestões: primeiro os que ajudam nas causas ainda sem resposta; depois os das manifestações registradas
   J.hip.filter(h => h.st === 'aberta' || h.st === 'prov' || (h.st === 'conf' && !h.ens.length)).forEach(h => (hipotese(h.k)?.en || []).forEach(k => { if (!feitos.has(k)) ligadas.set(k, [...(ligadas.get(k) || []), h.t]); }));
+  J.temas.forEach(m => (DO_TEMA[m] || []).forEach(k => { if (!feitos.has(k) && !ligadas.has(k)) ligadas.set(k, []); }));
   v.ncs.forEach(n => (manif(n.tec?.man)?.en || []).forEach(k => { if (!feitos.has(k) && !ligadas.has(k)) ligadas.set(k, []); }));
   pagina('Ensaios e medições', `<div class="como-marcar"><span>${plural(J.ens.length, 'registro', 'registros')}</span>${I('ensaiosInv')}</div>
-    <div class="lista">${J.ens.map((e, i) => { const a = v.ambientes.find(x => x.id === e.ambId), c = lerConjunto(e.tp, e.pts); return `<a class="cartao fino" href="#/v/${v.id}/ensaios/${e.id}"><b>${codEnsaio(i)} · ${esc(nomeEnsaio(e))}</b><span>${a ? `${esc(nomeAmb(v, a))} · ` : ''}${plural(e.pts.length, 'ponto', 'pontos')} · ${plural(e.fotos.length, 'foto', 'fotos')}</span><span class="mini">${esc(e.res || c?.t || '') || falta('sem resultado')}</span></a>`; }).join('') || '<p class="vazio">Nenhum ensaio registrado.</p>'}</div>
+    <div class="lista">${J.ens.map((e, i) => { const a = v.ambientes.find(x => x.id === e.ambId), c = lerConjunto(e.tp, e.pts, e); return `<a class="cartao fino" href="#/v/${v.id}/ensaios/${e.id}"><b>${codEnsaio(i)} · ${esc(nomeEnsaio(e))}</b><span>${a ? `${esc(nomeAmb(v, a))} · ` : ''}${plural(nLeituras(e), 'ponto', 'pontos')} · ${plural(e.fotos.length, 'foto', 'fotos')}</span><span class="mini">${esc(e.res || c?.t || '') || falta('sem resultado')}</span></a>`; }).join('') || '<p class="vazio">Nenhum ensaio registrado.</p>'}</div>
     <button class="btn prim" id="emais">+ Registrar ensaio ou medição</button>
     ${ligadas.size ? `<h2>Sugeridos para este caso</h2><div class="cats">${[...ligadas].slice(0, 8).map(([k, hs]) => `<div class="cat-l"><button class="cat-n" data-ev="${k}"><b>${esc(ENSAIOS[k].t)}</b><small>${esc(ENSAIOS[k].p)}</small>${hs.length ? `<small>Ajuda a confirmar ou descartar: ${esc(hs.slice(0, 2).map(minuscula).join('; '))}</small>` : ''}</button><button class="btn mini-btn" data-en="${k}">+ Registrar</button></div>`).join('')}</div>` : ''}`);
   C.app.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => verEnsaio(b.dataset.ev));
@@ -522,22 +553,23 @@ function telaEnsaios(id) {
   C.$('#emais').onclick = () => escolher({ titulo: 'Qual ensaio ou medição?', lista: [...listaEns(), { id: '-', t: 'Outro ensaio', d: 'Escreva o nome e o resultado' }], f: k => novoEnsaio(k === '-' ? '' : k) });
 }
 function telaEnsaio(e) {
-  const v = V(), J = v.invest, i = J.ens.indexOf(e), T = ensaio(e.tp), de = manter(() => telaEnsaio(e)), cols = T?.cols || [['p', 'Ponto'], ['v', 'Resultado']], base = `invest.ens.${i}`;
+  const v = V(), J = v.invest, i = J.ens.indexOf(e), T = ensaio(e.tp), de = manter(() => telaEnsaio(e)), cols = colsEnsaio(e), grade = e.tp === 'lados', base = `invest.ens.${i}`;
   const eqs = v.equipamentos.map(k => cfg.equipamento(k)).filter(Boolean).map(q => [q.nome, q.modelo].filter(Boolean).join(' '));
-  const leitura = r => { const x = lerLinha(e.tp, r); return x ? `<p class="ler ${x.s}">${esc(x.t)}</p>` : ''; }, conj = lerConjunto(e.tp, e.pts);
+  const leitura = r => { const x = lerLinha(e.tp, r, e); return x ? `<p class="ler ${x.s}">${esc(x.t)}</p>` : ''; }, conj = lerConjunto(e.tp, e.pts, e);
   const fichas = ncsOrdenadas(v), un = r => r.match(/\((m|cm)\)$/)?.[1] || '', temTrena = e.pts.length && cols.some(([, r]) => un(r));   // medidas em m e cm aceitam a trena
   pagina(`${codEnsaio(i)} · ${nomeEnsaio(e)}`, `
     ${T ? `<div class="como-marcar"><span>${esc(T.p)}</span><button class="i" id="ecomo" aria-label="Como fazer">i</button></div>` : linhaT('Nome do ensaio', `${base}.nome`)}
     <div class="linha2"><label class="fld">Local<select data-c="${base}.ambId"><option value="">Escolher</option>${locaisReais(v).map(a => `<option value="${a.id}" ${a.id === e.ambId ? 'selected' : ''}>${esc(nomeAmb(v, a))}</option>`).join('')}</select></label><label class="fld">Data<input type="date" data-c="${base}.data" value="${esc(e.data)}"></label></div>
     <label class="fld">Instrumento<input data-c="${base}.instr" list="eqlist" value="${esc(e.instr)}" placeholder="nome, modelo e nº de série"></label><datalist id="eqlist">${eqs.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     ${!T || T.on !== 'v' ? linhaT('Feito por (empresa, laboratório ou profissional)', `${base}.quem`, 'deixe em branco se foi você') : ''}
-    <h2>Leituras <small>${e.pts.length}</small></h2>
-    ${e.pts.map((r, j) => `<div class="pt"><div class="pt-c">${cols.map(([k, rot, tp]) => `<label class="fld${tp === 'n' || tp === 'd' ? '' : ' larga'}">${esc(rot)}<input data-pt="${j}" data-k="${k}" value="${esc(r[k] || '')}" ${tp === 'n' ? 'inputmode="decimal"' : tp === 'd' ? 'placeholder="dd/mm/aaaa"' : ''} ${un(rot) ? `data-trena="${un(rot)}"` : ''}></label>`).join('')}</div><div class="pt-l" id="pl${j}">${leitura(r)}</div><button class="cat-x" data-ptx="${j}" aria-label="Excluir ponto ${j + 1}">×</button></div>`).join('')}
+    ${antesDasLeituras(e)}${grade ? '' : `<h2>Leituras <small>${e.pts.length}</small></h2>`}
+    ${e.pts.map((r, j) => `<div class="pt"><div class="pt-c">${cols.map(([k, rot, tp]) => `<label class="fld${tp === 'n' || tp === 'd' || tp === 'h' ? '' : ' larga'}">${esc(rot)}<input data-pt="${j}" data-k="${k}" ${valorPt(r[k], tp)} ${un(rot) ? `data-trena="${un(rot)}"` : ''}></label>`).join('')}</div><div class="pt-l" id="pl${j}">${leitura(r)}</div><button class="cat-x" data-ptx="${j}" aria-label="Excluir ponto ${j + 1}">×</button></div>`).join('')}
     ${temTrena ? C.trena.barra() : ''}
-    <button class="btn sec" id="ptmais">+ Acrescentar ponto</button>
+    ${grade ? '' : `<button class="btn sec" id="ptmais">+ Acrescentar ${e.tp === 'altura' ? 'leitura' : 'ponto'}</button>`}
+    <div class="md-d" id="mddes"></div>
     <div id="conj">${conj ? `<p class="ler ${conj.s}">${esc(conj.t)}</p>` : ''}</div>
     ${texto('Resultado', `${base}.res`, 'o que as leituras mostram, em uma ou duas frases', 3)}
-    ${conj || e.pts.some(r => lerLinha(e.tp, r)) ? '<button class="btn link" id="eusar">Usar a leitura automática no resultado</button>' : ''}
+    ${conj || e.pts.some(r => lerLinha(e.tp, r, e)) ? '<button class="btn link" id="eusar">Usar a leitura automática no resultado</button>' : ''}
     ${texto('Condição do ensaio ou limitação', `${base}.lim`, 'ex.: feito dois dias depois da última chuva')}
     ${fichas.length ? varias('Fichas ligadas a este ensaio', `${base}.ncs`, fichas.map(x => [x.n.id, `${x.num} · ${x.n.titulo || 'sem título'}`])) : ''}
     <h2>Fotos <small>${e.fotos.length}</small> ${I('fotos')}</h2>
@@ -546,14 +578,16 @@ function telaEnsaio(e) {
     <button class="btn perigo" id="edel">Excluir este registro</button>`, '/ensaios');
   ligarCampos(de); const { app, $ } = C;
   if ($('#ecomo')) $('#ecomo').onclick = () => verEnsaio(e.tp);
-  app.querySelectorAll('[data-pt]').forEach(el => el.oninput = () => { const j = +el.dataset.pt; e.pts[j][el.dataset.k] = el.value; $(`#pl${j}`).innerHTML = leitura(e.pts[j]); const c = lerConjunto(e.tp, e.pts); $('#conj').innerHTML = c ? `<p class="ler ${c.s}">${esc(c.t)}</p>` : ''; C.salvar(); });
+  const reler = () => { e.pts.forEach((r, j) => { $(`#pl${j}`).innerHTML = leitura(r); }); const c = lerConjunto(e.tp, e.pts, e); $('#conj').innerHTML = c ? `<p class="ler ${c.s}">${esc(c.t)}</p>` : ''; $('#mddes').innerHTML = desenhoDaTela(C, e); };
+  $('#mddes').innerHTML = desenhoDaTela(C, e); ligarMedicoes(C, e, () => { C.salvar(); reler(); }, de);
+  app.querySelectorAll('[data-pt]').forEach(el => el.oninput = () => { e.pts[+el.dataset.pt][el.dataset.k] = el.value; reler(); C.salvar(); });
   if (temTrena) {   // vai para o campo tocado por último ou para o primeiro vazio
     let alvo = null; const cs = [...app.querySelectorAll('[data-trena]')]; cs.forEach(x => x.addEventListener('focus', () => { alvo = x; }));
     C.trena.receberEm(m => { const x = alvo?.isConnected ? alvo : cs.find(y => !y.value); if (!x?.isConnected) return; const cm = x.dataset.trena === 'cm'; x.value = (cm ? m * 100 : m).toFixed(cm ? 1 : 2).replace('.', ','); x.dispatchEvent(new Event('input')); navigator.vibrate?.(60); C.toast(`Medida recebida: ${x.value} ${x.dataset.trena}`); });
   }
   app.querySelectorAll('[data-ptx]').forEach(b => b.onclick = () => { e.pts.splice(+b.dataset.ptx, 1); C.salvar(); de(); });
-  $('#ptmais').onclick = () => { e.pts.push({}); C.salvar(); de(); app.querySelector(`[data-pt="${e.pts.length - 1}"]`)?.focus(); };
-  if ($('#eusar')) $('#eusar').onclick = () => { const c = lerConjunto(e.tp, e.pts), mai = s => s.charAt(0).toUpperCase() + s.slice(1), l = e.pts.map(r => { const x = lerLinha(e.tp, r); return x ? mai(cheio(r.p) ? `${r.p.trim()}: ${minuscula(x.t)}` : x.t) : ''; }).filter(Boolean); e.res = [c?.t, l.length ? `${l.join('. ')}.` : ''].filter(Boolean).join(' '); C.salvar(); de(); };
+  if ($('#ptmais')) $('#ptmais').onclick = () => { e.pts.push(pontoNovo(e.tp)); C.salvar(); de(); app.querySelector(`[data-pt="${e.pts.length - 1}"]${e.tp === 'altura' ? '[data-k="v"]' : ''}`)?.focus(); };
+  if ($('#eusar')) $('#eusar').onclick = () => { const c = lerConjunto(e.tp, e.pts, e), mai = s => s.charAt(0).toUpperCase() + s.slice(1), l = (c && T?.so ? [] : e.pts).map(r => { const x = lerLinha(e.tp, r, e); return x ? mai(cheio(r.p) ? `${r.p.trim()}: ${minuscula(x.t)}` : x.t) : ''; }).filter(Boolean); e.res = [c?.t, l.length ? `${l.join('. ')}.` : ''].filter(Boolean).join(' '); C.salvar(); de(); };
   app.querySelectorAll('[data-foto]').forEach(im => C.urlFoto(im.dataset.foto).then(u => { im.src = u; }));
   app.querySelectorAll('[data-eleg]').forEach(el => el.oninput = () => { e.fotos[el.dataset.eleg].leg = el.value; C.salvar(); });
   app.querySelectorAll('[data-exf]').forEach(b => b.onclick = () => C.confirmar('Excluir esta foto?', 'Excluir', () => excluirFotos(C, x => x.invest?.ens.find(y => y.id === e.id)?.fotos, [e.fotos[+b.dataset.exf].id], de)));
@@ -639,11 +673,14 @@ function telaTerapia() {
 function telaConcInv() {
   const v = V(), J = v.invest, de = manter(telaConcInv);
   pagina('Quesitos e conclusão', `
+    <h2>Objetivos <small>${objetivos(v).length}</small> ${I('respObj')}</h2>
+    ${J.objs.map((o, i) => { if (!cheio(o.t)) return ''; const a = cheio(o.r) ? '' : respostaAuto(v, o); return `<div class="bloco"><div class="rot"><b>${esc(o.t)}</b></div>${texto('Resposta', `invest.objs.${i}.r`, '', 3)}${a ? `<p class="mini">Em branco, sai: "${esc(a)}"</p><button class="btn link" data-ou="${i}">Usar e editar</button>` : cheio(o.r) ? '' : `<p class="mini">${falta('sem resposta')}: escreva o que o laudo conclui sobre este ponto.</p>`}</div>`; }).join('') || `<p class="vazio">Nenhum objetivo na lista. <a href="#/v/${v.id}/relato/objs">Escolher os objetivos</a></p>`}
     <h2>Quesitos <small>${J.ques.length}</small> ${I('quesitos')}</h2>
     ${J.ques.map((q, i) => `<div class="bloco"><div class="rot"><b>Quesito ${i + 1}</b><button class="btn link" data-qx="${i}">Excluir</button></div>${texto('Pergunta', `invest.ques.${i}.p`)}${texto('Resposta', `invest.ques.${i}.r`, '', 3)}</div>`).join('')}
     <button class="btn sec" id="qmais">+ Acrescentar quesito</button>
     ${autoTexto('Conclusão do laudo', 'invest.conc', conclusaoAuto(v), 'concTec')}`);
   ligarCampos(de); ligarAuto('invest.conc', de);
+  C.app.querySelectorAll('[data-ou]').forEach(b => b.onclick = () => { const o = J.objs[+b.dataset.ou]; o.r = respostaAuto(v, o); C.salvar(); de(); });
   C.$('#qmais').onclick = () => { J.ques.push({ p: '', r: '' }); C.salvar(); de(); };
   C.app.querySelectorAll('[data-qx]').forEach(b => b.onclick = () => C.confirmar('Excluir este quesito?', 'Excluir', () => { J.ques.splice(+b.dataset.qx, 1); C.salvar(); de(); }));
 }

@@ -2,7 +2,7 @@
 // Quem recebe o laudo precisa achar rápido o que fazer, em que ordem e por quê: por isso o plano de ação sai pronto, com prazos e orientações.
 // As peças de layout vêm do pdf.js no objeto X; as que servem também à investigação estão em pdftec.js.
 import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
-import { comVisita, fraseResultado, emissaoPrazo } from './revisao.js';
+import { comVisita, fraseResultado } from './revisao.js';
 import { listaClara } from './laudo.js';
 import * as A from './analise.js';
 import * as K from './pdftec.js';
@@ -177,7 +177,7 @@ export function corpo(X) {
   // ===== 9. PLANO DE AÇÃO =====
   out.push({ ...h2('9. Plano de ação', 's9'), headlineLevel: 3 });
   if (!D.pl.length) out.push(p(`${D.rv && v.ncs.length ? 'Os serviços indicados no laudo anterior foram concluídos.' : !X.nVer ? 'Sem itens inspecionados, não há como indicar serviços.' : `Não há serviços corretivos a indicar${X.nNA ? ' para os itens inspecionados' : ''}.`} Mantenha o programa de manutenção em dia.`));
-  const base = emissaoPrazo(v, ''), contaDe = D.rv ? `A data mostra até quando o serviço deve começar. Para o que já constava do laudo anterior, o prazo continua contando da emissão dele; para o que é novo ou mudou de prazo, conta da emissão ${base.rev ? `da revisão ${base.rev}` : 'desta revisão'}.` : `O prazo conta a partir da emissão ${base.rev ? `da revisão ${base.rev}, em ${dataBR(base.data)},` : 'deste laudo'} e indica até quando o serviço deve começar.`;
+  const contaDe = K.contaPrazo(X, D.rv);
   if (D.imed.length) out.push(h3(D.tit('s9-1'), 's9-1'), p('Providências a tomar agora, antes do reparo definitivo, para proteger as pessoas e evitar que o dano aumente:'), tabela([14 * MM, 46 * MM, '*'], [[th('Ficha', ct), th('Local'), th('O que fazer agora')], ...D.imed.map(x => [T(x.num, { ...ct, bold: true, color: C.terra }), x.amb ? X.nomeA(x.amb) : '—', ponto(x.n.tec.imed)])]));
   if (D.pl.length) {
     const linhas = [1, 2, 3, 0].flatMap(k => { const g = D.pl.filter(x => x.p === k); return g.length ? [K.linhaGrupo(X, 6, k ? { columns: [{ width: 'auto', stack: [tag(`p${k}`)] }, { width: '*', text: PATAMARES[k], fontSize: 8.6, color: C.texto2, margin: [0, 0.8, 0, 0] }], columnGap: 6 } : K.tituloGrupo(X, 'Prioridade a definir')),

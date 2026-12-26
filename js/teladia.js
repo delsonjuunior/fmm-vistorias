@@ -61,8 +61,8 @@ function acoesDe(a) {
     case 'pedido': return [B('Responder', () => escrever(s, c, false), true), A('Montar a proposta', `#/s/${s.id}/proposta`), S('Marcar visita', 'visita'), B('Já respondi', async () => { await lembrar(s, VER); re(); }), S('Não fechou', 'perdeu')];
     case 'enviar': return [A('Abrir a proposta', `#/s/${s.id}/proposta`, true), S('Não fechou', 'perdeu')];
     case 'proposta': return [B('Retomar', () => escrever(s, c, true), true), S('Cliente aceitou', 'aceitou'), ...(G.tipoServ(s.tipo).mensal || !s.valor ? [] : [B('Negociar', () => janelaNegociar(C, D, s, re))]), S('Não fechou', 'perdeu')];
-    case 'marcar': return [S('Marcar a data', 'vistoria', true), ...(s.tipo === 'visita' ? [] : [abrir()])];
-    case 'vistoria': return [s.tipo === 'visita' ? S('Registrar a visita', 'visitou', true) : abrir(true), S('Mudar a data', 'vistoria')];
+    case 'marcar': return [S('Marcar a data', 'vistoria', true), ...(G.ehVisita(s.tipo) ? [] : [abrir()])];
+    case 'vistoria': return [G.ehVisita(s.tipo) ? S('Registrar a visita', 'visitou', true) : abrir(true), S('Mudar a data', 'vistoria')];
     case 'laudo': return [A('Abrir', a.h, true)];
     case 'passou': return [abrir(true), S('Mudar a data', 'vistoria')];
     case 'visitou': return [S('Registrar a visita', 'visitou', true), S('Mudar a data', 'vistoria')];

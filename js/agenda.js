@@ -11,7 +11,7 @@ const { cheio } = R;
 
 const daVistoria = (D, s) => {
   const c = D.clientes.find(x => x.id === s.clienteId), e = c?.edifs.find(x => x.id === s.edId), n = c ? R.nomeCli(c) : 'Cliente';
-  return { id: `v-${s.id}`, sid: s.id, c: G.tipoServ(s.tipo).c, t: s.tipo === 'visita' ? 'Visita técnica' : 'Vistoria', s: s.tipo === 'visita' ? n : `${n} · ${G.tipoServ(s.tipo).t}`, n, cid: e?.cidade || '', data: s.vistoria, hora: s.hora, min: duraServ(s), h: `#/s/${s.id}`, local: e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '', tel: c?.telefone, quem: s.resp || '' };
+  return { id: `v-${s.id}`, sid: s.id, c: G.tipoServ(s.tipo).c, t: G.ehVisita(s.tipo) ? G.tipoServ(s.tipo).c : 'Vistoria', s: G.ehVisita(s.tipo) ? n : `${n} · ${G.tipoServ(s.tipo).t}`, n, cid: e?.cidade || '', data: s.vistoria, hora: s.hora, min: duraServ(s), h: `#/s/${s.id}`, local: e ? [e.endereco, e.cidade].filter(cheio).join(', ') : '', tel: c?.telefone, quem: s.resp || '' };
 };
 // vistorias e entregas marcadas nos serviços, visitas e demandas da assessoria. D: dados da gestão
 export function eventos(D, h = G.hojeISO()) {
@@ -59,7 +59,7 @@ export function semana(D, ini, { quem = '', h = G.hojeISO(), agora = 0, nomeTrab
   for (const s of D.servicos) {
     if (s.etapa === 'perdido') continue; const v = daVistoria(D, s); if (no(s.vistoria)) l.push({ ...v, k: 'vis' });
     if (['fechado', 'execucao'].includes(s.etapa) && no(s.entrega)) l.push({ id: `e-${s.id}`, sid: s.id, k: 'entrega', t: G.tipoServ(s.tipo).mensal ? 'Prazo do serviço' : `Entregar o ${G.nomeDoc(s.tipo)}`, s: v.n, data: s.entrega, h: v.h, quem: v.quem });
-    if (['entregue', 'fim'].includes(s.etapa) && no(s.entregueEm) && s.tipo !== 'visita') l.push({ id: `f-${s.id}`, sid: s.id, k: 'entrega', t: `${G.nomeDoc(s.tipo).replace(/^./, x => x.toUpperCase())} entregue`, s: v.n, data: s.entregueEm, h: v.h, quem: v.quem, ok: true });
+    if (['entregue', 'fim'].includes(s.etapa) && no(s.entregueEm) && !G.ehVisita(s.tipo)) l.push({ id: `f-${s.id}`, sid: s.id, k: 'entrega', t: `${G.nomeDoc(s.tipo).replace(/^./, x => x.toUpperCase())} entregue`, s: v.n, data: s.entregueEm, h: v.h, quem: v.quem, ok: true });
   }
   for (const e of eventosAssess(D, h)) if (no(e.data)) l.push({ ...e, k: e.k || 'vis' });
   for (const e of eventosPrazo(D, h, true)) if (no(e.data)) l.push(e);

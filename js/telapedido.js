@@ -24,11 +24,12 @@ export async function telaNovoServico(ctx, cliId, edId) {
   const x = { busca: '', c: null, ed: '', tipo: sessionStorage.getItem('fmm-tipo-novo') || '', perfil: 'cond', contato: '', papel: '', telefone: '', email: '', origem: '', obs: sessionStorage.getItem('fmm-obs-novo') || '', im: imVazio(), leu: null };
   const escolher = (c, ed = '') => { x.c = c; x.ed = ed || (c.edifs.length === 1 ? c.edifs[0].id : ''); x.origem = G.origemDe(D, c); }; if (cli(cliId)) escolher(cli(cliId), edId);
   let calc = null; try { calc = JSON.parse(sessionStorage.getItem('fmm-calc-novo') || 'null'); } catch { calc = null; } if (calc) x.tipo = calc.tipo;   // veio da calculadora
-  const volta = calc ? '#/gestao/precos' : x.c ? `#/c/${x.c.id}/servicos` : x.tipo === 'assess' ? '#/gestao/assessoria' : '#/gestao/servicos'; sessionStorage.removeItem('fmm-tipo-novo'); sessionStorage.removeItem('fmm-obs-novo');
+  let vis = null; try { vis = JSON.parse(sessionStorage.getItem('fmm-visita-novo') || 'null'); } catch { vis = null; } sessionStorage.removeItem('fmm-visita-novo'); if (vis && (vis.cli || '') !== (cliId || '')) vis = null;   // veio de uma visita técnica: { id, cli, area, un }
+  const volta = vis ? `#/s/${vis.id}` : calc ? '#/gestao/precos' : x.c ? `#/c/${x.c.id}/servicos` : x.tipo === 'assess' ? '#/gestao/assessoria' : '#/gestao/servicos'; sessionStorage.removeItem('fmm-tipo-novo'); sessionStorage.removeItem('fmm-obs-novo');
 
   const des = () => {
-    app.innerHTML = `${C.topo('Novo serviço', volta)}<main class="pad form"><button type="button" class="btn sec grande" id="ncolar">Colar o pedido do cliente</button>
-      ${x.leu ? lido() : '<p class="mini">O e-mail do formulário do site ou a conversa do WhatsApp. O app separa os dados, e você confere.</p>'}
+    app.innerHTML = `${C.topo('Novo serviço', volta)}<main class="pad form">${vis ? '<p class="mini">Depois da visita técnica: o que foi visto já está no relato. Confira o serviço e crie.</p>' : `<button type="button" class="btn sec grande" id="ncolar">Colar o pedido do cliente</button>
+      ${x.leu ? lido() : '<p class="mini">O e-mail do formulário do site ou a conversa do WhatsApp. O app separa os dados, e você confere.</p>'}`}
       <h2>Quem pediu?</h2>
       ${x.c ? `<div class="cartao fino esc-c"><span><b>${esc(R.nomeCli(x.c))}</b><small>${esc([R.nomePerfil(x.c.perfil), x.c.telefone].filter(cheio).join('\u00A0· '))}</small></span><button class="btn link" id="ntroca">Trocar</button></div>`
         : `<label class="fld"><span>Nome do cliente ou do condomínio</span><input id="nbusca" autocomplete="off" value="${esc(x.busca)}"></label><div id="nach"></div>`}
@@ -42,7 +43,7 @@ export async function telaNovoServico(ctx, cliId, edId) {
     if ($('#ntroca')) $('#ntroca').onclick = () => { x.c = null; x.ed = ''; x.busca = ''; x.origem = ''; des(); $('#nbusca').focus(); };
     if ($('#nbusca')) { $('#nbusca').oninput = e => { x.busca = e.target.value; achados(); }; achados(); } else imovel();
     app.querySelectorAll('[data-fala]').forEach(b => { b.onclick = () => ler(x.leu.txt, b.dataset.fala); });
-    origem(); $('#ncolar').onclick = colar; $('#ncria').onclick = criar;
+    origem(); if ($('#ncolar')) $('#ncolar').onclick = colar; $('#ncria').onclick = criar;
   };
   // o que o app leu no pedido colado, e o que ficou faltando
   const lido = () => { const p = x.leu, sim = CAMPOS.filter(([k]) => cheio(p[k])).map(k => k[1]), nao = CAMPOS.filter(([k]) => !cheio(p[k])).map(k => k[1]);
@@ -98,7 +99,7 @@ export async function telaNovoServico(ctx, cliId, edId) {
       if (x.perfil === 'cond' || pede) { const e = R.edNova(x.perfil === 'cond' ? { ...dados(), tipo: 'edificio', nome: x.c.nome, unidade: '' } : dados()); x.c.edifs.push(e); x.ed = e.id; } else x.ed = '';
       await db.gravar('clientes', x.c);
     }
-    const s = G.servicoNovo({ clienteId: x.c.id, edId: x.ed, tipo: x.tipo, obs: x.obs.trim(), origem: x.origem || x.c.origem || '', resp: x.c.cuida || '' }); if (calc?.tipo === x.tipo) { Object.assign(s, calc.dados); s.prop = { area: calc.area || 0, un: Math.round(G.num(calc.un)) || 1 }; } sessionStorage.removeItem('fmm-calc-novo'); await db.gravar('servicos', s); location.replace(`#/s/${s.id}${s.calc ? '/proposta' : ''}`);
+    const s = G.servicoNovo({ clienteId: x.c.id, edId: x.ed, tipo: x.tipo, obs: x.obs.trim(), origem: x.origem || x.c.origem || '', resp: x.c.cuida || '' }); if (calc?.tipo === x.tipo) { Object.assign(s, calc.dados); s.prop = { area: calc.area || 0, un: Math.round(G.num(calc.un)) || 1 }; } if (vis && (!vis.cli || s.clienteId === vis.cli)) { s.deVisita = vis.id; if (!s.prop && (vis.area > 0 || vis.un > 1)) s.prop = { area: vis.area || 0, un: vis.un || 1 }; } sessionStorage.removeItem('fmm-calc-novo'); await db.gravar('servicos', s); location.replace(`#/s/${s.id}${s.calc ? '/proposta' : ''}`);
   };
   des();
 }

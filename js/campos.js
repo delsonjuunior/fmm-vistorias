@@ -46,7 +46,7 @@ export function janela(C, titulo, html, ok, { t = 'Salvar', outro = null } = {})
 export async function telaArquivo(C, b, nome, tipo = b.type) {
   const t = document.createElement('div'); t.className = 'tela-cheia ver-arq'; t.innerHTML = `<div class="tc-topo"><b>${esc(nome)}</b><div class="tc-bt"><button class="btn sec" data-b>Salvar</button><button class="btn prim" data-f>Fechar</button></div></div><div class="tc-corpo"><div class="previa"></div></div>`;
   document.body.appendChild(t); const cx = t.querySelector('.previa'); let pdf = null; const { guardarVoltar } = await import('./seguro.js');
-  const sair = () => { t.remove(); pdf?.fechar(); soltar(); }, soltar = guardarVoltar(sair); t.querySelector('[data-f]').onclick = sair; t.querySelector('[data-b]').onclick = () => C.entregar(b, nome);
+  const sair = () => { t.remove(); pdf?.fechar(); soltar(); }, soltar = guardarVoltar(sair); t.querySelector('[data-f]').onclick = sair; t.querySelector('[data-b]').onclick = () => C.entregar(b, /\.\w{2,5}$/.test(nome) ? nome : `${nome.slice(0, 80)}.${{ 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[tipo] || 'jpg'}`);   // a foto aberta leva a legenda como nome
   if (/pdf/.test(tipo) || /\.pdf$/i.test(nome)) { try { pdf = await (await import('./artpdf.js')).folhasNaTela(b, cx); } catch (e) { cx.innerHTML = `<p class="vazio">Não foi possível abrir o PDF: ${esc(e.message)}. Use "Salvar".</p>`; } }
   else { const i = document.createElement('img'); i.src = URL.createObjectURL(b); i.alt = nome; cx.appendChild(i); }
 }

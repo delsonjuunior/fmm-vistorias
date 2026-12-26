@@ -17,7 +17,8 @@ export function mensagem(k, s, { c, quem, E = cfg.ler() }) {
   const ed = c?.edifs?.find(e => e.id === s.edId), doc = G.nomeDoc(s.tipo), de = `${doc} (${nomeDoServ(s, ed)})`, oi = `${ola(quem, c)} Tudo bem?`;
   if (k === 'apr') return [oi, `O ${de} já está com você. Quero explicar os pontos principais e tirar as suas dúvidas.`, `Pode ser por vídeo ou pessoalmente.${c?.perfil === 'cond' ? ' Se preferir, apresento ao conselho ou na assembleia.' : ''} Que dia e horário ficam bons para você?`, E.nome].join('\n\n');
   if (k === 'aval') return [oi, 'Agradeço a confiança no nosso trabalho. Se puder, conte em poucas palavras como foi: a sua opinião ajuda quem ainda não nos conhece.', cheio(E.linkAval) ? E.linkAval.trim() : 'Pode responder por aqui mesmo.', E.nome].join('\n\n');
-  return [oi, `Em ${G.dataBR(s.entregueEm || s.fimEm || G.hojeISO())}, entreguei o ${de}.`, volta(s.tipo).p, E.nome].join('\n\n');
+  const lugar = [cheio(s.titulo) && s.titulo.trim(), ed && R.nomeEd(ed)].filter(Boolean).join(', '), fiz = G.ehVisita(s.tipo) ? `fiz a visita técnica${lugar ? ` (${lugar})` : ''}` : `entreguei o ${de}`;   // a visita de orientação não tem documento
+  return [oi, `Em ${G.dataBR(s.entregueEm || s.fimEm || G.hojeISO())}, ${fiz}.`, volta(s.tipo).p, E.nome].join('\n\n');
 }
 
 // ---------- ações ----------
@@ -45,7 +46,7 @@ export function acoesDepois(C, D, s, k, re) {
 export function blocoDepois(D, s) {
   if (!['entregue', 'fim'].includes(s.etapa)) return ''; const l = estado(D, s);
   if (oferece(s, cfg.ler())) return '<div class="aviso neutro acao"><span>O app pode lembrar do que vem depois da entrega: apresentar o trabalho, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente.</span><button type="button" class="btn sec mini-btn" data-pos-cria>Criar os lembretes</button></div>';
-  return l.length ? `<h2>Depois da entrega <small>${l.every(x => x.ok || x.nao) ? 'tudo resolvido' : ''}</small></h2><div class="fazer dep">${l.map(x => `<button type="button" class="faz ${x.ok ? 'resolv' : x.nao ? 'resolv na' : ''}" data-pos="${x.k}"><i>${ico(x.ok ? 'concluir' : ICO[x.k])}</i><span><b>${esc(x.t)}</b><small>${esc(texto(x))}</small></span><em aria-hidden="true">›</em></button>`).join('')}</div>` : '';
+  return l.length ? `<h2>Depois da ${G.ehVisita(s.tipo) ? 'visita' : 'entrega'} <small>${l.every(x => x.ok || x.nao) ? 'tudo resolvido' : ''}</small></h2><div class="fazer dep">${l.map(x => `<button type="button" class="faz ${x.ok ? 'resolv' : x.nao ? 'resolv na' : ''}" data-pos="${x.k}"><i>${ico(x.ok ? 'concluir' : ICO[x.k])}</i><span><b>${esc(x.t)}</b><small>${esc(texto(x))}</small></span><em aria-hidden="true">›</em></button>`).join('')}</div>` : '';
 }
 export function ligarDepois(C, D, s, re, cx = C.app) {
   const b = cx.querySelector('[data-pos-cria]'); if (b) b.onclick = async () => { criar(s, cfg.ler()); await db.gravar('servicos', s); await re(); C.toast('Lembretes criados. Eles aparecem no Meu dia quando chegar a data.', 4500); };

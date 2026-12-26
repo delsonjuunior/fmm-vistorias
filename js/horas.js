@@ -61,7 +61,7 @@ export async function cartaoHoras(C, cx, v, momento) {
 }
 // a mesma pergunta em uma janela, para o aviso do Meu dia
 export function janelaHoras(C, s, v, fim) {
-  const h = G.hojeISO(), dia = s.entregueEm || h, l = s.tipo === 'visita' ? [{ t: 'Vistoria', rot: 'Horas na visita', d: s.vistoria || dia, h: 0, pq: '' }] : v ? perguntas(s, v, 'laudo', h, true) : [{ t: 'Outro', rot: 'Horas no serviço', d: dia, h: s.horasEst || 0, pq: s.horasEst ? `Previstas: ${G.n1(s.horasEst)} h.` : '' }], x = Object.fromEntries(l.map((q, i) => [`h${i}`, q.h || '']));
+  const h = G.hojeISO(), dia = s.entregueEm || h, l = G.ehVisita(s.tipo) ? [{ t: 'Vistoria', rot: 'Horas na visita', d: s.vistoria || dia, h: 0, pq: '' }] : v ? perguntas(s, v, 'laudo', h, true) : [{ t: 'Outro', rot: 'Horas no serviço', d: dia, h: s.horasEst || 0, pq: s.horasEst ? `Previstas: ${G.n1(s.horasEst)} h.` : '' }], x = Object.fromEntries(l.map((q, i) => [`h${i}`, q.h || '']));
   const m = janela(C, 'Horas gastas', campos(x, l), async () => { const q = valores(x, l); if (!conferir(C, q)) return false; const r = await anotar(s.id, q.map(y => ({ ...y, d: y.t === 'Laudo' ? dia : y.d, ...(v ? { v: v.id, rev: v.revisao || '' } : {}) }))); fim(); if (r) C.toast('Horas anotadas.', 6000, { t: 'Desfazer', f: async () => { await tirar(s.id, r.ids); fim(); } }); }, { t: 'Anotar' }); ligarCampos(m, x, () => {});
 }
 

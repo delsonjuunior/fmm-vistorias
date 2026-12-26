@@ -545,7 +545,7 @@ details.cfg#acab>summary{font-weight:600;font-size:14px}
 .abas small{font-size:12px;font-weight:600;background:var(--terra2);color:var(--terra-t);border-radius:9px;padding:1px 6px}.abas small.al{background:var(--terra);color:#fff}
 .sai{font-style:normal;font-size:12px;color:#256B4C;background:#e8f3ed;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
 .com-bt{display:flex;gap:8px;align-items:flex-start}.com-bt .fld{flex:1;min-width:0}.com-bt .btn{flex:none;margin-top:21px;padding:0 12px;min-height:46px;font-size:13px}
-details.mais{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:0 14px}details.mais>summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:14.5px;color:var(--terra-t)}details.mais>summary small{display:block;font-weight:400;color:var(--cinza);font-size:12px}details.mais>.form{padding-bottom:14px}details.mais>.chaves{margin-bottom:14px}
+details.mais{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:0 14px}details.mais>summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:14.5px;color:var(--terra-t)}details.mais>summary small{display:block;font-weight:400;color:var(--cinza);font-size:12px}details.mais>.form{padding-bottom:14px}details.mais>.chaves,details.mais>.chips{margin-bottom:14px}
 .aviso.acao{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}.aviso.acao span{flex:1 1 220px}.aviso.acao .btn{min-height:42px;padding:8px 14px;font-size:14px}
 .bts .btn{padding:12px 8px}.aviso .bts{margin-top:8px}.aviso .bts .btn{min-height:42px;font-size:13px}
 .btn[disabled]{opacity:.45;cursor:default}

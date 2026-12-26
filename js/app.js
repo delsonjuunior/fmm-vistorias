@@ -38,6 +38,7 @@ import { separar } from './dia.js';
 import { equipamentosDoCaso, cartaoRelato } from './caso.js';
 import { telaDia } from './teladia.js';
 import * as Srv from './telaservico.js';
+import { INFO_VIS } from './telavisitatec.js';
 import { cartaoHoras } from './horas.js';
 import { telaAgenda } from './telasemana.js';
 import * as Ass from './telaassessoria.js';
@@ -249,7 +250,7 @@ const INFO = {
   tempo: ['Tempo no dia', 'O sol e a chuva mudam o que se vê no local. Uma mancha úmida depois de dias de chuva não diz o mesmo que uma mancha úmida depois de dias secos.\n- Marque como estava o tempo durante a vistoria.\n- Marque também se choveu nos dias anteriores. Quem mora no imóvel costuma saber.\nA resposta é opcional e sai na folha de controle. Se você voltar ao local antes de emitir o laudo, use "Outra visita ao local": cada ida fica com o seu dia, o tempo, quem acompanhou e o que foi feito.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
-Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO);
+Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS);
 // monta o texto do "i": linhas que começam com "- " viram lista
 function textoInfo(k) {
   const [t, s] = (INFO[k] || ['Ajuda', 'Sem informação para este campo.']).map(x => naPalavra(V, x)); let h = '', lista = false;

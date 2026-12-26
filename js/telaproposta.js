@@ -21,7 +21,7 @@ let aberta = '';   // a parte aberta continua aberta quando a tela é refeita
 // visitas técnicas pagas por este cliente que ainda não foram abatidas de nenhuma proposta
 export function visitasPagas(D, s) {
   const ja = new Set(D.servicos.flatMap(x => (x.prop?.comp || []).map(l => l.de).filter(Boolean)));
-  return D.servicos.filter(x => x.tipo === 'visita' && x.id !== s.id && x.clienteId && x.clienteId === s.clienteId && !ja.has(x.id)).map(x => ({ s: x, v: G.r2(G.soma(D.lancamentos.filter(l => l.servicoId === x.id && l.tipo === 'rec' && l.pago))) })).filter(x => x.v > 0);
+  return D.servicos.filter(x => G.ehVisita(x.tipo) && x.id !== s.id && x.clienteId && x.clienteId === s.clienteId && !ja.has(x.id)).map(x => ({ s: x, v: G.r2(G.soma(D.lancamentos.filter(l => l.servicoId === x.id && l.tipo === 'rec' && l.pago))) })).filter(x => x.v > 0);
 }
 // x: o que a ficha do serviço empresta: { C, D, s, re, pagina, guardar, grava, c cliente, ed imóvel }
 export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
@@ -35,7 +35,7 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
     if (!K.temTaxas(P)) return '<p class="mini">Para ver quanto a empresa recebe no cartão, digite as taxas em <a class="t" href="#/gestao/precos/tabela">Preços</a>.</p>'; if (!tb) return '';
     return `<div class="aviso acao"><span>No cartão ${vz}, a empresa recebe ${G.brl(dela(tb))}: a taxa leva ${G.brl(G.r2(s.valor - dela(tb)))}.</span><button type="button" class="btn sec mini-btn" data-emb>Embutir no preço</button></div>`;
   };
-  const formas = T.formasDe(s, P), falta = [!cheio(s.prazo) && !t.mensal && s.tipo !== 'visita' && 'O prazo de entrega está vazio.', difere && `A soma do quadro do valor (${G.brl(soma)}) é diferente do valor da proposta.`, cheia && !cheio(E.pix) && !cheio(E.conta) && 'Faltam os dados para pagamento por PIX. <a class="t" href="#/empresa/dados">Preencher</a>'].filter(Boolean);
+  const formas = T.formasDe(s, P), falta = [!cheio(s.prazo) && !t.mensal && !G.ehVisita(s.tipo) && 'O prazo de entrega está vazio.', difere && `A soma do quadro do valor (${G.brl(soma)}) é diferente do valor da proposta.`, cheia && !cheio(E.pix) && !cheio(E.conta) && 'Faltam os dados para pagamento por PIX. <a class="t" href="#/empresa/dados">Preencher</a>'].filter(Boolean);
   const dp = ['contato', 'proposta'].includes(s.etapa) ? dica(D, E, s) : null, rec = cheia ? recursosDe(E) : [], ids = cheia ? idsDoServico(E, s) : [], usa = rec.filter(r => ids.includes(r.id)), semFoto = usa.filter(r => !r.fotos.length).length;
   pagina(`<h2>Preço e prazo</h2><div id="pval" class="form">
       <a class="btn sec" href="#/gestao/precos/s/${s.id}">${s.calc ? 'Refazer o cálculo do preço' : 'Calcular o preço'}</a>

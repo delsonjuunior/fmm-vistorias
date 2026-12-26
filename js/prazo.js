@@ -11,7 +11,7 @@ export function previstas(D, P, s) {
   const l = D.servicos.filter(x => x.id !== s.id && x.tipo === s.tipo && ['entregue', 'fim'].includes(x.etapa) && !x.semHoras).map(G.horasDe).filter(Boolean); if (l.length > 2) return { h: Math.round(2 * l.reduce((a, b) => a + b, 0) / l.length) / 2, de: 'media' };
   const t = G.precoDe(P, s.tipo), h = t && (t.hBase > 0 || t.hM2 > 0) ? G.calcular(P, { area: s.prop?.area || 0, ...(s.calc || {}), tipo: s.tipo }).horas : 0; return h > 0 ? { h: G.r2(h), de: 'tabela' } : { h: 0, de: '' };
 }
-const conta = s => ['fechado', 'execucao'].includes(s.etapa) && s.tipo !== 'visita' && !G.tipoServ(s.tipo).mensal;
+const conta = s => ['fechado', 'execucao'].includes(s.etapa) && !G.ehVisita(s.tipo) && !G.tipoServ(s.tipo).mensal;
 // o que ainda falta de escritório em cada serviço fechado. A vistoria que ainda vai acontecer sai da conta: ela já ocupa a agenda. pode: o primeiro dia em que dá para trabalhar nele
 export function fila(D, P, h = G.hojeISO()) {
   const am = G.maisDias(h, 1);
@@ -39,11 +39,11 @@ export function carga(D, E, h = G.hojeISO()) {
 }
 // tamanho de um pedido comum: a mediana das horas dos serviços dos últimos 12 meses
 export function comum(D, P, h = G.hojeISO()) {
-  const de = G.maisMeses(h, -12), l = D.servicos.filter(s => !G.tipoServ(s.tipo).mensal && s.tipo !== 'visita' && s.etapa !== 'perdido' && G.diaDe(s.criadoEm || '') >= de).map(s => (['entregue', 'fim'].includes(s.etapa) && G.horasDe(s)) || s.horasEst || 0).filter(Boolean).sort((a, b) => a - b); return l.length > 2 ? Math.max(1, Math.round(l[Math.floor(l.length / 2)])) : 0;
+  const de = G.maisMeses(h, -12), l = D.servicos.filter(s => !G.tipoServ(s.tipo).mensal && !G.ehVisita(s.tipo) && s.etapa !== 'perdido' && G.diaDe(s.criadoEm || '') >= de).map(s => (['entregue', 'fim'].includes(s.etapa) && G.horasDe(s)) || s.horasEst || 0).filter(Boolean).sort((a, b) => a - b); return l.length > 2 ? Math.max(1, Math.round(l[Math.floor(l.length / 2)])) : 0;
 }
 // para a proposta e para o aceite: em quantos dias úteis cabe este serviço, com a fila de hoje. null quando não dá para saber as horas
 export function cabe(D, E, s, h = G.hojeISO()) {
-  if (s.tipo === 'visita' || G.tipoServ(s.tipo).mensal) return null; const p = previstas(D, G.precos(E), s); if (!p.de) return null; const r = simular(D, E, { h, fora: s.id, novo: { horas: Math.max(1, p.h - G.horasDe(s)), desde: s.vistoria >= h ? G.maisDias(s.vistoria, 1) : '' } }); return r.novo && { ...r.novo, horas: p.h, de: p.de, fila: r.l.length };
+  if (G.ehVisita(s.tipo) || G.tipoServ(s.tipo).mensal) return null; const p = previstas(D, G.precos(E), s); if (!p.de) return null; const r = simular(D, E, { h, fora: s.id, novo: { horas: Math.max(1, p.h - G.horasDe(s)), desde: s.vistoria >= h ? G.maisDias(s.vistoria, 1) : '' } }); return r.novo && { ...r.novo, horas: p.h, de: p.de, fila: r.l.length };
 }
 // a mesma conta em uma frase. prazo: os dias úteis digitados. n: quantos dias usar, quando vale oferecer
 export function dica(D, E, s, prazo = Number(s.prazo) || 0, h = G.hojeISO()) {

@@ -67,7 +67,7 @@ function doCliente(c) {
 }
 function doServico(s, D, semValor) {
   const c = D.clientes.find(x => x.id === s.clienteId), ed = c?.edifs?.find(e => e.id === s.edId), h = `#/s/${s.id}`, n = c ? nomeCli(c) : '';
-  return { g: 'serv', k: `Serviço · ${nomeEtapa(s.etapa)}`, t: nomeServ(s, D.clientes), s: junta([n, s.numero && `proposta ${s.numero}`], ' · '), h, em: s.atualizadoEm || '', c: [['Cliente', n], ['Tipo', tipoServ(s.tipo).t], ['Proposta', s.numero], ['Imóvel', ed && junta([nomeEd(ed), ed.endereco, ed.cidade])], ['Vistoria', dia(s.vistoria)], ['Anotação', s.obs], ['Motivo', s.motivo], ['Valor', !semValor && s.valor ? brl(s.valor) : ''], ['Texto da proposta', junta(textos(s.prop, frase), ' · '), `${h}/proposta`], ['Horas', junta(textos(s.horas, frase), ' · ')]] };
+  return { g: 'serv', k: `Serviço · ${nomeEtapa(s.etapa)}`, t: nomeServ(s, D.clientes), s: junta([n, s.numero && `proposta ${s.numero}`], ' · '), h, em: s.atualizadoEm || '', c: [['Cliente', n], ['Tipo', tipoServ(s.tipo).t], ['Proposta', s.numero], ['Imóvel', ed && junta([nomeEd(ed), ed.endereco, ed.cidade])], ['Vistoria', dia(s.vistoria)], ['Anotação', s.obs], ['Motivo', s.motivo], ['Valor', !semValor && s.valor ? brl(s.valor) : ''], ['Texto da proposta', junta(textos(s.prop, frase), ' · '), `${h}/proposta`], ['Horas', junta(textos(s.horas, frase), ' · ')], ['Registro da visita', s.reg ? junta(textos(s.reg, frase), ' · ') : '', `${h}/visita`]] };
 }
 function daAssessoria(D) {
   const de = id => { const s = D.servicos.find(x => x.id === id), c = D.clientes.find(x => x.id === s?.clienteId); return s && { s, n: nomePredio(s, c), cx: [['Cliente', c && nomeCli(c)], ['Endereço', junta([predioDe(s, c)?.endereco, predioDe(s, c)?.cidade])]] }; };

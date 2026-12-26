@@ -15,7 +15,7 @@ const SERV = [
   ['assist', /assistencia tecnica( judicial)?|assistente tecnico|sou advogad/], ['pericia', /pericia|perito|laudo.{0,20}processo|processo judicial/], ['assess', /assessoria|plano de manutencao|consultoria condominial|acompanhamento mensal/],
   ['auto', /autovistoria/], ['caut', /cautelar|obra vizinha|registrar o entorno|vizinhos? .{0,30}obra|obra .{0,20}(do|no|ao) (lado|vizinho)/], ['areas', /areas comuns/],
   ['compra', /(vou |quero |antes de |penso em |pretendo |interess\w+ em )comprar|compra de|imovel usado|comprando/], ['receb', /(receber|entrega|pegar|retirar).{0,18}chaves?|imovel novo|vistoria de (entrega|recebimento)|recebimento d[eo]/],
-  ['insp', /inspecao predial|laudo do predio|laudo predial/], ['invest', /infiltra|umidade|mofo|bolor|trinca|fissura|rachadura|vazamento|descolamento|desplac|soltando|estufad|gotejando|problema construtivo|imovel com defeitos|patologi/], ['const', /constatacao/], ['parecer', /parecer/],
+  ['insp', /inspecao predial|laudo do predio|laudo predial/], ['orient', /visita (tecnica )?(de|para) orientacao|orientacao tecnica|\bso (uma )?orientacao/], ['visita', /visita (tecnica )?(de|para) levantamento/], ['invest', /infiltra|umidade|mofo|bolor|trinca|fissura|rachadura|vazamento|descolamento|desplac|soltando|estufad|gotejando|problema construtivo|imovel com defeitos|patologi/], ['const', /constatacao/], ['parecer', /parecer/],
 ];
 export const servicoDe = t => SERV.find(([, re]) => re.test(simples(t)))?.[0] || '';
 const IMOVEL = [['edificio', /predio|condominio|edificio/], ['apartamento', /apartamento|apto|\bap\b|cobertura|kitnet|studio/], ['obra', /terreno|obra em andamento/], ['comercial', /comercial|loja|sala|escritorio/], ['galpao', /galpao/], ['casa', /casa|sobrado/]];

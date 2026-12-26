@@ -97,7 +97,7 @@ export async function aplicar(r, comEmpresa, aviso = () => {}) {
 }
 // fotos e arquivos citados que não estão neste aparelho: { n, em: quantos registros }. As que saíram com o laudo arquivado não contam. O contrato de assessoria conta como um registro; a prova do aceite e o comprovante, um para cada
 export async function faltando() {
-  const tem = new Set(await db.chavesFotos()), T = await lerTudo(), l = [...T.vistorias.map(v => { const sairam = new Set(v.arq ? fotosDe(v) : []); return todasFotos(v).filter(id => !sairam.has(id)); }), ...arquivosPorContrato(T), ...T.servicos.map(s => s.aceite?.arq?.id), ...T.lancamentos.map(x => x.prova?.id)].map(x => (Array.isArray(x) ? x : x ? [x] : [])).map(ids => ids.filter(id => !tem.has(id)).length).filter(Boolean);
+  const tem = new Set(await db.chavesFotos()), T = await lerTudo(), l = [...T.vistorias.map(v => { const sairam = new Set(v.arq ? fotosDe(v) : []); return todasFotos(v).filter(id => !sairam.has(id)); }), ...arquivosPorContrato(T), ...T.servicos.map(s => [s.aceite?.arq?.id, ...(s.reg?.fotos || []).map(f => f.id)].filter(Boolean)), ...T.lancamentos.map(x => x.prova?.id)].map(x => (Array.isArray(x) ? x : x ? [x] : [])).map(ids => ids.filter(id => !tem.has(id)).length).filter(Boolean);
   return { n: l.reduce((a, b) => a + b, 0), em: l.length };
 }
 // o laudo arquivado que recebeu todas as fotos de volta deixa de ser arquivado

@@ -8,6 +8,7 @@ import { dataDeExcel } from './xlsx.js';
 import { embutida, taxasVazias } from './cartao.js';
 import { montar, pular } from './fixas.js';
 import { avisosPrazo, prazos } from './intimacao.js';
+import { faltasVisita } from './visitatecnica.js';
 
 // ---------- dinheiro, datas ----------
 export const r2 = n => Math.round((Number(n) || 0) * 100 + 1e-7) / 100;
@@ -63,10 +64,12 @@ export const SERVICOS = [
   { id: 'pericia', t: 'Perícia de engenharia', c: 'Perícia', laudo: 'parecer', docs: ['per'], re: /per[ií]cia/i },
   { id: 'assist', t: 'Assistência técnica judicial', c: 'Assistência judicial', laudo: 'parecer', docs: ['que', 'rel', 'ass'], re: /assist[eê]ncia/i },
   { id: 'assess', t: 'Assessoria condominial', c: 'Assessoria', mensal: true, docs: ['rel', 'par'], re: /assessoria/i },
-  { id: 'visita', t: 'Visita técnica', c: 'Visita técnica', re: /visita t[eé]cnica/i },   // o levantamento pago, antes da proposta do serviço
+  { id: 'visita', t: 'Visita técnica de levantamento', c: 'Visita de levantamento', vis: true, re: /visita t[eé]cnica/i },   // paga, antes da proposta do serviço: sem ART e sem orientação
+  { id: 'orient', t: 'Visita técnica de orientação', c: 'Visita de orientação', vis: true, re: /visita.{0,20}orienta[cç]/i },   // orientação falada no local: com ART e sem documento escrito
   { id: 'outro', t: 'Outro serviço', c: 'Outro serviço' },
 ];
 export const tipoServ = k => SERVICOS.find(s => s.id === k) || SERVICOS.at(-1);
+export const ehVisita = k => !!tipoServ(k).vis;   // visita técnica contratada, de levantamento ou de orientação
 const NA_PLANILHA = [...SERVICOS.filter(s => s.re && !s.base && !s.ult).reverse(), ...SERVICOS.filter(s => s.ult)];
 // como o documento do serviço é chamado nos botões
 export const nomeDoc = k => { const t = tipoServ(k); return !t.docs ? (t.laudo ? 'laudo' : 'documento') : t.docs.length > 1 ? 'documento' : t.docs[0] === 'par' ? 'parecer' : 'laudo'; };
@@ -114,7 +117,7 @@ export function parcelas(valor, cond, x = {}) {
 }
 export const arredonda = (v, ar) => r2(Math.ceil(v / (ar || 0.01) - 1e-9) * (ar || 0.01));   // sempre para cima
 // arquivos guardados que são só deste serviço: a prova do aceite e a foto da capa da proposta
-export const arquivosDoServico = s => [...new Set([s.aceite?.arq?.id, s.prop?.capa, s.enviado?.capa].filter(Boolean))];
+export const arquivosDoServico = s => [...new Set([s.aceite?.arq?.id, s.prop?.capa, s.enviado?.capa, ...(s.reg?.fotos || []).map(f => f.id)].filter(Boolean))];
 export const estado = (l, h = hojeISO()) => (l.pago || l.semData ? 'pago' : l.venc && l.venc < h ? 'atraso' : 'aberto');
 export const horasDe = s => (s.horas || []).reduce((n, x) => n + (Number(x.h) || 0), 0);
 export function resumoServ(s, lancs, imposto = 0) {
@@ -168,7 +171,7 @@ export function avisos(D, h = hojeISO()) {
   }
   for (const s of D.servicos) {
     const c = cli(s.clienteId), quem = [c && nomeCli(c), tipoServ(s.tipo).t].filter(Boolean).join(' · '), lk = `#/s/${s.id}`, temT = D.atividades.some(a => a.servicoId === s.id && !a.feitoEm && a.data), vs = D.vistorias.filter(v => v.servicoId === s.id), emit = vs.length && vs.every(v => v.emitidoEm), x = { sid: s.id, cid: s.clienteId };
-    const des = e => [...(s.hist || [])].reverse().find(y => y.e === e)?.em || diaDe(s.criadoEm || h), vis = s.tipo === 'visita', maiu = t => t.replace(/^./, y => y.toUpperCase());
+    const des = e => [...(s.hist || [])].reverse().find(y => y.e === e)?.em || diaDe(s.criadoEm || h), vis = ehVisita(s.tipo), maiu = t => t.replace(/^./, y => y.toUpperCase());
     if (s.etapa === 'contato' && !temT) { const pronta = cheio(s.numero) && s.valor > 0; por('pedido', 0, 'contato', pronta ? `Enviar a proposta ${s.numero}` : entre(des('contato'), h) ? 'Responder ao pedido' : 'Pedido novo: responder', quem, pronta ? `${lk}/proposta` : lk, des('contato'), { ...x, a: pronta ? 'enviar' : 'pedido' }); }
     if (s.etapa === 'proposta' && s.rev && !s.propEm) por('proposta', 3, 'proposta', `Enviar a revisão ${String(s.rev).padStart(2, '0')} da proposta${s.numero ? ` ${s.numero}` : ''}`, quem, `${lk}/proposta`, s.revEm || des('proposta'), { ...x, a: 'enviar' });
     else if (s.etapa === 'proposta' && !temT) { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', 4, 'proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade, { ...x, a: 'proposta' }); else if (entre(em, h) >= 5) por('proposta', 4, 'proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5), { ...x, a: 'proposta' }); }
@@ -202,7 +205,8 @@ export function faltas(s, D) {
     if (v.numero !== undefined && !/[1-9]/.test(String(v.numero).split('/')[0])) por(`${nome} sem número`, `#/v/${v.id}/dados/numero`);
     if (v.opcionais?.art && !cheio(v.responsavel?.art)) por(`${nome} sem o número da ART`, `#/v/${v.id}/art`);
   }
-  if (!sv.mensal && !['entregue', 'fim'].includes(s.etapa) && !s.entregueEm) por(s.tipo === 'visita' ? 'Visita sem registro' : 'Entrega sem registro', lk, 'entrega');
+  if (!sv.mensal && !['entregue', 'fim'].includes(s.etapa) && !s.entregueEm) por(sv.vis ? 'Visita sem registro' : 'Entrega sem registro', sv.vis ? `${lk}/visita` : lk, sv.vis ? '' : 'entrega');
+  if (sv.vis && (s.entregueEm || ['entregue', 'fim'].includes(s.etapa))) for (const t of faltasVisita(s)) por(t, `${lk}/visita`);
   if (r.falta > 0) por(`Falta receber ${brl(r.falta)}`, `${lk}/valores`); if (r.semLanc > 0) por(`${brl(r.semLanc)} sem lançar em Valores`, `${lk}/valores`); if (!s.valor && !r.R.length) por('Sem valor informado', `${lk}/valores`);
   const nf = r.R.filter(l => l.nf === 'emitir').length; if (nf) por(plural(nf, 'nota fiscal por emitir', 'notas fiscais por emitir'), `${lk}/valores`);
   for (const x of prazos(D, s)) if (!x.ok && x.tipo !== 'dil' && !x.vid) por(`Prazo em aberto: ${x.t.replace(/^./, y => y.toLowerCase())}`, x.h);

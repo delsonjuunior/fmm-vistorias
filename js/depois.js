@@ -14,10 +14,11 @@ const VOLTA = {
   invest: { n: 90, t: 'Perguntar se o problema foi resolvido', p: 'O problema que investigamos foi resolvido? Se ele voltou, ou se o reparo ainda não começou, me conte: posso ajudar no próximo passo.' },
   compra: { n: 30, t: 'Perguntar se a compra foi adiante', p: 'A compra foi adiante? Se for, vale conferir o imóvel de novo antes de receber as chaves.' },
   assist: { n: 60, t: 'Perguntar sobre o processo', p: 'Houve alguma novidade no processo? Se o juiz abrir prazo para falar sobre o laudo do perito, me avise logo: o parecer do assistente técnico sai no mesmo prazo.' },
+  orient: { n: 10, t: 'Perguntar pelo próximo passo', p: 'Conseguiu fazer o que conversamos? Se surgiu dúvida, ou se quiser seguir com o serviço que indiquei, me diga.' },
   pericia: { n: 30, t: 'Conferir o andamento do processo', sem: true, x: 'Veja se há pedido de esclarecimento ou audiência marcada.' },
 }, OUTRA = { n: 90, t: 'Voltar a falar com o cliente', p: 'O documento ajudou a resolver a questão? Se precisar de um complemento, me avise.' };
 export const volta = tipo => VOLTA[tipo] || OUTRA;
-// na perícia e na assistência judicial não se pede avaliação; a cautelar e a constatação registram o que havia no dia e não costumam ter apresentação
+// a visita de levantamento termina na proposta do serviço, e não tem ART. Na perícia e na assistência judicial não se pede avaliação; a cautelar e a constatação registram o que havia no dia e não costumam ter apresentação
 export function quais(tipo) { const t = G.tipoServ(tipo); return t.mensal || t.id === 'visita' ? [] : ITENS.filter(k => (k !== 'apr' || (t.laudo && !['caut', 'const', 'pericia', 'assist'].includes(t.id))) && (k !== 'aval' || !['pericia', 'assist'].includes(t.id))); }
 export const titulo = (k, tipo) => ({ apr: `Apresentar o ${G.nomeDoc(tipo)}`, art: 'Dar baixa na ART', aval: 'Pedir uma avaliação', volta: volta(tipo).t })[k];
 export const porque = (k, tipo) => ({ apr: 'Explicar os pontos principais evita dúvida e mostra o que vem primeiro.', art: 'Terminou o serviço: peça a baixa no portal do Crea, com o motivo e as atividades concluídas. Até lá, a participação do profissional não conta como concluída.', aval: 'Peça a todos os clientes, sem pedir só elogio e sem oferecer nada em troca: é a regra do Google.', volta: volta(tipo).x || 'Um contato no momento certo ajuda o cliente e abre espaço para o próximo serviço.' })[k];
@@ -40,4 +41,4 @@ export const texto = (x, h = G.hojeISO()) => (x.nao ? 'não se aplica' : x.ok ? 
 export function avisosDepois(D, nome, h = G.hojeISO()) {
   return D.servicos.filter(s => s.pos && ['entregue', 'fim'].includes(s.etapa)).flatMap(s => estado(D, s).filter(x => !x.ok && !x.nao && !x.tar && x.d).map(x => ({ ...x, n: G.entre(h, x.d) })).filter(x => x.n <= (x.k === 'volta' ? 7 : 3) && (x.k === 'art' || x.n >= -45)).map(x => ({ k: ICO[x.k], g: x.k === 'art' ? 'prazo' : x.n < -15 ? 'acomp' : 'tarefa', u: x.k === 'art' ? 5 : 7, t: x.t, s: [nome(s.clienteId), G.tipoServ(s.tipo).t].filter(Boolean).join(' · '), h: `#/s/${s.id}`, d: x.d, n: x.n, id: `${s.id}|${x.k}`, sid: s.id, cid: s.clienteId, pk: x.k, a: 'depois', nota: porque(x.k, s.tipo) })));
 }
-export const numArt = (D, s) => D.vistorias.filter(v => v.servicoId === s.id).map(v => (v.responsavel?.art || '').trim()).find(Boolean) || '';
+export const numArt = (D, s) => (s.reg?.art || '').trim() || D.vistorias.filter(v => v.servicoId === s.id).map(v => (v.responsavel?.art || '').trim()).find(Boolean) || '';

@@ -18,8 +18,8 @@ export function destinos(c, faz = 'cobra') {
   return l.filter((x, i) => x && l.indexOf(x) === i && (R.linkZap(x.telefone) || cheio(x.email)));
 }
 const ehPessoa = (quem, c) => quem && (quem.id !== 'cli' || c?.perfil === 'pessoa') && cheio(quem.nome) && !/^(administradora|construtora|portaria|conselho)/i.test(quem.papel || '');
-const ola = (quem, c) => `Olá${ehPessoa(quem, c) ? `, ${quem.nome.trim().split(/\s+/)[0]}` : ''}!`;
-const nomeDoServ = (s, ed) => [cheio(s.titulo) ? s.titulo.trim() : G.tipoServ(s.tipo).t, ed && R.nomeEd(ed)].filter(Boolean).join(', ');
+export const ola = (quem, c) => `Olá${ehPessoa(quem, c) ? `, ${quem.nome.trim().split(/\s+/)[0]}` : ''}!`;
+export const nomeDoServ = (s, ed) => [cheio(s.titulo) ? s.titulo.trim() : G.tipoServ(s.tipo).t, ed && R.nomeEd(ed)].filter(Boolean).join(', ');
 const linkVale = l => !!l.link?.url && G.r2(l.link.valor) === G.r2(l.valor);   // mudou o valor depois de criar o link: ele não serve mais
 
 // ---------- textos ----------

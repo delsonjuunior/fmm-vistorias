@@ -98,6 +98,7 @@ export const TUT = {
   gestao: { g: 'ges', t: 'Painel da gestão', h: '#/gestao', p: [
     ['.tiles', 'Números do mês', 'O que entrou, o que falta receber e as propostas abertas. Toque em um quadro para ver os detalhes.'],
     ['[data-olho]', 'Esconder valores', 'Cobre os valores na tela. Útil quando há um cliente por perto.'],
+    ['a.caixa-l', 'Caixa', 'Quanto a empresa tem hoje e quanto deve ter em 90 dias, só com o que já foi contratado. Toque para ver a conta.'],
     [['main h2', /Fazer agora/], 'Fazer agora', 'O que espera por você, do mais urgente para o menos. Toque em um assunto para abrir a lista.', { mais: 1 }],
     [['main a.btn', /Novo serviço/], 'Novo serviço', 'Registre todo pedido que chega, mesmo sem certeza de fechar. O app acompanha até o recebimento.'],
     [['main h2', /Serviços por etapa/], 'Serviços por etapa', 'Quantos pedidos estão em cada fase e quanto valem.', { mais: 1 }],
@@ -105,6 +106,8 @@ export const TUT = {
   servicos: { g: 'ges', t: 'Serviços', h: '#/gestao/servicos', p: [
     [['main a.btn', /Novo serviço/], 'Novo serviço', 'Registre todo pedido que chega. Dá para colar a mensagem do cliente e deixar o app separar os dados.'],
     ['#busca', 'Procurar', 'Pelo cliente, pelo endereço ou pelo número da proposta.'],
+    ['.bt-filt || #self', 'Filtros', 'Mostra só um tipo de serviço, uma pessoa da equipe ou um período.'],
+    ['#carga details', 'Carga de cada um', 'Quantos serviços e quantas horas de laudo cada pessoa tem pela frente. Toque em um nome para ver só os dela.'],
     ['a.cartao.srv', 'Serviço', 'Mostra o cliente, o valor e o que falta fazer. Eles ficam separados por etapa, do contato até o recebimento.'],
   ] },
   novoserv: { g: 'ges', t: 'Novo serviço', h: '#/gestao/novo', p: [
@@ -120,6 +123,7 @@ export const TUT = {
     ABAS('Proposta tem o preço e o PDF. Valores tem os recebimentos. Tarefas e horas guarda lembretes e o tempo gasto.', 'Partes do serviço'),
     [['main h2', /^Laudos/], 'Laudos', 'Crie o laudo por aqui: ele já vem com o cliente, o imóvel e o que foi contado no pedido.', { mais: 1 }],
     [['main h2', /Dados do serviço/], 'Dados do serviço', 'Data e horário da vistoria, prazo e valor. As datas entram na agenda e em Meu dia.', { mais: 2 }],
+    [['main h2', /Depois da entrega/], 'Depois da entrega', 'Lembretes para apresentar o laudo, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente. Toque em um para escrever, mudar a data ou dizer que não se aplica.', { mais: 1 }],
   ] },
   'serv-prop': { g: 'ges', t: 'Serviço: proposta', h: '#/s/{s}/proposta', p: [
     [['main a.btn', /Calcular o preço/], 'Calcular o preço', 'Soma horas, deslocamento, impostos e margem com os preços que você cadastrou.'],
@@ -127,6 +131,7 @@ export const TUT = {
     ['[data-pag]', 'Formas de pagamento', 'Marque as que vão na proposta. O app calcula e escreve cada uma.', { em: '.chips' }],
     ['[data-neg]', 'Negociar o pagamento', 'Para quando o cliente pede outra condição. Mostra o cartão em até 12 vezes, com a parcela, o total e quanto a empresa recebe.'],
     ['main [data-fc="modo"]', 'Completa ou resumida', 'A completa tem capa, capítulos e recursos técnicos. A resumida tem duas folhas.', { em: '.chips' }],
+    ['#pzd', 'Prazo possível', 'O app soma as horas dos laudos que estão na fila e diz quando este ficaria pronto. Se o prazo escrito for menor, ele avisa.'],
     [['main h2', /Conteúdo/], 'Conteúdo', 'Toque em uma parte para mudar o texto só nesta proposta. O modelo fica em "Textos da proposta".', { mais: 2 }],
     ['#pver', 'Ver a proposta', 'Abre o PDF para conferir. Depois de enviar, o app avisa se o cliente demorar a responder.'],
   ] },
@@ -139,6 +144,7 @@ export const TUT = {
   'serv-tar': { g: 'ges', t: 'Serviço: tarefas e horas', h: '#/s/{s}/tarefas', p: [
     ['#tnova', 'Tarefas', 'Lembretes ligados a este serviço. Com data, aparecem em Meu dia.'],
     [['main h2', /Horas gastas/], 'Horas gastas', 'Anote o tempo de vistoria, análise e laudo. Ajuda a saber se o preço cobriu o trabalho.', { mais: 1 }],
+    ['#hprev', 'Horas previstas', 'Quanto o serviço deve levar. Com isso, o app calcula a data em que o laudo fica pronto e avisa se passar do prazo.'],
   ] },
   'serv-ia': { g: 'ges', t: 'Textos da proposta com IA', h: '#/s/{s}/ia', p: [
     ['main .fld', 'O que o cliente pediu', 'Conte o caso em poucas palavras. O app junta com os dados do serviço e monta o pedido para a IA.'],
@@ -146,19 +152,55 @@ export const TUT = {
     ['main [data-copiar]', 'Copiar o pedido', 'Cole na ferramenta e espere a resposta. Nome, endereço e telefone do cliente não vão junto.'],
     ['main [data-colar]', 'Colar a resposta', 'O app separa os textos e você aprova um por um.'],
   ] },
-  agenda: { g: 'ges', t: 'Agenda', h: '#/gestao/agenda', p: [
-    ['main [data-nt]', 'Nova tarefa', 'Um lembrete com data e horário. Vistorias e prazos de entrega entram sozinhos, a partir dos serviços.'],
-    ['main a.tar-l', 'Compromisso', 'Toque para abrir o serviço, a visita ou a tarefa.'],
+  agenda: { g: 'ges', t: 'Agenda: semana', h: '#/gestao/agenda/semana', p: [
+    ['.visoes', 'Semana ou lista', 'A semana mostra os horários de cada dia. A lista mostra tudo em ordem de data, com o que está atrasado no começo.'],
+    ['.ag-f .chips', 'De quem', 'Mostra os compromissos da equipe toda ou de uma pessoa só.'],
+    ['.cx.semana', 'Os dias', 'Cada linha é um dia, das 8 h às 18 h. Toque em um compromisso para abrir ou em um horário vazio para marcar algo ali.'],
+    ['.enc', 'Mesmo horário', 'O app avisa quando dois compromissos caem juntos e já sugere outro horário.'],
+    ['main [data-nt]', 'Nova tarefa', 'Um lembrete com data e horário. Vistorias, visitas e prazos de entrega entram sozinhos, a partir dos serviços.'],
+    ['#agprazo', 'Quando dá para entregar', 'Soma as horas que faltam nos laudos e diz em que dia um pedido novo ficaria pronto. Olhe aqui antes de prometer um prazo.'],
+  ] },
+  'agenda-lista': { g: 'ges', t: 'Agenda: lista', h: '#/gestao/agenda/lista', p: [
+    ['main .tar-l', 'Compromisso', 'Toque para abrir o serviço, a visita ou a tarefa.'],
     ['main [data-cal]', 'Levar para o calendário', 'Coloca este compromisso no calendário do aparelho, com aviso.'],
     ['#aics', 'Levar tudo', 'Manda todos os compromissos para o calendário de uma vez.'],
   ] },
   financeiro: { g: 'ges', t: 'Financeiro', h: '#/gestao/financeiro', p: [
     ['main .mes', 'Mês', 'Troque o mês pelas setas. O que ficou atrasado de outros meses aparece em uma linha separada.'],
     ['.tiles', 'Resumo do mês', 'O que entrou, o que falta entrar, o que foi pago e o que ainda falta pagar.'],
+    ['main .vai', 'Contas fixas, situação e fechamento', 'Contas fixas lança sozinho o que se repete. Situação mostra a previsão do caixa. Fechar o mês gera a página do contador.'],
     ['details.notas', 'Notas fiscais a emitir', 'O app lembra de cada recebimento com nota. Depois de emitir, toque em "Emitida".'],
     ['main [data-lk]', 'Cobrar', 'Monta a mensagem de cobrança, com PIX, QR Code ou link do cartão.'],
     ['main [data-lb]', 'Recebi', 'Registre o dia, a forma e o valor. No cartão, o app desconta a taxa e mostra quando cai na conta.'],
     ['#fexp', 'Planilhas', 'Exporte o mês para o Excel ou traga lançamentos de uma planilha que você já tem.'],
+  ] },
+  fixas: { g: 'ges', t: 'Contas fixas', h: '#/gestao/financeiro/fixas', p: [
+    ['main [data-nova]', 'Nova conta fixa', 'Cadastre uma vez o que se repete: contador, internet, pró-labore, seguro. A despesa de cada mês aparece sozinha no financeiro.'],
+    ['#fixas .lan', 'Mudar ou encerrar', 'Toque na conta. O valor novo vale a partir do mês que você escolher, e o que já foi pago não muda.'],
+    ['main [data-par]', 'Despesas que se repetem', 'O app encontrou despesas iguais em vários meses. Torne fixa e não precise lançar de novo.', { em: '.lan' }],
+  ] },
+  situacao: { g: 'ges', t: 'Situação da empresa', h: '#/gestao/situacao', p: [
+    ABAS('Situação mostra o dinheiro. Decisões mostra o que rende mais e por que as propostas não fecham. Fechar o mês gera a página do contador.', 'Três partes'),
+    ['.passos-c', 'Para começar', 'A previsão precisa do saldo do banco, das contas fixas e da porcentagem de imposto. Cada um é informado uma vez.'],
+    ['#cxprev', 'Previsão do caixa', 'Quanto a empresa deve ter em 30, 60 e 90 dias. Conta só o que os clientes já contrataram: venda nova não entra.'],
+    ['#cxprev .sal', 'Saldo de hoje', 'O app soma o que você recebe e desconta o que paga. De vez em quando, compare com o banco e corrija aqui.'],
+    ['#cxmin', 'Quanto precisa entrar', 'O mínimo por mês para pagar as contas fixas, os custos dos serviços e o imposto. Se quiser, defina uma meta maior.'],
+    ['#cxres', 'O que sobrou em cada mês', 'As entradas menos as saídas. Toque em uma coluna para ver os valores daquele mês.'],
+    ['#cxfr', 'Simples Nacional', 'Para empresa do Simples, mostra quanto a folha e o pró-labore pesam na receita. É um assunto para levar ao contador.'],
+  ] },
+  'sit-decisoes': { g: 'ges', t: 'Situação: decisões', h: '#/gestao/situacao/decisoes', p: [
+    ['main .filtros', 'Período', 'Os últimos 12 meses ou tudo desde o começo. Com poucos casos, o app diz que ainda não dá para concluir.'],
+    ['#cxhora', 'Quanto rende cada hora', 'O que sobra de cada tipo de serviço, dividido pelas horas anotadas. Depende de anotar as horas ao terminar a vistoria e o laudo.'],
+    ['#cxorig', 'De onde vêm os serviços', 'Quantos pedidos de cada origem fecharam. Toque em uma linha para ver quais são.'],
+    ['#cxmot', 'Por que não fecham', 'Os motivos marcados em "Não fechou", do mais comum para o menos comum.'],
+    ['#cxtempo', 'Quanto tempo leva', 'Do pedido até a proposta, a resposta, a entrega e o recebimento. Mostra onde o serviço fica parado.'],
+  ] },
+  'sit-fechar': { g: 'ges', t: 'Situação: fechar o mês', h: '#/gestao/situacao/fechar', p: [
+    ['main .mes', 'Mês', 'Troque o mês pelas setas. O app lembra de fechar o anterior nos primeiros dias do mês.'],
+    ['.sit-pend', 'Antes de fechar', 'O que ainda pode mudar o resultado: contas sem baixa, atrasos, notas e despesas sem categoria. Toque para resolver.'],
+    ['main [data-f="obs"]', 'Observação do mês', 'Sai na página em PDF. Serve para explicar um mês fora do comum.', { em: '.fld' }],
+    ['main [data-pdf]', 'Página do mês', 'Uma folha com entradas, saídas, notas, atrasos e resultado. Vocês e o contador olham os mesmos números.'],
+    ['main [data-fecha]', 'Fechar', 'Guarda os números deste dia. Se alguém mudar um lançamento depois, o app avisa aqui.'],
   ] },
   precos: { g: 'ges', t: 'Preços: calcular', h: '#/gestao/precos', p: [
     [['main label.btn', /planilha/], 'Trazer da planilha', 'Lê a sua planilha de precificação e preenche os preços. Os valores ficam só neste aparelho.'],
@@ -578,6 +620,7 @@ export const TUT = {
     [['main h2', /Para receber/], 'Para receber', 'Chave PIX e conta. Entram nas cobranças, no QR Code e na proposta. Ficam só neste aparelho.', { mais: 1 }],
     ['#tagt', 'Link do cartão', 'Com o nome da sua conta, o app cria o link de pagamento com o valor de cada serviço.', { em: '.fld, .cx' }],
     [['main h2', /Nota fiscal/], 'Nota fiscal', 'Ligue para o app lembrar de emitir a nota de cada recebimento.'],
+    [['main h2', /Depois da entrega/], 'Depois da entrega', 'O endereço da página de avaliação da empresa e o que o app deve lembrar depois de cada laudo entregue.', { mais: 1 }],
     [['main label.btn, main button', /logo/i], 'Logo', 'Envie a imagem e o app sugere as cores do laudo a partir dela.', { em: 'label' }],
   ] },
   'emp-equipe': { g: 'emp', t: 'Equipe e assinaturas', h: '#/empresa/equipe', p: [
@@ -620,7 +663,7 @@ export const TUT = {
 
   // ---------- cópia e aparelho ----------
   copia: { g: 'apa', t: 'Cópia de segurança', h: '#/copia', p: [
-    ['[data-cp="tudo"]', 'Fazer a cópia completa', 'Junta trabalhos, clientes, fotos e dados da empresa em um arquivo. Guarde no Google Drive ou no computador.'],
+    ['[data-cp="tudo"]', 'Fazer a cópia completa', 'Junta trabalhos, clientes, serviços, financeiro, fotos e dados da empresa em um arquivo. Guarde no Google Drive ou no computador.'],
     [['main h2', /Cópia automática/], 'Cópia automática', 'No Android e no computador, o app pode gravar sozinho em uma pasta.', { mais: 1 }],
     [['main a', /Arquivar laudos/], 'Liberar espaço', 'Guarda as fotos dos laudos antigos fora do aparelho. O PDF e os dados ficam.'],
     [['main label.btn, main button', /arquivos da cópia/], 'Abrir uma cópia', 'Traz os trabalhos para este aparelho. Nada do que já está aqui é apagado.', { em: 'label' }],
@@ -644,12 +687,13 @@ export const TUT = {
 // ---------- qual tutorial é o de cada tela ----------
 const PAINEL = { recebimento: 'v-rec', obra: 'v-rec', areas: 'v-rec', cautelar: 'v-caut', inspecao: 'v-insp', patologia: 'v-inv', compra: 'v-compra', parecer: 'v-par', croqui: 'v-croqui' };
 const CONC = { inspecao: 't-conc-insp', patologia: 't-conc-inv', compra: 't-conc-compra', parecer: 't-conc-par' };
+const emLista = () => { try { return localStorage.getItem('fmm-agenda') === 'lista'; } catch { return false; } };   // a agenda abre como a pessoa deixou da última vez (telasemana.js)
 export function telaDe(p, v = null) {
   const [a, b, c, d, e] = p, k = (() => {
     if (!a) return 'inicio';
     if (a === 'dia') return b === 'um' ? 'umporum' : 'dia';
     if (a === 'c') return !c ? 'cliente' : c === 'imoveis' && d ? 'cli-imovel' : `cli-${c}`;
-    if (a === 'gestao') return { servicos: 'servicos', novo: 'novoserv', agenda: 'agenda', financeiro: 'financeiro', assessoria: 'predios', precos: c && c !== 's' ? `precos-${c}` : 'precos' }[b] || 'gestao';
+    if (a === 'gestao') return { servicos: 'servicos', novo: 'novoserv', agenda: c === 'lista' || (!c && emLista()) ? 'agenda-lista' : 'agenda', financeiro: c === 'fixas' ? 'fixas' : 'financeiro', situacao: c ? `sit-${c}` : 'situacao', assessoria: 'predios', precos: c && c !== 's' ? `precos-${c}` : 'precos' }[b] || 'gestao';
     if (a === 's') return { proposta: 'serv-prop', valores: 'serv-val', tarefas: 'serv-tar', ia: 'serv-ia' }[c] || 'serv';
     if (a === 'a') return !c ? 'predio' : c === 'd' ? 'pr-demanda' : c === 'visitas' && d ? 'pr-visita' : `pr-${c}`;
     if (a === 'empresa') return !b ? 'empresa' : b === 'layout' && c ? 'emp-layout-ed' : b === 'equipamentos' ? 'emp-equip' : `emp-${b}`;

@@ -20,7 +20,7 @@ export async function telaBusca(C) {
   const q = $('#bq'), escrever = (p, x) => marcas(x, p).map(([t, on]) => (on ? `<mark>${esc(t)}</mark>` : esc(t))).join('');
   // tarefa, lançamento e modelo de ficha abrem ali mesmo, em uma janela; o resto leva para a tela do que foi achado
   const abrir = { age: id => janelaTarefa(C, D, D.atividades.find(a => a.id === id), ler), fin: id => janelaLanc(C, D, D.lancamentos.find(l => l.id === id), ler), mod: id => abrirModelo(C, id, ler) };
-  const cartao = (e, p) => { const x = trecho(e, p), [i, f] = abrir[e.g] ? [`button type="button" data-ab="${e.g}" data-id="${esc(e.id)}"`, 'button'] : [`a href="${esc(x?.h || e.h)}"`, 'a']; return `<${i} class="cartao fino bu">${e.k ? `<span class="mini t">${escrever(p, e.k)}</span>` : ''}<b>${escrever(p, e.t)}</b>${e.s ? `<span>${escrever(p, e.s)}</span>` : ''}${x ? `<span class="mini bu-x">${x.r ? `<b>${esc(x.r)}:</b> ` : ''}${escrever(p, x.t)}</span>` : ''}</${f}>`; };
+  const cartao = (e, p) => { const x = trecho(e, p), [i, f] = abrir[e.g] && e.id ? [`button type="button" data-ab="${e.g}" data-id="${esc(e.id)}"`, 'button'] : [`a href="${esc(x?.h || e.h)}"`, 'a']; return `<${i} class="cartao fino bu">${e.k ? `<span class="mini t">${escrever(p, e.k)}</span>` : ''}<b>${escrever(p, e.t)}</b>${e.s ? `<span>${escrever(p, e.s)}</span>` : ''}${x ? `<span class="mini bu-x">${x.r ? `<b>${esc(x.r)}:</b> ` : ''}${escrever(p, x.t)}</span>` : ''}</${f}>`; };
   const des = () => {
     if (!ind || !q.isConnected) return; const p = pedido(termo), r = procurar(ind, termo), tem = !!termo.trim(); if (!r.grupos.some(g => g.k === grupo)) grupo = '';
     $('#bx').hidden = !q.value; $('#bn').textContent = !tem ? '' : r.total ? plural(r.total, 'resultado', 'resultados') : '';

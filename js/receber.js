@@ -9,6 +9,7 @@ import { plural } from './analise.js';
 import { lerChave, copiaECola } from './pix.js';
 import { qrSvg } from './qr.js';
 import { esc, campo, chips, dinheiro, porcento, escolha, ligarCampos, janela } from './campos.js';
+import { provaDe, campoProva, ligarProva, fecharProva } from './comprovante.js';
 
 const { cheio } = R;
 const cliDe = (D, l) => D.clientes.find(c => c.id === (l.clienteId || D.servicos.find(s => s.id === l.servicoId)?.clienteId));
@@ -34,7 +35,7 @@ export function janelaBaixa(C, D, l, depois, { forma = '', em = '' } = {}) {
   const sugerir = () => { const o = K.opcoes(P, x.valor, { meio: x.meio, band: x.band })[Number(x.parc) - 1]; x.taxa = o.t; x.total = o.total; };
   const cair = () => { x.pago = G.maisUteis(x.passou || h, Math.max(0, Math.round(P.cai ?? 1))); };
   if (l.pago && l.parc) { x.taxa = l.taxa || 0; x.total = l.valor; } else if (x.forma === 'Cartão') { sugerir(); cair(); }
-  const cart = () => rec && x.forma === 'Cartão', falta = () => (rec ? G.r2(devido - x.valor) : 0);
+  const cart = () => rec && x.forma === 'Cartão', falta = () => (rec ? G.r2(devido - x.valor) : 0), pv = provaDe(l);
   const m = janela(C, `${rec ? 'Receber' : 'Pagar'} ${G.brl(devido)}`, `<p class="mini">${esc([l.desc, c && R.nomeCli(c)].filter(cheio).join('\u00A0· '))}</p>${rec ? dinheiro(x, 'valor', 'Valor recebido') : ''}<div data-cxr class="form"></div><div data-cxf class="form"></div>`, salvar, { t: rec ? 'Recebi' : 'Paguei' });
   const conta = () => {
     const b = m.querySelector('[data-conta]'); if (!b) return; const n = Number(x.parc), r = K.receber(P, x.total, { t: x.taxa }), deles = x.total > x.valor + 0.004;
@@ -43,28 +44,28 @@ export function janelaBaixa(C, D, l, depois, { forma = '', em = '' } = {}) {
   const resto = () => { const b = m.querySelector('[data-cxr]'); if (!b) return; const f = falta(); b.innerHTML = f > 0.004 ? `${chips(x, 'resto', `Faltam ${G.brl(f)}`, [['aberto', 'Fica em aberto'], ['desc', 'Foi desconto']], true)}${x.resto === 'aberto' ? campo(x, 'restoEm', 'O restante vence em', '', 'date') : ''}` : f < -0.004 ? `<p class="mini">São ${G.brl(-f)} a mais do que estava lançado.</p>` : ''; ligarCampos(b, x, () => {}, k => { if (k === 'resto') resto(); }); };
   const montar = () => {
     const b = m.querySelector('[data-cxf]');
-    b.innerHTML = `${chips(x, 'forma', 'Forma', G.formas(l.forma).map(y => [y, y]), true)}${cart() ? `
+    b.innerHTML = `${chips(x, 'forma', 'Forma', G.formas(l.forma, l.tipo).map(y => [y, y]), true)}${cart() ? `
       ${chips(x, 'meio', 'Por onde passou', K.MEIOS, true)}${x.meio === 'maq' ? chips(x, 'band', 'Bandeira', K.BANDS, true) : ''}
       ${escolha(x, 'parc', 'Parcelas', Array.from({ length: K.MAX }, (_, i) => [i + 1, `${plural(i + 1, 'vez', 'vezes')}: ${i < ate ? 'taxa por nossa conta' : 'taxa por conta do cliente'}`]))}
       <div class="linha2">${dinheiro(x, 'total', 'Total cobrado no cartão')}${porcento(x, 'taxa', 'Taxa')}</div><p class="mini" data-conta role="status"></p>
       <div class="linha2">${campo(x, 'passou', 'O cliente pagou em', '', 'date')}${campo(x, 'pago', 'Cai na conta em', '', 'date')}</div>` : campo(x, 'pago', rec ? 'Recebido em' : 'Pago em', '', 'date')}
-      ${rec && x.forma === 'PIX' && lerChave(E.pix)?.k && !l.pago ? '<button type="button" class="btn link" data-qr>Mostrar o QR Code do PIX</button>' : ''}${rec ? camposNota(x) : ''}`;
+      ${rec && x.forma === 'PIX' && lerChave(E.pix)?.k && !l.pago ? '<button type="button" class="btn link" data-qr>Mostrar o QR Code do PIX</button>' : ''}${rec ? camposNota(x) : ''}${campoProva(pv)}`;
     ligarCampos(b, x, k => { if (['total', 'taxa'].includes(k)) conta(); }, k => {
       if (['meio', 'band', 'parc'].includes(k)) sugerir(); if (k === 'passou') cair();
       if (k === 'forma') { if (cart()) { sugerir(); x.passou = h; cair(); } else x.pago = l.pago || h; } if (k === 'nf' && x.nf === 'ok') x.nfData ||= h;
       if (['forma', 'meio', 'band', 'parc', 'passou', 'nf'].includes(k)) montar(); });
-    const q = b.querySelector('[data-qr]'); if (q) q.onclick = () => janelaQr(C, { valor: x.valor, sub: [l.desc, c && R.nomeCli(c)].filter(cheio).join('\u00A0· ') }); conta();
+    const q = b.querySelector('[data-qr]'); if (q) q.onclick = () => janelaQr(C, { valor: x.valor, sub: [l.desc, c && R.nomeCli(c)].filter(cheio).join('\u00A0· ') }); ligarProva(C, b, pv, montar); conta();
   };
   async function salvar() {
     if (!(x.valor > 0)) { C.toast('Informe o valor recebido.'); return false; } if (!x.pago || (cart() && !x.passou)) { C.toast('Informe a data.'); return false; }
     if (cart() && !(x.total > 0)) { C.toast('Informe o total cobrado no cartão.'); return false; } if (cart() && !(x.taxa >= 0 && x.taxa < 0.5)) { C.toast('Confira a taxa: ela precisa ficar entre 0% e 50%.'); return false; }
-    const f = falta(), sobra = f > 0.004 && x.resto === 'aberto' ? G.restante({ ...l, valor: devido }, x.valor, x.restoEm || h) : null;
+    const f = falta(), sobra = f > 0.004 && x.resto === 'aberto' ? G.restante({ ...l, valor: devido }, x.valor, x.restoEm || h) : null, limpa = await fecharProva(C, l, pv); if (!limpa) return false;
     for (const k of ['parc', 'meio', 'band', 'taxa', 'txv', 'liq', 'passou', 'orig']) delete l[k];
     Object.assign(l, { valor: G.r2(x.valor), pago: x.pago, forma: x.forma }); delete l.semData;
     if (cart() && /^Cartão em \d+ vez(es)?$/.test(l.desc || '')) l.desc = G.descCartao(Number(x.parc));   // na hora de pagar, o cliente mudou o número de vezes
     if (cart()) { const t = G.r2(x.total), r = K.receber(P, t, { t: x.taxa }); Object.assign(l, { valor: t, parc: Number(x.parc), meio: x.meio, taxa: r.t, txv: r.txv, liq: r.liq, passou: x.passou, ...(x.meio === 'maq' ? { band: x.band } : {}), ...(Math.abs(t - x.valor) > 0.004 ? { orig: G.r2(x.valor) } : {}) }); }
     if (rec) { Object.assign(l, { nf: x.nf, nfNum: x.nfNum, nfData: x.nfData }); limparNota(l); }
-    await G.gravarLanc(l); if (sobra) { await G.gravarLanc(sobra); D.lancamentos.push(sobra); }
+    await G.gravarLanc(l); await limpa(); if (sobra) { await G.gravarLanc(sobra); D.lancamentos.push(sobra); }
     if (f > 0.004 && !sobra && s && s.valor && !G.tipoServ(s.tipo).mensal) { s.valor = G.r2(Math.max(0, s.valor - f)); (s.hist ||= []).push({ em: h, e: s.etapa, obs: `desconto de ${G.brl(f)} no pagamento` }); await db.gravar('servicos', s); }
     C.toast(rec ? (sobra ? `Recebimento registrado. Faltam ${G.brl(sobra.valor)}.` : 'Recebimento registrado.') : 'Pagamento registrado.');
     if (rec && s?.etapa === 'entregue') await concluirSePuder(C, D, s); depois();

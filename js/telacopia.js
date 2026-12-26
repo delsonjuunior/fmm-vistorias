@@ -37,7 +37,8 @@ document.addEventListener('click', async e => {
 
 export async function telaCopia(C) {
   const vale = nesta(), { app, $, esc, topo, modal, toast } = C, T = await Cp.lerTudo(), ids = await Cp.idsDaCopia(), novos = await Cp.idsNovos(), falta = await Cp.faltando(), est = await navigator.storage?.estimate?.().catch(() => null), fixo = await navigator.storage?.persisted?.().catch(() => null), u = Cp.ultima(), ch = Cp.completa(u), p = Pasta.resumo(); if (!vale()) return;
-  const cont = t => Cp.GAVETAS.filter(g => t[g]?.length).map(g => plural(t[g].length, ...NOMES[g]).replace(' ', '\u00a0')).join(' · '), mexidos = Cp.GAVETAS.reduce((n, g) => n + T[g].filter(o => !u || (o.atualizadoEm || '') > u.em).length, 0), arqs = T.vistorias.filter(v => v.arq).length, emit = T.vistorias.filter(v => v.emitidoEm && !v.arq && v.tipoLaudo !== 'croqui').length;
+  // contas fixas, saldo e meses fechados vão junto na cópia, sem entrar na contagem de lançamentos
+  const so = (g, l) => (g === 'lancamentos' ? (l || []).filter(x => x.tipo === 'rec' || x.tipo === 'desp') : l || []), cont = t => Cp.GAVETAS.filter(g => so(g, t[g]).length).map(g => plural(so(g, t[g]).length, ...NOMES[g]).replace(' ', '\u00a0')).join(' · '), mexidos = Cp.GAVETAS.reduce((n, g) => n + T[g].filter(o => !u || (o.atualizadoEm || '') > u.em).length, 0), arqs = T.vistorias.filter(v => v.arq).length, emit = T.vistorias.filter(v => v.emitidoEm && !v.arq && v.tipoLaudo !== 'croqui').length;
   const quando = iso => `${dataH(iso)}${dias(iso) ? ` (há ${plural(dias(iso), 'dia', 'dias')})` : ''}`, parc = !!novos, mudou = !!novos?.length || mexidos > 0;
   const tamF = db.espacoDados(est);
   app.innerHTML = `${topo('Cópia de segurança')}
@@ -51,7 +52,7 @@ export async function telaCopia(C) {
     <h2>Cópia automática</h2><div id="cp-auto" class="form"></div>
     ${emit || arqs ? `<h2>Liberar espaço</h2><a class="cartao emp-l" href="#/copia/arquivar"><span><b>Arquivar laudos antigos</b><span>Guarde os já emitidos em um arquivo e libere as fotos deste aparelho. Os dados e o PDF continuam no app.</span></span><i aria-hidden="true">›</i></a>` : ''}
     <h2>Abrir uma cópia</h2>
-    ${falta.n ? `<div class="aviso">${falta.n > 1 ? `Faltam ${falta.n} fotos ou arquivos` : 'Falta 1 foto ou arquivo'} em ${plural(falta.em, 'trabalho', 'trabalhos')}. ${falta.n > 1 ? 'Estão' : 'Está'} em outro arquivo da cópia: a completa, outra parte ou a do que mudou. Abra esse arquivo também.</div>` : ''}
+    ${falta.n ? `<div class="aviso">${falta.n > 1 ? `Faltam ${falta.n} fotos ou arquivos` : 'Falta 1 foto ou arquivo'} em ${plural(falta.em, 'registro', 'registros')}. ${falta.n > 1 ? 'Estão' : 'Está'} em outro arquivo da cópia: a completa, outra parte ou a do que mudou. Abra esse arquivo também.</div>` : ''}
     <label class="btn sec">Escolher os arquivos da cópia<input type="file" accept=".zip,.json,application/zip,application/json" id="abrir" multiple hidden></label>
     ${Pasta.existe() ? '<button type="button" class="btn sec" id="abrirp">Abrir a pasta da cópia automática</button>' : ''}
     <p class="mini">Nada é apagado. O app junta os dados: traz o que falta aqui e, quando o mesmo trabalho existe nos dois, fica com a versão mais recente. Se a cópia tem mais de um arquivo, escolha todos de uma vez.</p>
@@ -85,7 +86,7 @@ export async function telaCopia(C) {
   // ---------- abrir ----------
   const erro = e => { console.error(e); anda(''); modal(`<p>${esc(e.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); };
   const trazer = async (r, emp) => {
-    try { anda('Trazendo os dados…'); const f = await Cp.aplicar(r, emp, (i, n) => anda(`Trazendo as fotos: ${i} de ${n}`)); anda(''); await re(); if (f.n) modal(`<h2>Falta outro arquivo</h2><p>Os dados foram juntados, mas ${f.n > 1 ? `${f.n} fotos ou arquivos` : '1 foto ou arquivo'} de ${plural(f.em, 'trabalho', 'trabalhos')} não ${f.n > 1 ? 'estavam' : 'estava'} nesta cópia. Abra também a completa, as outras partes ou as do que mudou.</p>`, [{ t: 'Entendi', prim: true, f: () => {} }]); else toast('Cópia juntada aos dados deste aparelho.', 4000); return true; }
+    try { anda('Trazendo os dados…'); const f = await Cp.aplicar(r, emp, (i, n) => anda(`Trazendo as fotos: ${i} de ${n}`)); anda(''); await re(); if (f.n) modal(`<h2>Falta outro arquivo</h2><p>Os dados foram juntados, mas ${f.n > 1 ? `${f.n} fotos ou arquivos` : '1 foto ou arquivo'} de ${plural(f.em, 'registro', 'registros')} não ${f.n > 1 ? 'estavam' : 'estava'} nesta cópia. Abra também a completa, as outras partes ou as do que mudou.</p>`, [{ t: 'Entendi', prim: true, f: () => {} }]); else toast('Cópia juntada aos dados deste aparelho.', 4000); return true; }
     catch (er) { console.error(er); anda(''); toast(/quota/i.test(er.name + er.message) ? 'Falta espaço neste aparelho para as fotos da cópia.' : `Não foi possível juntar: ${er.message}`, 6000); return false; }
   };
   const perguntar = (r, depois = () => {}, titulo = 'Juntar esta cópia?', porque = '') => {

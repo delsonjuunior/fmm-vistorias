@@ -2,6 +2,10 @@
 // O Início, o painel da Gestão e a tela Meu dia usam estas mesmas listas.
 import * as G from './gestao.js';
 import { doDia } from './agenda.js';
+import { avisosCaixa } from './caixa.js';
+import { avisosHoras } from './horas.js';
+import { avisosDepois } from './depois.js';
+import { nomeCli } from './clientes.js';
 import { plural, listaTxt } from './analise.js';
 
 // ---------- adiar ----------
@@ -15,14 +19,14 @@ export function adiar(a, ate = '') { const o = adiados(); if (ate) o[chaveDe(a)]
 // pedido e proposta pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
 const paraAgora = a => a.a === 'concluir' || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
 export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
-  const ad = adiados(h), l = G.avisos(D, h);
+  const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...avisosCaixa(D, h), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
   // laudo preparado antes, sem serviço, com a vistoria para hoje ou amanhã: também é compromisso
   const dia = doDia(D, nomeTrab, h); for (const x of [...dia.hoje, ...dia.amanha]) if (x.id.startsWith('l-')) l.push({ k: 'vistoria', g: 'agenda', u: x.d === h ? 1 : 5, t: x.t, s: x.s, h: x.h, d: x.d, n: G.entre(h, x.d), vid: x.id.slice(2), a: 'laudo', local: x.local, tel: x.tel });
   l.sort((a, b) => a.u - b.u || a.d.localeCompare(b.d)); const v = l.filter(a => !ad[chaveDe(a)]);
   return { h, dia, agora: v.filter(paraAgora), depois: v.filter(a => !paraAgora(a) && a.g !== 'acomp').sort((a, b) => a.d.localeCompare(b.d) || a.u - b.u), acomp: v.filter(a => !paraAgora(a) && a.g === 'acomp'), adiados: l.filter(a => ad[chaveDe(a)]).map(a => ({ ...a, ate: ad[chaveDe(a)] })) };
 }
 export const grupos = l => G.ASSUNTOS.map(([k, t]) => ({ k, t, l: l.filter(a => a.g === k) })).filter(g => g.l.length);
-export const ICONE = { pedido: 'contato', agenda: 'vistoria', prazo: 'entrega', dinheiro: 'receber', proposta: 'proposta', tarefa: 'tarefa', acomp: 'renovar' };
+export const ICONE = { pedido: 'contato', agenda: 'vistoria', prazo: 'entrega', dinheiro: 'receber', proposta: 'proposta', tarefa: 'lista', acomp: 'renovar' };
 // uma linha por assunto: "2 pedidos para responder". Sem valores em R$, porque aparece no Início
 export function frase({ k, l }) {
   const n = l.length, q = f => l.filter(f).length;

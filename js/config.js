@@ -13,6 +13,9 @@ export function padrao() {
     pix: '', pixNome: '', nota: false,   // para cobrar (cobrar.js): chave, titular da conta e se todo recebimento leva nota fiscal
     banco: '', agencia: '', conta: '',   // saem na proposta completa, junto da chave
     linkTag: '',   // nome da empresa no link de pagamento do cartão (link.js)
+    simples: '', meta: 0,   // 'sim' ou 'nao' para o Simples Nacional, e quanto a empresa quer receber por mês (caixa.js)
+    horasDia: 4,   // horas de laudo por dia útil, para calcular a data possível de entrega (prazo.js)
+    linkAval: '', posApr: true, posArt: true, posAval: true, posVolta: true,   // depois da entrega (depois.js): endereço para o cliente avaliar a empresa e o que o app lembra
     apresentacao: APRESENTACAO_PADRAO,
     resp: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655' },
     cor: '#B15C34', cor2: '#E3D5C1',

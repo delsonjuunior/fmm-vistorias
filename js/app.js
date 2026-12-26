@@ -37,8 +37,13 @@ import { separar } from './dia.js';
 import { equipamentosDoCaso, cartaoRelato } from './caso.js';
 import { telaDia } from './teladia.js';
 import * as Srv from './telaservico.js';
+import { cartaoHoras } from './horas.js';
+import { telaAgenda } from './telasemana.js';
 import * as Ass from './telaassessoria.js';
 import { telaPrecos } from './telaprecos.js';
+import { telaFixas } from './telafixas.js';
+import { telaSituacao } from './telasituacao.js';
+import { montar as separarLancs } from './fixas.js';
 import * as Ia from './telaia.js';
 import { telaEmpresa } from './telaempresa.js';
 import { indice, partesDosTitulos, ir, irAoProximo, abrirEm } from './indice.js';
@@ -248,7 +253,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '4.2';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '4.3';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = E.engenheiros[0];
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -387,7 +392,7 @@ async function telaDaRota(p) {
   if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
   if (p[0] === 'tutoriais') { V = null; return telaTutoriais(CTX); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
-  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? Ges.telaAgenda(CTX) : p[1] === 'financeiro' ? Ges.telaFinanceiro(CTX, p[2]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
+  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? telaAgenda(CTX, p[2]) : p[1] === 'financeiro' ? (p[2] === 'fixas' ? telaFixas(CTX) : Ges.telaFinanceiro(CTX, p[2])) : p[1] === 'situacao' ? telaSituacao(CTX, p[2], p[3]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : Ges.telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
   if (p[0] === 'v' && p[1]) {
     const relida = velha && !pendente, vale = nesta(); if (relida) V = null; velha = false;
@@ -455,7 +460,7 @@ let buscaIni = '';   // a busca continua na volta de um trabalho e some quando a
 async function telaInicio() {
   const vale = nesta(), [brutas, clientes, servicos, lancamentos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
   const lista = brutas.map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), num = new Map(lista.map((v, i) => [v, i]));
-  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), dia = separar({ clientes, servicos, lancamentos, atividades, demandas, visitas, vistorias: lista, E: cfg.ler() }, nomeTrab);
+  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), dia = separar({ clientes, servicos, ...separarLancs(lancamentos), atividades, demandas, visitas, vistorias: lista, E: cfg.ler() }, nomeTrab);
   const sit = new Map(lista.map(v => [v, situacao(v)]));
   const GR = [['todos', 'Todos'], ['andamento', 'Em andamento'], ['emitido', 'Emitidos'], ['croqui', 'Croquis']].map(([k, t]) => [k, t, lista.filter(v => k === 'todos' || sit.get(v).grupo === k).length]).filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro') || 'todos'; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
@@ -868,8 +873,10 @@ function telaSair() {
     <div class="como-marcar pend-res"><span>${l.length ? `<b class="t">${plural(l.length, 'ponto', 'pontos')}</b> que ${l.length > 1 ? 'dependem' : 'depende'} de estar no local. Toque para resolver.` : '<b class="ok">✓ Nada ficou para trás.</b> O que falta agora pode ser feito no escritório.'}</span></div>
     ${[['itens', nomeAmbs()[1].replace(/^./, c => c.toUpperCase())], ['fichas', 'Fichas'], ['tec', 'Ensaios'], ['anexos', 'Fotos'], ['croqui', 'Croqui'], ['dados', 'Dados']].map(([k, t]) => grupoPend(l, k, t)).join('')}
     <div class="cartao leva"><b>Na hora de ir embora</b><span>${ehVia() ? 'Recolha a sinalização que você usou.' : 'Feche as torneiras e os registros que você abriu. Desligue as luzes e os disjuntores que você ligou.'}</span>${so ? `<span>Se alguém acompanhou, <a class="pend-l" href="#/v/${V.id}/${rev ? 'rev' : 'dados/vistoria.acompanhantes'}">anote o nome e a relação com o imóvel</a>.</span>` : ''}${eq.length ? `<span>Leve de volta: ${esc(listaTxt(eq))}.</span>` : ''}</div>
+    <div id="horas"></div>
     <div class="acoes"><a class="btn ${l.length ? 'sec' : 'prim grande'}" href="#/v/${V.id}/pend">Ver o que falta para emitir ›</a><a class="btn sec" href="#/v/${V.id}">Voltar à lista</a></div>
   </main>`;
+  cartaoHoras(CTX, $('#horas'), V, 'sair');
   app.querySelectorAll('a.pend,a.pend-l').forEach(a => a.onclick = () => { dePend = 'sair'; });
 }
 function telaPendencias() {
@@ -1866,7 +1873,7 @@ async function telaLaudo(previa = false, denovo = false) {
       <div id="pdfs"></div>
       ${outrosArquivos()}
       <h2>Entregar ao cliente</h2>${Ia.cartaoMsg(V)}
-      <div id="quemr"></div><div id="entr"></div>
+      <div id="quemr"></div><div id="horas"></div><div id="entr"></div>
       <p class="mini">Ao compartilhar, o aparelho mostra os aplicativos disponíveis: escolha um leitor de PDF, um app de notas, de mensagens, de e-mail ou o armazenamento na nuvem. As opções mudam conforme o aparelho.</p>
     </div>
   </main>`;
@@ -1889,7 +1896,7 @@ async function telaLaudo(previa = false, denovo = false) {
     // os outros PDFs deste laudo, que já saíram do app
     const guardados = () => { const l = v.emitidos.filter(e => e.id !== reg?.id); $('#pdfs').innerHTML = l.length ? `<h2>Outros PDFs deste ${palavra(v)} <small>${l.length}</small> ${btnI('pdfs')}</h2><div class="pends">${Em.linhasPdf({ emitidos: l })}</div>` : ''; Em.ligarPdfs(CTX, v); };
     guardados();
-    ligarArquivos(); Cli.quemRecebe(CTX, $('#quemr')); Srv.blocoEntrega(CTX, $('#entr'), V);
+    ligarArquivos(); Cli.quemRecebe(CTX, $('#quemr')); Srv.blocoEntrega(CTX, $('#entr'), V); cartaoHoras(CTX, $('#horas'), V, 'laudo');
     if ($('#denovo')) $('#denovo').onclick = () => { const f = () => telaLaudo(false, true); if (arq.dig) confirmar('O PDF novo sai sem a assinatura digital, e será preciso assinar de novo. O assinado continua guardado.', 'Gerar outro PDF', f); else f(); };
     $('#reass').onclick = () => Em.antesDeMudar(CTX, v, () => assinarLaudo(() => telaLaudo(false, true)), () => irRevisar(v));
     if ($('#assrt')) $('#assrt').onclick = () => assinarRT(() => telaLaudo(false, true));

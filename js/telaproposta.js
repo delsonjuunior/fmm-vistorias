@@ -13,6 +13,7 @@ import { esc, campo, chips, dinheiro, numero, chave, ligarCampos, telaArquivo } 
 
 import { destinos, janelaMensagem } from './cobrar.js';
 import { janelaNegociar } from './negociar.js';
+import { dica } from './prazo.js';
 import { guardarFoto, naTela } from './guarda.js';
 
 const { cheio } = R;
@@ -35,10 +36,10 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
     return `<div class="aviso acao"><span>No cartão ${vz}, a empresa recebe ${G.brl(dela(tb))}: a taxa leva ${G.brl(G.r2(s.valor - dela(tb)))}.</span><button type="button" class="btn sec mini-btn" data-emb>Embutir no preço</button></div>`;
   };
   const formas = T.formasDe(s, P), falta = [!cheio(s.prazo) && !t.mensal && s.tipo !== 'visita' && 'O prazo de entrega está vazio.', difere && `A soma do quadro do valor (${G.brl(soma)}) é diferente do valor da proposta.`, cheia && !cheio(E.pix) && !cheio(E.conta) && 'Faltam os dados para pagamento por PIX. <a class="t" href="#/empresa/dados">Preencher</a>'].filter(Boolean);
-  const rec = cheia ? recursosDe(E) : [], ids = cheia ? idsDoServico(E, s) : [], usa = rec.filter(r => ids.includes(r.id)), semFoto = usa.filter(r => !r.fotos.length).length;
+  const dp = ['contato', 'proposta'].includes(s.etapa) ? dica(D, E, s) : null, rec = cheia ? recursosDe(E) : [], ids = cheia ? idsDoServico(E, s) : [], usa = rec.filter(r => ids.includes(r.id)), semFoto = usa.filter(r => !r.fotos.length).length;
   pagina(`<h2>Preço e prazo</h2><div id="pval" class="form">
       <a class="btn sec" href="#/gestao/precos/s/${s.id}">${s.calc ? 'Refazer o cálculo do preço' : 'Calcular o preço'}</a>
-      <div class="linha2">${dinheiro(s, 'valor', t.mensal ? 'Valor por mês' : 'Valor da proposta')}${numero(s, 'prazo', 'Prazo', 'dias úteis', 'inputmode="numeric"')}</div>
+      <div class="linha2">${dinheiro(s, 'valor', t.mensal ? 'Valor por mês' : 'Valor da proposta')}${numero(s, 'prazo', 'Prazo', 'dias úteis', 'inputmode="numeric"')}</div>${dp ? `<p class="mini ${dp.al ? 'al-t' : ''}" id="pzd">${dp.al ? '⚠ ' : ''}${dp.t}${dp.n ? ` <button type="button" class="btn link junto" data-upz>Usar ${plural(dp.n, 'dia', 'dias')}</button>` : ''}</p>` : ''}
       <div class="linha2">${campo(s, 'numero', 'Nº da proposta', `placeholder="${prox()}"`)}${campo(s, 'validade', 'Vale até', '', 'date')}</div></div>
     ${vis.map(x => `<div class="aviso acao"><span>Este cliente já pagou ${G.brl(x.v)} pela visita técnica${x.s.numero ? `, proposta ${esc(x.s.numero)}` : ''}.</span><button type="button" class="btn sec mini-btn" data-abv="${x.s.id}">Abater do valor</button></div>`).join('')}${taxa()}
     ${t.mensal ? '' : `<h2>Formas de pagamento</h2><div class="chips" role="group" aria-label="Formas de pagamento que aparecem">${[['pix', `PIX à vista${P.pix ? `, ${G.n1(P.pix * 100)}% de desconto` : ''}`], ['duas', 'PIX em 2 parcelas'], ['cartao', ate > 1 ? `Cartão em até ${ate} vezes, sem juros` : 'Cartão à vista'], ...(pag.c12 ? [['c12', `Cartão em até ${pag.cn} vezes, com taxa`]] : [])].map(([k, x]) => `<button type="button" class="chip ${pag[k] ? 'on' : ''}" aria-pressed="${!!pag[k]}" data-pag="${k}">${x}</button>`).join('')}</div>
@@ -58,7 +59,7 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
         <div class="linha2">${campo(pr, 'unT', 'Pode ser acrescentado (opcional)', 'placeholder="ex.: apartamento a mais na vistoria"')}${dinheiro(pr, 'unV', 'Valor de cada um')}</div>`) : ''}</div>
     <div id="pmais" class="form">${campo(pr, 'obsPag', 'Observação sobre o pagamento (opcional)', 'placeholder="ex.: valor inclui duas visitas"')}${numero(pr, 'area', t.id === 'assess' ? 'Área comum' : 'Área considerada', 'm²')}</div>
     ${rt?.assinaturaId ? `<div class="chaves" id="pass">${chave(pr, 'assina', `Incluir a assinatura salva de ${esc(rt.nome.split(' ')[0])}`, 'sai no espaço do responsável técnico')}</div>` : ''}`);
-  const q = x => C.app.querySelector(x), qs = x => C.app.querySelectorAll(x);
+  const q = x => C.app.querySelector(x), qs = x => C.app.querySelectorAll(x); if (q('[data-upz]')) q('[data-upz]').onclick = () => { s.prazo = dp.n; guardar(); re(); };
   ligarCampos($('#pval'), s, guardar, k => { if (k === 'valor' || k === 'numero' || k === 'prazo') re(); }); ligarCampos($('#pmais'), pr, guardar); ligarCampos($('#pass'), pr, guardar);
   const mudaPag = x => { pr.pag = { ...(pr.pag || {}), ...x }; guardar(); re(); }; qs('[data-pag]').forEach(b => { b.onclick = () => mudaPag({ [b.dataset.pag]: !pag[b.dataset.pag] }); });
   if ($('#pent')) { const x = { ent: pag.ent || 0 }; ligarCampos($('#pent'), x, () => {}, () => mudaPag({ ent: x.ent || 0 })); } if (q('[data-neg]')) q('[data-neg]').onclick = () => janelaNegociar(C, D, s, re);

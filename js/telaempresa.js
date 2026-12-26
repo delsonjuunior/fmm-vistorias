@@ -62,6 +62,11 @@ function telaDados(E) {
     <details class="mais"><summary>Como preparar a conta da InfinitePay</summary><ol class="lista-s"><li>A InfiniteTag é o nome da empresa na InfinitePay. Ela aparece no perfil do aplicativo, com um cifrão na frente.</li><li>Nas configurações do Checkout, ligue "Habilitar checkout integrado". Sem isso, o app não consegue criar o link.</li><li>Em "Parcelamento e taxas", escolha até quantas vezes a empresa paga a taxa. Use o mesmo número que está em <a class="t" href="#/gestao/precos/tabela">Preços</a>.</li></ol></details>
     <h2>Nota fiscal</h2>
     <div class="chaves">${chave(E, 'nota', 'Emitir nota fiscal de todo serviço', 'cada recebimento novo já nasce com a nota a emitir')}</div>
+    <h2>Depois da entrega</h2>
+    ${campo(E, 'linkAval', 'Endereço para o cliente avaliar a empresa (opcional)', 'autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="ex.: https://g.page/r/…/review"')}
+    <p class="mini" id="avalt" role="status"></p>
+    <p class="mini">O que o app deve lembrar quando a entrega for registrada:</p>
+    <div class="chaves">${chave(E, 'posApr', 'Apresentar o laudo', 'dois dias úteis depois')}${chave(E, 'posArt', 'Dar baixa na ART', 'três dias úteis depois')}${chave(E, 'posAval', 'Pedir uma avaliação', 'uma semana depois')}${chave(E, 'posVolta', 'Voltar a falar com o cliente', 'de um a seis meses depois, conforme o serviço')}</div>
     <h2>Logo e cores</h2>
     <div class="idv"><div class="logo-prev"><img id="logoimg" alt="Logo"></div><div class="form">
       <label class="btn sec">Trocar o logo<input type="file" accept="image/*" id="logoin" hidden></label>
@@ -72,7 +77,7 @@ function telaDados(E) {
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
     <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
     <div class="cx"><h2>Como sai no laudo</h2><p id="prev">${esc(cfg.textoApresentacao(E))}</p></div></main>`;
-  const verPix = () => { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); const g = lerTag(E.linkTag), y = C.$('#tagt'); y.textContent = !g ? 'Com ela, o app cria o link de cada cobrança já com o valor.' : g.erro || `Página da empresa: infinitepay.io/${g.tag}`; y.classList.toggle('t', !!g?.erro); };
+  const verPix = () => { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); const g = lerTag(E.linkTag), y = C.$('#tagt'); y.textContent = !g ? 'Com ela, o app cria o link de cada cobrança já com o valor.' : g.erro || `Página da empresa: infinitepay.io/${g.tag}`; y.classList.toggle('t', !!g?.erro); const av = (E.linkAval || '').trim(), z = C.$('#avalt'), ruim = av && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(av); z.textContent = !av ? 'No Google, abra o Perfil da Empresa e procure a opção de pedir avaliações: ela mostra o endereço para copiar.' : ruim ? 'O endereço precisa começar com https:// e não pode ter espaço.' : 'Entra na mensagem em que você pede a avaliação.'; z.classList.toggle('t', !!ruim); };
   const cx = C.$('#ed'); C.mascarar(cx); ligarCampos(cx, E, () => { gravar(E); C.$('#prev').textContent = cfg.textoApresentacao(E); verPix(); }); logo(E); verPix();
   C.$('#logoin').onchange = async e => {
     const f = e.target.files[0], volta = naTela(refaz); if (!f) return; let id = null;

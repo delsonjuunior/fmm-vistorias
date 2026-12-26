@@ -4,7 +4,7 @@ import * as G from './gestao.js';
 import * as R from './clientes.js';
 import * as M from './dia.js';
 import { doDia } from './agenda.js';
-import { ico } from './icones.js';
+import { ico, icoAviso } from './icones.js';
 import { dataRef } from './revisao.js';
 import { esc } from './campos.js';
 import { naTela } from './guarda.js';
@@ -16,7 +16,7 @@ const { cheio } = R;
 // ---------- meu dia ----------
 const linha = x => {
   const rota = x.local && R.linkRota(x.local), tel = String(x.tel || '').replace(/\D/g, ''), rua = x.local ? [(x.s || '').includes(x.local.endereco) ? '' : x.local.endereco, x.local.cidade].filter(cheio).join(', ') : '', p = cheio(x.nome) ? ` para ${esc(x.nome.trim().split(' ')[0])}` : '';
-  return `<div class="hj"><span class="hj-h">${x.hora ? esc(x.hora) : ico(x.k === 'tarefa' ? 'lista' : x.k, 1.8)}</span><div class="hj-c"><a href="${x.h}"><b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}${rua ? `<small>${esc(rua)}</small>` : ''}</a>${rota || tel.length > 7 ? `<div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar${p}</a>` : ''}</div>` : ''}</div>${x.k === 'tarefa' ? `<button type="button" class="tar-c" data-hf="${esc(x.id)}" aria-label="Marcar como feita: ${esc(x.t)}"></button>` : ''}</div>`;
+  return `<div class="hj"><span class="hj-h">${x.hora ? esc(x.hora) : ico(icoAviso(x), 1.8)}</span><div class="hj-c"><a href="${x.h}"><b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}${rua ? `<small>${esc(rua)}</small>` : ''}</a>${rota || tel.length > 7 ? `<div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar${p}</a>` : ''}</div>` : ''}</div>${x.k === 'tarefa' ? `<button type="button" class="tar-c" data-hf="${esc(x.id)}" aria-label="Marcar como feita: ${esc(x.t)}"></button>` : ''}</div>`;
 };
 // "1 vistoria às 09:00 e 2 tarefas"
 const conta = l => { const v = l.filter(x => x.k === 'vistoria'), q = k => l.filter(x => x.k === k).length, e = q('entrega'), d = q('demanda'), t = q('tarefa'), vis = v.length && v.every(x => /^Visita/.test(x.t)); return listaTxt([v.length && `${plural(v.length, vis ? 'visita' : 'vistoria', vis ? 'visitas' : 'vistorias')}${v[0].hora ? `${v.length > 1 ? ', a primeira' : ''} às ${v[0].hora}` : ''}`, e && plural(e, 'entrega', 'entregas'), d && plural(d, 'demanda', 'demandas'), t && plural(t, 'tarefa', 'tarefas')].filter(Boolean)); };

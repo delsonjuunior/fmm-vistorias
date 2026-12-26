@@ -14,7 +14,7 @@ export async function dados() {
 // carteira e laudos fictícios com tudo o que os tutoriais mostram
 export async function preparar() {
   const T = await import('./teste_v42.js'), T35 = await import('./teste_v35.js'), T40 = await import('./teste_v40.js'), T41 = await import('./teste_v41.js');
-  T40.semSair?.(); if (!(await db.lerVistoria('t35-patologia-cheio'))) await T35.semear(); if (!(await db.ler('servicos', 't40-s1'))) await T40.semear(); await T.semear();
+  const T43 = await import('./teste_v43.js'); T40.semSair?.(); if (!(await db.lerVistoria('t35-patologia-cheio'))) await T35.semear(); if (!(await db.ler('servicos', 't40-s1'))) await T40.semear(); await T.semear(); await T43.semear();
   const f = await T35.comFotos('recebimento', { fotosImovel: true }); f.id = 't42-fotos'; f.ambientes[0].fotos = [...f.fotosImovel]; f.planta = { id: f.fotosImovel[0].id }; await db.salvarVistoria(f, false, true); await T41.gravar(await T41.compra()); await T41.gravar(await T41.parecer('par')); await T41.gravar(await T41.parecer('ass'));
   const w = JSON.parse(JSON.stringify(await db.lerVistoria('t35-patologia-cheio'))); Object.assign(w, { id: 't42-inv', relato: 'Apareceu uma mancha no teto do banheiro em outubro.', atualizadoEm: new Date().toISOString() });
   w.invest.temas = ['umi']; w.invest.tri = { umi: { quando: ['uso'], onde: ['box'] } }; w.invest.ens = [{ id: 't42-e1', tp: 'umid', nome: '', ambId: w.ambientes[0].id, ncs: [], data: '2026-12-20', instr: '', quem: '', pts: [{ p: 'Centro da mancha', v: '92' }], res: 'Leituras altas no centro.', lim: '', fotos: [] }];

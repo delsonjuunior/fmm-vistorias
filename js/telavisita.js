@@ -6,7 +6,8 @@ import * as A from './assessoria.js';
 import * as T from './telaassessoria.js';
 import { cheio, simples } from './clientes.js';
 import { plural } from './analise.js';
-import { esc, campo, area, escolha, chave, umaLinha, ligarCampos, janela } from './campos.js';
+import { esc, campo, area, escolha, chave, numero, umaLinha, ligarCampos, janela } from './campos.js';
+import { pelasFotos, anotar } from './horas.js';
 import { eventos, paraCalendario, quando, avisoChoque } from './telagestao.js';
 
 const eng = P => P.E.engenheiros.filter(e => cheio(e.nome)), quemPadrao = P => (eng(P).find(e => e.id === (P.s.resp || P.E.rtId)) || eng(P)[0])?.nome || '';
@@ -94,10 +95,10 @@ function excluir(v, P) {
 function concluir(v, P) {
   const { C, s, lk } = P, l = itensDe(P), sem = l.filter(i => !v.itens[i.id]?.s), at = l.filter(i => v.itens[i.id]?.s === 'at' && !v.itens[i.id].dem), v2 = { ...v, itens: { ...v.itens, ...Object.fromEntries(sem.map(i => [i.id, { s: 'nv' }])) } };
   if (sem.length === l.length) return C.modal('<h2>Nenhum ponto foi marcado</h2><p>Marque ao menos um ponto do roteiro antes de concluir.</p>', [{ t: 'Entendi', prim: true, f: () => {} }]);
-  const sug = A.resumoSugerido(v2), x = { feitaEm: diaV(v), quem: v.quem || quemPadrao(P), resumo: v.resumo || sug, pub: v.pub !== false };
+  const sug = A.resumoSugerido(v2), x = { feitaEm: diaV(v), quem: v.quem || quemPadrao(P), resumo: v.resumo || sug, pub: v.pub !== false, h: '' }, f = pelasFotos(v, diaV(v));
   const m = janela(C, 'Concluir a visita', `${at.length ? `<div class="aviso">${plural(at.length, 'ponto com atenção ainda não é demanda', 'pontos com atenção ainda não são demandas')}: ${esc(at.map(i => A.resumir(i.o, 60)).join('; '))}. Sem demanda, ninguém acompanha.</div>` : ''}${sem.length ? `<p class="mini">${plural(sem.length, 'ponto sem resposta fica', 'pontos sem resposta ficam')} como não ${sem.length === 1 ? 'visto' : 'vistos'}. Eles voltam marcados na próxima visita.</p>` : ''}
-    ${campo(x, 'feitaEm', 'Feita em', '', 'date')}${campoQuem(x, P)}${area(x, 'resumo', 'Resumo para o relatório', 'rows="5"')}<div class="chaves">${chave(x, 'pub', 'Mostrar esta visita no relatório', 'Saem a data, os números e o resumo')}</div>`, async () => {
-    if (!x.feitaEm) { C.toast('Escolha a data.'); return false; } Object.assign(v, x, { itens: v2.itens, resumo: x.resumo.trim(), quem: x.quem || quemPadrao(P) }); await db.gravar('visitas', v); abertos.clear();
+    ${campo(x, 'feitaEm', 'Feita em', '', 'date')}${campoQuem(x, P)}${area(x, 'resumo', 'Resumo para o relatório', 'rows="5"')}${s.semHoras ? '' : `${numero(x, 'h', 'Horas nesta visita (opcional)', 'h', 'placeholder="ex.: 2,5"')}<p class="mini">${f ? `Pelas fotos, das ${f.de} às ${f.ate}: ${G.n1(f.h)} h. ` : ''}Não aparece no relatório.</p>`}<div class="chaves">${chave(x, 'pub', 'Mostrar esta visita no relatório', 'Saem a data, os números e o resumo')}</div>`, async () => {
+    if (!x.feitaEm) { C.toast('Escolha a data.'); return false; } const { h: hv, ...dx } = x; if (hv < 0 || hv > 24) { C.toast('Confira as horas informadas.'); return false; } if (hv > 0) { const r = await anotar(s.id, [{ t: 'Vistoria', h: hv, d: x.feitaEm }]); if (r) s.horas = r.s.horas; } Object.assign(v, dx, { itens: v2.itens, resumo: x.resumo.trim(), quem: x.quem || quemPadrao(P) }); await db.gravar('visitas', v); abertos.clear();
     const prox = G.maisMeses(v.feitaEm, 1), temPx = A.proximaVisita(A.visitasDe(P.D, s.id).filter(y => y.id !== v.id));
     C.modal(`<h2>Visita concluída</h2><p>${temPx ? `A próxima já está marcada para ${G.dataBR(temPx.data)}.` : 'Quer deixar a próxima marcada?'}</p>`, [{ t: 'Fechar', f: () => P.re() }, ...(temPx ? [] : [{ t: `Marcar ${G.dataBR(prox).slice(0, 5)}`, f: async () => { await db.gravar('visitas', A.visitaNova(s, { data: prox, hora: v.hora || '09:00', quem: v.quem })); C.toast(`Próxima visita em ${G.dataBR(prox)}.`); location.hash = lk('enviar'); } }]), { t: 'Conferir e enviar o relatório', prim: true, f: () => { location.hash = lk('enviar'); } }]).onclick = null; }, { t: 'Concluir' });
   ligarCampos(m, x, () => {});

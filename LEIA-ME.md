@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 4.2
+# FMM Vistorias — versão 4.3
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
 
@@ -280,6 +280,18 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **menos erro no dia a dia**: aviso de dois compromissos no mesmo horário; o que falta ao concluir um serviço, com o motivo quando se conclui assim mesmo; atrasados de outros meses em linha separada no Financeiro; origem "Cliente antigo" para quem volta; equipamentos e normas sugeridos conforme o tipo de laudo e o tema; a planilha de preços trazida de novo não apaga o que ela não tem, como as taxas do cartão;
    - boleto sai das opções novas. Os registros antigos ficam como estavam;
    - **toque e digitação**: depois de digitar, o primeiro toque em um botão ou em outro campo já vale, mesmo quando a tela se atualiza ao sair do campo. No computador, a data pode ser digitada no ritmo de cada um, e o ano aceita dois números. Quem troca de tela rápido não vê mais a anterior voltar por cima. Em **Equipamentos**, adicionar e remover funcionam na primeira vez.
+36. Situação da empresa, agenda da semana e fechamento do mês (4.3):
+   - **contas fixas**, em **Gestão › Financeiro**: o que a empresa paga todo mês, ou a cada tantos meses, é cadastrado uma vez, sem data para acabar. A despesa de cada mês aparece sozinha. Dá para reajustar a partir de um mês, pular um só, encerrar e marcar débito automático. O app também mostra as despesas que já se repetem e oferece torná-las fixas;
+   - **situação da empresa**: com o saldo do banco informado uma vez, a tela mostra a previsão do caixa em 30, 60 e 90 dias, só com o que já foi contratado; o mínimo que precisa entrar por mês; a meta; o que sobrou em cada mês; e quanto separar para o imposto. O app não consulta o banco: soma o que foi marcado como recebido e desconta o que foi pago;
+   - **Fator R**, só para empresa do Simples: quanto a folha e o pró-labore pesam na receita dos doze meses anteriores ao atual (LC 123/2006, art. 18). É uma conta aproximada, para conversar com o contador;
+   - **decisões**: quanto rende a hora de cada tipo de serviço, de onde vêm os clientes, por que não fecham e quanto tempo leva cada etapa. Com menos de três casos, o app diz que ainda não dá para concluir;
+   - **fechar o mês**: uma página em PDF com entradas, saídas, resultado, meta, notas e atrasos, com a lista de lançamentos para o contador, se quiser. Se um lançamento do mês mudar depois do fechamento, o app avisa o que mudou;
+   - **agenda da semana**: cada dia em uma linha, com a duração dos compromissos, os horários livres e o aviso de dois ao mesmo tempo, com a sugestão de outro horário e a mensagem para o cliente. A visão em lista continua;
+   - **horas sem esquecer**: depois da vistoria e ao emitir o laudo, o app pergunta as horas e já sugere as previstas ou as que as fotos indicam;
+   - **quando dá para entregar**: soma as horas que faltam nos laudos em andamento e sugere o prazo da proposta;
+   - **depois da entrega**: lembretes para apresentar o laudo, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente, cada um com a mensagem pronta. O pedido de avaliação é igual para todos, sem brinde nem desconto;
+   - **filtros e carga** em **Serviços**: por tipo, pessoa e período, com as horas de laudo de cada um;
+   - **comprovante** (foto ou PDF) na despesa e no recebimento, também na cópia de segurança e na planilha do Excel.
 
 ## Ainda não tem (próximas versões)
 - Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
@@ -343,6 +355,10 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/cartao.js`, `js/telataxas.js` e `js/negociar.js`: conta do cartão, taxas da empresa e negociação do pagamento;
   - `js/aceite.js`, `js/receber.js`, `js/qr.js` e `js/link.js`: aceite, recebimento, QR Code e link de pagamento;
   - `js/caso.js`: equipamentos, normas e relato conforme o tipo de laudo e o tema;
+  - `js/fixas.js`, `js/telafixas.js` e `js/comprovante.js`: contas fixas, saldo do banco e comprovantes;
+  - `js/caixa.js`, `js/decisoes.js`, `js/telasituacao.js` e `js/pdfmes.js`: previsão do caixa, mínimo do mês, Fator R, decisões e fechamento do mês;
+  - `js/telasemana.js`, `js/horas.js` e `js/prazo.js`: agenda da semana, horas de cada serviço e prazo possível;
+  - `js/depois.js` e `js/teladepois.js`: lembretes e mensagens de depois da entrega;
   - `js/assessoria.js`: regras da assessoria condominial (demandas, visitas e o que o condomínio pode ver);
   - `js/telaassessoria.js` e `js/telavisita.js`: telas do painel do prédio, das demandas, do envio e da visita do mês;
   - `js/pdfassessoria.js`: relatório para o condomínio em PDF;
@@ -390,6 +406,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v40.js`: cria um prédio fictício com assessoria (`semear()`, `limpar()`) e confere as regras (`regras()`), o relatório, em que nenhum texto interno pode aparecer (`sigilo()`, `casos()`), a cópia e o banco (`copia()`, `banco()`), as telas (`telaDemandas()`, `telaVisitas()`, `telaEnvio()`, `portas()`, `larguras()`), a saída do app no meio da gravação (`saida()`) e o que costuma quebrar: falta de espaço, toque duplo, código dentro do texto e 400 demandas (`extremos()`).
 - `dev/teste_v41.js`: cria uma compra e um documento de cada tipo com dados fictícios (`compra()`, `parecer(tipo)`, `gravar()`, `limpar()`), mostra as folhas do PDF (`pdf()`, `verFolhas()`, `verPagina()`) e confere a busca (`busca()`), a troca de tipo e a cópia entre trabalhos (`trocas()`), a cópia de segurança, o arquivo e a lixeira (`guardar()`) e o cadastro (`cadastro()`).
 - `dev/teste_v42.js`: confere as contas do cartão, o QR Code, a leitura do pedido, os textos da proposta e as faltas (`regras()`), o link com respostas simuladas (`link()`), o caminho inteiro nas telas, do pedido ao recebimento (`telas()`), e a planilha de preços (`planilha()`). Cria clientes e serviços fictícios (`semear()`, `limpar()`).
+- `dev/teste_v43.js`: confere as contas fixas, a previsão do caixa, o mínimo do mês, o Fator R, as decisões, a agenda da semana, o prazo possível e os lembretes de depois da entrega (`regras()`), as contas fixas no banco do navegador (`fixaNoBanco()`) e a cópia de segurança de tudo isso (`copia()`, com o navegador vazio). `semear()` cria uma empresa fictícia com um ano de lançamentos e `limpar()` apaga tudo.
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.

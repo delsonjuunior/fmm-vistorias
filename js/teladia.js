@@ -7,15 +7,18 @@ import * as M from './dia.js';
 import * as Ass from './assessoria.js';
 import { plural } from './analise.js';
 import { esc, campo, ligarCampos, janela } from './campos.js';
-import { ico } from './icones.js';
+import { ico, icoAviso } from './icones.js';
 import { onde, contato, FAZ } from './agenda.js';
 import { palavra } from './laudo.js';
 import { situacao } from './pendencias.js';
-import { lerGestao, cli, serv, quando, semValor, rs, janelaTarefa } from './telagestao.js';
+import { lerGestao, cli, serv, quando, semValor, rs, janelaTarefa, janelaLanc, cartaoCaixa } from './telagestao.js';
 import { janelaBaixa, janelaNota, janelaQr } from './receber.js';
 import { janelaCobrar, janelaMensagem, destinos, textoPedido, textoRetomar } from './cobrar.js';
 import { noServico } from './telaservico.js';
 import { janelaNegociar } from './negociar.js';
+import { janelaHoras, naoPedir } from './horas.js';
+import { numArt } from './depois.js';
+import { acoesDepois } from './teladepois.js';
 
 const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase());
 let C = null, D = null, X = null, modo = '', ender = '', fila = null, aberto = '';   // ender: o endereço da tela aberta; X: as listas do dia; fila: { ks chaves na ordem, i posição } do modo um por um; aberto: a linha aberta na lista
@@ -52,6 +55,7 @@ function acoesDe(a) {
     case 'nota': return [B('Já emiti', () => janelaNota(C, D, l, re), true), B('Não precisa', () => semNota(l))];
     case 'receber': return [B('Cobrar', () => janelaCobrar(C, D, l, re), true), B('Recebi', () => janelaBaixa(C, D, l, re)), B('QR Code', () => janelaQr(C, { valor: l.valor, sub: [l.desc, c && R.nomeCli(c)].filter(cheio).join('\u00A0· '), fechou: re, recebi: () => janelaBaixa(C, D, l, re, { forma: 'PIX' }) })), dataL];
     case 'pagar': return [B('Paguei', () => janelaBaixa(C, D, l, re), true), dataL];
+    case 'imposto': return [B('Lançar a guia', () => janelaLanc(C, D, G.lancNovo({ tipo: 'desp', cat: 'Impostos', desc: `Imposto de ${G.nomeMes(a.id)}`, valor: a.v, venc: a.d }), re, true), true), A('Ver a situação', a.h)];
     case 'pedido': return [B('Responder', () => escrever(s, c, false), true), A('Montar a proposta', `#/s/${s.id}/proposta`), S('Marcar visita', 'visita'), B('Já respondi', async () => { await lembrar(s, VER); re(); }), S('Não fechou', 'perdeu')];
     case 'enviar': return [A('Abrir a proposta', `#/s/${s.id}/proposta`, true), S('Não fechou', 'perdeu')];
     case 'proposta': return [B('Retomar', () => escrever(s, c, true), true), S('Cliente aceitou', 'aceitou'), ...(G.tipoServ(s.tipo).mensal || !s.valor ? [] : [B('Negociar', () => janelaNegociar(C, D, s, re))]), S('Não fechou', 'perdeu')];
@@ -66,6 +70,8 @@ function acoesDe(a) {
     case 'valor': return [S('Lançar o valor', 'lancar', true), S('Concluir', 'concluir')];
     case 'lancar': return [S('Lançar o recebimento', 'lancar', true), S('Concluir', 'concluir')];
     case 'concluir': return [S('Concluir o serviço', 'concluir', true)];
+    case 'horas': return [B('Anotar as horas', () => janelaHoras(C, s, v, re), true), B('Não anotar neste serviço', async () => { await naoPedir(s.id); await re(); C.toast('O app não pede mais as horas deste serviço.', 6000, { t: 'Desfazer', f: async () => { await naoPedir(s.id, false); re(); } }); })];
+    case 'depois': return acoesDepois(C, D, s, a.pk, re);
     case 'renovar': return [B('Novo serviço', () => { sessionStorage.setItem('fmm-tipo-novo', 'insp'); vai(`#/gestao/novo/${a.cid}/${a.eid}`); }, true), A('Abrir o imóvel', a.h)];
     default: return [A('Abrir', a.h, true)];
   }
@@ -76,9 +82,9 @@ function detalhe(a) {
   if (['pedido', 'enviar', 'proposta'].includes(a.a)) { por('Serviço', s.titulo || G.tipoServ(s.tipo).t); if (a.a !== 'proposta') por('Pedido em', G.dataBR(s.criadoEm)); por('Imóvel', ed && [R.nomeEd(ed) !== R.nomeCli(c) && R.nomeEd(ed), ed.cidade].filter(cheio).join(', ')); }
   if (a.a === 'proposta' || a.a === 'enviar') { por('Valor', s.valor ? rs(s.valor) : ''); por('Enviada em', s.propEm && G.dataBR(s.propEm)); por('Vale até', s.validade && G.dataBR(s.validade)); }
   if (l) { por(l.pago ? 'Recebido em' : 'Vence em', G.dataBR(l.pago || l.venc)); por('Cobrado em', (l.cobr || []).map(d => G.dataBR(d).slice(0, 5)).join(', ')); por('Observação', l.obs); }
-  if (loc) por('Endereço', [loc.endereco, loc.cidade].filter(cheio).join(', ')); if (t) por('Observação', t.obs);
+  if (loc) por('Endereço', [loc.endereco, loc.cidade].filter(cheio).join(', ')); if (t) por('Observação', t.obs); if (a.pk === 'art') por('Nº da ART', numArt(D, s)); if (a.pk) por('Entregue em', s.entregueEm && G.dataBR(s.entregueEm));
   const p = a.tel !== undefined ? { tel: a.tel, nome: '' } : contato(c, QUEM[a.a] || FAZ[t?.tipo] || 'aprova'), tel = String(p.tel || '').replace(/\D/g, ''), rota = loc && R.linkRota(loc), pn = cheio(p.nome) ? ` para ${esc(p.nome.trim().split(' ')[0])}` : '';
-  return `${out.length ? `<dl class="dia-f">${out.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${a.a === 'pedido' && cheio(s.obs) ? `<blockquote>${esc(s.obs)}</blockquote>` : ''}
+  return `${out.length ? `<dl class="dia-f">${out.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${a.a === 'pedido' && cheio(s.obs) ? `<blockquote>${esc(s.obs)}</blockquote>` : ''}${a.nota ? `<p class="mini">${esc(a.nota)}</p>` : ''}
     <div class="rapidos">${rota ? `<a href="${esc(rota)}" target="_blank" rel="noopener">${ico('rota', 1.8)}Rota</a>` : ''}${tel.length > 7 ? `<a href="tel:${tel}">${ico('tel', 1.8)}Ligar${pn}</a>` : ''}${s ? `<a href="#/s/${s.id}">${ico('doc', 1.8)}Serviço</a>` : ''}${c ? `<a href="#/c/${c.id}">${ico('contato', 1.8)}Cliente</a>` : ''}</div>`;
 }
 const botoes = a => acoesDe(a).map((x, i) => (x.h ? `<a class="btn ${x.p ? 'prim' : 'sec'}" href="${x.h}">${esc(x.t)}</a>` : `<button type="button" class="btn ${x.p ? 'prim' : 'sec'}" data-da="${i}">${esc(x.t)}</button>`)).join('');
@@ -93,7 +99,7 @@ function janelaAdiar(a) {
 }
 
 // ---------- lista ----------
-const item = a => { const k = M.chaveDe(a); return `<details class="dia-i ${a.n < 0 && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}" data-k="${esc(k)}" ${aberto === k ? 'open' : ''}><summary class="faz"><i>${ico(a.k)}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></summary><div class="dia-c"></div></details>`; };
+const item = a => { const k = M.chaveDe(a); return `<details class="dia-i ${a.n < 0 && !['pedido', 'proposta', 'acomp'].includes(a.g) ? 'at' : ''}" data-k="${esc(k)}" ${aberto === k ? 'open' : ''}><summary class="faz"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc(a.s)}</small></span><em>${quando(a.n)}</em></summary><div class="dia-c"></div></details>`; };
 function telaLista(ass) {
   const gs = M.grupos(X.agora), n = X.agora.length, bloco = (t, l, x = item) => `<details class="mais"><summary>${t} <small class="n">${l.length}</small></summary><div class="fazer">${l.map(x).join('')}</div></details>`;
   C.app.innerHTML = `${C.topo('Meu dia')}<main class="pad gest dia"><p class="dia-d">${maiu(new Date(`${X.h}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
@@ -101,8 +107,8 @@ function telaLista(ass) {
     <div class="atalhos"><a class="btn sec" href="#/gestao/novo">+ Novo serviço</a><button class="btn sec" data-nt>+ Tarefa</button></div>
     ${gs.map(g => `<section data-ass="${g.k}"><h2>${g.t} <small>${g.l.length}</small></h2><div class="fazer">${g.l.map(item).join('')}</div></section>`).join('') || `<div class="cx"><b>Tudo em dia.</b><p class="mini">Pedidos, compromissos, prazos, pagamentos e propostas aparecem aqui quando pedirem ação.${X.depois.length ? '' : ' Para começar, cadastre o próximo pedido em "+ Novo serviço".'}</p></div>`}
     ${X.depois.length ? bloco('Próximos dias', X.depois) : ''}${X.acomp.length ? bloco('Para acompanhar', X.acomp) : ''}
-    ${X.adiados.length ? bloco('Adiados', X.adiados, a => `<div class="faz ad"><i>${ico(a.k)}</i><span><b>${esc(semValor(a.t))}</b><small>${esc([`volta em ${G.dataBR(a.ate).slice(0, 5)}`, a.s].join('\u00A0· '))}</small></span><button type="button" class="btn sec mini-btn" data-tz="${esc(M.chaveDe(a))}">Trazer de volta</button></div>`) : ''}
-    <a class="btn link" href="#/gestao/agenda">Abrir a agenda completa</a></main>`;
+    ${X.adiados.length ? bloco('Adiados', X.adiados, a => `<div class="faz ad"><i>${ico(icoAviso(a))}</i><span><b>${esc(semValor(a.t))}</b><small>${esc([`volta em ${G.dataBR(a.ate).slice(0, 5)}`, a.s].join('\u00A0· '))}</small></span><button type="button" class="btn sec mini-btn" data-tz="${esc(M.chaveDe(a))}">Trazer de volta</button></div>`) : ''}
+    ${cartaoCaixa(false)}<a class="btn link" href="#/gestao/agenda">Abrir a agenda completa</a></main>`;
   const todos = new Map([...X.agora, ...X.depois, ...X.acomp].map(a => [M.chaveDe(a), a]));
   // os botões de cada linha só são montados quando ela abre. Uma linha aberta de cada vez
   const encher = d => { const a = todos.get(d.dataset.k), cx = d.querySelector('.dia-c'); if (!a || cx.firstChild) return; cx.innerHTML = `${detalhe(a)}<div class="prox-b">${botoes(a)}${adiavel(a) ? '<button type="button" class="btn link" data-adia>Adiar</button>' : ''}</div>`; ligarBotoes(cx, a); const b = cx.querySelector('[data-adia]'); if (b) b.onclick = () => janelaAdiar(a); };

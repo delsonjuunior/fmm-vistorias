@@ -6,6 +6,7 @@ import { nomeCli, nomeEd, vencimentos, cheio, simples } from './clientes.js';
 import { avisosAssess, ehAssess } from './assessoria.js';
 import { dataDeExcel } from './xlsx.js';
 import { embutida, taxasVazias } from './cartao.js';
+import { montar, pular } from './fixas.js';
 
 // ---------- dinheiro, datas ----------
 export const r2 = n => Math.round((Number(n) || 0) * 100 + 1e-7) / 100;
@@ -45,24 +46,24 @@ export function extenso(v) {
 }
 
 // ---------- tipos de serviço e etapas ----------
-// laudo: tipo de trabalho que o app abre para o serviço; docs: no parecer, o tipo de documento (mais de um: o app pergunta)
+// c: nome curto; laudo: tipo de trabalho que o app abre para o serviço; docs: no parecer, o tipo de documento (mais de um: o app pergunta)
 // ult: na planilha de preços, só vale para a linha que não é de nenhum outro serviço
 export const SERVICOS = [
-  { id: 'insp', t: 'Inspeção predial', laudo: 'inspecao', re: /inspe[cç][aã]o predial/i },
-  { id: 'receb', t: 'Vistoria de recebimento de imóvel', laudo: 'recebimento', re: /recebimento/i },
-  { id: 'areas', t: 'Vistoria de recebimento de áreas comuns', laudo: 'areas', base: 'receb', re: /[aá]reas comuns/i },
-  { id: 'obra', t: 'Vistoria de recebimento de obra', laudo: 'obra', base: 'receb', re: /recebimento de obra/i },
-  { id: 'caut', t: 'Vistoria cautelar de vizinhança', laudo: 'cautelar', re: /cautelar/i },
-  { id: 'invest', t: 'Investigação de manifestações patológicas', laudo: 'patologia', re: /patol[oó]gic|investiga/i },
-  { id: 'auto', t: 'Autovistoria predial', laudo: 'inspecao', re: /autovistoria/i },
-  { id: 'compra', t: 'Consultoria para compra de imóvel', laudo: 'compra', re: /compra/i },
-  { id: 'parecer', t: 'Parecer técnico', laudo: 'parecer', docs: ['par'], ult: true, re: /parecer/i },
-  { id: 'const', t: 'Vistoria de constatação', laudo: 'parecer', docs: ['con'], ult: true, re: /constata/i },
-  { id: 'pericia', t: 'Perícia de engenharia', laudo: 'parecer', docs: ['per'], re: /per[ií]cia/i },
-  { id: 'assist', t: 'Assistência técnica judicial', laudo: 'parecer', docs: ['que', 'rel', 'ass'], re: /assist[eê]ncia/i },
-  { id: 'assess', t: 'Assessoria condominial', mensal: true, docs: ['rel', 'par'], re: /assessoria/i },
-  { id: 'visita', t: 'Visita técnica', re: /visita t[eé]cnica/i },   // o levantamento pago, antes da proposta do serviço
-  { id: 'outro', t: 'Outro serviço' },
+  { id: 'insp', t: 'Inspeção predial', c: 'Inspeção predial', laudo: 'inspecao', re: /inspe[cç][aã]o predial/i },
+  { id: 'receb', t: 'Vistoria de recebimento de imóvel', c: 'Recebimento', laudo: 'recebimento', re: /recebimento/i },
+  { id: 'areas', t: 'Vistoria de recebimento de áreas comuns', c: 'Áreas comuns', laudo: 'areas', base: 'receb', re: /[aá]reas comuns/i },
+  { id: 'obra', t: 'Vistoria de recebimento de obra', c: 'Recebimento de obra', laudo: 'obra', base: 'receb', re: /recebimento de obra/i },
+  { id: 'caut', t: 'Vistoria cautelar de vizinhança', c: 'Cautelar', laudo: 'cautelar', re: /cautelar/i },
+  { id: 'invest', t: 'Investigação de manifestações patológicas', c: 'Investigação', laudo: 'patologia', re: /patol[oó]gic|investiga/i },
+  { id: 'auto', t: 'Autovistoria predial', c: 'Autovistoria', laudo: 'inspecao', re: /autovistoria/i },
+  { id: 'compra', t: 'Consultoria para compra de imóvel', c: 'Compra de imóvel', laudo: 'compra', re: /compra/i },
+  { id: 'parecer', t: 'Parecer técnico', c: 'Parecer', laudo: 'parecer', docs: ['par'], ult: true, re: /parecer/i },
+  { id: 'const', t: 'Vistoria de constatação', c: 'Constatação', laudo: 'parecer', docs: ['con'], ult: true, re: /constata/i },
+  { id: 'pericia', t: 'Perícia de engenharia', c: 'Perícia', laudo: 'parecer', docs: ['per'], re: /per[ií]cia/i },
+  { id: 'assist', t: 'Assistência técnica judicial', c: 'Assistência judicial', laudo: 'parecer', docs: ['que', 'rel', 'ass'], re: /assist[eê]ncia/i },
+  { id: 'assess', t: 'Assessoria condominial', c: 'Assessoria', mensal: true, docs: ['rel', 'par'], re: /assessoria/i },
+  { id: 'visita', t: 'Visita técnica', c: 'Visita técnica', re: /visita t[eé]cnica/i },   // o levantamento pago, antes da proposta do serviço
+  { id: 'outro', t: 'Outro serviço', c: 'Outro serviço' },
 ];
 export const tipoServ = k => SERVICOS.find(s => s.id === k) || SERVICOS.at(-1);
 const NA_PLANILHA = [...SERVICOS.filter(s => s.re && !s.base && !s.ult).reverse(), ...SERVICOS.filter(s => s.ult)];
@@ -76,11 +77,11 @@ export const aberto = s => !['fim', 'perdido'].includes(s.etapa);
 export const MOTIVOS = ['Preço', 'Prazo', 'Fechou com outro', 'Desistiu do serviço', 'Sem resposta', 'Fora do nosso escopo', 'Outro'];
 export const descCartao = n => `Cartão em ${plural(n, 'vez', 'vezes')}`;
 export const COND_PAG = [['avista', 'À vista no PIX'], ['duas', 'PIX: 50% na contratação e 50% na conclusão'], ['cartao', 'Cartão de crédito'], ['parc', 'Em parcelas mensais'], ['entrega', 'Tudo na entrega'], ['depois', 'Combinar depois']];
-// a empresa não emite boleto: ele só aparece no lançamento antigo que já foi marcado assim
-const FORMAS = ['PIX', 'Cartão', 'Transferência', 'Dinheiro'];
-export const formas = atual => [...FORMAS, ...(atual && !FORMAS.includes(atual) ? [atual] : [])];
-export const CATS = { rec: ['Serviços', 'Reembolso', 'Outras receitas'], desp: ['ART e taxas', 'Taxa do cartão', 'Deslocamento', 'Alimentação', 'Ensaios e terceiros', 'Equipamentos', 'Calibração', 'Programas e assinaturas', 'Cursos e normas', 'Marketing', 'Contador', 'Impostos', 'Pró-labore', 'Escritório e impressão', 'Outras despesas'] };
-export const TAREFAS = ['Ligar ou escrever', 'Visita', 'Enviar proposta', 'Pedir documentos', 'Escrever o laudo', 'Entregar', 'Cobrar', 'Outra'];
+// a empresa não emite boleto: no recebimento, ele só aparece se o lançamento antigo já foi marcado assim. Para pagar uma conta, é uma forma comum
+const FORMAS = { rec: ['PIX', 'Cartão', 'Transferência', 'Dinheiro'], desp: ['PIX', 'Boleto', 'Cartão', 'Débito automático', 'Transferência', 'Dinheiro'] };
+export const formas = (atual, tipo = 'rec') => [...FORMAS[tipo], ...(atual && !FORMAS[tipo].includes(atual) ? [atual] : [])];
+export const CATS = { rec: ['Serviços', 'Reembolso', 'Outras receitas'], desp: ['ART e taxas', 'Taxa do cartão', 'Deslocamento', 'Alimentação', 'Ensaios e terceiros', 'Equipamentos', 'Calibração', 'Programas e assinaturas', 'Cursos e normas', 'Marketing', 'Contador', 'Impostos', 'Pró-labore', 'Salários e encargos', 'Aluguel, internet e telefone', 'Banco e seguros', 'Escritório e impressão', 'Outras despesas'] };
+export const TAREFAS = ['Ligar ou escrever', 'Visita', 'Enviar proposta', 'Pedir documentos', 'Escrever o laudo', 'Entregar', 'Apresentar o laudo', 'Cobrar', 'Outra'];
 
 export const servicoNovo = (x = {}) => ({ id: db.uid(), criadoEm: new Date().toISOString(), clienteId: '', edId: '', tipo: 'insp', titulo: '', etapa: 'contato', numero: '', rev: 0, propEm: '', validade: '', valor: 0, prazo: '', prop: null, calc: null, vistoria: '', hora: '', entrega: '', entregueEm: '', fechadoEm: '', fimEm: '', perdidoEm: '', motivo: '', cond: '', horasEst: 0, horas: [], resp: '', origem: '', obs: '', hist: [{ em: hojeISO(), e: 'contato' }], ...x });
 // quem já fez serviço com a empresa e volta: a origem sugerida é "Cliente antigo", e não a do primeiro contato
@@ -132,14 +133,17 @@ export function doMes(lancs, mes, h = hojeISO()) {
 }
 // taxa do cartão: vira uma despesa ligada ao recebimento, com o código "tx-" e o código dele. O caixa mostra o que entrou de verdade
 export const idTaxa = l => `tx-${l.id}`;
-const despesaDaTaxa = l => (l.tipo === 'rec' && l.pago && l.forma === 'Cartão' && l.txv > 0 ? { tipo: 'desp', cat: 'Taxa do cartão', desc: `Taxa do cartão: ${l.desc || 'recebimento'}`, valor: r2(l.txv), venc: l.pago, pago: l.pago, forma: 'Cartão', servicoId: l.servicoId, clienteId: l.clienteId, doRec: l.id } : null);
+const despesaDaTaxa = l => (l.tipo === 'rec' && l.pago && l.forma === 'Cartão' && l.txv > 0 ? { tipo: 'desp', cat: 'Taxa do cartão', desc: `Taxa do cartão: ${l.desc || 'recebimento'}`, valor: r2(l.txv), venc: l.pago, pago: l.pago, pgEm: l.pgEm, forma: 'Cartão', servicoId: l.servicoId, clienteId: l.clienteId, doRec: l.id } : null);
+// antes de gravar: a despesa montada de uma conta fixa vira registro, e o pagamento guarda a hora em que foi anotado, para o saldo (caixa.js)
+export const pronto = l => { delete l.virt; if (l.pago) l.pgEm ??= new Date().toISOString(); else delete l.pgEm; return l; };
 export async function gravarLanc(l) {
-  await db.gravar('lancamentos', l); if (l.tipo !== 'rec') return l; const t = despesaDaTaxa(l), ja = await db.ler('lancamentos', idTaxa(l));
+  await db.gravar('lancamentos', pronto(l)); if (l.tipo !== 'rec') return l; const t = despesaDaTaxa(l), ja = await db.ler('lancamentos', idTaxa(l));
   if (t) await db.gravar('lancamentos', { ...(ja || lancNovo({ id: idTaxa(l) })), ...t }); else if (ja) await db.excluir('lancamentos', ja.id); return l;
 }
-export async function excluirLanc(l) { await db.excluir('lancamentos', l.id); if (l.tipo === 'rec' && await db.ler('lancamentos', idTaxa(l))) await db.excluir('lancamentos', idTaxa(l)); }
+// a despesa de uma conta fixa, excluída em um mês, deixa uma marca: sem ela, voltaria na próxima leitura
+export async function excluirLanc(l) { if (l.fixa) await pular(l); else await db.excluir('lancamentos', l.id); if (l.prova) await db.excluirFoto(l.prova.id); if (l.tipo === 'rec' && await db.ler('lancamentos', idTaxa(l))) await db.excluir('lancamentos', idTaxa(l)); }
 // recebeu só uma parte: o lançamento fica com o valor que entrou, e o que falta vira outro, em aberto
-export function restante(l, recebido, venc) { const v = r2(l.valor - recebido); if (!(v > 0)) return null; const { pago, forma, parc, meio, band, taxa, txv, liq, passou, nfNum, nfData, cobr, serie, ...o } = l; return lancNovo({ ...o, id: db.uid(), valor: v, venc, desc: /^Restante: /.test(l.desc) ? l.desc : `Restante: ${l.desc || 'recebimento'}`, ...(l.nf === 'ok' ? { nf: 'emitir' } : {}) }); }
+export function restante(l, recebido, venc) { const v = r2(l.valor - recebido); if (!(v > 0)) return null; const { pago, pgEm, forma, parc, meio, band, taxa, txv, liq, passou, nfNum, nfData, cobr, serie, prova, ...o } = l; return lancNovo({ ...o, id: db.uid(), valor: v, venc, desc: /^Restante: /.test(l.desc) ? l.desc : `Restante: ${l.desc || 'recebimento'}`, ...(l.nf === 'ok' ? { nf: 'emitir' } : {}) }); }
 export function serie(lancs, ate, n = 6) { return Array.from({ length: n }, (_, i) => mesMais(ate, i - n + 1)).map(m => { const l = lancs.filter(x => (x.pago || '').slice(0, 7) === m); return { m, rec: soma(l.filter(x => x.tipo === 'rec')), desp: soma(l.filter(x => x.tipo === 'desp')) }; }); }
 // soma por grupo, do maior para o menor
 export function porGrupo(l, f) { const m = new Map(); l.forEach(x => { const k = f(x) || 'Sem categoria'; m.set(k, r2((m.get(k) || 0) + x.valor)); }); return [...m].sort((a, b) => b[1] - a[1]); }
@@ -152,11 +156,11 @@ export const ASSUNTOS = [['pedido', 'Pedidos para responder'], ['agenda', 'Compr
 export const ESPERA_COBR = 3;   // dias em que um pagamento já cobrado sai da lista, à espera da resposta
 export function avisos(D, h = hojeISO()) {
   const out = [], n = d => entre(h, d), cli = id => D.clientes.find(c => c.id === id), por = (g, u, k, t, s, link, d, x = {}) => out.push({ k, g, u, t, s, h: link, d, n: d ? n(d) : 0, ...x });
-  for (const a of D.atividades) if (!a.feitoEm && a.data && n(a.data) <= 7) { const comHora = a.hora || a.tipo === 'Visita', dia = n(a.data); por(comHora && dia >= 0 ? 'agenda' : 'tarefa', dia === 0 && comHora ? 1 : dia <= 0 ? 3 : 6, 'tarefa', a.titulo || a.tipo, [a.hora, a.clienteId && cli(a.clienteId) && nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), a.servicoId ? `#/s/${a.servicoId}/tarefas` : '#/gestao/agenda', a.data, { id: a.id, sid: a.servicoId || '', cid: a.clienteId || '', a: 'tarefa' }); }
+  for (const a of D.atividades) if (!a.feitoEm && a.data && n(a.data) <= 7) { const comHora = a.hora || a.tipo === 'Visita', dia = n(a.data); por(comHora && dia >= 0 ? 'agenda' : 'tarefa', dia === 0 && comHora ? 1 : dia <= 0 ? 3 : 6, 'tarefa', a.titulo || a.tipo, [a.hora, a.clienteId && cli(a.clienteId) && nomeCli(cli(a.clienteId))].filter(Boolean).join(' · '), a.servicoId ? `#/s/${a.servicoId}/tarefas` : '#/gestao/agenda', a.data, { id: a.id, sid: a.servicoId || '', cid: a.clienteId || '', a: 'tarefa', tt: a.tipo }); }
   for (const l of D.lancamentos) {
     const rec = l.tipo === 'rec', nf = rec && l.nf === 'emitir', c = cli(l.clienteId), s = D.servicos.find(x => x.id === l.servicoId), x = { lid: l.id, sid: l.servicoId || '', cid: l.clienteId || '' }, aba = l.servicoId ? `#/s/${l.servicoId}${rec ? '/valores' : ''}` : `#/gestao/financeiro/${(l.pago || l.venc || '').slice(0, 7)}`, sub = (...m) => [c && nomeCli(c), l.desc, ...m].filter(cheio).join(' · ');
     if (l.pago) { if (nf) por('dinheiro', 5, 'nota', `Emitir a nota de ${brl(l.valor)}`, sub(`recebido em ${dataBR(l.pago).slice(0, 5)}`), aba, l.pago, { ...x, a: 'nota' }); continue; }
-    if (l.semData || !l.venc || s?.etapa === 'perdido') continue; const dia = n(l.venc), cb = l.cobr?.at(-1);
+    if (l.semData || !l.venc || l.auto || s?.etapa === 'perdido') continue; const dia = n(l.venc), cb = l.cobr?.at(-1);   // débito automático não pede ação
     if (rec && cb && entre(cb, h) < ESPERA_COBR) continue;   // cobrado há pouco: volta à lista se o pagamento não cair
     if (dia <= (rec ? 3 : 7)) por('dinheiro', dia < 0 || (!rec && !dia) ? 3 : 6, rec ? 'receber' : 'pagar', `${rec ? 'Receber' : 'Pagar'} ${brl(l.valor)}`, sub(cb && `cobrado em ${dataBR(cb).slice(0, 5)}`, nf && 'nota a emitir'), aba, l.venc, { ...x, a: rec ? 'receber' : 'pagar' });
     else if (nf && dia <= 7) por('dinheiro', 6, 'nota', `Emitir a nota de ${brl(l.valor)}`, sub(`vence em ${dataBR(l.venc).slice(0, 5)}`), aba, l.venc, { ...x, a: 'nota' });
@@ -202,7 +206,8 @@ export function faltas(s, D) {
   const t = D.atividades.filter(a => a.servicoId === s.id && !a.feitoEm); if (t.length) por(`${plural(t.length, 'tarefa em aberto', 'tarefas em aberto')}: ${t.slice(0, 2).map(a => a.titulo || a.tipo).join(', ')}${t.length > 2 ? '…' : ''}`, `${lk}/tarefas`);
   return out;
 }
-export async function lerTudo(E) { const l = await Promise.all([...db.CADASTROS.map(g => db.listar(g)), db.listarVistorias()]); return { ...Object.fromEntries(db.CADASTROS.map((g, i) => [g, l[i]])), vistorias: l.at(-1), E }; }
+// a gaveta de lançamentos também guarda as contas fixas, o saldo e os meses fechados: montar() separa tudo (fixas.js)
+export async function lerTudo(E) { const l = await Promise.all([...db.CADASTROS.map(g => db.listar(g)), db.listarVistorias()]), o = Object.fromEntries(db.CADASTROS.map((g, i) => [g, l[i]])); return { ...o, ...montar(o.lancamentos), vistorias: l.at(-1), E }; }
 
 // ---------- agenda do celular (.ics) ----------
 // lembretes: um dia e uma hora antes. No que não tem hora: às 9 h da véspera e às 9 h do dia
@@ -250,7 +255,7 @@ export function precosDaPlanilha(abas) {
 export function lancsDaPlanilha(abas) {
   const out = [], marca = s => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); }, vistos = new Map();
   const por = (tipo, x) => { const k = `${tipo}|${x.desc}|${x.valor}|${x.pago}`, n = vistos.get(k) || 0; vistos.set(k, n + 1); out.push(lancNovo({ id: `imp-${marca(k)}${n ? `-${n}` : ''}`, tipo, venc: x.pago || '', ...x, ...(x.pago ? {} : { semData: true }) })); };
-  const EQ = /equipament|ferrament|instrument/, CAT = [[EQ, 'Equipamentos'], [/calibra/, 'Calibração'], [/capacita|curso|livro|norma/, 'Cursos e normas'], [/software|assinatura|programa|licenca/, 'Programas e assinaturas'], [/marketing|divulga|site|marca/, 'Marketing'], [/contab|contador/, 'Contador'], [/taxa|art\b|crea/, 'ART e taxas'], [/impost|tribut/, 'Impostos'], [/escritorio|papel|impress|material/, 'Escritório e impressão']], cat = s => (CAT.find(([re]) => re.test(norm(s))) || [0, 'Outras despesas'])[1];
+  const EQ = /equipament|ferrament|instrument/, CAT = [[EQ, 'Equipamentos'], [/calibra/, 'Calibração'], [/capacita|curso|livro|norma/, 'Cursos e normas'], [/software|assinatura|programa|licenca/, 'Programas e assinaturas'], [/marketing|divulga|site|marca/, 'Marketing'], [/contab|contador/, 'Contador'], [/salario|folha|inss|fgts/, 'Salários e encargos'], [/aluguel|internet|telefon|energia/, 'Aluguel, internet e telefone'], [/\bbanc(o|ari)|tarifa|seguro/, 'Banco e seguros'], [/taxa|art\b|crea/, 'ART e taxas'], [/impost|tribut/, 'Impostos'], [/escritorio|papel|impress|material/, 'Escritório e impressão']], cat = s => (CAT.find(([re]) => re.test(norm(s))) || [0, 'Outras despesas'])[1];
   const fora = t => typeof t !== 'string' || !t.trim() || /^(sub)?tota(l|is)\b|^soma\b/.test(norm(t));   // linha de total não é lançamento
   for (const [, L] of abas) {
     let c = cab(L, /valor recebido/); if (c) { const [d, v, u, q, o] = [c.col(/trabalho|cliente|descricao/), c.col(/valor recebido/), c.col(/custos/), c.col(/^data/), c.col(/^observa/)]; for (const l of L.slice(c.i + 1)) { if (!(typeof l[v] === 'number' && l[v] > 0) || fora(l[d])) continue; const pago = dataDeExcel(l[q]), obs = String(l[o] || ''); por('rec', { desc: l[d].trim(), valor: r2(l[v]), pago, cat: 'Serviços', obs }); if (l[u] > 0) por('desp', { desc: `Custos: ${l[d].trim()}`, valor: r2(l[u]), pago, cat: 'Outras despesas', obs: '' }); } continue; }

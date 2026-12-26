@@ -6,7 +6,7 @@ import { ensaio } from './ensaios.js';
 import { numerarNCs, ambientesOrdenados, contarItens, listaClara, palavra } from './laudo.js';
 import { comVisita, resolvida, resultado, resultados, fraseResultado, dataRef, revisaoBase, emissaoPrazo, modo } from './revisao.js';
 import { gruposDoAmbiente, grupoDoItem, acharItem } from './roteiro.js';
-import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INSP, situacaoDoc, MANUT, sistemasDoLaudo, leiLocal, textoMeses } from './roteiro-inspecao.js';
+import { ORIGENS, patamar, produtoGUT, prazoSugerido, textoPrazo, TETO, DOCS_INSP, situacaoDoc, MANUT, sistemasDoLaudo, leiLocal, textoMeses, ehAuto } from './roteiro-inspecao.js';
 import { ORIGENS_INV, NATUREZAS, SITUACAO_HIP } from './roteiro-investigacao.js';
 import { conclusaoCompra } from './compra.js';
 import { lerNum } from './numero.js';
@@ -157,11 +157,11 @@ export function paragrafoRev(v, um, varias) {
     R.novas.length ? `${R.novas.length > 1 ? `Foram constatadas ${R.novas.length} novas` : 'Foi constatada uma nova'}: ${cita(com(R.novas))}.` : modo(v) === 'cmp' ? '' : 'Não foi constatado nada novo.'].filter(Boolean).join(' ');
 }
 export function conclusaoInsp(v) {
-  const I = v.inspecao, pl = planoDeAcao(v), por = p => pl.filter(x => x.p === p), sis = sistemas(v), insp = sis.filter(s => s.st === 'insp').length, out = [];
+  const I = v.inspecao, au = ehAuto(v), pl = planoDeAcao(v), por = p => pl.filter(x => x.p === p), sis = sistemas(v), insp = sis.filter(s => s.st === 'insp').length, out = [];
   const nome = `d${artNome(v.imovel.empreendimento)}${v.imovel.endereco ? ` (${semPonto(v.imovel.endereco)})` : ''}`;
   const rv = comVisita(v), tot = v.ncs.length, cont = q => { const l = [1, 2, 3].map(p => [p, por(p).length]).filter(x => x[1]); return !l.length ? '' : l.length === 1 && l[0][1] === q ? `, ${q > 1 ? 'todas ' : ''}de prioridade ${l[0][0]}` : `: ${listaTxt(l.map(([p, n]) => `${n} de prioridade ${p}`))}`; };
   if (!insp) out.push('Nenhum sistema foi inspecionado até agora. A conclusão depende do que for verificado na vistoria.');
-  else out.push(`A inspeção predial ${nome}, com vistoria em ${datasVistoria(v)}, abrangeu ${plural(insp, 'sistema', 'sistemas')}${tot && !rv ? ` e registrou ${plural(tot, 'anomalia ou falha', 'anomalias e falhas')}${cont(tot)}` : rv ? '' : ' e não registrou anomalias nem falhas nos itens inspecionados'}.`);
+  else out.push(`A ${au ? 'autovistoria' : 'inspeção predial'} ${nome}, com vistoria em ${datasVistoria(v)}, abrangeu ${plural(insp, 'sistema', 'sistemas')}${tot && !rv ? ` e registrou ${plural(tot, 'anomalia ou falha', 'anomalias e falhas')}${cont(tot)}` : rv ? '' : ' e não registrou anomalias nem falhas nos itens inspecionados'}.`);
   if (rv && tot) {
     const vc = pl.filter(x => prazoDe(x.n) !== 0 && limiteDe(v, x.n)?.venc), jaT = pl.filter(x => prazoDe(x.n) === 0 && limiteDe(v, x.n)?.velho);
     const semVer = x => (x.n.rev?.s || 'x') === 'x', jaI = jaT.filter(x => !semVer(x)), jaX = jaT.filter(semVer), tb = jaI.length ? 'também ' : '';   // jaX: não puderam ser vistas de novo, e não se sabe se foram corrigidas
@@ -180,7 +180,7 @@ export function conclusaoInsp(v) {
   if (solto) out.push(`${nao.length ? 'Nos demais sistemas' : 'Nos sistemas inspecionados'}, ${plural(solto, 'item não foi verificado', 'itens não foram verificados')}, e a situação ${solto > 1 ? 'deles' : 'dele'}${nao.length ? ' também' : ''} é desconhecida (item 7).`);
   const lei = leiLocal(v.imovel.cidade);
   if (lei?.cert && I.cert) out.push(`Nos termos da ${lei.nome}, a condição da edificação é: ${I.cert.toLowerCase()}.`);
-  if (I.prox?.meses) out.push(`Recomenda-se nova inspeção predial em até ${textoMeses(I.prox.meses)}, ${contado(I.prox.meses)} da ${rv ? `vistoria de ${dataBR(v.vistoria?.data)}` : 'data da vistoria'}.`);
+  if (I.prox?.meses) out.push(`Recomenda-se nova ${au ? 'autovistoria' : 'inspeção predial'} em até ${textoMeses(I.prox.meses)}, ${contado(I.prox.meses)} da ${rv ? `vistoria de ${dataBR(v.vistoria?.data)}` : 'data da vistoria'}.`);
   return out;
 }
 export const situHip = (v, s) => (v.invest?.hip || []).filter(h => h.st === s);

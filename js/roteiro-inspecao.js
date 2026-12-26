@@ -326,14 +326,18 @@ export const ANAMNESE_INSP = [
 // ---------- idade, leis municipais e próxima inspeção ----------
 export const anoDe = s => { const m = String(s || '').match(/(19|20)\d{2}/); return m ? +m[0] : null; };
 export function idadeEd(v) { const a = anoDe(v.inspecao?.ocup) || anoDe(v.inspecao?.habite), r = anoDe(v.vistoria?.data) || new Date().getFullYear(); return a ? Math.max(0, r - a) : null; }
-// Leis da Baixada Santista conferidas em 23/12/2026. calc devolve o intervalo em meses, 0 quando a lei não alcança a edificação e null quando falta dado.
+// Leis da Baixada Santista conferidas em 23/12/2026; a mudança de 2023 na de Santos, em 26/12/2026. calc devolve o intervalo em meses, 0 quando a lei não alcança a edificação e null quando falta dado.
 // d: { id: idade em anos, pav: pavimentos, tipo: andares-tipo, uso, area: m² }
+// cad: pede cadastro do profissional. cert: conclui pela condição da edificação. rep: dias para os reparos. O que só a autovistoria usa (autovistoria.js): alt, a lei que mudou; gar: diz por quanto
+// tempo a segurança e a estabilidade estão garantidas; doc: nome do documento na lei; nor: norma que ela cita; serv e sempre: o que cabe ao responsável legal, com serviço a fazer ou em qualquer caso
 const porIdade = (id, ...faixas) => faixas.find(([ate]) => id <= ate)[1];
 const LEIS = [
-  { re: /^santos/i, nome: 'Lei Complementar 441/2001 de Santos', usa: ['id', 'tipo'],
+  { id: 'santos', re: /^santos/i, nome: 'Lei Complementar 441/2001 de Santos', alt: 'alterada pela Lei Complementar 1.226/2023', cad: true, gar: true, nor: ['ABNT NBR 10719'], usa: ['id', 'tipo'],
+    serv: ['Protocolar na Prefeitura a comunicação dos serviços, com o cronograma dos prazos e a ART ou o RRT de quem vai executar. A lei permite que o responsável técnico faça isso.'],
     calc: d => (d.tipo <= 3 ? porIdade(d.id, [30, 120], [1e3, 60]) : d.tipo <= 9 ? porIdade(d.id, [30, 60], [60, 36], [1e3, 12]) : porIdade(d.id, [30, 60], [1e3, 12])),
-    obs: 'O prazo depende da idade e do número de andares-tipo. O laudo cobre toda a edificação, incluídas as marquises, e o profissional precisa de cadastro na Prefeitura.' },
-  { re: /^s[ãa]o vicente/i, nome: 'Lei 4.666/2025 de São Vicente', cert: true, usa: ['id', 'pav', 'area'],
+    obs: 'O prazo depende da idade e do número de andares-tipo. O laudo cobre toda a edificação, incluídas as marquises, e diz por quanto tempo a segurança e a estabilidade estão garantidas. O profissional precisa de cadastro na Prefeitura.' },
+  { id: 'saovicente', re: /^s[ãa]o vicente/i, nome: 'Lei 4.666/2025 de São Vicente', cert: true, cad: true, rep: 90, doc: 'Certificação de Inspeção Predial', usa: ['id', 'pav', 'area'],
+    serv: ['Terminar os reparos em até 90 dias. A Prefeitura pode prorrogar esse prazo.'],
     calc: d => {
       if (d.id <= 10) return 0;
       const alta = () => porIdade(d.id, [30, 60], [60, 36], [1e3, 12]), baixa = () => porIdade(d.id, [30, 60], [1e3, 36]);
@@ -341,10 +345,10 @@ const LEIS = [
       return d.pav >= 2 ? (d.area >= 500 ? alta() : 0) : d.area > 250 ? baixa() : 0;
     },
     obs: 'Vale a partir de 10 anos do Habite-se. O laudo conclui por condição normal, sujeita a reparos ou sem condições de uso. O profissional precisa de inscrição na Prefeitura, e os reparos têm prazo de 90 dias, que pode ser prorrogado.' },
-  { re: /^guaruj[áa]/i, nome: 'Lei 4.604/2019 de Guarujá', usa: ['id', 'area'],
+  { id: 'guaruja', re: /^guaruj[áa]/i, nome: 'Lei 4.604/2019 de Guarujá', doc: 'Auto de Vistoria da Edificação (AVISE)', usa: ['id', 'area'],
     calc: d => (d.area > 750 ? porIdade(d.id, [30, 120], [1e3, 60]) : 0),
     obs: 'Vale para edificações com mais de 750 m²: a cada 10 anos até 30 anos de idade e a cada 5 anos depois disso. Confirme na Prefeitura se houve mudança.' },
-  { re: /^praia grande/i, nome: 'Lei 1.674/2013 de Praia Grande', usa: [], calc: () => null,
+  { id: 'praiagrande', re: /^praia grande/i, nome: 'Lei 1.674/2013 de Praia Grande', sempre: ['Manter em dia o cadastro eletrônico da manutenção e o AVCB.'], usa: [], calc: () => null,
     obs: 'Pede manutenção comprovada, AVCB em dia e cadastro eletrônico da manutenção. Não há prazo fixo entre inspeções; vale o do responsável técnico.' },
 ];
 const NOME_DADO = { id: 'o ano da ocupação ou do Habite-se', pav: 'o número de pavimentos', tipo: 'o número de andares-tipo', area: 'a área construída' };
@@ -370,7 +374,11 @@ export function proximaSugerida(v) {
 }
 export const textoMeses = m => { m = Number(m); return !m ? '' : m % 12 ? `${m} meses` : m === 12 ? '1 ano' : `${m / 12} anos`; };
 
-export const inspecaoVazia = () => ({ resp: { nome: '', cargo: '', doc: '' }, ocup: '', habite: '', uso: 'Residencial', nEd: '1', nPav: '', nTipo: '', nSub: '', nUn: '', area: '', vagas: '', nElev: '', expo: '', tip: {}, tipObs: '', anam: {}, docs: {}, manut: {}, usoEd: { s: '', obs: '' }, sisObs: {}, prox: { meses: '', just: '' }, cert: '', conc: '' });
+// Autovistoria (autovistoria.js). s: 'sim' quando o laudo é para a Prefeitura; lei: só quando a pessoa escreve; not: houve notificação? num, rec (quando chegou), dias, conta ('u': úteis); cad: cadastro do
+// profissional; gar: segurança e estabilidade garantidas? garM, por quantos meses; garTxt, ressalva; ass: assinatura de ciência do responsável legal
+export const autoVazia = () => ({ s: '', lei: '', not: '', num: '', rec: '', dias: '', conta: '', cad: '', gar: '', garM: '', garTxt: '', ass: null });
+export const ehAuto = v => v?.tipoLaudo === 'inspecao' && v.inspecao?.auto?.s === 'sim';
+export const inspecaoVazia = () => ({ resp: { nome: '', cargo: '', doc: '' }, ocup: '', habite: '', uso: 'Residencial', nEd: '1', nPav: '', nTipo: '', nSub: '', nUn: '', area: '', vagas: '', nElev: '', expo: '', tip: {}, tipObs: '', anam: {}, docs: {}, manut: {}, usoEd: { s: '', obs: '' }, sisObs: {}, prox: { meses: '', just: '' }, cert: '', conc: '', auto: autoVazia() });
 
 // ---------- sistemas inspecionados, inexistentes e não inspecionados, a partir das respostas do roteiro ----------
 export function sistemasDoLaudo(v, grupos) {

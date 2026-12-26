@@ -124,6 +124,6 @@ export function todasFotos(v) {
     ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta)),
     ...(v.croqui?.folhas || []).flatMap(f => idsPlanta(f.planta)),
     ...(v.anexos || []).flatMap(a => a.pags.map(p => p.id)), ...(v.cautelar?.situacao?.img ? idsFoto(v.cautelar.situacao.img) : []),
-    v.assinatura?.id, v.cautelar?.assOcupante?.id, ...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]),   // e os PDFs já gerados, que ficam guardados, com o assinado digitalmente
+    v.assinatura?.id, v.cautelar?.assOcupante?.id, v.inspecao?.auto?.ass?.id, ...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]),   // e os PDFs já gerados, que ficam guardados, com o assinado digitalmente
   ].filter(Boolean))];
 }

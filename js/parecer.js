@@ -5,7 +5,8 @@ import { uid } from './db.js';
 import { norma, nomeNorma } from './normas.js';
 import { minuscula } from './catalogo.js';
 import { numerarNCs } from './laudo.js';
-import { TIPOS_LAUDO } from './roteiro.js';
+import { TIPOS_LAUDO, OPCOES_LAUDO } from './roteiro.js';
+import { ehAuto } from './roteiro-inspecao.js';
 
 const cheio = s => String(s ?? '').trim() !== '';
 export const ehPar = v => v?.tipoLaudo === 'parecer';
@@ -22,8 +23,8 @@ export const ESPECIE = {
 };
 export const especie = v => ESPECIE[v.parecer?.doc] || ESPECIE.par;
 export const JUDICIAIS = Object.keys(ESPECIE).filter(k => ESPECIE[k].jud);   // peças de um processo: não vão para a lista que o condomínio recebe
-// nome do trabalho nas listas e nos avisos; no parecer, o tipo de documento
-export const nomeTipo = v => (ehPar(v) ? especie(v).t : TIPOS_LAUDO.find(t => t.id === v.tipoLaudo)?.nome || 'Laudo');
+// nome do trabalho nas listas e nos avisos; no parecer, o tipo de documento; na inspeção predial, a finalidade
+export const nomeTipo = v => (ehPar(v) ? especie(v).t : (ehAuto(v) ? OPCOES_LAUDO.find(t => t.o === 'auto') : TIPOS_LAUDO.find(t => t.id === v.tipoLaudo))?.nome || 'Laudo');
 
 // Capítulos que o app sugere: [título, tipo, o que escrever]. Tipo: txt (texto e fotos), ques (quesitos) ou fichas. Todos podem mudar de nome, de ordem ou sair
 export const CAPITULOS = {

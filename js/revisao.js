@@ -95,6 +95,7 @@ export function novaRevisao(V, tipo, { id, hoje, prazoDe }) {
   Object.assign(n, { id, origem: V.id, revisao: proxRev(V.revisao), criadoEm: new Date().toISOString(), assinatura: null, emitidoEm: null, emitidos: [], mudou: false, mudaOk: false, eqOk: tipo === 'comp' && !!V.eqOk });   // os PDFs guardados são do laudo anterior; os equipamentos da nova visita são confirmados de novo
   delete n.vez; delete n.por;
   n.ncs.forEach(x => { x.num = parseInt(nums[x.id].slice(3), 10); });   // daqui em diante o número da ficha não muda
+  const au = n.inspecao?.auto; if (au) au.ass = null;   // a ciência é de cada emissão
   if (tipo === 'comp') { n.revistoria = { ...(R || { tipo: '', data: '' }), comp: { desc: '' } }; return n; }
   const revVis = R?.rev || V.revisao, em = R?.data || '';
   n.revistoria = { tipo, rev: n.revisao, data: hoje, acompanhantes: '', representante: '' };
@@ -109,6 +110,7 @@ export function novaRevisao(V, tipo, { id, hoje, prazoDe }) {
   }
   if (n.ia) { delete n.ia.msg; n.ia.usos = (n.ia.usos || []).map(u => (u.k === 'obsRev' ? { ...u, velho: true } : u)); }   // a mensagem ao cliente é de cada emissão; o texto da revistoria anterior foi para o histórico da ficha
   if (n.cautelar) Object.assign(n.cautelar, { assOcupante: null, acesso: '', tentativas: '' });   // o acesso e o termo são da nova vistoria: nova resposta e nova assinatura
+  if (au) Object.assign(au, { gar: '', garM: '', garTxt: '' });   // a segurança e a estabilidade dependem do que a nova vistoria mostrar
   if (n.inspecao) { const { docs, manut, usoEd, cert } = n.inspecao; n.inspecao.antes = JSON.parse(JSON.stringify({ docs, manut, usoEd, cert, data: dataRef(V) })); }
   if (n.invest) { n.invest.hip.forEach(h => { h.antes = h.st || 'aberta'; }); n.invest.ens.forEach(e => { e.antes = true; }); }
   return n;

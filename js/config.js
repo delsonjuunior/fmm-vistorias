@@ -18,6 +18,7 @@ export function padrao() {
     linkAval: '', posApr: true, posArt: true, posAval: true, posVolta: true,   // depois da entrega (depois.js): endereço para o cliente avaliar a empresa e o que o app lembra
     apresentacao: APRESENTACAO_PADRAO,
     resp: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655' },
+    cadPref: {},   // número do cadastro do profissional em cada Prefeitura, pedido na autovistoria (autovistoria.js)
     cor: '#B15C34', cor2: '#E3D5C1',
     logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor.
     assinaturaId: null, // assinatura padrão (PNG transparente)

@@ -7,6 +7,7 @@ import { ehInsp, ehInv, ehCompra, comPrioridade, resumoDocs, resumoManut, prazoD
 import { ensaio, lerLinha, lerConjunto } from './ensaios.js';
 import { tituloGeral } from './catalogo.js';
 import { patamar, leiLocal } from './roteiro-inspecao.js';
+import { faltasAuto } from './autovistoria.js';
 import { porteDe, compararAreas } from './compra.js';
 import { verificando, soTexto, resolvida, resultados, contradiz } from './revisao.js';
 import { nivelDe, posicao, semAcesso, jaComecou } from './cautelar.js';
@@ -165,6 +166,7 @@ function coletar(v, x = {}) {
     if (!I.prox.meses) por('tec', 'r', 'Data da próxima inspeção', 'conc/prox', 'a norma pede que ela conste na conclusão'); else if (vazio(I.prox.just)) por('tec', 'a', 'Justificativa da próxima inspeção', 'conc/inspecao.prox.just');
     if (leiLocal(im.cidade)?.cert && !I.cert) por('tec', 'r', 'Condição da edificação', 'conc', `exigida pela ${leiLocal(im.cidade).nome}`);
     const nao = naoInspecionados(v).filter(s => !s.motivos.length && vazio(I.sisObs[s.sis])); if (nao.length) por('tec', 'a', 'Sistemas não inspecionados', 'conc', `falta o motivo em ${nao.length}`);
+    faltasAuto(v).forEach(p => por(...p));
     if (!op.art) por('anexos', 'r', 'ART ou RRT', 'dados/opcionais.art', 'exigida na inspeção predial; ligue a opção e anexe');
   }
   if (compra) daCompra(v, por, UMA);

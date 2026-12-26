@@ -8,6 +8,8 @@ import { grupoDoItem } from './roteiro.js';
 import { SISTEMAS } from './catalogo.js';
 import { numerarNCs, nomeAmb, semNumero, palavra } from './laudo.js';
 import { ehPar, nomeTipo, titCap, textoPuro, quesitosPorGrupo } from './parecer.js';
+import { ehAuto } from './roteiro-inspecao.js';
+import { leiDe } from './autovistoria.js';
 import { regra } from './fixas.js';
 import { outras, quemFoi } from './idas.js';
 
@@ -28,7 +30,7 @@ const PULA = /^(id|ids|k|s|st|em|vez|por|tp|de|doc|tipo|fase|ocup|objeto|nivel|a
 const frase = s => /\s|[A-ZÀ-Ú]/.test(s) && !/^\d{4}-\d\d-\d\d(T|$)/.test(s), solta = s => frase(s) || /^[a-zà-ú]{5,}$/.test(s);
 const textos = (o, vale = solta) => (typeof o === 'string' ? (vale(o) ? [o] : []) : o && typeof o === 'object' ? Object.entries(o).flatMap(([k, x]) => (PULA.test(k) && typeof x === 'string' ? [] : textos(x, vale))) : []);
 const partes = (o, mapa, resto) => Object.entries(o || {}).map(([k, x]) => { const [h, r] = Object.entries(mapa).find(([, [, ks]]) => ks.includes(k)) || []; return [r ? r[0] : resto[0], junta(textos({ [k]: x }), ' · '), r ? h : resto[1]]; });
-const INSP = { docs: ['Documentos', ['docs']], manut: ['Manutenção e uso', ['manut', 'usoEd']], conc: ['Conclusão', ['conc', 'prox']] }, INV = { ensaios: ['Ensaios e medições', ['ens']], causas: ['Causas', ['hip']], terapia: ['Recuperação', ['imed', 'trs', 'trExtra', 'nr', 'nrExtra']], conc: ['Quesitos e conclusão', ['ques', 'conc', 'inv', 'invExtra']] };
+const INSP = { docs: ['Documentos', ['docs']], dados: ['Lei e notificação', ['auto']], manut: ['Manutenção e uso', ['manut', 'usoEd']], conc: ['Conclusão', ['conc', 'prox']] }, INV = { ensaios: ['Ensaios e medições', ['ens']], causas: ['Causas', ['hip']], terapia: ['Recuperação', ['imed', 'trs', 'trExtra', 'nr', 'nrExtra']], conc: ['Quesitos e conclusão', ['ques', 'conc', 'inv', 'invExtra']] };
 const COMPRA = { confronto: ['Documentos e áreas', ['conf', 'areas']], mudancas: ['Mudanças pretendidas', ['mud']], limites: ['O que não foi verificado', ['nver']], conc: ['Passos e conclusão', ['passos', 'conc']] };
 
 // c: o que é do próprio registro, [nome do campo, texto, endereço]. cx: o contexto, que ajuda a achar ("infiltração Farol") e sozinho não basta:
@@ -41,7 +43,7 @@ function doTrabalho(v, nome) {
   if (K) { p('Data', dia(v.criadoEm?.slice(0, 10))); p('Assunto', K.assunto); p('Observações', K.obs); p('Folhas', junta(K.folhas?.map(f => f.nome) || [])); } else {
     p('Vistoria', dia(dt), 'dados'); p('Quem acompanhou', junta([quemFoi(v), vi.representante]), 'dados'); p('Visitas ao local', junta([vi.feito, ...outras(v).map(x => [dia(x.data), x.feito].filter(Boolean).join(': '))], ' · '), 'dados'); p('Equipe', junta([v.responsavel?.nome, vi.equipe]), 'dados'); p('Locais não acessados', vi.naoAcessados, 'dados'); p('ART', v.responsavel?.art, 'art');
     p('Ambientes', junta((v.ambientes || []).filter(a => a.tipo !== 'G' && a.tipo !== 'P').map(a => nomeAmb(v, a)))); p('Fotos gerais', leg(v.fotosImovel), 'fotos'); p('Anexos', junta(textos(v.anexos), ' · '), 'anexos'); p('Revisões', junta(textos(v.historico, frase), ' · '), 'rev');
-    if (v.cautelar) p('Dados da cautelar', junta(textos(v.cautelar), ' · '), 'dados');
+    if (v.cautelar) p('Dados da cautelar', junta(textos(v.cautelar), ' · '), 'dados'); if (ehAuto(v)) p('Notificação da Prefeitura', junta([v.inspecao.auto.num, leiDe(v)?.nome], ' · '), 'dados');
     l.push(...[...partes(v.inspecao, INSP, ['Edificação e histórico', 'edif']), ...partes(v.invest, INV, ['Relato e triagem', 'relato']), ...partes(v.compra, COMPRA, ['Negócio e histórico', 'negocio'])].map(([r, x, h]) => [r, x, `${b}/${h}`]));
     if (P) {
       p('Assunto e objetivo', junta([P.assunto, P.obj, P.lim], ' · '), 'assunto'); p('Processo', P.proc?.num, 'assunto'); p('Partes e perito', junta([P.proc?.autor, P.proc?.reu, P.proc?.perito, P.proc?.vara]), 'assunto'); p('Normas e documentos', junta([P.docs, P.refs], ' · '), 'refs'); p('Conclusão', textoPuro(P.conc), 'conc');

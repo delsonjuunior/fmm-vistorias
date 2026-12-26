@@ -34,6 +34,7 @@ export const NBR = {
   9781: ['2026', 'Componentes de concreto para pavimentação intertravada (partes 1 e 2)'],
   9952: ['2024', 'Manta asfáltica para impermeabilização'],
   10339: ['2018', 'Piscina: projeto, execução e manutenção'],
+  10719: ['2025', 'Relatório técnico e/ou científico: apresentação'],
   10821: ['', 'Esquadrias para edificações (partes publicadas de 2017 a 2023)'],
   10844: ['1989', 'Instalações prediais de águas pluviais'],
   10897: ['2020', 'Sistemas de proteção contra incêndio por chuveiros automáticos'],

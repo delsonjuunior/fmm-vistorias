@@ -1,7 +1,7 @@
 // Trocar o tipo do laudo enquanto o checklist está vazio: continua o que serve para o outro tipo, e o aviso traz "Desfazer".
 import * as db from './db.js';
-import { TIPOS_LAUDO, docsDe } from './roteiro.js';
-import { DOCS_INSP, inspecaoVazia } from './roteiro-inspecao.js';
+import { TIPOS_LAUDO, OPCOES_LAUDO, docsDe } from './roteiro.js';
+import { DOCS_INSP, inspecaoVazia, ehAuto } from './roteiro-inspecao.js';
 import { investVazia } from './roteiro-investigacao.js';
 import { compraVazia } from './roteiro-compra.js';
 import { ESPECIE, ehPar, capVazio } from './parecer.js';
@@ -15,7 +15,7 @@ import { iso } from './gestao.js';
 import { refazerEquip } from './caso.js';
 
 const cheio = s => !!String(s ?? '').trim(), REC = ['recebimento', 'obra', 'areas'], ehLocal = a => a.tipo !== 'G' && a.tipo !== 'P';
-const nome = (t, o) => (t === 'parecer' && ESPECIE[o]?.t) || `${TIPOS_LAUDO.find(x => x.id === t).nome}${t === 'cautelar' ? `: ${o === 'viario' ? 'via pública' : 'edificação'}` : ''}`;
+const nome = (t, o) => (t === 'parecer' && ESPECIE[o]?.t) || OPCOES_LAUDO.find(x => x.id === t && x.o === (o || undefined))?.nome || `${TIPOS_LAUDO.find(x => x.id === t).nome}${t === 'cautelar' ? `: ${o === 'viario' ? 'via pública' : 'edificação'}` : ''}`;
 const mesmaLista = (v, t) => REC.includes(v.tipoLaudo) && REC.includes(t);   // os três recebimentos usam os mesmos ambientes e pacotes
 export const podeTrocar = v => v.tipoLaudo !== 'croqui' && v.revisao === 'R00' && !v.emitidoEm;
 const CONTINUA = ['id', 'criadoEm', 'vez', 'por', 'numero', 'clienteId', 'edId', 'servicoId', 'relato', 'layoutId', 'cliente', 'imovel', 'vistoria', 'responsavel', 'equipamentos', 'eqOk', 'fotosImovel', 'layFotosImovel', 'fotoCapa', 'artFotos', 'artAss', 'anexos', 'planta', 'historico'];
@@ -24,7 +24,8 @@ export function trocarTipo(C, refazer) {
   const v = C.v(), par = ehPar(v), resp = par ? 0 : v.ambientes.reduce((n, a) => n + Object.keys(a.itens || {}).length, 0), { esc } = C;
   const caps = par ? v.parecer.caps.filter(c => c.k === 'txt' && !capVazio(v, c)).length : 0, qs = par ? v.parecer.ques.length : 0, conc = par && cheio(v.parecer.conc);
   if (v.ncs.length || caps || qs || conc || !v.ambientes.every(ambVazio)) return C.modal(`<h2>O tipo não troca mais</h2><p>Dá para trocar só enquanto ${par ? 'os capítulos estão vazios' : 'o checklist está vazio'}. Este ${palavra(v)} já tem ${listaTxt([resp && plural(resp, 'resposta', 'respostas'), caps && plural(caps, 'capítulo escrito', 'capítulos escritos'), qs && plural(qs, 'quesito', 'quesitos'), v.ncs.length && plural(v.ncs.length, 'ficha', 'fichas'), conc && 'a conclusão', !par && !resp && !v.ncs.length && 'fotos ou medidas'].filter(Boolean))}.</p><p>Para outro tipo, comece um trabalho novo. No alto da tela Dados dele, o botão de copiar traz o cliente e o imóvel deste.</p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Começar outro', prim: true, f: () => { location.hash = '#/nova'; } }]);
-  const obj = v.tipoLaudo === 'cautelar' ? v.cautelar.objeto : '', op = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').flatMap(t => (t.id === 'cautelar' ? [[t.id, 'edificacao'], [t.id, 'viario']] : [[t.id, '']])).filter(([t, o]) => t !== v.tipoLaudo || o !== obj);
+  // entre a inspeção predial e a autovistoria, a troca é em Dados, sem perder nada
+  const obj = v.tipoLaudo === 'cautelar' ? v.cautelar.objeto : ehAuto(v) ? 'auto' : '', op = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').flatMap(t => (t.id === 'cautelar' ? [[t.id, 'edificacao'], [t.id, 'viario']] : [[t.id, ''], ...(t.id === v.tipoLaudo ? [] : (t.mais || []).map(x => [t.id, x.o]))])).filter(([t, o]) => t !== v.tipoLaudo || (t === 'cautelar' && o !== obj));
   const m = C.modal(`<h2>Qual é o tipo certo?</h2><p class="mini">Agora: ${esc(nome(v.tipoLaudo, obj))}. O cliente, o imóvel, a data, as fotos gerais e a ART continuam.</p><div class="opcoes esq">${op.map(([t, o], i) => `<button class="btn sec" data-tt="${i}">${esc(nome(t, o))}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   const vai = (t, o) => { const sai = perde(C, v, t, o), f = () => trocar(C, t, o, refazer); if (!sai.length) return f();
     C.modal(`<h2>Trocar para "${esc(nome(t, o))}"?</h2><p>O que só existe no tipo de agora sai do ${palavra(v)}:</p><ul class="lista-s">${sai.map(x => `<li>${x}</li>`).join('')}</ul>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Trocar', prim: true, f }]); };
@@ -37,7 +38,7 @@ function perde(C, v, t, o) {
     v.pavs.length && (t === 'cautelar' || (t === 'parecer' && v.pavs.some(p => !p.planta))) && 'os pavimentos e a amostra de unidades',
     v.compra && t !== 'compra' && !igual(v.compra, compraVazia()) && 'o que você anotou sobre a compra: documentos comparados, áreas, mudanças e conclusão',
     P && t !== 'parecer' && [P.assunto, P.obj, P.docs, P.refs, P.lim, ...Object.values(P.proc)].some(cheio) && 'o assunto, os dados do processo, as normas e os limites',
-    v.inspecao && !igual(v.inspecao, inspecaoVazia()) && 'os dados da edificação, a manutenção e o histórico da inspeção predial', v.invest && !igual(v.invest, investVazia()) && 'o relato, a triagem e os ensaios da investigação',
+    v.inspecao && !igual({ ...v.inspecao, auto: { ...v.inspecao.auto, s: '' } }, inspecaoVazia()) && 'os dados da edificação, a manutenção e o histórico da inspeção predial', v.invest && !igual(v.invest, investVazia()) && 'o relato, a triagem e os ensaios da investigação',
     K && t !== 'cautelar' && !igual(K, zero) && 'os dados da obra vizinha, da descrição e do ocupante', K && t === 'cautelar' && ['uso', 'pavimentos', 'idade', 'estrutura', 'cobertura', 'padrao', 'conservacao', 'extensao', 'largura', 'pavimento', 'calcadas', 'drenagem', 'trafego'].some(k => K[k] !== zero[k]) && `a descrição d${K.objeto === 'viario' ? 'a via' : 'o imóvel'}`,
     K?.assOcupante && t !== 'cautelar' && 'a assinatura do ocupante', t !== 'cautelar' && v.fotosObra?.length && plural(v.fotosObra.length, 'foto da obra vizinha', 'fotos da obra vizinha'), v.assinatura && `a assinatura do ${palavra(v)}`].filter(Boolean);
 }

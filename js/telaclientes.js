@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as R from './clientes.js';
-import { TIPOS_LAUDO, CONDICOES, condDe } from './roteiro.js';
+import { OPCOES_LAUDO, CONDICOES, condDe } from './roteiro.js';
 import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
 import { plural } from './analise.js';
 import { rotuloNum, palavra, Palavra } from './laudo.js';
@@ -321,11 +321,12 @@ function novoLaudo(cli, ed) {
   escolherTipo(cli, ed || null);
 }
 function escolherTipo(cli, ed) {
-  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'patologia', 'parecer', 'inspecao'], ts = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
-  const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc([...new Set([R.nomeCli(cli), ed && R.nomeEd(ed)].filter(Boolean))].join(' · '))}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
-  m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t); }; });
+  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'patologia', 'parecer', 'inspecao'], ts = OPCOES_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
+  const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc([...new Set([R.nomeCli(cli), ed && R.nomeEd(ed)].filter(Boolean))].join(' · '))}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}" data-to="${t.o || ''}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
+  m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t, b.dataset.to); }; });
 }
-async function comTipo(cli, ed, t) {
+async function comTipo(cli, ed, t, o = '') {
+  if (t === 'inspecao' && (o || doServ?.tipo === 'auto')) return comBase(cli, ed, t, 'auto');   // o serviço de autovistoria já abre o laudo com essa finalidade
   if (t === 'parecer') {   // o serviço já diz qual é o documento; quando pode ter mais de um, o que ainda não foi feito vem primeiro
     const sv = doServ && G.tipoServ(doServ.tipo), l = sv?.docs || [], tem = new Set(feitos.map(v => v.parecer?.doc)), abre = d => comBase(cli, ed, t, d);
     if (sv?.laudo && l.length === 1) return abre(l[0]);

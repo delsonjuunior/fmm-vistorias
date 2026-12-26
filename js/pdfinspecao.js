@@ -1,7 +1,8 @@
 // Laudo de Inspeção Predial: textos, sumário e seções. Base: ABNT NBR 16747 e Norma de Inspeção Predial do IBAPE (2025). Textos próprios.
 // Quem recebe o laudo precisa achar rápido o que fazer, em que ordem e por quê: por isso o plano de ação sai pronto, com prazos e orientações.
 // As peças de layout vêm do pdf.js no objeto X; as que servem também à investigação estão em pdftec.js.
-import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, prazoDaLei, textoMeses } from './roteiro-inspecao.js';
+import { ORIGENS, PATAMARES, GUT, TETO, textoPrazo, criterio, patamar, produtoGUT, GRUPOS_DOC, MANUT, ROT_MANUT, TIPOLOGIAS, EXPOSICAO, ANAMNESE_INSP, idadeEd, prazoDaLei, textoMeses, ehAuto } from './roteiro-inspecao.js';
+import { leiDe, nomeLei, comLei, textoNot, entregarAte, textoGar, resumoGar, disseGar, deveres, assinadoEm } from './autovistoria.js';
 import { comVisita, fraseResultado } from './revisao.js';
 import { listaClara } from './laudo.js';
 import * as A from './analise.js';
@@ -16,22 +17,28 @@ export const PERFIL = {
   rotulos: { c: 'SEM ANOMALIA', nc: 'COM ANOMALIA', na: 'NÃO INSPECIONADO', in: 'INEXISTENTE' },
   sub: () => 'Avaliação da conservação, da manutenção e do uso da edificação, com plano de ação por ordem de prioridade',
 };
+// a autovistoria é uma inspeção predial com outra finalidade: muda o nome do documento, e o corpo do laudo é o mesmo
+export function perfil(v) {
+  if (!ehAuto(v)) return PERFIL; const l = leiDe(v);
+  return { ...PERFIL, capa: 'Autovistoria\nPredial', nome: 'Laudo Técnico de Autovistoria Predial', curto: 'Autovistoria Predial', tipoCtrl: `Autovistoria predial (${l ? `${l.nome}; ` : ''}ABNT NBR 16747 e Norma de Inspeção Predial do IBAPE)`,
+    sub: () => `Avaliação da segurança, da conservação e da manutenção da edificação, exigida ${l ? comLei('pela', l) : 'pela Prefeitura'}` };
+}
 const ender = X => [X.im.endereco, X.im.cidade].filter(cheio).map(X.semPonto).join(' – ');
 const nomeEd = X => X.semPonto(X.im.empreendimento) || X.semPonto(X.im.endereco) || '—';
 export const capa = X => ({ rot: 'EDIFICAÇÃO INSPECIONADA', nome: nomeEd(X), linhas: [cheio(X.im.empreendimento) ? ender(X) : X.im.cidade, X.nomeC && `Contratante: ${X.nomeC}`] });
 export const cabecalho = X => (nomeEd(X) === '—' ? '' : nomeEd(X));
-export const apresentacao = X => `O presente laudo apresenta o resultado da inspeção predial da edificação identificada no item 1, com vistoria em ${K.datasVist(X)}. A inspeção segue a ABNT NBR 16747 e a Norma de Inspeção Predial do IBAPE. Ela avalia a conservação, a manutenção e o uso da edificação, registra as anomalias e falhas constatadas e define a prioridade de cada uma. O que fazer, em ordem de execução, está no item 9. A conclusão está no item 11.`;
+export const apresentacao = X => `${ehAuto(X.v) ? `O presente laudo apresenta o resultado da autovistoria da edificação identificada no item 1, com vistoria em ${K.datasVist(X)}, para atender ${leiDe(X.v) ? comLei('à', leiDe(X.v)) : 'à exigência da Prefeitura'}. A vistoria segue` : `O presente laudo apresenta o resultado da inspeção predial da edificação identificada no item 1, com vistoria em ${K.datasVist(X)}. A inspeção segue`} a ABNT NBR 16747 e a Norma de Inspeção Predial do IBAPE. Ela avalia a conservação, a manutenção e o uso da edificação, registra as anomalias e falhas constatadas e define a prioridade de cada uma. O que fazer, em ordem de execução, está no item 9. A conclusão está no item 11.`;
 // mês da próxima inspeção, contado da vistoria
 const proxima = v => { const m = Number(v.inspecao.prox?.meses), d = v.vistoria.data; if (!m || !d) return ''; const x = new Date(`${d}T12:00`); x.setMonth(x.getMonth() + m); return `${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; };
 // sem fichas: a frase se limita ao que foi inspecionado
 const semAnomalia = X => (!X.nVer ? 'Nenhum item foi inspecionado. Por isso, não há constatações a apresentar.' : `Não foram constatadas anomalias nem falhas ${X.nVer === 1 ? 'no único item inspecionado' : X.nNA ? `nos ${X.nVer} itens inspecionados` : 'nos itens inspecionados'}${X.nNA ? `. ${X.pl(X.nNA, 'item não foi inspecionado', 'itens não foram inspecionados')} (item 7)` : ''}.`);
 // folha da apresentação: quem administra a edificação vê de uma vez o que é mais urgente
 export function resumo(X) {
-  const { v, MM } = X, D = partes(X), por = k => D.pl.filter(x => x.p === k), l = por(1).length ? por(1) : D.pl, top = l.slice(0, 7), I = v.inspecao, RD = A.resumoDocs(v), RM = A.resumoManut(v), av = RM.A.length + RM.N.length, ped = RD.resp.filter(x => x.r.s !== 'a').length, nao = A.naoInspecionados(v), px = proxima(v);
+  const { v, MM } = X, au = ehAuto(v), D = partes(X), por = k => D.pl.filter(x => x.p === k), l = por(1).length ? por(1) : D.pl, top = l.slice(0, 7), I = v.inspecao, RD = A.resumoDocs(v), RM = A.resumoManut(v), av = RM.A.length + RM.N.length, ped = RD.resp.filter(x => x.r.s !== 'a').length, nao = A.naoInspecionados(v), px = proxima(v);
   return [X.h3('Resumo do laudo', undefined, false), { columns: [X.card(D.pl.length, D.rv ? 'a corrigir' : D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), ...[1, 2, 3].map(k => X.card(por(k).length, `prioridade ${k}`, k === 1))], columnGap: 3 * MM, margin: [0, 2, 0, 9] },
     ...(top.length ? [K.tabelaV(X, [14, '*', 46, 22], [['Ficha', 1], [por(1).length ? 'O que resolver primeiro' : 'O que resolver'], ['Local'], ['Prazo', 1]], top.map(x => [K.codigo(X, x.num), x.n.titulo || '—', x.amb ? X.nomeA(x.amb) : '—', K.cel(X, A.textoPrazoDe(v, x.n, X.hoje()))]))] : [X.p(D.rv && v.ncs.length ? 'Não resta anomalia nem falha a corrigir entre as registradas.' : semAnomalia(X))]),
     ...(l.length > top.length ? [X.p(`A lista continua no item ${D.item('s9-2')}, com ${X.pl(l.length - top.length, 'outro registro', 'outros registros')}${por(1).length ? ' de prioridade 1' : ''}.`)] : []),
-    ...K.quadroResumo(X, [D.rv && v.ncs.length && ['Revistoria', `${frase(fraseResultado(v)).replace(/\.$/, '')} (item ${D.item('s7-r')}).`], ped && ['Documentos', RD.pend.length ? `${RD.pend.length} de ${ped} vencidos ou não apresentados (item 6).` : 'Todos apresentados e na validade (item 6).'], av && ['Manutenção', `${X.inicialMai(A.fraseManut(RM.A.length, av))} (item 10).`], I.usoEd?.s && ['Uso', `${I.usoEd.s === 'R' ? 'Regular' : 'Irregular'} (item 10).`],
+    ...K.quadroResumo(X, [au && ['Segurança e estabilidade', resumoGar(v)], au && entregarAte(v) && ['Notificação', `Entregar à Prefeitura até ${X.dataBR(entregarAte(v))} (item 1).`], D.rv && v.ncs.length && ['Revistoria', `${frase(fraseResultado(v)).replace(/\.$/, '')} (item ${D.item('s7-r')}).`], ped && ['Documentos', RD.pend.length ? `${RD.pend.length} de ${ped} vencidos ou não apresentados (item 6).` : 'Todos apresentados e na validade (item 6).'], av && ['Manutenção', `${X.inicialMai(A.fraseManut(RM.A.length, av))} (item 10).`], I.usoEd?.s && ['Uso', `${I.usoEd.s === 'R' ? 'Regular' : 'Irregular'} (item 10).`],
       nao.length && ['Não inspecionado', `${frase(listaClara(nao.map(s => minuscula(s.nome)))).replace(/\.$/, '')} (item ${D.item('s7-3')}).`], px && ['Próxima inspeção', `Até ${px} (item 11).`]])];
 }
 
@@ -85,27 +92,31 @@ export function analise(X, n) {
 // ---------- seções ----------
 export function corpo(X) {
   const { v, P, vi, c, im, C, MM, p, ul, h2, h3, T, th, tabela, kv, tag, centro, nota, dataBR, lista, pl, semPonto } = X;
-  const I = v.inspecao, D = partes(X), out = [], B = t => T(t, { bold: true }), ct = { alignment: 'center' }, idade = idadeEd(v), pLei = prazoDaLei(v), lei = pLei && !pLei.fora ? pLei.lei : null;
+  const I = v.inspecao, D = partes(X), out = [], B = t => T(t, { bold: true }), ct = { alignment: 'center' }, idade = idadeEd(v), pLei = prazoDaLei(v), au = ehAuto(v), lei = au ? leiDe(v) : pLei && !pLei.fora ? pLei.lei : null, not = au && textoNot(v);
 
   // ===== 1. IDENTIFICAÇÃO =====
   const R = I.resp || {};
   out.push(h2('1. Identificação', 's1'),
     p(`${K.contratante(X, 'da edificação')} solicitou a elaboração do presente ${P.nome} da edificação identificada abaixo.`),
     kv([['Contratante', X.nomeC || '—'], ['Responsável legal', cheio(R.nome) ? `${semPonto(R.nome)}${R.cargo ? ` · ${R.cargo}` : ''}${c.exibirCpf && cheio(R.doc) ? `, ${X.formatarDoc(R.doc)}` : ''}` : 'Não informado'],
-      ...(cheio(im.empreendimento) ? [['Edificação', semPonto(im.empreendimento)]] : []), ['Endereço', ender(X) || '—'], ['Vistoria', K.datasVist(X)], ...(cheio(vi.equipe) ? [['Equipe da vistoria', semPonto(vi.equipe)]] : [])]));
+      ...(cheio(im.empreendimento) ? [['Edificação', semPonto(im.empreendimento)]] : []), ['Endereço', ender(X) || '—'], ['Vistoria', K.datasVist(X)], ...(cheio(vi.equipe) ? [['Equipe da vistoria', semPonto(vi.equipe)]] : []),
+      ...(au && lei ? [['Lei municipal', `${nomeLei(lei)}.${lei.doc ? ` Documento exigido: ${lei.doc}.` : ''}`]] : []), ...(not ? [['Notificação', not]] : []), ...(au && cheio(I.auto.cad) ? [['Cadastro na Prefeitura', `Responsável técnico(a) com o cadastro nº ${semPonto(I.auto.cad).replace(/^n[.ºo°]{0,2}\s*(?=\d)/i, '')}`]] : [])]));
   if (X.fotosImovel.length) out.push(...X.comTitulo(h3('1.1 Fotos gerais da edificação', 's1-1'), X.blocoFotos(X.fotosImovel.map((f, i) => ({ im: X.img[X.fid(f)], leg: X.legFoto(i + 1, f) })), v.layFotosImovel || 'auto')));
 
   // ===== 2. OBJETIVO =====
   out.push(h2('2. Objetivo e finalidade', 's2'),
-    p('O objetivo é avaliar a edificação na data da vistoria quanto à segurança, à habitabilidade e à durabilidade; registrar as anomalias da construção e as falhas de manutenção, de uso e de operação; e classificar cada uma pela prioridade de correção.'),
-    p('A finalidade é apoiar a gestão da edificação. O laudo mostra o que precisa ser feito, em que ordem e com que orientação técnica. Ele serve de base para atualizar o programa de manutenção e planejar os gastos.'));
+    p(`O objetivo é avaliar a edificação na data da vistoria quanto à segurança, ${au ? 'à estabilidade, ' : ''}à habitabilidade e à durabilidade; registrar as anomalias da construção e as falhas de manutenção, de uso e de operação; e classificar cada uma pela prioridade de correção.`),
+    ...(au ? [p(`A finalidade é atender ${lei ? comLei('à', lei) : 'à exigência da Prefeitura'}, que pede a vistoria da edificação por profissional habilitado, com laudo e ART ou RRT. É a chamada autovistoria. Tecnicamente, ela é uma inspeção predial e segue a ABNT NBR 16747.`),
+      p('O laudo também serve à gestão da edificação: mostra o que precisa ser feito, em que ordem e com que orientação técnica, e é a base para atualizar o programa de manutenção e planejar os gastos.')]
+      : [p('A finalidade é apoiar a gestão da edificação. O laudo mostra o que precisa ser feito, em que ordem e com que orientação técnica. Ele serve de base para atualizar o programa de manutenção e planejar os gastos.')]));
 
   // ===== 3. PRESSUPOSTOS =====
   out.push(h2('3. Pressupostos, ressalvas e condições limitantes', 's3'), ul([
     ['A inspeção é visual e se limita às partes ', B('aparentes e acessíveis'), ' na data da vistoria. Foram feitos apenas testes de simples acionamento, sem ensaios, aberturas ou desmontagens.'],
     ['As causas indicadas são ', B('prováveis'), ': resultam do que foi visto e orientam a correção. A inspeção predial não comprova a causa nem define responsáveis. Quando isso é necessário, deve ser feita investigação ou perícia específica (ABNT NBR 13752).'],
     'Quando a vistoria não permite concluir, o laudo recomenda o ensaio ou a avaliação que falta.',
-    ['Este laudo ', B('não atesta'), ' a segurança, a estabilidade ou a habitabilidade da edificação e não garante a ausência de problemas ocultos.'],
+    au && disseGar(v) ? ['A declaração sobre a segurança e a estabilidade (item 11) ', B('se limita ao que estava aparente e acessível'), ' na data da vistoria e depende das condições escritas nela. O laudo não garante a ausência de problemas ocultos.']
+      : ['Este laudo ', B('não atesta'), ' a segurança, a estabilidade ou a habitabilidade da edificação e não garante a ausência de problemas ocultos.'],
     'Este laudo não serve para o recebimento da obra. Também não substitui as inspeções periódicas do programa de manutenção (ABNT NBR 5674) nem os laudos e licenças exigidos por lei, como os de elevadores, para-raios, gás e segurança contra incêndio.',
     'As unidades privativas só foram verificadas quando aparecem no item 7.',
     'As informações e os documentos foram recebidos de boa-fé e considerados verdadeiros.',
@@ -140,7 +151,7 @@ export function corpo(X) {
     h3('5.4 Ordem dos serviços (GUT)', 's5-4'), p('Para ordenar os serviços dentro de cada patamar, a empresa usa a matriz GUT, ferramenta de gestão que não faz parte da norma. Cada registro recebe uma nota de 1 a 5 para gravidade, urgência e tendência. A nota de urgência orienta o prazo, e o produto das três notas ordena os serviços com o mesmo prazo: quanto maior o resultado, antes o serviço deve ser feito.'),
     tabela([16 * MM, '*', '*', '*'], [[th('Nota', ct), ...GUT.map(g => th(g[1]))], ...[5, 4, 3, 2, 1].map(k => [T(String(k), { ...ct, bold: true }), ...GUT.map(g => g[2][k - 1])])]),
     h3('5.5 Equipamentos', 's5-5'), p(K.textoEquip(X)), ...X.eqBlocos(),
-    h3('5.6 Normas e referências', 's5-6'), ul(K.listaNormas(['ABNT NBR 16747', 'IBAPE Nacional – Norma de Inspeção Predial (2025)', 'ABNT NBR 5674', 'ABNT NBR 14037', 'ABNT NBR 15575', ...(lei ? [lei.nome] : [])], [...v.ncs.map(n => n.requisito), ...D.trs.map(x => x.t.n), ...D.ens.map(([id]) => K.ensaio(id)?.n)]).map((t, i, l) => `${t}${i === l.length - 1 ? '.' : ';'}`)));
+    h3('5.6 Normas e referências', 's5-6'), ul(K.listaNormas(['ABNT NBR 16747', 'IBAPE Nacional – Norma de Inspeção Predial (2025)', 'ABNT NBR 5674', 'ABNT NBR 14037', 'ABNT NBR 15575', ...(au && lei?.nor || []), ...(lei ? [au ? nomeLei(lei) : lei.nome] : [])], [...v.ncs.map(n => n.requisito), ...D.trs.map(x => x.t.n), ...D.ens.map(([id]) => K.ensaio(id)?.n)]).map((t, i, l) => `${t}${i === l.length - 1 ? '.' : ';'}`)));
 
   // ===== 6. DOCUMENTOS =====
   // os pendentes vêm primeiro, com o motivo; os recebidos saem em lista, para o laudo não crescer
@@ -204,11 +215,24 @@ export function corpo(X) {
   const px = I.prox || {}, dp = proxima(v);
   out.push(h2('11. Conclusão', 's11'), { columns: [X.card(D.pl.length, D.rv ? 'a corrigir' : D.pl.length === 1 ? 'anomalia ou falha' : 'anomalias e falhas'), X.card(por(1), 'prioridade 1', true), ...(resp.length ? [X.card(`${RM.A.length}/${RM.A.length + RM.N.length}`, 'itens da manutenção em ordem')] : []), ...(dp ? [X.card(dp, 'próxima inspeção, até')] : [])], columnGap: 3 * MM, margin: [0, 2, 0, 8] },
     ...A.conclusaoDe(v).map(t => p(t)));
+  if (au && disseGar(v)) out.push({ stack: [K.quadros(X, [['Segurança e estabilidade da edificação', textoGar(v)]])], margin: [0, 2, 0, 4] });
   if (px.meses || lei) out.push(K.quadros(X, [...(px.meses ? [['Próxima inspeção', `Em até ${textoMeses(px.meses)}, ${A.contado(px.meses)} da vistoria${D.rv ? ` de ${dataBR(vi.data)}` : ''} (até ${dp}).`, 50 * MM], ['Motivo do prazo', cheio(px.just) ? frase(px.just) : 'Critério do responsável técnico, conforme a idade e o estado da edificação.']] : []),
-    ...(lei ? [['Lei municipal', `${lei.nome}.${pLei.meses ? ` Prazo entre inspeções para esta edificação: ${textoMeses(pLei.meses)}.` : ''}${lei.cert && I.cert ? ` Condição da edificação: ${I.cert.toLowerCase()}.` : ''}`, 58 * MM]] : [])]));
+    ...(lei ? [['Lei municipal', `${lei.nome}.${pLei?.meses && !lei.dig ? ` Prazo entre inspeções para esta edificação: ${textoMeses(pLei.meses)}.` : ''}${lei.cert && I.cert ? ` Condição da edificação: ${I.cert.toLowerCase()}.` : ''}`, 58 * MM]] : [])]));
+  if (au) out.push({ unbreakable: true, stack: [h3('O que cabe ao responsável legal', undefined, false), ul(deveres(v))] });
   out.push(K.notaBox(X, 'Use este laudo para atualizar o programa de manutenção e guarde os comprovantes dos serviços (ABNT NBR 5674). As reformas seguem a ABNT NBR 16280 e precisam de responsável técnico. Se surgir trinca nova, estalo, queda de material, cheiro de gás ou vazamento, chame um profissional sem esperar o prazo do plano de ação.'));
 
   // ===== 12. ENCERRAMENTO ===== (a frase final é exigida pela ABNT NBR 16747)
   out.push(X.encerramento('12. Encerramento', 's12', `Este Laudo foi desenvolvido por solicitação de ${X.nomeC || '__________'} e contempla o parecer técnico do(s) subscritor(es), elaborado com base nos critérios da ABNT NBR 16747.`));
+  if (au) out.push(ciencia(X));
   return out;
+}
+// quem responde pela edificação assina que recebeu o laudo e sabe o que precisa fazer: na tela, antes de emitir, ou à mão, no papel
+function ciencia(X) {
+  const { v, MM, LARG, C, h3, p, T } = X, R = v.inspecao.resp || {}, LA = 80 * MM, as = v.inspecao.auto.ass, branco = '______________________________';
+  return { unbreakable: true, margin: [0, 12, 0, 0], stack: [h3('Ciência do responsável legal', undefined, false),
+    p('Recebi este laudo e tomei ciência da conclusão, das anomalias e falhas registradas, dos prazos do plano de ação e do que cabe ao responsável legal (item 11).'),
+    { stack: [X.assCi ? X.imgAss(X.assCi, as?.meta, LA) : X.brancoAss(), { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.8, lineColor: C.graf }], margin: [0, 0, 0, 5] },
+      { text: cheio(R.nome) ? X.semPonto(R.nome) : `Nome: ${branco}`, font: 'Mont', bold: true, fontSize: 10, alignment: 'center' },
+      T(cheio(R.cargo) ? R.cargo : 'Responsável legal pela edificação', { alignment: 'center', fontSize: 10, margin: [0, 2, 0, 0] }),
+      T(X.assCi ? `Assinado em ${X.dataBR(assinadoEm(v))}` : 'Data: ____/____/________', { alignment: 'center', fontSize: 10, margin: [0, 3, 0, 0] })], margin: [(LARG - LA) / 2, 2 * MM, (LARG - LA) / 2, 0] }] };
 }

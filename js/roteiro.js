@@ -185,17 +185,21 @@ export function acharItem(id) {
   return null;
 }
 
+// mais: o mesmo tipo com outra finalidade (o), oferecido como opção própria no trabalho novo
 export const TIPOS_LAUDO = [
   { id: 'recebimento', nome: 'Vistoria de recebimento de imóvel', desc: 'Entrega de imóvel novo pela construtora (ABNT NBR 13752:2024, 7.3.3.6)', ativo: true },
   { id: 'obra', nome: 'Vistoria de recebimento de obra', desc: 'Construção ou reforma entregue por construtora ou empreiteira, conferida com o contrato e o projeto', ativo: true },
   { id: 'areas', nome: 'Vistoria de recebimento de áreas comuns', desc: 'Condomínio recebendo da construtora as áreas comuns do edifício (contratante: síndico)', ativo: true },
   { id: 'compra', nome: 'Vistoria para compra de imóvel usado', desc: 'Antes de fechar o negócio: estado do imóvel, diferenças para os documentos, prioridade e tamanho dos reparos e o que ficou sem verificar', ativo: true },
-  { id: 'inspecao', nome: 'Inspeção predial', desc: 'Prédio, condomínio, casa ou galpão em uso: estado de cada sistema, documentos, manutenção, prioridades e prazos (ABNT NBR 16747 e IBAPE 2025)', ativo: true },
+  { id: 'inspecao', nome: 'Inspeção predial', desc: 'Prédio, condomínio, casa ou galpão em uso: estado de cada sistema, documentos, manutenção, prioridades e prazos (ABNT NBR 16747 e IBAPE 2025)', ativo: true,
+    mais: [{ o: 'auto', nome: 'Autovistoria predial', desc: 'A inspeção predial que a lei do município ou uma notificação da Prefeitura exige: cita a lei e o prazo e traz a ciência do responsável legal' }] },
   { id: 'cautelar', nome: 'Vistoria cautelar de vizinhança', desc: 'Antes de obra vizinha: uma edificação (casa, prédio) ou um trecho de rua por laudo. Constata o estado de conservação (ABNT NBR 13752:2024)', ativo: true },
   { id: 'patologia', nome: 'Investigação de manifestações patológicas', desc: 'Umidade, fissuras, revestimento solto, corrosão, perda de água ou muro em movimento: ensaios, causa e recuperação (ABNT NBR 13752:2024)', ativo: true },
   { id: 'parecer', nome: 'Parecer técnico', desc: 'Documento livre, com capítulos, fotos, fichas, quesitos e conclusão escrita por vocês: consulta, assistência técnica, perícia, constatação ou relatório', ativo: true },
   { id: 'croqui', nome: 'Só o croqui (sem laudo)', desc: 'Desenho livre do local para visita técnica, inspeção de infiltração, orçamento etc. Exporta em PDF com a identidade da empresa, CAD (DXF) e imagem', ativo: true },
 ];
+
+export const OPCOES_LAUDO = TIPOS_LAUDO.flatMap(t => [t, ...(t.mais || []).map(m => ({ ...t, ...m }))]);
 
 // Documentos pedidos ao contratante, por tipo de laudo. g: gênero/número para a concordância (ms, fs, mp, fp)
 export const DOCUMENTOS = {

@@ -24,6 +24,7 @@ import { fotosGerais } from './fotosgerais.js';
 import * as IDA from './idas.js';
 import { recebida, textoOrigem, resumoOrigem } from './origemfoto.js';
 import { textoPar } from './parfoto.js';
+import { ehAuto } from './roteiro-inspecao.js';
 
 const MM = 72 / 25.4;
 const W = 595.28, H = 841.89;
@@ -475,6 +476,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   let assArt = null, mArt = null;   // assinatura do RT na última página da ART (opcional, quando a ART enviada não está assinada)
   if (op.art && v.artAss?.on && !so) { const idA = engRT?.assinaturaId || v.assinatura?.id; mArt = engRT?.assinaturaId ? engRT.assinaturaMeta : v.assinatura?.meta; if (idA) { const b = await lerFoto(idA); if (b) assArt = await png(b); } }
   if (caut && v.cautelar?.assOcupante?.id && !so) { const b = await lerFoto(v.cautelar.assOcupante.id); if (b) assOc = await png(b); }
+  let assCi = null; if (ehAuto(v) && v.inspecao.auto.ass?.id && !so) { const b = await lerFoto(v.inspecao.auto.ass.id); if (b) assCi = await png(b); }   // ciência do responsável legal, na autovistoria
 
   const fotosImovel = op.fotosImovel ? (v.fotosImovel || []).filter(f => img[fid(f)]) : [];
   const fotosObra = caut ? (v.fotosObra || []).filter(f => img[fid(f)]) : [], imgSit = caut && v.cautelar.situacao?.img ? img[fid(v.cautelar.situacao.img)] || null : null;
@@ -769,7 +771,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => C.linha, vLineColor: () => C.linha, paddingLeft: () => 7, paddingRight: () => 7, paddingTop: () => 5, paddingBottom: () => 5 } };
     };
     const eqBlocos = () => eqs.flatMap((_, i) => (i % 2 ? [] : [{ columns: [{ width: '*', stack: [eqCard(eqs[i])] }, eqs[i + 1] ? { width: '*', stack: [eqCard(eqs[i + 1])] } : { width: '*', text: '' }], columnGap: 3 * MM, margin: [0, 0, 0, 3 * MM], unbreakable: true }]));
-    X.imgAss = imgAss; X.mOc = mOc; X.ZASS = ZASS; X.brancoAss = brancoAss;
+    X.imgAss = imgAss; X.mOc = mOc; X.assCi = assCi; X.ZASS = ZASS; X.brancoAss = brancoAss;
     const semDocs = !docsRespondidos(v);   // ninguém informou o que foi recebido: o laudo não afirma que faltou
     X.celDoc = (d, nao) => (v.documentos[d.k] ? [T('Sim', { alignment: 'center' }), d.obs] : semDocs ? [T('Não informado', { alignment: 'center', color: C.cinza }), '—'] : [T('Não', { alignment: 'center', bold: true, color: C.terra }), nao]);
     Object.assign(X, { iaNota, encerramento: (...a) => encerramento(...a), card, eqBlocos, formatarDoc, ti, local, v, P, E, C, MM, LARG, caut, via, rev, RV, nums, ncsOrd, ncsPorAmb, ambs, ambsU, ordem, nomeA, img, fid, fotosImovel, fotosAmb, temCq, naPlanta, temB, temD, anexos, eqs, docs, nVer, nPrev, verTxt, vistos, naoVistos, motivoNA, nC, nNA, nIN, nNC, nNCi, naMotivos, cidade, nomeC, quem, repr, inscDoc, cFem, fem, respTxt, r, im, vi, c, folhas, assin, assOc,

@@ -10,7 +10,9 @@ import { diaTxt } from './medicoes.js';
 import { antesDasLeituras, desenhoDaTela, ligarMedicoes } from './telamedicoes.js';
 import { HIPOTESES, PERGUNTAS, hipotese, triagem } from './hipoteses.js';
 import { LOCAIS_INSP, AMBIENTES_INSP, gruposInspecao, ROTULOS_INSP, MOTIVOS_INSP, ORIGENS, CRITERIOS, patamar, PATAMARES, GUT, PRAZOS, textoPrazo, TETO, produtoGUT, prazoSugerido,
-  GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses } from './roteiro-inspecao.js';
+  GRUPOS_DOC, STATUS_DOC, MANUT, ROT_MANUT, USO_IRREG, USOS_ED, EXPOSICAO, TIPOLOGIAS, ANAMNESE_INSP, idadeEd, prazoDaLei, CERTIFICACAO, proximaSugerida, textoMeses, ehAuto } from './roteiro-inspecao.js';
+import { leiDe, disseGar } from './autovistoria.js';
+import * as Auto from './telaauto.js';
 import { TEMAS, LOCAIS_INV, AMBIENTES_INV, ROTULOS_INV, MOTIVOS_INV, SINTOMA, ORIGENS_INV, NATUREZAS, SITUACAO_HIP, NAO_REC } from './roteiro-investigacao.js';
 import { AMBIENTES_COMPRA, LOCAIS_COMPRA, ROTULOS_COMPRA, MOTIVOS_COMPRA } from './roteiro-compra.js';
 import * as Comp from './telacompra.js';
@@ -186,7 +188,7 @@ export function cartoesDepois() {
   const v = V(); if (ehCompra(v)) return Comp.cartoesDepois();
   if (ehInsp(v)) {
     const l = planoDeAcao(v), c = p => l.filter(x => x.p === p).length;
-    return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', !l.length && v.ncs.length ? 'tudo resolvido' : l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção'))}`;
+    return `<h2>Análise</h2>${cartao('plano', 'Plano de ação', !l.length && v.ncs.length ? 'tudo resolvido' : l.length ? [1, 2, 3].map(p => `P${p}: ${c(p)}`).join(' · ') + (c(0) ? ` · ${falta(`${c(0)} sem prioridade`)}` : '') : 'ordena as anomalias pela prioridade')}${cartao('conc', 'Conclusão e próxima inspeção', `${v.inspecao.prox.meses ? `próxima inspeção em ${textoMeses(v.inspecao.prox.meses)}` : falta('definir a próxima inspeção')}${ehAuto(v) && leiDe(v)?.gar && !disseGar(v) ? ` · ${falta('segurança e estabilidade')}` : ''}`)}`;
   }
   const J = v.invest, q = s => J.hip.filter(h => h.st === s).length;
   return `<h2>Análise</h2>${cartao('ensaios', 'Ensaios e medições', J.ens.length ? plural(J.ens.length, 'registro', 'registros') : 'umidade, percussão, estanqueidade e outros')}${cartao('causas', 'Causas', J.hip.length ? `${plural(q('conf'), 'confirmada', 'confirmadas')} · ${plural(q('prov'), 'provável', 'prováveis')} · ${q('aberta')} em aberto · ${plural(q('desc'), 'descartada', 'descartadas')}` : falta('analisar as causas'))}${cartao('terapia', 'Recuperação', J.trs.length ? plural(J.trs.length, 'tratamento', 'tratamentos') : 'medida imediata, tratamento e o que evitar')}${cartao('conc', 'Quesitos e conclusão', `${objetivos(v).length ? `${plural(objetivos(v).length, 'objetivo', 'objetivos')} · ` : ''}${J.ques.length ? `${plural(J.ques.length, 'quesito', 'quesitos')} · ` : ''}${cheio(J.conc) ? 'texto editado' : 'texto automático'}`)}`;
@@ -462,9 +464,11 @@ function telaConcInsp() {
     ${uma('Nova inspeção em até', 'inspecao.prox.meses', [6, 12, 24, 36, 60, 120].map(m => [String(m), textoMeses(m)]))}
     ${S.mesesLei && +E.prox.meses > S.mesesLei ? `<div class="aviso">O prazo escolhido passa do limite da ${esc(lei.nome)}, que é de ${textoMeses(S.mesesLei)}.</div>` : ''}
     ${linhaT('Justificativa', 'inspecao.prox.just', 'ex.: há anomalia de prioridade 1 e a edificação fica no litoral')}
+    ${ehAuto(v) ? Auto.blocoGarantia(C) : ''}
     ${lei?.cert ? uma(`<span class="rot">Condição da edificação, exigida pela ${esc(lei.nome)} ${I('certInsp')}</span>`, 'inspecao.cert', CERTIFICACAO.map(x => [x, x])) : ''}
-    ${autoTexto('Conclusão do laudo', 'inspecao.conc', conclusaoAuto(v), 'concTec')}`);
-  ligarCampos(de); ligarAuto('inspecao.conc', de);
+    ${autoTexto('Conclusão do laudo', 'inspecao.conc', conclusaoAuto(v), 'concTec')}
+    ${ehAuto(v) ? Auto.blocoCiencia(C) : ''}`);
+  ligarCampos(de); ligarAuto('inspecao.conc', de); if (ehAuto(v)) Auto.ligarConclusao(C, de);
   if (C.$('#usaprox')) C.$('#usaprox').onclick = () => { E.prox = { meses: String(S.meses), just: mot.charAt(0).toUpperCase() + mot.slice(1) }; C.salvar(); de(); };
 }
 

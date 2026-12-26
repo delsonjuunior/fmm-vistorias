@@ -1,13 +1,14 @@
 // Textos dos tutoriais: um por tipo de tela. Quem mostra é o tour.js; a lista completa fica em Tutoriais (telatutoriais.js).
 // Passo: [item da tela, título, texto, extra]. Item: seletor, ou [seletor, texto do item]; " || " separa alternativas. extra: { em: destaca o bloco em volta, mais: junta os próximos n irmãos }.
 // Passo cujo item não está na tela é pulado: assim, o mesmo tutorial serve para tela vazia e cheia. Frases curtas, com os mesmos nomes que aparecem na tela.
+// Passo acrescentado depois, em uma tela que já tinha tutorial: extra { novo: 1 }. Quem já viu o tutorial dessa tela vê só os passos novos.
 
 export const GRUPOS_TUT = [['dia', 'Início e dia a dia'], ['cli', 'Clientes'], ['ges', 'Serviços, propostas e cobrança'], ['ass', 'Assessoria condominial'], ['lau', 'Laudo: etapas comuns'], ['esp', 'Laudo: telas de cada tipo'], ['edi', 'Desenho, fotos e assinatura'], ['emp', 'Empresa'], ['apa', 'Cópia e aparelho']];
 
 const rot = e => e?.innerText?.trim().split('\n')[0] || '';
 const temOp = (e, k) => rot([...(e?.querySelectorAll('.st') || [])].find(b => b.classList.contains(`st-${k}`)));
 // as respostas do checklist mudam de nome conforme o laudo: o texto usa as que estão na tela
-const respostas = e => { const [c, nc, i, na] = ['C', 'NC', 'IN', 'NA'].map(k => temOp(e, k)); return c && nc ? `"${c}": está em ordem. "${nc}": tem problema e abre uma ficha.${i ? ` "${i}": não há aqui.` : ''}${na ? ` "${na}": não deu para ver.` : ''}` : 'Diga se o item está em ordem, se tem problema, se não existe no local ou se não deu para ver. O problema abre uma ficha.'; };
+const respostas = e => { const [c, nc, i, na] = ['C', 'NC', 'IN', 'NA'].map(k => temOp(e, k)); return c && nc ? `${/igual/i.test(c) ? `"${c}": continua como estava, com ou sem defeito. "${nc}": apareceu, piorou ou foi consertado, e abre uma ficha.` : `"${c}": está em ordem. "${nc}": tem problema e abre uma ficha.`}${i ? ` "${i}": não há aqui.` : ''}${na ? ` "${na}": não deu para ver.` : ''}` : 'Diga se o item está em ordem, se tem problema, se não existe no local ou se não deu para ver. O problema abre uma ficha.'; };
 const FOTOS = ['#cam || label.btn.prim', 'Fotos', 'Tire uma de longe, para mostrar o lugar, e outra de perto, com o problema. Depois, "Anotar" põe setas e círculos, e "Enquadrar" recorta.', { em: '.linha2' }];
 const ABAS = (x, t = 'Partes da ficha') => ['.abas', t, x];
 const CONCLUI = (x = 'O app salva sozinho enquanto você preenche. Este botão volta para o painel.') => [['main a.btn.prim.grande', /Concluir/], 'Concluir', x];
@@ -17,6 +18,10 @@ const FINAL = [
 ];
 const DADOS = ['.pts .cartao', 'Comece pelos dados', 'Contratante, imóvel, data e equipamentos. Saem na capa e nas primeiras folhas.'];
 const ORGANIZA = ['#organiza', 'Organizar', 'Muda a ordem do percurso ou tira o que não existe no imóvel.'];
+const N = { novo: 1 };
+const ROT = ['#roteiro', 'Roteiro para imprimir', 'Folhas para levar e preencher à mão, com os itens, as perguntas e espaço para desenhar. Depois, passe as respostas para o app.', N];
+const QF = ['.qf-b', 'Dados da foto', 'A data e a hora em que foi tirada. Toque para dizer quem enviou a foto ou para juntar a foto normal com a térmica.', N];
+const MAT = ['main a[href$="/materiais"]', 'Lista de materiais', 'O que comprar para os reparos, sem marca, em um PDF para o cliente pedir preços.', N];
 
 export const TUT = {
   // ---------- início e dia a dia ----------
@@ -30,6 +35,7 @@ export const TUT = {
   ] },
   nova: { g: 'dia', t: 'Novo trabalho', h: '#/nova', p: [
     ['.opc', 'Tipo de trabalho', 'Escolha pelo que o cliente pediu. Cada tipo traz o checklist, as normas e os capítulos certos. Se errar, troque depois em Dados.'],
+    [['.opc', /loca[çc][ãa]o/i], 'Vistoria de locação', 'Para a entrada e a saída do locatário. A saída já abre com as fotos e as respostas da entrada, para comparar local por local.', N],
     [['.opc', /parecer/i], 'Parecer técnico', 'Para analisar um assunto ou responder a quesitos de um processo. Pode ser feito com ou sem vistoria.'],
     [['.opc', /croqui/i], 'Só o croqui', 'Para desenhar uma planta sem fazer laudo. Sai em PDF, em imagem ou em arquivo para o AutoCAD.'],
   ] },
@@ -96,21 +102,21 @@ export const TUT = {
 
   // ---------- serviços, propostas e cobrança ----------
   gestao: { g: 'ges', t: 'Painel da empresa', h: '#/gestao', p: [
-    ['.pn .frase', 'A situação em uma frase', 'Quantos pontos pedem atenção e quais são. Verde quer dizer em dia; amarelo, atenção; vermelho, urgente.'],
-    ['.pn-cx', 'Caixa', 'Quanto há hoje, quanto falta receber e quanto deve haver em 90 dias, só com o que já foi contratado. Toque na linha para ver um dia.'],
-    ['.pn-l', 'Mês, propostas, trabalho e pendências', 'O sinal mostra se está em dia, e a frase diz o motivo. Toque em um quadro para abrir a lista.'],
+    ['.pn .frase', 'A situação em uma frase', 'Quantos pontos pedem atenção e quais são. Verde quer dizer em dia; amarelo, atenção; vermelho, urgente.', N],
+    ['.pn-cx', 'Caixa', 'Quanto há hoje, quanto falta receber e quanto deve haver em 90 dias, só com o que já foi contratado. Toque na linha para ver um dia.', N],
+    ['.pn-l', 'Mês, propostas, trabalho e pendências', 'O sinal mostra se está em dia, e a frase diz o motivo. Toque em um quadro para abrir a lista.', N],
     ['[data-olho]', 'Esconder valores', 'Cobre os valores na tela. Útil quando há um cliente por perto.'],
     [['main a.btn', /Novo serviço/], 'Novo serviço', 'Registre todo pedido que chega, mesmo sem certeza de fechar. O app acompanha até o recebimento.'],
     [['main h2', /Fazer agora/], 'Fazer agora', 'O que espera por você, do mais urgente para o menos. Toque em um assunto para abrir a lista.', { mais: 1 }],
-    [['main h2', /De onde veio o dinheiro/], 'De onde veio o dinheiro', 'Quanto cada tipo de serviço trouxe em 12 meses, e se a empresa depende de um cliente só.', { mais: 1 }],
-    [['main summary', /Como o app decide/], 'Como o app decide', 'A regra de cada sinal, para você conferir e confiar no que vê.'],
-    ['.pn-ab', 'Onde o app abre', 'No computador do escritório, o app pode abrir direto neste painel. A escolha vale só para o aparelho.'],
+    [['main h2', /De onde veio o dinheiro/], 'De onde veio o dinheiro', 'Quanto cada tipo de serviço trouxe em 12 meses, e se a empresa depende de um cliente só.', { mais: 1, novo: 1 }],
+    [['main summary', /Como o app decide/], 'Como o app decide', 'A regra de cada sinal, para você conferir e confiar no que vê.', N],
+    ['.pn-ab', 'Onde o app abre', 'No computador do escritório, o app pode abrir direto neste painel. A escolha vale só para o aparelho.', N],
   ] },
   servicos: { g: 'ges', t: 'Serviços', h: '#/gestao/servicos', p: [
     [['main a.btn', /Novo serviço/], 'Novo serviço', 'Registre todo pedido que chega. Dá para colar a mensagem do cliente e deixar o app separar os dados.'],
     ['#busca', 'Procurar', 'Pelo cliente, pelo endereço ou pelo número da proposta.'],
-    ['.bt-filt || #self', 'Filtros', 'Mostra só um tipo de serviço, uma pessoa da equipe ou um período.'],
-    ['#carga details', 'Carga de cada um', 'Quantos serviços e quantas horas de laudo cada pessoa tem pela frente. Toque em um nome para ver só os dela.'],
+    ['.bt-filt || #self', 'Filtros', 'Mostra só um tipo de serviço, uma pessoa da equipe ou um período.', N],
+    ['#carga details', 'Carga de cada um', 'Quantos serviços e quantas horas de laudo cada pessoa tem pela frente. Toque em um nome para ver só os dela.', N],
     ['a.cartao.srv', 'Serviço', 'Mostra o cliente, o valor e o que falta fazer. Eles ficam separados por etapa, do contato até o recebimento.'],
   ] },
   novoserv: { g: 'ges', t: 'Novo serviço', h: '#/gestao/novo', p: [
@@ -123,10 +129,13 @@ export const TUT = {
   serv: { g: 'ges', t: 'Serviço: resumo', h: '#/s/{s}', p: [
     ['[data-et]', 'Etapas', 'Mostram em que pé está o serviço. Se precisar, toque em uma etapa para mudar.', { em: 'nav, .et-s, div' }],
     ['.prox', 'Próximo passo', 'O app diz o que falta e traz o botão certo: proposta, vistoria, laudo ou cobrança.'],
+    ['#sprazos', 'Prazos do processo ou da Prefeitura', 'Copie a data da intimação ou da notificação. O app conta os dias, mostra o último dia e avisa antes.', N],
+    ['main a.cartao[href$="/guia"]', 'Guia da visita para o cliente', 'Um PDF que explica o que vai acontecer no dia e o que pedimos. Mande alguns dias antes.', N],
+    ['main a.cartao[href$="/visita"]', 'Registro da visita', 'O que foi visto, o que foi dito e as fotos. É a memória da empresa: não vai para o cliente.', N],
     ABAS('Proposta tem o preço e o PDF. Valores tem os recebimentos. Tarefas e horas guarda lembretes e o tempo gasto.', 'Partes do serviço'),
     [['main h2', /^Laudos/], 'Laudos', 'Crie o laudo por aqui: ele já vem com o cliente, o imóvel e o que foi contado no pedido.', { mais: 1 }],
     [['main h2', /Dados do serviço/], 'Dados do serviço', 'Data e horário da vistoria, prazo e valor. As datas entram na agenda e em Meu dia.', { mais: 2 }],
-    [['main h2', /Depois da entrega/], 'Depois da entrega', 'Lembretes para apresentar o laudo, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente. Toque em um para escrever, mudar a data ou dizer que não se aplica.', { mais: 1 }],
+    [['main h2', /Depois da entrega/], 'Depois da entrega', 'Lembretes para apresentar o laudo, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente. Toque em um para escrever, mudar a data ou dizer que não se aplica.', { mais: 1, novo: 1 }],
   ] },
   'serv-prop': { g: 'ges', t: 'Serviço: proposta', h: '#/s/{s}/proposta', p: [
     [['main a.btn', /Calcular o preço/], 'Calcular o preço', 'Soma horas, deslocamento, impostos e margem com os preços que você cadastrou.'],
@@ -134,7 +143,7 @@ export const TUT = {
     ['[data-pag]', 'Formas de pagamento', 'Marque as que vão na proposta. O app calcula e escreve cada uma.', { em: '.chips' }],
     ['[data-neg]', 'Negociar o pagamento', 'Para quando o cliente pede outra condição. Mostra o cartão em até 12 vezes, com a parcela, o total e quanto a empresa recebe.'],
     ['main [data-fc="modo"]', 'Completa ou resumida', 'A completa tem capa, capítulos e recursos técnicos. A resumida tem duas folhas.', { em: '.chips' }],
-    ['#pzd', 'Prazo possível', 'O app soma as horas dos laudos que estão na fila e diz quando este ficaria pronto. Se o prazo escrito for menor, ele avisa.'],
+    ['#pzd', 'Prazo possível', 'O app soma as horas dos laudos que estão na fila e diz quando este ficaria pronto. Se o prazo escrito for menor, ele avisa.', N],
     [['main h2', /Conteúdo/], 'Conteúdo', 'Toque em uma parte para mudar o texto só nesta proposta. O modelo fica em "Textos da proposta".', { mais: 2 }],
     ['#pver', 'Ver a proposta', 'Abre o PDF para conferir. Depois de enviar, o app avisa se o cliente demorar a responder.'],
   ] },
@@ -147,7 +156,22 @@ export const TUT = {
   'serv-tar': { g: 'ges', t: 'Serviço: tarefas e horas', h: '#/s/{s}/tarefas', p: [
     ['#tnova', 'Tarefas', 'Lembretes ligados a este serviço. Com data, aparecem em Meu dia.'],
     [['main h2', /Horas gastas/], 'Horas gastas', 'Anote o tempo de vistoria, análise e laudo. Ajuda a saber se o preço cobriu o trabalho.', { mais: 1 }],
-    ['#hprev', 'Horas previstas', 'Quanto o serviço deve levar. Com isso, o app calcula a data em que o laudo fica pronto e avisa se passar do prazo.'],
+    ['#hprev', 'Horas previstas', 'Quanto o serviço deve levar. Com isso, o app calcula a data em que o laudo fica pronto e avisa se passar do prazo.', N],
+  ] },
+  'serv-guia': { g: 'ges', t: 'Serviço: guia da visita', h: '#/s/{s}/guia', p: [
+    ['[data-gm]', 'Dia e hora', 'O guia usa a data marcada no serviço. Se ela mudar depois do envio, o app avisa para mandar de novo.', { em: '.aviso' }],
+    ['[data-gh]', 'Quanto tempo leva', 'Assim, o cliente se organiza para estar no local. Diga também quantas visitas serão e quem vai.', { em: '.chips' }],
+    [['main h2', /^Textos/], 'Textos', 'Já vêm prontos para este tipo de serviço. Toque em uma parte para ler, mudar ou guardar como modelo.', { mais: 1 }],
+    ['[data-gver]', 'Ver o guia em PDF', 'Confira antes de mandar.'],
+    ['[data-genv]', 'Enviar', 'O app monta a mensagem com o dia e a hora. Compartilhe o PDF junto e marque como enviado.'],
+  ] },
+  'serv-vis': { g: 'ges', t: 'Serviço: registro da visita', h: '#/s/{s}/visita', p: [
+    ['.como-marcar', 'Memória interna', 'Fica só com a empresa. Se surgir dúvida depois, mostra o que foi visto e o que foi dito naquele dia.'],
+    [['main .fld', /^O que foi visto/], 'O que foi visto', 'Escreva só o que você viu. Suposição sobre a causa vai marcada como suposição.'],
+    [['main label.btn', /Tirar foto/], 'Fotos', 'Ficam guardadas junto com a visita. A legenda ajuda a lembrar onde foi.', { em: '.linha2' }],
+    [['main .fld', /^Urgência/], 'Urgência aparente', 'Se houver risco, marque e escreva quem foi avisado e a que horas.'],
+    [['main .fld', /^Serviço (indicado|a propor)/], 'Próximo passo', 'Escolha o serviço que resolve o caso. Ele abre com o cliente, o imóvel e o que você anotou aqui.'],
+    ['[data-vc] || [data-vs]', 'Concluir', 'Fecha a visita e oferece montar a proposta do próximo serviço.'],
   ] },
   'serv-ia': { g: 'ges', t: 'Textos da proposta com IA', h: '#/s/{s}/ia', p: [
     ['main .fld', 'O que o cliente pediu', 'Conte o caso em poucas palavras. O app junta com os dados do serviço e monta o pedido para a IA.'],
@@ -156,12 +180,12 @@ export const TUT = {
     ['main [data-colar]', 'Colar a resposta', 'O app separa os textos e você aprova um por um.'],
   ] },
   agenda: { g: 'ges', t: 'Agenda: semana', h: '#/gestao/agenda/semana', p: [
-    ['.visoes', 'Semana ou lista', 'A semana mostra os horários de cada dia. A lista mostra tudo em ordem de data, com o que está atrasado no começo.'],
-    ['.ag-f .chips', 'De quem', 'Mostra os compromissos da equipe toda ou de uma pessoa só.'],
-    ['.cx.semana', 'Os dias', 'Cada linha é um dia, das 8 h às 18 h. Toque em um compromisso para abrir ou em um horário vazio para marcar algo ali.'],
-    ['.enc', 'Mesmo horário', 'O app avisa quando dois compromissos caem juntos e já sugere outro horário.'],
+    ['.visoes', 'Semana ou lista', 'A semana mostra os horários de cada dia. A lista mostra tudo em ordem de data, com o que está atrasado no começo.', N],
+    ['.ag-f .chips', 'De quem', 'Mostra os compromissos da equipe toda ou de uma pessoa só.', N],
+    ['.cx.semana', 'Os dias', 'Cada linha é um dia, das 8 h às 18 h. Toque em um compromisso para abrir ou em um horário vazio para marcar algo ali.', N],
+    ['.enc', 'Mesmo horário', 'O app avisa quando dois compromissos caem juntos e já sugere outro horário.', N],
     ['main [data-nt]', 'Nova tarefa', 'Um lembrete com data e horário. Vistorias, visitas e prazos de entrega entram sozinhos, a partir dos serviços.'],
-    ['#agprazo', 'Quando dá para entregar', 'Soma as horas que faltam nos laudos e diz em que dia um pedido novo ficaria pronto. Olhe aqui antes de prometer um prazo.'],
+    ['#agprazo', 'Quando dá para entregar', 'Soma as horas que faltam nos laudos e diz em que dia um pedido novo ficaria pronto. Olhe aqui antes de prometer um prazo.', N],
   ] },
   'agenda-lista': { g: 'ges', t: 'Agenda: lista', h: '#/gestao/agenda/lista', p: [
     ['main .tar-l', 'Compromisso', 'Toque para abrir o serviço, a visita ou a tarefa.'],
@@ -171,7 +195,7 @@ export const TUT = {
   financeiro: { g: 'ges', t: 'Financeiro', h: '#/gestao/financeiro', p: [
     ['main .mes', 'Mês', 'Troque o mês pelas setas. O que ficou atrasado de outros meses aparece em uma linha separada.'],
     ['.tiles', 'Resumo do mês', 'O que entrou, o que falta entrar, o que foi pago e o que ainda falta pagar.'],
-    ['main .vai', 'Contas fixas, situação e fechamento', 'Contas fixas lança sozinho o que se repete. Situação mostra a previsão do caixa. Fechar o mês gera a página do contador.'],
+    ['main .vai', 'Contas fixas, situação e fechamento', 'Contas fixas lança sozinho o que se repete. Situação mostra a previsão do caixa. Fechar o mês gera a página do contador.', N],
     ['details.notas', 'Notas fiscais a emitir', 'O app lembra de cada recebimento com nota. Depois de emitir, toque em "Emitida".'],
     ['main [data-lk]', 'Cobrar', 'Monta a mensagem de cobrança, com PIX, QR Code ou link do cartão.'],
     ['main [data-lb]', 'Recebi', 'Registre o dia, a forma e o valor. No cartão, o app desconta a taxa e mostra quando cai na conta.'],
@@ -291,7 +315,7 @@ export const TUT = {
   'v-rec': { g: 'lau', t: 'Painel: vistoria de recebimento', h: '#/v/{rec}', p: [
     DADOS,
     ['.cartao.amb', 'Ambientes', 'Cada ambiente tem o seu checklist. A barra mostra quanto já foi verificado.'],
-    ORGANIZA,
+    ORGANIZA, ROT,
     [['main h2', /Não conformidades/], 'Não conformidades', 'Cada problema marcado no checklist vira uma ficha, com foto, local e descrição.', { mais: 1 }],
     ...FINAL,
   ] },
@@ -299,6 +323,7 @@ export const TUT = {
     DADOS,
     [['.pts .cartao', /obra vizinha/i], 'Fotos da obra vizinha', 'O terreno, os limites e os muros, vistos da rua. Provam como estava antes da obra.'],
     ['.cartao.amb', 'Ambientes ou trechos', 'Registre todos, mesmo os que estão em bom estado: a cautelar documenta como o imóvel estava no dia.'],
+    ROT,
     [['main h2', /Anomalias/], 'Anomalias', 'Cada uma vira uma ficha, com foto, medida e local.', { mais: 1 }],
     ...FINAL,
   ] },
@@ -307,6 +332,7 @@ export const TUT = {
     [['.pts .cartao', /Edificação e histórico/], 'Edificação e histórico', 'Idade, porte, uso e o que o síndico contou. Define os prazos e os sistemas a inspecionar.'],
     [['.pts .cartao', /^Documentos/], 'Documentos', 'O que foi pedido, recebido e o que falta. A lista sai no laudo.'],
     ['.cartao.amb', 'Locais', 'Um checklist para cada parte do prédio, da cobertura ao subsolo.'],
+    ROT,
     [['main h2', /Anomalias/], 'Anomalias e falhas', 'Cada ficha recebe origem, prioridade e prazo.', { mais: 1 }],
     [['main h2', /Análise/], 'Análise', 'Preencha depois das fichas: o plano de ação sai delas, em ordem de prioridade.', { mais: 1 }],
     ...FINAL,
@@ -315,6 +341,7 @@ export const TUT = {
     DADOS,
     [['.pts .cartao', /Relato e triagem/], 'Relato e triagem', 'Comece pelo que o cliente contou. As respostas indicam as causas mais prováveis e os ensaios.'],
     ['.cartao.amb', 'Locais', 'Onde o problema aparece e onde ele pode nascer: o cômodo com a mancha e o banheiro de cima.'],
+    ROT,
     [['main h2', /Manifestações/], 'Manifestações', 'O que se vê: mancha, fissura, peça solta. Cada uma vira uma ficha.', { mais: 1 }],
     [['main h2', /Análise/], 'Análise', 'Ensaios, causas e recuperação, nesta ordem. A causa só é confirmada com prova.', { mais: 1 }],
     ...FINAL,
@@ -324,6 +351,7 @@ export const TUT = {
     [['.pts .cartao', /Negócio/], 'Negócio e histórico', 'Em que pé está a compra e o que o vendedor contou sobre reformas e problemas.'],
     [['.pts .cartao', /Documentos e áreas/], 'Documentos e áreas', 'Compara a matrícula, o IPTU e a planta com o que foi medido.'],
     ['.cartao.amb', 'Locais', 'O checklist de cada cômodo, com os pontos que mais pesam para quem vai comprar.'],
+    ROT,
     [['main h2', /Análise/], 'Análise', 'Reparos por urgência, o que não deu para ver e os passos antes de assinar.', { mais: 1 }],
     ...FINAL,
   ] },
@@ -333,7 +361,19 @@ export const TUT = {
     ['.cartao.amb', 'Capítulos', 'Escreva um por vez. Fotos e fichas citadas no texto ganham o número certo sozinhas.'],
     ['#addcap', 'Acrescentar capítulo', 'Texto livre, quesitos ou fichas de constatação.'],
     [['main h2', /Fechamento/], 'Fechamento', 'A conclusão e a lista de normas e documentos.', { mais: 1 }],
+    ROT,
     FINAL[1],
+  ] },
+  'v-loc': { g: 'lau', t: 'Painel: vistoria de locação', h: '#/v/{loc}', p: [
+    ['main a.cartao[href$="/mudou"]', 'Comparação com a entrada', 'O resumo do que mudou desde a entrada: o que já existia, o que apareceu e as fotos que falta repetir.'],
+    DADOS,
+    [['.pts .cartao', /Chaves, medidores/], 'Chaves, medidores e capacidade', 'Quantas chaves foram entregues, as leituras de luz, água e gás e o que a instalação aguenta.'],
+    ['.cartao.amb', 'Locais', 'Cada cômodo tem fotos, acabamentos, móveis e o checklist. Na saída, tudo já vem com o que havia na entrada.'],
+    ORGANIZA, ROT,
+    [['main h2', /Ocorrências/], 'Ocorrências', 'Cada defeito vira uma ficha com foto. Na saída, a ficha também diz o tipo da mudança.', { mais: 1 }],
+    [['main h2', /Fechamento/], 'Conclusão e ciência das partes', 'O texto final e as assinaturas de quem aluga e de quem ocupa.', { mais: 1 }],
+    ...FINAL,
+    ['#saidanova', 'Vistoria de saída', 'Quando o imóvel for devolvido, comece por aqui. A saída nasce desta vistoria, com as fotos e as respostas dela.'],
   ] },
   'v-croqui': { g: 'lau', t: 'Só o croqui', h: '#/v/{croqui}', p: [
     ['main [data-des]', 'Desenhar', 'Abre a tela de desenho, com paredes, portas, janelas e cotas.'],
@@ -347,8 +387,13 @@ export const TUT = {
   'v-dados': { g: 'lau', t: 'Dados da vistoria', h: '#/v/{v}/dados', p: [
     ['.indice', 'Partes dos dados', 'Toque para ir direto. O ponto colorido mostra onde falta preencher.'],
     ['#trocat', 'Trocar o tipo', 'Começou com o tipo errado? Troque aqui. O app avisa se algo não servir no tipo novo.'],
+    ['#finalidade', 'Para que serve o laudo', 'Se o laudo é para a Prefeitura, escolha "Autovistoria". O app traz a lei da cidade, o prazo da notificação e a ciência do síndico.', N],
+    ['#fase', 'Momento da locação', 'Entrada, saída ou durante o contrato. Muda as respostas do checklist e o texto do laudo.', N],
     ['#copiard', 'Copiar de outro trabalho', 'No mesmo prédio ou na mesma obra, traz o endereço, a construtora e o que se repete.'],
     ['#clesc', 'Escolher do cadastro', 'Traz nome, documento, telefone e endereço de um cliente já cadastrado.'],
+    ['.tempo-l', 'Tempo no dia', 'Sol ou chuva, no dia e antes. Ajuda a explicar uma mancha de umidade ou uma laje molhada.', N],
+    ['#idamais', 'Outra visita ao local', 'Voltou ao imóvel antes de entregar o laudo? Registre cada visita, com a data e o que foi feito.', N],
+    [['main summary', /Partes e contrato/], 'Partes e contrato', 'Quem aluga, quem ocupa, a administradora e as datas. O app avisa quando o contrato estiver perto do fim.', N],
     [['main summary', /Pacotes/], 'Pacotes de itens', 'Checklists a mais, como piscina, gás ou acessibilidade. Ligue só os que fazem parte do serviço.'],
     [['main summary', /Equipamentos/], 'Equipamentos usados', 'O app sugere pelos dados do trabalho. Deixe marcado só o que você usou no local.'],
   ] },
@@ -367,11 +412,21 @@ export const TUT = {
   ] },
   'v-gerais': { g: 'lau', t: 'Fotos gerais do ambiente', h: '#/v/{v}/a/{amb}/gerais', p: [
     ['main label.btn.prim', 'Tirar foto', 'Mostre o ambiente inteiro, de cantos opostos. Pode tirar várias.', { em: '.linha2' }],
-    ['main .foto || main figure', 'Foto', 'Toque para marcar, enquadrar ou ocultar um rosto ou uma placa. A legenda sai no laudo.'],
+    ['main .foto || main figure', 'Foto', 'Toque para marcar, enquadrar ou ocultar um rosto ou uma placa. A legenda sai no laudo.'], QF,
     CONCLUI('Volta para o checklist deste ambiente.'),
   ] },
+  'v-amb-loc': { g: 'lau', t: 'Locação: checklist do local', h: '#/v/{loc}/a/{amb}', p: [
+    ['.indice', 'Grupos do checklist', 'Toque em "Faltam" para ir ao próximo item sem resposta. O visto mostra o grupo pronto.'],
+    ['.par-es', 'Entrada e agora', 'A foto da entrada fica ao lado da de hoje. Toque nela para ver o ângulo e fotografe do mesmo ponto.'],
+    ['.fotogeral', 'Fotos gerais do local', 'O cômodo inteiro, de cantos opostos. São elas que provam o estado do imóvel, na entrada e na saída.'],
+    ['[data-dobra="acab"]', 'Acabamentos', 'O material e o estado do piso, das paredes, do teto e das portas. Os materiais vêm do local anterior: confira.'],
+    ['[data-dobra="bens"]', 'Móveis e equipamentos', 'Só o que é do dono do imóvel. Na saída, a lista volta, para dizer o que está igual, gasto, com dano ou faltando.'],
+    ['.item .sts', 'Responder o item', respostas],
+    ['.item button.i[data-info]', 'Como testar', 'Explica o que olhar, como testar e o que já é defeito.'],
+    ['.item a.mini-btn', 'Ficha da ocorrência', 'Abre a ficha para a foto, o local e a descrição. Pode ser feita na hora ou depois.'],
+  ] },
   'v-nc': { g: 'lau', t: 'Ficha do problema', h: '#/v/{v}/nc/{nc}', p: [
-    FOTOS,
+    FOTOS, QF,
     ['[data-n="titulo"]', 'Título', 'Já vem do checklist. Mude se quiser ser mais específico.', { em: '.fld' }],
     ['[data-n="local"]', 'Local exato', 'Escreva de um jeito que outra pessoa ache: "parede da janela, lado direito".', { em: '.fld' }],
     ['[data-n="descricao"]', 'Descrição no laudo', 'O app monta um texto com o que você marcou. Leia e ajuste: é ele que sai no documento.', { em: '.fld' }],
@@ -379,8 +434,17 @@ export const TUT = {
     ['#repete', 'Repetir em outro lugar', 'O mesmo problema em outro ambiente? Cria uma ficha igual e você só muda a foto e o local.'],
     ['#concluir', 'Concluir a ficha', 'Volta para o checklist. Dá para completar a ficha mais tarde.'],
   ] },
+  'v-nc-loc': { g: 'lau', t: 'Ficha da locação', h: '#/v/{loc}/nc/{nct}', p: [
+    FOTOS, QF,
+    ['[data-tit]', 'Títulos prontos', 'Toque no que combina com o item. Se preferir, escreva o seu no campo de baixo.', { em: '.chips' }],
+    ['[data-n="local"]', 'Local exato', 'Escreva de um jeito que outra pessoa ache: "parede da janela, lado direito".', { em: '.fld' }],
+    ['[data-ajuda="mudLoc"]', 'O que mudou', 'Desgaste do uso, dano, alteração ou falta. O laudo descreve a mudança. Quem paga é decidido pelas partes.', { em: '.fld' }],
+    ['[data-ajuda="autLoc"]', 'Foi autorizada?', 'Para furo, pintura ou instalação feita durante a locação. Anote o documento, se houver.', { em: '.fld' }],
+    ['[data-n="descricao"]', 'Descrição no laudo', 'O app monta um texto com o que você marcou. Leia e ajuste: é ele que sai no documento.', { em: '.fld' }],
+    ['#concluir', 'Concluir a ficha', 'Volta para o checklist. Dá para completar a ficha mais tarde.'],
+  ] },
   'v-nc-tec': { g: 'lau', t: 'Ficha com análise', h: '#/v/{tec}/nc/{nct}', p: [
-    FOTOS,
+    FOTOS, QF,
     ['[data-vs]', 'O que você viu', 'Toque no que aparece no local. O app usa as respostas para escrever a descrição.', { em: '.chips' }],
     ['[data-n="descricao"]', 'Descrição no laudo', 'Montada com o que você marcou e mediu. Leia e ajuste: é ela que sai no documento.', { em: '.fld' }],
     [['main summary', /Causas prováveis/], 'Causas prováveis', 'Marque só as que combinam com o que foi visto.'],
@@ -392,7 +456,7 @@ export const TUT = {
   'v-fotos': { g: 'lau', t: 'Fotos gerais do imóvel', h: '#/v/{v}/fotos', p: [
     ['main label.btn.prim', 'Tirar foto', 'Fachada, acesso, porta da unidade e medidores. A primeira fachada pode ir na capa.', { em: '.linha2' }],
     ['main [data-lay]', 'Arranjo no PDF', 'Quantas fotos por linha saem no laudo.', { em: '.chips, .lay, div' }],
-    ['main .foto || main figure', 'Foto', 'Toque para marcar, enquadrar ou ocultar um rosto ou uma placa. A legenda sai no laudo.'],
+    ['main .foto || main figure', 'Foto', 'Toque para marcar, enquadrar ou ocultar um rosto ou uma placa. A legenda sai no laudo.'], QF,
     CONCLUI(),
   ] },
   'v-art': { g: 'lau', t: 'ART', h: '#/v/{v}/art', p: [
@@ -489,17 +553,21 @@ export const TUT = {
   ] },
   't-plano': { g: 'esp', t: 'Inspeção: plano de ação', h: '#/v/{insp}/plano', p: [
     ['main h2', 'Prioridades', 'A ordem vem das fichas: o que ameaça a segurança fica no topo.', { mais: 1 }],
-    ['main button.i', 'De onde vem', 'Para mudar a posição de um item, abra a ficha dele e ajuste a prioridade.'],
+    ['main button.i', 'De onde vem', 'Para mudar a posição de um item, abra a ficha dele e ajuste a prioridade.'], MAT,
   ] },
   't-conc-insp': { g: 'esp', t: 'Inspeção: conclusão', h: '#/v/{insp}/conc', p: [
     ['[data-ajuda="sisNao"]', 'Sistemas não inspecionados', 'Diga o que não foi visto e por quê. Isso protege você e deixa o laudo claro.', { em: 'h2' }],
     ['#usaprox || [data-alvo="prox"]', 'Próxima inspeção', 'O app sugere o prazo pela lei do município ou pela idade do prédio.'],
+    ['[data-ajuda="autoGar"]', 'Segurança e estabilidade', 'Na autovistoria, a lei pode pedir por quanto tempo elas estão garantidas. A decisão é de quem assina: o app não sugere o prazo.', { em: 'h2', novo: 1 }],
     ['[data-ajuda="concTec"]', 'Conclusão do laudo', 'O texto se monta com os dados do laudo. Se você editar, o app para de atualizar e avisa.', { em: 'h2' }],
+    ['[data-ajuda="autoCie"]', 'Ciência do responsável legal', 'A assinatura do síndico ou do proprietário, na tela ou no papel. Mostra que ele recebeu o laudo e os prazos.', { em: 'h2', novo: 1 }],
   ] },
   't-relato': { g: 'esp', t: 'Investigação: relato e triagem', h: '#/v/{inv}/relato', p: [
     ['.temas', 'O que será investigado', 'Umidade, fissura, revestimento solto. A escolha muda as perguntas, os ensaios e as normas.'],
+    ['[data-ajuda="objInv"]', 'O que foi vistoriado', 'Em poucas palavras, como "piscina" ou "fachada dos fundos". Vira o título do laudo.', { em: '.fld', novo: 1 }],
     ['.relato', 'O que o cliente contou', 'O texto do pedido. Toque para levar ao campo abaixo e ajustar.'],
     ['[data-ajuda="motivoInv"]', 'Pedido e relato', 'O que o contratante quer saber e a história do problema.', { em: 'h2' }],
+    ['[data-ajuda="objsInv"]', 'Objetivos do laudo', 'O que o laudo precisa responder. Escolha da lista ou escreva. A conclusão responde um por um.', { em: '.fld', novo: 1 }],
     ['[data-ajuda="sintoma"]', 'Triagem', 'Quando piora, onde aparece, desde quando. As respostas indicam as causas mais prováveis.', { em: 'h2' }],
   ] },
   't-ensaios': { g: 'esp', t: 'Investigação: ensaios e medições', h: '#/v/{inv}/ensaios', p: [
@@ -509,6 +577,7 @@ export const TUT = {
   't-ensaio': { g: 'esp', t: 'Investigação: um ensaio', h: '#/v/{inv}/ensaios/{ens}', p: [
     ['#ecomo', 'Como fazer', 'O passo a passo do ensaio e os cuidados para o resultado valer.'],
     [['main h2', /Leituras/], 'Leituras', 'Um valor por ponto. Escreva onde fica cada um, para poder repetir depois.', { mais: 1 }],
+    ['main .md-d', 'Desenho das leituras', 'O app desenha o que foi medido e calcula: quanto a água baixa por dia, a diferença de nível ou o caimento. Sai no laudo.', N],
     [['main .fld', /^Resultado/], 'Resultado', 'O que o ensaio mostrou, sem concluir a causa ainda.'],
     ['main [data-mul]', 'Fichas ligadas', 'Marque os problemas que este ensaio ajuda a explicar.', { em: '.chips' }],
   ] },
@@ -521,10 +590,11 @@ export const TUT = {
   't-terapia': { g: 'esp', t: 'Investigação: recuperação', h: '#/v/{inv}/terapia', p: [
     ['[data-ajuda="efeito"]', 'Medida imediata', 'O que fazer já, antes do reparo: fechar um registro, isolar uma área.', { em: 'h2' }],
     ['[data-alvo="trs"]', 'Sequência de recuperação', 'Os reparos na ordem certa: primeiro a causa, depois o dano.'],
-    ['#tbusca', 'Procurar outro tratamento', 'A lista de reparos do app, com etapas e cuidados.'],
+    ['#tbusca', 'Procurar outro tratamento', 'A lista de reparos do app, com etapas e cuidados.'], MAT,
     ['[data-ajuda="naoRec"]', 'Reparos não recomendados', 'O que parece resolver e só esconde o problema.', { em: 'h2' }],
   ] },
   't-conc-inv': { g: 'esp', t: 'Investigação: conclusão', h: '#/v/{inv}/conc', p: [
+    ['[data-ajuda="respObj"]', 'Resposta de cada objetivo', 'O app sugere um texto com o que foi medido e concluído. Leia, ajuste e complete o que ficou em branco.', { em: 'h2', novo: 1 }],
     ['[data-ajuda="quesitos"]', 'Quesitos', 'Perguntas que o cliente ou o advogado pediu para responder. Sem perguntas, deixe vazio.', { em: 'h2' }],
     ['[data-ajuda="concTec"]', 'Conclusão do laudo', 'O texto se monta com os dados do laudo. Se você editar, o app para de atualizar e avisa.', { em: 'h2' }],
   ] },
@@ -540,7 +610,7 @@ export const TUT = {
   ] },
   't-reparos': { g: 'esp', t: 'Compra: reparos', h: '#/v/{compra}/reparos', p: [
     ['main h2', 'Quando fazer', 'As ocorrências separadas por urgência: antes de ocupar, no primeiro ano ou sem pressa.', { mais: 1 }],
-    [['main h2', /Situação de cada sistema/], 'Cada sistema', 'Um resumo de elétrica, água, estrutura e acabamentos, para o comprador entender rápido.', { mais: 1 }],
+    [['main h2', /Situação de cada sistema/], 'Cada sistema', 'Um resumo de elétrica, água, estrutura e acabamentos, para o comprador entender rápido.', { mais: 1 }], MAT,
   ] },
   't-limites': { g: 'esp', t: 'Compra: o que não foi verificado', h: '#/v/{compra}/limites', p: [
     ['main h2', 'O que não foi verificado', 'O app já traz o que ficou sem resposta no checklist. Complete com o que não deu para testar.', { mais: 1 }],
@@ -553,6 +623,36 @@ export const TUT = {
   't-conc-compra': { g: 'esp', t: 'Compra: passos e conclusão', h: '#/v/{compra}/conc', p: [
     ['[data-ajuda="passosCompra"]', 'Antes de assinar', 'O que pedir ao vendedor e ao condomínio. Marque os que valem para este caso.', { em: 'h2' }],
     ['[data-ajuda="concTec"]', 'Conclusão do laudo', 'O texto se monta com os dados do laudo. Se você editar, o app para de atualizar e avisa.', { em: 'h2' }],
+  ] },
+  't-entrega': { g: 'esp', t: 'Locação: chaves e medidores', h: '#/v/{loc}/entrega', p: [
+    ['[data-ck]', 'Chaves e controles', 'Conte cada tipo. Na saída, escreva quantas voltaram: o app mostra o que falta.', { em: '.chv' }],
+    ['[data-cm]', 'Acrescentar', 'Toque no que existe no imóvel: portão, cartão de acesso, caixa de correio.', { em: '.chips' }],
+    [['main label.btn', /Fotografar as chaves/], 'Foto das chaves', 'Todas juntas, em uma foto só. Evita dúvida depois.', { em: '.linha2' }],
+    ['h2[data-alvo="medidores"]', 'Medidores', 'A leitura separa o consumo de quem sai e de quem entra. Fotografe o visor de perto.'],
+    ['h2[data-alvo="capacidade"]', 'Capacidade instalada', 'Disjuntor geral, pontos de ar-condicionado, água e gás. É a dúvida mais comum em ponto comercial.'],
+    CONCLUI(),
+  ] },
+  't-mudou': { g: 'esp', t: 'Locação: comparação com a entrada', h: '#/v/{locs}/mudou', p: [
+    ['#verent', 'Vistoria de entrada', 'Abre a vistoria anterior, do jeito que foi entregue.'],
+    ['.resumo-m', 'Resumo', 'Quantas mudanças de cada tipo. Os números vêm das fichas.'],
+    ['main [data-rv]', 'O que já existia', 'Diga se cada ocorrência está igual, piorou ou foi reparada. Cada uma aceita foto nova.', { em: '.sts' }],
+    [['main h2', /O que apareceu/], 'O que apareceu', 'As fichas abertas no checklist quando você marcou "Mudou".', { mais: 1 }],
+    [['main h2', /Fotos por repetir/], 'Fotos por repetir', 'Locais com foto da entrada e sem a de agora. Toque para ir direto.', { mais: 1 }],
+    CONCLUI(),
+  ] },
+  't-conc-loc': { g: 'esp', t: 'Locação: conclusão e ciência', h: '#/v/{loc}/conc', p: [
+    ['[data-ajuda="concTec"]', 'Conclusão do laudo', 'O texto se monta com os dados do laudo. Se você editar, o app para de atualizar e avisa.', { em: 'h2' }],
+    ['h2[data-alvo="ciencia"]', 'Ciência das partes', 'Mostra que cada pessoa recebeu o laudo. Assinar não quer dizer que ela concorda com tudo.'],
+    [['main .bloco .fld', /[Rr]essalva/], 'Ressalva', 'O que a pessoa não aceita, com as palavras dela. Sai na folha de assinaturas.'],
+    ['[data-ca]', 'Assinar na tela', 'Colha com o laudo pronto, antes de gerar o PDF final. Sem isso, a folha sai com a linha para assinar no papel.'],
+    ['[data-cp]', 'Outra pessoa', 'Fiador, administradora ou representante de uma das partes.', { em: '.chips' }],
+    CONCLUI(),
+  ] },
+  'v-materiais': { g: 'esp', t: 'Lista de materiais', h: '#/v/{mat}/materiais', p: [
+    ['main details.mais', 'Materiais', 'Vêm dos tratamentos do laudo, sem marca. Toque em um para escrever a quantidade ou um produto de referência.'],
+    ['#mcat', 'Material do catálogo', 'Acrescenta um item que o app já conhece, com o que pedir na compra.'],
+    ['#moutro', 'Outro material', 'Para o que não está na lista do app.'],
+    ['#menv', 'Compartilhar a lista', 'Envia o PDF. O nome do cliente não sai, porque a lista costuma ir para lojas.'],
   ] },
   't-assunto': { g: 'esp', t: 'Parecer: assunto e objetivo', h: '#/v/{par}/assunto', p: [
     [['main .fld', /^Assunto/], 'Assunto', 'Uma frase com o tema e o local. Vira o nome do trabalho na lista e sai na capa.'],
@@ -623,7 +723,7 @@ export const TUT = {
     [['main h2', /Para receber/], 'Para receber', 'Chave PIX e conta. Entram nas cobranças, no QR Code e na proposta. Ficam só neste aparelho.', { mais: 1 }],
     ['#tagt', 'Link do cartão', 'Com o nome da sua conta, o app cria o link de pagamento com o valor de cada serviço.', { em: '.fld, .cx' }],
     [['main h2', /Nota fiscal/], 'Nota fiscal', 'Ligue para o app lembrar de emitir a nota de cada recebimento.'],
-    [['main h2', /Depois da entrega/], 'Depois da entrega', 'O endereço da página de avaliação da empresa e o que o app deve lembrar depois de cada laudo entregue.', { mais: 1 }],
+    [['main h2', /Depois da entrega/], 'Depois da entrega', 'O endereço da página de avaliação da empresa e o que o app deve lembrar depois de cada laudo entregue.', { mais: 1, novo: 1 }],
     [['main label.btn, main button', /logo/i], 'Logo', 'Envie a imagem e o app sugere as cores do laudo a partir dela.', { em: 'label' }],
   ] },
   'emp-equipe': { g: 'emp', t: 'Equipe e assinaturas', h: '#/empresa/equipe', p: [
@@ -688,8 +788,8 @@ export const TUT = {
 };
 
 // ---------- qual tutorial é o de cada tela ----------
-const PAINEL = { recebimento: 'v-rec', obra: 'v-rec', areas: 'v-rec', cautelar: 'v-caut', inspecao: 'v-insp', patologia: 'v-inv', compra: 'v-compra', parecer: 'v-par', croqui: 'v-croqui' };
-const CONC = { inspecao: 't-conc-insp', patologia: 't-conc-inv', compra: 't-conc-compra', parecer: 't-conc-par' };
+const PAINEL = { recebimento: 'v-rec', obra: 'v-rec', areas: 'v-rec', cautelar: 'v-caut', inspecao: 'v-insp', patologia: 'v-inv', compra: 'v-compra', locacao: 'v-loc', parecer: 'v-par', croqui: 'v-croqui' };
+const CONC = { inspecao: 't-conc-insp', patologia: 't-conc-inv', compra: 't-conc-compra', locacao: 't-conc-loc', parecer: 't-conc-par' };
 const emLista = () => { try { return localStorage.getItem('fmm-agenda') === 'lista'; } catch { return false; } };   // a agenda abre como a pessoa deixou da última vez (telasemana.js)
 export function telaDe(p, v = null) {
   const [a, b, c, d, e] = p, k = (() => {
@@ -697,15 +797,15 @@ export function telaDe(p, v = null) {
     if (a === 'dia') return b === 'um' ? 'umporum' : 'dia';
     if (a === 'c') return !c ? 'cliente' : c === 'imoveis' && d ? 'cli-imovel' : `cli-${c}`;
     if (a === 'gestao') return { servicos: 'servicos', novo: 'novoserv', agenda: c === 'lista' || (!c && emLista()) ? 'agenda-lista' : 'agenda', financeiro: c === 'fixas' ? 'fixas' : 'financeiro', situacao: c ? `sit-${c}` : 'situacao', assessoria: 'predios', precos: c && c !== 's' ? `precos-${c}` : 'precos' }[b] || 'gestao';
-    if (a === 's') return { proposta: 'serv-prop', valores: 'serv-val', tarefas: 'serv-tar', ia: 'serv-ia' }[c] || 'serv';
+    if (a === 's') return { proposta: 'serv-prop', valores: 'serv-val', tarefas: 'serv-tar', guia: 'serv-guia', visita: 'serv-vis', ia: 'serv-ia' }[c] || 'serv';
     if (a === 'a') return !c ? 'predio' : c === 'd' ? 'pr-demanda' : c === 'visitas' && d ? 'pr-visita' : `pr-${c}`;
     if (a === 'empresa') return !b ? 'empresa' : b === 'layout' && c ? 'emp-layout-ed' : b === 'equipamentos' ? 'emp-equip' : `emp-${b}`;
     if (a === 'copia') return b === 'arquivar' ? 'arquivar' : 'copia';
     if (a !== 'v') return a;
     if (!v) return ''; if (v.arq) return 'v-arq'; const t = v.tipoLaudo; if (t === 'croqui' || !c) return PAINEL[t];
     if (c === 'dados') return t === 'parecer' ? 'v-dados-par' : 'v-dados';
-    if (c === 'a') return e === 'gerais' ? 'v-gerais' : 'v-amb';
-    if (c === 'nc') return ['inspecao', 'patologia', 'compra'].includes(t) ? 'v-nc-tec' : 'v-nc';
+    if (c === 'a') return e === 'gerais' ? 'v-gerais' : t === 'locacao' ? 'v-amb-loc' : 'v-amb';
+    if (c === 'nc') return t === 'locacao' ? 'v-nc-loc' : ['inspecao', 'patologia', 'compra'].includes(t) ? 'v-nc-tec' : 'v-nc';
     if (c === 'ia') return { nc: 'v-ia', laudo: 'v-ia-conf', mensagem: 'v-ia-msg' }[d] || ''; if (c === 'fotosobra') return 'v-fotos'; if (c === 'conc') return CONC[t]; if (c === 'ensaios') return d ? 't-ensaio' : 't-ensaios';
     if (c === 'cap') return v.parecer?.caps?.find(x => x.id === d)?.k === 'ques' ? 't-ques' : 't-cap';
     return TUT[`v-${c}`] ? `v-${c}` : `t-${c}`;
@@ -714,20 +814,21 @@ export function telaDe(p, v = null) {
 }
 
 // ---------- endereço de uma tela para mostrar o tutorial: o registro mais recente que tenha aquela parte ----------
-const DE_TIPO = { rec: ['recebimento', 'obra', 'areas'], caut: ['cautelar'], insp: ['inspecao'], inv: ['patologia'], compra: ['compra'], par: ['parecer'], croqui: ['croqui'], tec: ['inspecao', 'patologia', 'compra'], predio: ['inspecao', 'areas'], ques: ['parecer'] };
-const COMUM = v => !['croqui', 'parecer'].includes(v.tipoLaudo), amb1 = v => v.ambientes?.find(a => a.tipo !== 'G' && a.tipo !== 'P')?.id;
+const DE_TIPO = { rec: ['recebimento', 'obra', 'areas'], caut: ['cautelar'], insp: ['inspecao'], inv: ['patologia'], compra: ['compra'], loc: ['locacao'], par: ['parecer'], croqui: ['croqui'], tec: ['inspecao', 'patologia', 'compra'], predio: ['inspecao', 'areas'], ques: ['parecer'] };
+const COMUM = v => !['croqui', 'parecer'].includes(v.tipoLaudo), amb1 = v => v.ambientes?.find(a => a.tipo !== 'G' && a.tipo !== 'P')?.id, comMat = v => v.invest?.trs?.length || v.ncs?.some(n => n.tec?.trs?.length);
+const DO_SERV = { 'serv-vis': s => ['visita', 'orient'].includes(s.tipo), 'serv-guia': s => !['pericia', 'assist'].includes(s.tipo) };   // telas que só alguns serviços têm
 // D: { trabs, clientes, servicos, lancamentos, demandas, visitas }, cada lista do mais recente para o mais antigo. Entre os registros que servem, prefere um que tenha o que o tutorial mostra
 export function endereco(k, D) {
   let h = TUT[k]?.h; if (!h || !h.includes('{')) return h || '';
   const usa = x => h.includes(`{${x}}`), vivos = D.trabs.filter(v => !v.arq), troca = o => Object.entries(o).every(([c, x]) => { if (!usa(c)) return true; if (!x) return false; h = h.replaceAll(`{${c}}`, x); return true; });
   if (h.startsWith('#/v/')) {
-    const tipo = h.match(/^#\/v\/\{(\w+)\}/)[1], l = vivos.filter(v => (DE_TIPO[tipo] ? DE_TIPO[tipo].includes(v.tipoLaudo) : tipo === 'emitido' ? v.emitidoEm && COMUM(v) : tipo === 'rev' ? v.revisao !== 'R00' && v.revistoria : COMUM(v)));
+    const tipo = h.match(/^#\/v\/\{(\w+)\}/)[1], simples = tipo === 'v' && (usa('amb') || usa('nc')), l = vivos.filter(v => (DE_TIPO[tipo] ? DE_TIPO[tipo].includes(v.tipoLaudo) : tipo === 'locs' ? v.tipoLaudo === 'locacao' && v.loc?.fase === 'sai' && v.loc.ent : tipo === 'mat' ? comMat(v) : simples ? COMUM(v) && v.tipoLaudo !== 'locacao' : tipo === 'emitido' ? v.emitidoEm && COMUM(v) : tipo === 'rev' ? v.revisao !== 'R00' && v.revistoria : COMUM(v)));
     const v = l.find(x => (!usa('amb') || amb1(x)) && (!usa('nc') || (x.ncs?.length && !DE_TIPO.tec.includes(x.tipoLaudo))) && (!usa('nct') || x.ncs?.length) && (!usa('ens') || x.invest?.ens?.length) && (!usa('cap') || x.parecer?.caps?.some(c => c.k === 'txt')) && (!usa('capq') || x.parecer?.caps?.some(c => c.k === 'ques')));
-    return v && troca({ [tipo]: v.id, amb: amb1(v), nc: v.ncs?.[0]?.id, nct: v.ncs?.[0]?.id, ens: v.invest?.ens?.[0]?.id, cap: v.parecer?.caps?.find(c => c.k === 'txt')?.id, capq: v.parecer?.caps?.find(c => c.k === 'ques')?.id }) ? h : '';
+    return v && troca({ [tipo]: v.id, amb: amb1(v), nc: v.ncs?.[0]?.id, nct: (v.ncs?.find(n => n.mud?.k) || v.ncs?.[0])?.id, ens: v.invest?.ens?.[0]?.id, cap: v.parecer?.caps?.find(c => c.k === 'txt')?.id, capq: v.parecer?.caps?.find(c => c.k === 'ques')?.id }) ? h : '';
   }
   if (usa('a')) { const s = D.servicos.find(x => x.tipo === 'assess' && (!usa('d') || D.demandas.some(y => y.servicoId === x.id)) && (!usa('i') || D.visitas.some(y => y.servicoId === x.id))) || null; return s && troca({ a: s.id, d: D.demandas.find(y => y.servicoId === s.id)?.id, i: D.visitas.find(y => y.servicoId === s.id)?.id }) ? h : ''; }
   const melhor = (l, f) => l.find(f) || l[0];
-  if (usa('s')) return troca({ s: melhor(D.servicos.filter(x => x.tipo !== 'assess'), x => (k === 'serv-val' ? D.lancamentos.some(y => y.servicoId === x.id && !y.pago && !y.naEntrega) : k === 'serv-prop' ? x.valor && x.etapa === 'proposta' : x.etapa === 'fechado'))?.id }) ? h : '';
+  if (usa('s')) return troca({ s: melhor(D.servicos.filter(x => x.tipo !== 'assess' && (!DO_SERV[k] || DO_SERV[k](x))), x => (k === 'serv-val' ? D.lancamentos.some(y => y.servicoId === x.id && !y.pago && !y.naEntrega) : k === 'serv-prop' ? x.valor && x.etapa === 'proposta' : x.etapa === 'fechado'))?.id }) ? h : '';
   const c = melhor(D.clientes.filter(x => !x.arquivado && (!usa('e') || x.edifs?.length)), x => (k === 'cli-laudos' ? D.trabs.some(v => v.clienteId === x.id) : k === 'cli-servicos' ? D.servicos.some(s => s.clienteId === x.id) : k !== 'cli-contatos' || x.contatos?.length));
   return c && troca({ c: c.id, e: c.edifs?.[0]?.id }) ? h : '';
 }

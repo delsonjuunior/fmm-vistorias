@@ -9,12 +9,12 @@ const ler = () => { try { const o = JSON.parse(localStorage.getItem(K) || '{}');
 const gravar = o => { try { localStorage.setItem(K, JSON.stringify(o)); } catch { /* sem espaço: o tutorial só aparece de novo */ } };
 export const ligado = () => !ler().off;
 export const ligar = s => gravar({ ...ler(), off: !s });
-// v[tela]: 1 = tudo visto (ou pulado); lista = títulos dos passos já vistos. O que aparece depois na tela, como o primeiro recebimento, é explicado quando surge
-const vistos = k => { const x = ler().v[k]; return x === 1 || Array.isArray(x) ? x : []; };
-export const viu = k => vistos(k) === 1 || vistos(k).length > 0;
+// v[tela]: lista com os títulos dos passos já vistos (ou pulados). O que aparece depois na tela, como o primeiro recebimento, é explicado quando surge. 1, das versões até a 4.2: tudo o que havia na época, ou seja, menos os passos marcados como novos
+const vistos = k => { const x = ler().v[k]; return Array.isArray(x) ? x : x === 1 ? TUT[k].p.filter(p => !p[3]?.novo).map(p => p[1]) : []; };
+export const viu = k => vistos(k).length > 0;
 export const zerar = () => gravar({ off: false, v: {} });
 export const quantosViu = () => Object.keys(TUT).filter(viu).length;
-const marcar = (k, ps) => { const o = ler(), l = ps && vistos(k) !== 1 ? [...new Set([...vistos(k), ...ps.map(p => p[1])])] : 1; o.v[k] = l === 1 || TUT[k].p.every(p => l.includes(p[1])) ? 1 : l; gravar(o); };
+const marcar = (k, ps) => { const o = ler(); o.v[k] = [...new Set([...vistos(k), ...(ps || TUT[k].p).map(p => p[1])])]; gravar(o); };
 // pede para um tutorial abrir quando a tela dele aparecer, mesmo que já tenha sido visto
 export const pedir = k => { try { sessionStorage.setItem(PEDIDO, k); } catch { /* sem isso, a pessoa toca no "?" */ } };
 const pedido = k => { try { if (sessionStorage.getItem(PEDIDO) !== k) return false; sessionStorage.removeItem(PEDIDO); return true; } catch { return false; } };
@@ -82,7 +82,8 @@ function tecla(e) {
 export function mostrar(k, raiz = document, ps = passosNaTela(k, raiz)) {
   fechar(); clearTimeout(espera); if (!ps.length) return false;
   const aj = achar(['[data-tour]'], raiz); if (!quantosViu() && aj.length) ps = ps.concat([['[data-tour]', 'Reveja quando quiser', 'Este passo a passo abre só na primeira vez em cada tela. Para ver de novo, toque aqui. Para desligar, abra o menu e entre em Tutoriais.']]);
-  const no = document.createElement('div'); no.className = 'tour'; no.innerHTML = '<div class="tour-l"></div><div class="tour-c" role="dialog" aria-modal="true" aria-label="Como usar esta tela"><div aria-live="polite"><b></b><p></p></div><div class="tour-b"><span class="tour-n"></span><button type="button" class="btn link" data-tr="x">Pular</button><button type="button" class="btn sec" data-tr="v">Voltar</button><button type="button" class="btn prim" data-tr="p">Próximo</button></div></div>';
+  const nova = viu(k) && ps.every(p => p[3]?.novo) ? '<small class="tour-nv">Novo nesta tela</small>' : '';   // a pessoa já conhecia a tela: diz por que o tutorial voltou
+  const no = document.createElement('div'); no.className = 'tour'; no.innerHTML = `<div class="tour-l"></div><div class="tour-c" role="dialog" aria-modal="true" aria-label="Como usar esta tela"><div aria-live="polite">${nova}<b></b><p></p></div><div class="tour-b"><span class="tour-n"></span><button type="button" class="btn link" data-tr="x">Pular</button><button type="button" class="btn sec" data-tr="v">Voltar</button><button type="button" class="btn prim" data-tr="p">Próximo</button></div></div>`;
   T = { k, raiz, ps, i: 0, l: [], no, luz: no.firstChild, card: no.lastChild, foco: document.activeElement, y: scrollY, h: location.hash, rol: [...raiz.querySelectorAll('.abas,.indice,.ferr,.an-lado')].map(e => [e, e.scrollTop, e.scrollLeft]), soltar: guardarVoltar(() => fechar(true)), rel: setInterval(por, 300) };
   T.folga = document.createElement('div'); T.folga.className = 'tour-f'; if (raiz === document) document.body.append(T.folga);   // no fim da página, o último item também precisa subir para dar lugar ao cartão
   document.body.append(no);
@@ -100,7 +101,7 @@ export const pausar = (s = true) => { parado = s; if (s) { clearTimeout(espera);
 // chamado quando uma tela aparece. direto: a pessoa veio resolver um campo certo (de uma pendência), então o tutorial fica para depois
 export function chegou(k, { raiz = document, direto = false } = {}) {
   clearTimeout(espera); if (T && T.raiz === document && (T.h !== location.hash || T.k !== k)) fechar(); if (T || !TUT[k]) return;
-  const quer = pedido(k), ja = vistos(k); if (!quer && (parado || direto || !ligado() || ja === 1)) return;
+  const quer = pedido(k), ja = vistos(k); if (!quer && (parado || direto || !ligado() || TUT[k].p.every(p => ja.includes(p[1])))) return;
   const h = location.hash; let n = 0; digitou = false;
   const vai = () => {
     if (location.hash !== h || T || (raiz !== document && !raiz.isConnected) || digitou) return;   // quem já começou a escrever sabe o que quer: fica para a próxima vez

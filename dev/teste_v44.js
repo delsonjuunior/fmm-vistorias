@@ -141,6 +141,19 @@ export async function piscina({ id = 't44-piscina', sem = false } = {}) {
 export const guardar = async v => { if (location.hash.includes(v.id)) { location.hash = '#/'; await new Promise(r => setTimeout(r, 900)); } await db.excluirVistoria(v.id); await db.salvarVistoria(v, false, true); return v.id; };
 export async function limpar() { const { todasFotos } = await import('../js/laudo.js'); for (const v of (await db.listarVistorias()).filter(x => x.id.startsWith('t44-'))) { for (const x of todasFotos(v)) await db.excluirFoto(x); await db.excluirVistoria(v.id); } }
 
+// ---------- um exemplo de cada novidade, para os tutoriais e para as imagens de entrega ----------
+// locação (entrada emitida e saída), piscina com medições, autovistoria, visita de orientação, assistência técnica com prazo e investigação com visita marcada
+export async function exemplos() {
+  const L1 = await locEntrada(); L1.emitidoEm = '2026-12-12T10:00'; await db.salvarVistoria(L1, false, true); await db.salvarVistoria(await locSaida(L1), false, true);
+  await guardar(await piscina()); await guardar(await laudoAuto({ a: { gar: 'sim', garM: '12' } }));
+  const R = await import('../js/clientes.js'), I = await import('../js/intimacao.js'), h = G.hojeISO(), cria = (id, x) => db.gravar('servicos', { ...G.servicoNovo({ clienteId: 't44-exc', edId: 't44-exe' }), id, etapa: 'fechado', valor: 1200, criadoEm: new Date().toISOString(), ...x });
+  await db.gravar('clientes', { ...R.clienteNovo('cond'), id: 't44-exc', nome: 'Condomínio Exemplo', edifs: [R.edNova({ id: 't44-exe', tipo: 'edificio', nome: 'Condomínio Exemplo', cidade: 'Santos/SP', endereco: 'Rua Teste, 10', area: '1200' })] });
+  await cria('t44-ex1', { tipo: 'orient', titulo: 'Infiltração no salão de festas', vistoria: h, hora: '10:00', reg: { acomp: 'Carlos, zelador', visto: 'Mancha de umidade de 1 m no teto do salão, com pintura solta.', orient: 'Não pintar antes de descobrir a causa.', urg: 'breve', rec: 'invest' } });
+  const s = { ...G.servicoNovo({}), tipo: 'assist' }, p = I.prazoNovo(s); await cria('t44-ex2', { tipo: 'assist', titulo: 'Ação sobre trincas', prazos: [{ ...p, id: 't44-pz', rec: h }] });
+  await cria('t44-ex3', { tipo: 'invest', titulo: 'Perda de água da piscina', vistoria: G.maisUteis(h, 5), hora: '09:00' });
+}
+export async function semExemplos() { for (const id of ['t44-ex1', 't44-ex2', 't44-ex3']) await db.excluir('servicos', id); await db.excluir('clientes', 't44-exc'); await limpar(); }
+
 // ---------- as telas da investigação: medições, objeto, objetivos e prioridade ----------
 // precisa de ajuda.js carregado e do painel à vista. Usa as telas como a pessoa usaria
 export async function telasInv() {

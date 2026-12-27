@@ -424,7 +424,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   // Responsável técnico da empresa (fixo, tela Empresa) × quem fez a vistoria e o laudo (r), que pode ser outro profissional da equipe
   const rt = E.resp, femRT = /engenheira|arquiteta|tecnóloga|técnica/i.test(rt.titulo || ''), rtTxt = `${rt.titulo} ${rt.nome}`;
   const difRT = !!(r.nome && rt.nome && r.nome.trim() !== rt.nome.trim());
-  const autorEng = E.engenheiros.find(e => e.id === r.engId) || E.engenheiros.find(e => e.nome === r.nome);
+  const autorEng = cfg.pessoaDo(r, E);
   const soAut = difRT && !!autorEng?.assinaSozinho;   // assina sozinho(a): sai só a assinatura de quem elaborou
   const contato = [E.nome, E.site, E.telefone].filter(Boolean).join(' · ');
   const rev = comVisita(v), RV = v.revistoria || {};   // rev: há resultado de uma nova ida ao local (a revisão que só corrige o texto sai como o laudo anterior)

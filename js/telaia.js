@@ -13,12 +13,13 @@ import { ehPar } from './parecer.js';
 
 import { esc, chave, ligarCampos } from './campos.js';
 import { nesta } from './guarda.js';
+import { soLer } from './acesso.js';
 
 const { cheio } = R;
 let C = null;
 // o que foi colado e o que já foi decidido ficam na sessão: trocar de aplicativo no celular não perde o trabalho
 const lerS = k => { try { return JSON.parse(sessionStorage.getItem(`fmm-ia:${k}`)) || {}; } catch { return {}; } }, guardaS = (k, o) => { try { sessionStorage.setItem(`fmm-ia:${k}`, JSON.stringify(o)); } catch { /* sem espaço: segue só na tela */ } };
-const usaIA = () => I.cfgIA(cfg.ler()).uso !== false, mudaE = x => { const E = cfg.ler(); E.ia = { ...(E.ia || {}), ...x }; cfg.salvar(E); };
+const usaIA = () => I.cfgIA(cfg.ler()).uso !== false, mudaE = x => { const E = cfg.ler(); E.ia = { ...(E.ia || {}), ...x }; cfg.salvar(E); }, escolhe = x => { if (!I.minhaIA(x)) mudaE(x); };
 const copiar = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; } };
 const avisosHtml = l => (l.length ? `<ul class="ia-av">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 
@@ -48,7 +49,7 @@ function ligarPedido(cx, { pedido, fotos = () => [], resp = '', leu, refaz }) {
   rtx.value = resp; pinta(); ptx.oninput = () => { mudado = true; };
   $('[data-ver]').onclick = () => { const d = $('[data-ped]'); d.hidden = !d.hidden; $('[data-ver]').textContent = d.hidden ? 'Ver o que vai ser enviado' : 'Esconder o pedido'; pinta(); };
   if ($('[data-troca]')) $('[data-troca]').onclick = () => { $('[data-quais]').hidden = !$('[data-quais]').hidden; };
-  cx.querySelectorAll('[data-qual]').forEach(b => { b.onclick = () => { mudaE({ qual: b.dataset.qual }); refaz(); }; });
+  cx.querySelectorAll('[data-qual]').forEach(b => { b.onclick = () => { escolhe({ qual: b.dataset.qual }); refaz(); }; });
   $('[data-copiar]').onclick = async () => { const f = fotos().length; C.toast(await copiar(texto()) ? `Pedido copiado. Cole na ferramenta${f ? ` e anexe ${f > 1 ? `as ${f} fotos` : 'a foto'}` : ''}.` : 'Não foi possível copiar. Abra o pedido, selecione tudo e copie.', 4500); };
   $('[data-comp]').onclick = async () => {
     const t = texto(), a = fotos(), d = a.length && navigator.canShare?.({ files: a }) ? { text: t, files: a } : { text: t }; copiar(t);   // copia também: algumas ferramentas recebem só as fotos
@@ -206,8 +207,8 @@ export function telaIaEmpresa(ctx) {
     <ul class="ia-l"><li><b>Vai:</b> tipo de trabalho, local da ficha, medidas, textos, causas marcadas e a sua anotação.</li><li><b>Não vai:</b> nome, endereço, CPF, CNPJ, telefone e e-mail. O app troca por marcas como [CONTRATANTE] e põe os nomes de volta na resposta.</li><li><b>Fotos:</b> só as que você escolher, como saem no laudo. O que você borrou continua borrado.</li><li><b>Antes de copiar,</b> você pode ver e mudar o pedido.</li></ul>
     <h2>Como o app confere a resposta</h2>
     <ul class="ia-l"><li>Avisa quando aparece norma, item, lei ou valor que não estava nos dados.</li><li>Avisa quando sobra trecho entre colchetes para completar.</li><li>Guarda o que veio da IA em cada laudo, com o texto anterior, para o responsável técnico conferir.</li><li>A IA não emite laudo, não assina, não apaga e não envia nada.</li></ul>
-    <h2>Ligação direta</h2><p class="mini">Por enquanto o pedido é copiado e colado. A ligação direta exige uma chave paga que não pode ficar no aparelho nem no site. Ela entra quando o app tiver servidor e contas de usuário.</p></main>`;
-  ligarCampos(C.$('#iacf'), c, () => mudaE({ uso: c.uso, nota: c.nota })); C.app.querySelectorAll('[data-qual]').forEach(b => { b.onclick = () => { mudaE({ qual: b.dataset.qual }); refaz(); }; });
-  if (C.$('#ianome')) C.$('#ianome').oninput = e => mudaE({ nome: e.target.value });
+    <h2>Ligação direta</h2><p class="mini">Por enquanto o pedido é copiado e colado. A ligação direta exige uma chave paga, que não pode ficar no aparelho nem no site.</p></main>`;
+  ligarCampos(C.$('#iacf'), c, () => mudaE({ uso: c.uso, nota: c.nota })); C.app.querySelectorAll('[data-qual]').forEach(b => { b.onclick = () => { escolhe({ qual: b.dataset.qual }); refaz(); }; });
+  if (C.$('#ianome')) C.$('#ianome').oninput = e => escolhe({ nome: e.target.value }); soLer(C.app.querySelector('main'), 'ia', '[data-qual],#ianome', 'As duas primeiras opções valem para a empresa toda: só quem vê o trabalho de todos muda. A ferramenta é escolha sua.');
 }
 

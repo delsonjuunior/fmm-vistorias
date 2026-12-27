@@ -7,6 +7,7 @@ import { avisosHoras } from './horas.js';
 import { avisosDepois } from './depois.js';
 import { nomeCli } from './clientes.js';
 import { plural, listaTxt } from './analise.js';
+import { veValores } from './acesso.js';
 
 // ---------- adiar ----------
 // um aviso adiado some até a data escolhida. Fica só neste aparelho: não muda o serviço nem o lançamento
@@ -19,7 +20,7 @@ export function adiar(a, ate = '') { const o = adiados(); if (ate) o[chaveDe(a)]
 // pedido, proposta e prazo de processo apertado (al) pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
 const paraAgora = a => a.a === 'concluir' || a.al || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
 export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
-  const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...avisosCaixa(D, h), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
+  const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...(veValores() ? avisosCaixa(D, h) : []), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
   // laudo preparado antes, sem serviço, com a vistoria para hoje ou amanhã: também é compromisso
   const dia = doDia(D, nomeTrab, h); for (const x of [...dia.hoje, ...dia.amanha]) if (x.id.startsWith('l-')) l.push({ k: 'vistoria', g: 'agenda', u: x.d === h ? 1 : 5, t: x.t, s: x.s, h: x.h, d: x.d, n: G.entre(h, x.d), vid: x.id.slice(2), a: 'laudo', local: x.local, tel: x.tel });
   l.sort((a, b) => a.u - b.u || a.d.localeCompare(b.d)); const v = l.filter(a => !ad[chaveDe(a)]);

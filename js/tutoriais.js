@@ -31,7 +31,7 @@ export const TUT = {
     ['main a[href="#/nova"]', 'Novo trabalho', 'Começa um laudo, um parecer ou um croqui. O app monta os campos e o checklist do tipo escolhido.'],
     ['.hoje', 'Meu dia', 'O que precisa de você hoje: vistorias, pedidos de clientes, cobranças e prazos. Toque em um item para resolver.'],
     ['#trabs .cartao', 'Seus trabalhos', 'Toque para continuar de onde parou. O cartão mostra o que já foi feito e o que falta.'],
-    ['.aviso.acao || main a.btn.link[href="#/copia"]', 'Cópia de segurança', 'Os trabalhos ficam só neste aparelho. Faça a cópia toda semana e guarde o arquivo fora dele.'],
+    ['.aviso.acao || main a.btn.link[href="#/copia"]', 'Cópia de segurança', 'Os laudos e as fotos ficam só neste aparelho. Faça a cópia toda semana e guarde o arquivo fora dele.'],
   ] },
   nova: { g: 'dia', t: 'Novo trabalho', h: '#/nova', p: [
     ['.opc', 'Tipo de trabalho', 'Escolha pelo que o cliente pediu. Cada tipo traz o checklist, as normas e os capítulos certos. Se errar, troque depois em Dados.'],
@@ -199,6 +199,7 @@ export const TUT = {
     ['main [data-nr]', 'Agendar reunião', 'Marca a conversa com o cliente no dia escolhido e cria a sala do Google Meet.'],
   ] },
   'agenda-google': { g: 'ges', t: 'Google Agenda', h: '#/gestao/agenda/google', p: [
+    ['#ggconta', 'Ligar com um toque', 'Com a conta da empresa, o app usa o e-mail com que você entrou. A agenda se liga em todos os seus aparelhos.'],
     ['.gg-p', 'Quatro passos, uma vez só', 'Copie o texto do app, cole no Google, publique e traga o endereço. É mais fácil no computador.'],
     ['.gg-s', 'Como está a ligação', 'Mostra a conta e a última conversa com o Google. "Atualizar agora" busca as novidades na hora.'],
     ['#ggmanda', 'O que vai para o Google', 'Escolha entre vistorias, prazos, reuniões e tarefas. Laudos, fotos e valores nunca vão.'],
@@ -248,7 +249,7 @@ export const TUT = {
     ['main [data-fecha]', 'Fechar', 'Guarda os números deste dia. Se alguém mudar um lançamento depois, o app avisa aqui.'],
   ] },
   precos: { g: 'ges', t: 'Preços: calcular', h: '#/gestao/precos', p: [
-    [['main label.btn', /planilha/], 'Trazer da planilha', 'Lê a sua planilha de precificação e preenche os preços. Os valores ficam só neste aparelho.'],
+    [['main label.btn', /planilha/], 'Trazer da planilha', 'Lê a sua planilha de precificação e preenche os preços. Nenhum valor vem pronto no app.'],
     [['main a.btn', /Preencher à mão/], 'Preencher à mão', 'Abre a tabela para você escrever o preço de cada serviço, os custos e os impostos.'],
     ABAS('Calcular faz a conta de um serviço. A tabela guarda os seus preços. Textos e recursos montam a proposta.', 'Partes dos preços'),
     ['#cent .fld', 'Serviço e área', 'Escolha o serviço e escreva a área em m². Se forem várias unidades iguais, diga quantas.'],
@@ -735,10 +736,27 @@ export const TUT = {
     [['main a.cartao', /equipe/], 'Equipe', 'Quem assina, com o registro profissional e a assinatura guardada.'],
     [['main a.cartao', /Layout/], 'Layout do laudo', 'A aparência do PDF. Escolha um modelo pronto ou copie e ajuste.'],
     [['main a.cartao', /Normas/], 'Normas citadas', 'O ano e o título de cada norma, para atualizar quando sair uma edição nova.'],
+    [['main a.cartao', /Conta da empresa/], 'Conta da empresa', 'Opcional e sem custo. Cada pessoa entra com o próprio e-mail, e os aparelhos ficam com os mesmos dados.', { novo: 1 }],
+  ] },
+  conta: { g: 'emp', t: 'Conta da empresa', h: '#/conta', p: [
+    ['#ctcv', 'Recebi um convite', 'Se alguém da empresa já preparou a conta, abra o link do convite neste aparelho, ou cole aqui.', { em: '.cx' }],
+    ['main a[href="#/conta/preparar"]', 'Vou preparar a conta', 'Uma pessoa faz isto uma vez, de preferência no computador. O app mostra cada passo.', { em: '.cx' }],
+    ['#ctgo', 'Entrar com o Google', 'Use o e-mail que a gestora cadastrou. O app não vê a sua senha.'],
+    [['main label.chave', /minha agenda/], 'A sua agenda também', 'Deixe ligado para os compromissos do app aparecerem no seu Google Agenda.'],
+    ['.gg-s', 'Como está a conta', 'Quem está neste aparelho, o que essa pessoa vê e quando foi a última conversa. O app se atualiza sozinho.'],
+    ['#ctconf', 'Para conferir', 'Quando duas pessoas mudam o mesmo dado, o app fica com o mais novo e mostra aqui. Dá para trocar.'],
+    ['#ctpes', 'Pessoas', 'Inclua cada uma com o e-mail do Google. Toque no nome para escolher o que ela vê: só o próprio trabalho, o de todos ou também os valores.'],
+    ['#ctgg', 'Chaves do Google', 'Com elas guardadas, a agenda de cada pessoa fica ligada sem precisar autorizar de novo.'],
+    ['#ctma', 'A sua agenda do Google', 'Mostra se está ligada e abre a escolha do que vai e do que aparece.'],
+  ] },
+  'conta-preparar': { g: 'emp', t: 'Preparar a conta', h: '#/conta/preparar', p: [
+    ['main details.prep', 'Um passo por vez', 'Toque no passo para abrir. O que já foi feito ganha a marca, e você pode parar e continuar depois.'],
+    ['main [data-passo="3"]', 'O texto do banco', 'O app escreve o texto que cria a conta. Você só copia e cola.'],
+    ['main [data-passo="6"]', 'No fim, a equipe', 'A gestora entra primeiro e inclui as outras pessoas. Cada uma recebe um convite.'],
   ] },
   'emp-dados': { g: 'emp', t: 'Dados, logo e apresentação', h: '#/empresa/dados', p: [
     ['main .fld', 'Nome da empresa', 'Do jeito que deve aparecer no laudo.'],
-    [['main h2', /Para receber/], 'Para receber', 'Chave PIX e conta. Entram nas cobranças, no QR Code e na proposta. Ficam só neste aparelho.', { mais: 1 }],
+    [['main h2', /Para receber/], 'Para receber', 'Chave PIX e conta. Entram nas cobranças, no QR Code e na proposta. Confira com atenção.', { mais: 1 }],
     ['#tagt', 'Link do cartão', 'Com o nome da sua conta, o app cria o link de pagamento com o valor de cada serviço.', { em: '.fld, .cx' }],
     [['main h2', /Nota fiscal/], 'Nota fiscal', 'Ligue para o app lembrar de emitir a nota de cada recebimento.'],
     [['main h2', /Depois da entrega/], 'Depois da entrega', 'O endereço da página de avaliação da empresa e o que o app deve lembrar depois de cada laudo entregue.', { mais: 1, novo: 1 }],
@@ -746,6 +764,7 @@ export const TUT = {
   ] },
   'emp-equipe': { g: 'emp', t: 'Equipe e assinaturas', h: '#/empresa/equipe', p: [
     ['main details || main .cx', 'Responsável técnico', 'O nome, o cargo e o registro no conselho. Saem em todos os laudos.'],
+    ['main [data-g][open] [data-f="email"]', 'E-mail da pessoa', 'É o da conta do Google dela. Serve para entrar na conta da empresa e ligar a própria agenda.', { em: '.fld', novo: 1 }],
     ['main [data-assina]', 'Assinatura', 'Desenhe uma vez e use nos próximos documentos.'],
     ['#enadd', 'Adicionar profissional', 'Quem faz a vistoria, se for outra pessoa. O nome aparece no laudo ao lado do responsável.'],
   ] },
@@ -819,7 +838,7 @@ export function telaDe(p, v = null) {
     if (a === 's') return { proposta: 'serv-prop', valores: 'serv-val', tarefas: 'serv-tar', guia: 'serv-guia', visita: 'serv-vis', ia: 'serv-ia' }[c] || 'serv';
     if (a === 'a') return !c ? 'predio' : c === 'd' ? 'pr-demanda' : c === 'visitas' && d ? 'pr-visita' : `pr-${c}`;
     if (a === 'empresa') return !b ? 'empresa' : b === 'layout' && c ? 'emp-layout-ed' : b === 'equipamentos' ? 'emp-equip' : `emp-${b}`;
-    if (a === 'copia') return b === 'arquivar' ? 'arquivar' : 'copia';
+    if (a === 'copia') return b === 'arquivar' ? 'arquivar' : 'copia'; if (a === 'conta') return b ? `conta-${b}` : 'conta';
     if (a !== 'v') return a;
     if (!v) return ''; if (v.arq) return 'v-arq'; const t = v.tipoLaudo; if (t === 'croqui' || !c) return PAINEL[t];
     if (c === 'dados') return t === 'parecer' ? 'v-dados-par' : 'v-dados';

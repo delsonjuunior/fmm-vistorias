@@ -10,6 +10,7 @@ import { temTaxas } from './cartao.js';
 import { blocoTaxas, ligarTaxas } from './telataxas.js';
 import { telaRecursos } from './telarecursos.js';
 import { nesta } from './guarda.js';
+import { ondeFica, daGestao, soLer } from './acesso.js';
 
 const { cheio } = R, CH = 'fmm-calc';
 let C = null, E = null, P = null, s = null;
@@ -38,7 +39,8 @@ function ligarImportar(depois) {
 const vazio = () => ({ tipo: 'insp', area: 0, un: 1, horas: 0, km: 0, dias: 1, pessoas: 1, outros: 0, fat: [] });
 function telaCalc() {
   let x; if (s) { const c = s.calc || {}; x = { ...vazio(), ...c, tipo: s.tipo, semCartao: !T.pagDe(s, P).cartao }; } else { try { x = { ...vazio(), ...JSON.parse(sessionStorage.getItem(CH) || '{}') }; } catch { x = vazio(); } if (!sessionStorage.getItem(CH) && !G.precoDe(P, x.tipo)) x.tipo = G.SERVICOS.find(y => y.id !== 'outro' && G.precoDe(P, y.id))?.id || x.tipo; }   // começa em um serviço que já tem preço
-  if (semTabela()) { pagina('', `<section class="cx"><h2>Primeiro, os seus preços</h2><p>A calculadora usa a tabela da empresa: valor mínimo de cada serviço, valor por m² e custos. Se você já tem a planilha de precificação, o app lê os valores dela.</p>${importar()}<a class="btn sec" href="#/gestao/precos/tabela">Preencher à mão</a><p class="mini">Os preços ficam só neste aparelho e na sua cópia de segurança.</p></section>${s ? `<a class="btn link" href="#/s/${s.id}/proposta">Voltar e digitar o valor</a>` : ''}`, s ? `#/s/${s.id}/proposta` : undefined); return ligarImportar(telaCalc); }
+  if (semTabela() && !daGestao()) return void pagina('', `<section class="cx"><h2>Ainda sem preços</h2><p>A calculadora usa a tabela da empresa, que ainda está vazia. Quem é da gestão preenche em Gestão › Preços.</p>${s ? `<a class="btn sec" href="#/s/${s.id}/proposta">Voltar e digitar o valor</a>` : ''}</section>`, s ? `#/s/${s.id}/proposta` : undefined);
+  if (semTabela()) { pagina('', `<section class="cx"><h2>Primeiro, os seus preços</h2><p>A calculadora usa a tabela da empresa: valor mínimo de cada serviço, valor por m² e custos. Se você já tem a planilha de precificação, o app lê os valores dela.</p>${importar()}<a class="btn sec" href="#/gestao/precos/tabela">Preencher à mão</a><p class="mini">Os preços ficam ${ondeFica()}.</p></section>${s ? `<a class="btn link" href="#/s/${s.id}/proposta">Voltar e digitar o valor</a>` : ''}`, s ? `#/s/${s.id}/proposta` : undefined); return ligarImportar(telaCalc); }
   const monta = async () => {
     const t = G.tipoServ(x.tipo), pr = G.precoDe(P, x.tipo), base = t.base && !P.serv[t.id] ? G.tipoServ(t.base).t : '', gr = [...new Set(P.fatores.map(f => f.g || 'Outros'))], cs = s ? await db.ler('clientes', s.clienteId) : null, ed = cs?.edifs?.find(e => e.id === s.edId); if (s && !x.area) x.area = G.num(s.prop?.area) || G.num(ed?.area) || 0; if (s && !s.calc && s.prop?.un > 1 && x.un === 1) x.un = s.prop.un;
     pagina('', `${s ? `<p class="mini">${esc([cs && R.nomeCli(cs), G.tipoServ(s.tipo).t].filter(Boolean).join(' · '))}</p>` : ''}<div class="calc"><div class="form" id="cent">
@@ -71,7 +73,7 @@ const diasDe = t => { const n = String(t ?? '').match(/\d+/g); return n ? n.at(-
 let aberto = '';
 function telaTabela() {
   const { app, $ } = C, l = G.SERVICOS.filter(x => x.id !== 'outro');
-  pagina('tabela', `${importar()}<p class="mini">${P.em ? `Trazida da planilha em ${G.dataBR(P.em)}. ` : ''}Cada mudança é gravada na hora. Os preços ficam só neste aparelho e na sua cópia de segurança.</p>
+  pagina('tabela', `${importar()}<p class="mini">${P.em ? `Trazida da planilha em ${G.dataBR(P.em)}. ` : ''}Cada mudança é gravada na hora. Os preços ficam ${ondeFica()}.</p>
     <h2>Serviços</h2><div class="partes">${l.map(t => { const v = P.serv[t.id], h = t.base && P.serv[t.base]; return `<details class="mais" data-sv="${t.id}" ${aberto === t.id ? 'open' : ''}><summary>${esc(t.t)} <small>${v && (v.piso || v.m2) ? esc([v.piso && `mínimo ${G.brl0(v.piso)}`, v.m2 && `${G.brl(v.m2)}/m²`].filter(Boolean).join(' + ')) : h ? `usa os preços de "${esc(G.tipoServ(t.base).t.toLowerCase())}"` : 'sem preço'}</small></summary><div class="form" data-svf="${t.id}">
       <div class="linha2">${dinheiro(v || {}, 'piso', t.mensal ? 'Valor mínimo por mês' : 'Valor mínimo')}${dinheiro(v || {}, 'm2', 'Mais, por m²')}</div>${campo(v || {}, 'prazo', 'Prazo de entrega', 'placeholder="ex.: 10 dias úteis"')}<div class="linha2">${numero(v || {}, 'hBase', 'Horas fixas de trabalho', 'h')}${numero(v || {}, 'hM2', 'Mais horas, por m²', 'h')}</div></div></details>`; }).join('')}</div>
     <h2>Custos diretos</h2><div class="form" data-g><div class="linha2">${dinheiro(P, 'art', 'ART')}${dinheiro(P, 'impr', 'Impressão e encadernação')}</div><div class="linha2">${dinheiro(P, 'km', 'Deslocamento, por km')}${dinheiro(P, 'alim', 'Alimentação, por pessoa e dia')}</div></div>
@@ -93,7 +95,7 @@ function telaTabela() {
   $('#dadd').onclick = () => { P.desc.push([(P.desc.at(-1)?.[0] || 1) + 1, 0]); guardar(); re(); };
   app.querySelectorAll('[data-fe]').forEach(cx => { const f = P.fatores.find(y => y.id === cx.dataset.fe); ligarCampos(cx, f, guardar, k => { if (k === 'g') { aberto = `g-${f.g}`; re(); } }); });
   app.querySelectorAll('[data-fx]').forEach(b => { b.onclick = () => { const f = P.fatores.find(y => y.id === b.dataset.fx); C.confirmar(`Excluir o fator "${f.t || 'sem nome'}"?`, 'Excluir', () => { P.fatores = P.fatores.filter(y => y !== f); guardar(); re(); }); }; });
-  $('#fadd').onclick = () => { const g = aberto.startsWith('g-') ? aberto.slice(2) : P.fatores.at(-1)?.g || ''; P.fatores.push({ id: `f${db.uid()}`, t: '', p: 0, g, x: '' }); aberto = `g-${g}`; guardar(); re(); setTimeout(() => { const f = [...C.app.querySelectorAll('[data-fe] [data-f="t"]')].find(i => !i.value); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }); }, 60); };
+  $('#fadd').onclick = () => { const g = aberto.startsWith('g-') ? aberto.slice(2) : P.fatores.at(-1)?.g || ''; P.fatores.push({ id: `f${db.uid()}`, t: '', p: 0, g, x: '' }); aberto = `g-${g}`; guardar(); re(); setTimeout(() => { const f = [...C.app.querySelectorAll('[data-fe] [data-f="t"]')].find(i => !i.value); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }); }, 60); }; soLer(app.querySelector('main'), 'precos');
 }
 
 // ---------- textos da proposta ----------
@@ -115,5 +117,5 @@ function telaTextos(tipo) {
     app.querySelector(`[data-pt="${c}"] summary small`).innerHTML = etiqueta([...T.PARTES, ...T.EM_TODAS].find(p => p[0] === k), el.value, o[k] !== undefined, doServ(c) ? deQuem(k) : '');
     const sv = comum(c) && app.querySelector(`[data-tx="sv-${k}"]`); if (sv && pp[k0]?.[k] === undefined) sv.value = T.daEmpresa(E, k0, k);   // o serviço que segue o geral muda junto
   }; });
-  app.querySelectorAll('[data-tv]').forEach(b => { b.onclick = () => { const k = b.dataset.tv, el = app.querySelector(`[data-tx="${k}"]`); C.confirmar(doServ(k) ? 'Trocar pelo texto geral? O texto feito só para este serviço será apagado.' : 'Trocar pelo texto do app? O texto da empresa nesta parte será apagado.', 'Trocar', () => { el.value = doAppL(k); el.oninput(); }); }; });
+  app.querySelectorAll('[data-tv]').forEach(b => { b.onclick = () => { const k = b.dataset.tv, el = app.querySelector(`[data-tx="${k}"]`); C.confirmar(doServ(k) ? 'Trocar pelo texto geral? O texto feito só para este serviço será apagado.' : 'Trocar pelo texto do app? O texto da empresa nesta parte será apagado.', 'Trocar', () => { el.value = doAppL(k); el.oninput(); }); }; }); soLer(app.querySelector('main'), 'propostas', '[data-f="tipo"]');
 }

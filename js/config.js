@@ -56,12 +56,17 @@ export function ler() {
   sincronizar(cache);
   return comGoogle(cache);
 }
-export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = comGoogle(c); localStorage.setItem(CHAVE, JSON.stringify(c)); localStorage.setItem('fmm-mudou', '1'); }
+export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = comGoogle(c); localStorage.setItem(CHAVE, JSON.stringify(c)); localStorage.setItem('fmm-mudou', '1'); curiosos.forEach(f => f()); }
+const curiosos = new Set(); export const aoSalvar = f => { curiosos.add(f); return () => curiosos.delete(f); };   // quem leva os dados da empresa para os outros aparelhos (sinc.js)
+export const reler = () => { cache = null; return ler(); };   // outra janela gravou
 // cópia de segurança: o texto guardado e a troca dos dados da empresa pelos da cópia
 export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
 export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify({ ...c, google: undefined })); return ler(); }
 // imagens da empresa: logo, assinaturas, fotos dos equipamentos e dos recursos da proposta
 export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
+
+// quem elaborou o laudo. O código pode mudar quando a conta online junta os cadastros de dois aparelhos: vale o nome escrito no laudo e, sem ele na lista, o código
+export function pessoaDo(r, c = ler()) { const l = c.engenheiros, n = String(r?.nome || '').trim(), igual = e => !!n && String(e.nome || '').trim() === n; return l.find(e => e.id === r?.engId && igual(e)) || l.find(igual) || l.find(e => e.id === r?.engId); }
 
 // Equipamento pelo id: primeiro o cadastro da empresa, depois a lista original
 export function equipamento(id) {

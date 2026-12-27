@@ -8,7 +8,7 @@ import { guardarFoto, naTela, andamento } from './guarda.js';
 import { plural } from './analise.js';
 
 const { cheio } = R;
-export const INFO_VIS = { regVis: ['Registro interno da visita', 'É a memória da visita: o que foi visto, o que você disse e quem estava lá. Se surgir dúvida depois, ele mostra a orientação dada naquele dia.\n- Não é documento técnico: não define a causa e não fica no lugar de laudos e pareceres.\n- Não vai para o cliente: a proposta da visita de orientação diz que o resultado é falado. Se o cliente pedir algo por escrito, proponha o serviço adequado.\n- Fica guardado: os textos e as fotos ficam neste aparelho e entram na cópia de segurança.\nEscreva só o que viu e o que disse. Suposição sobre a causa vai marcada como suposição.'] };
+export const INFO_VIS = { regVis: ['Registro interno da visita', 'É a memória da visita: o que foi visto, o que você disse e quem estava lá. Se surgir dúvida depois, ele mostra a orientação dada naquele dia.\n- Não é documento técnico: não define a causa e não fica no lugar de laudos e pareceres.\n- Não vai para o cliente: a proposta da visita de orientação diz que o resultado é falado. Se o cliente pedir algo por escrito, proponha o serviço adequado.\n- Fica guardado: os textos e as fotos ficam no serviço e entram na cópia de segurança.\nEscreva só o que viu e o que disse. Suposição sobre a causa vai marcada como suposição.'] };
 
 // a visita aberta na tela. A foto que termina de gravar depois de a pessoa sair entra no serviço guardado, sem desfazer o que mudou nele
 let vivo = null;

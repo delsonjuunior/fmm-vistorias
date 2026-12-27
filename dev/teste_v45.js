@@ -11,10 +11,14 @@ import * as Lg from '../js/ligagoogle.js';
 import * as Tg from '../js/telagagenda.js';
 import * as Re from '../js/reuniao.js';
 import { textoGoogle, VERSAO_TEXTO } from '../js/roteirogoogle.js';
+import { rest, BASE, PASSE } from './google_rest.js';
 
 export function caderno() { const l = { certos: 0, erros: [] }; return [l, (n, ok, d = '') => { if (ok) l.certos++; else l.erros.push(`${n}${d === '' ? '' : ` → ${typeof d === 'string' ? d : JSON.stringify(d)}`}`); }]; }
 const h = G.hojeISO(), mais = n => G.maisDias(h, n), t0 = (d, hr = '00:00') => new Date(`${d}T${hr}:00`), espera = ms => new Promise(r => { setTimeout(r, ms); });
 export const URLG = 'https://script.google.com/macros/s/AKfycbTESTE-de-mentira_123/exec', SENHA = 'senhaDeTeste23456789abcdefghijkmnpqrstuv';
+// o caminho da prova: 'texto' (colado no Google) ou 'conta' (pela conta da empresa)
+export let VIA = 'texto'; const CONTA = 'agenda.teste@exemplo.com', LIGA = () => (VIA === 'conta' ? { url: `conta:${CONTA}`, senha: 'conta', conta: CONTA } : { url: URLG, senha: SENHA });
+export const pelaConta = f => async () => { VIA = 'conta'; try { return await f(); } finally { VIA = 'texto'; } };
 
 // ---------- o Google de mentira ----------
 // sala: o serviço "Google Calendar API" foi acrescentado ao projeto · demora: quantas consultas até a sala do Meet ficar pronta (99 = nunca)
@@ -44,14 +48,14 @@ export function google({ senha = SENHA, nome = 'FMM Teste', conta = 'agenda.test
   // o texto é avaliado como o Google faz: só com o que ele oferece
   const api = new Function('CalendarApp', 'PropertiesService', 'LockService', 'ContentService', 'Utilities', 'Session', 'Calendar', 'window', 'document', 'fetch', `${textoGoogle({ senha, nome })}\nreturn { doGet: doGet, doPost: doPost };`)(CalendarApp, PropertiesService, LockService, ContentService, Utilities, Session, Calendar);
   const X = { cals, props, conto, pessoal, Agenda, demora, falha: null, atraso: 0, pedidos: [], antes: null, get app() { return cals.get(props.get('agenda')); }, get evs() { return [...(X.app?.evs.values() || [])]; }, de: i => X.evs.find(e => (e.getTag('app') || '').split('|')[0] === i), pedir: corpo => JSON.parse(api.doPost({ postData: { contents: typeof corpo === 'string' ? corpo : JSON.stringify(corpo) } }).getContent()), oi: () => JSON.parse(api.doGet().getContent()) };
-  X.fetch = async (url, op = {}) => { conto.pedidos++; X.pedidos.push({ url: String(url), op, corpo: JSON.parse(op.body) }); if (X.antes) await X.antes(X.pedidos.at(-1)); if (X.atraso) await espera(X.atraso); if (X.falha === 'rede') throw new TypeError('Failed to fetch'); if (typeof X.falha === 'string') return new Response(X.falha); if (X.falha) return new Response(JSON.stringify(X.falha)); return new Response(JSON.stringify(X.pedir(op.body))); };
+  X.z = rest(X); X.fetch = async (url, op = {}) => { if (String(url).startsWith(BASE)) return X.z.fetch(url, op); conto.pedidos++; X.pedidos.push({ url: String(url), op, corpo: JSON.parse(op.body) }); if (X.antes) await X.antes(X.pedidos.at(-1)); if (X.atraso) await espera(X.atraso); if (X.falha === 'rede') throw new TypeError('Failed to fetch'); if (typeof X.falha === 'string') return new Response(X.falha); if (X.falha) return new Response(JSON.stringify(X.falha)); return new Response(JSON.stringify(X.pedir(op.body))); };
   return X;
 }
 // troca o fetch enquanto a prova roda: só o endereço de teste responde
-export async function com(X, f) { const real = window.fetch; window.fetch = (u, o) => (String(u).startsWith('https://script.google.com/') ? X.fetch(u, o) : real(u, o)); try { return await f(); } finally { window.fetch = real; } }
+export async function com(X, f) { const real = window.fetch; if (VIA === 'conta') await loc.gravar({ id: 'gtok', email: CONTA, a: PASSE, r: 'renova-boa', ate: Date.now() + 3500000 }); window.fetch = (u, o) => (/^https:\/\/(script\.google\.com|www\.googleapis\.com)\//.test(String(u)) ? X.fetch(u, o) : real(u, o)); try { return await f(); } finally { window.fetch = real; if (VIA === 'conta') await loc.apagar('gtok'); } }
 
 // ---------- dados ----------
-const E0 = (x = {}) => ({ ...cfg.padrao(), nome: 'FMM Teste', engenheiros: [{ id: 'eng1', nome: 'Ana Prado' }, { id: 'eng2', nome: 'Beto Lima' }], google: { ...Gg.PADRAO, url: URLG, senha: SENHA, ...x } });
+const E0 = (x = {}) => ({ ...cfg.padrao(), nome: 'FMM Teste', engenheiros: [{ id: 'eng1', nome: 'Ana Prado' }, { id: 'eng2', nome: 'Beto Lima' }], google: { ...Gg.PADRAO, ...LIGA(), ...x } });
 const vazia = x => ({ clientes: [], servicos: [], lancamentos: [], atividades: [], demandas: [], visitas: [], vistorias: [], ...x });
 function base() {
   const c = R.clienteNovo('cond'); Object.assign(c, { id: 't45-c1', nome: 'Condomínio Mirante Azul', telefone: '(13) 99999-0001' }); c.edifs = [R.edNova({ id: 't45-ed1', nome: 'Mirante Azul', endereco: 'Rua das Palmeiras, 10', cidade: 'Santos/SP' })];
@@ -100,7 +104,7 @@ export function agendaRegras() {
 // ---------- a conversa de verdade, com o banco deste navegador e o Google de mentira ----------
 export async function limpar() {
   for (const g of db.CADASTROS) for (const o of await db.listar(g)) if (String(o.id).startsWith('t45-') || String(o.servicoId || o.clienteId || '').startsWith('t45-') || ['Marcado no Google', 'Prova sem cliente'].includes(o.titulo)) await db.excluir(g, o.id);
-  await loc.apagar('gcal'); const E = cfg.ler(); if (E.google?.url === URLG) cfg.salvarGoogle(null); if (E.nome === 'FMM Teste') cfg.trocar(cfg.padrao());
+  await loc.apagar('gcal'); const E = cfg.ler(); if (E.google?.url === URLG || E.google?.url === `conta:${CONTA}`) cfg.salvarGoogle(null); if (E.nome === 'FMM Teste') cfg.trocar(cfg.padrao());
 }
 export async function semearAgenda(x = {}) { if ((await db.listar('servicos')).some(s => !s.id.startsWith('t45-') && G.aberto(s))) throw new Error('há serviços de outra prova neste navegador: apague antes (T44.semExemplos)'); await limpar(); const D = base(); for (const g of db.CADASTROS) for (const o of D[g] || []) await db.gravar(g, o, true); const E = E0(x); cfg.trocar(E); cfg.salvarGoogle(E.google); return D; }
 const serv = id => db.ler('servicos', id), sinc = async () => { while (Lg.ocupado()) await espera(20); const r = await Lg.sincronizar(); while (Lg.ocupado()) await espera(20); return r; };
@@ -108,10 +112,10 @@ export async function agendaConversa() {
   const [Q, ve] = caderno(), X = google(); await semearAgenda({ ver: [{ id: 'agenda.teste@exemplo.com', nome: 'Pessoal', cor: '#4285f4', quem: '' }] });
   X.pessoal.createEvent('Dentista', t0(mais(3), '10:00'), t0(mais(3), '11:00')); const rec = X.pessoal.createEvent('Não vou', t0(mais(3), '12:00'), t0(mais(3), '13:00')); rec.st = 'NO'; const liv = X.pessoal.createEvent('Lembrete', t0(mais(3), '15:00'), t0(mais(3), '15:30')); liv.tr = 'TRANSPARENT';
   await com(X, async () => {
-    const oi = await Lg.conferir({ url: URLG, senha: SENHA }); ve('oi: conta e agendas', oi.conta === 'agenda.teste@exemplo.com' && oi.outras.length === 1 && oi.agenda.nome === 'FMM Teste' && oi.versao === VERSAO_TEXTO, oi);
-    const p0 = X.pedidos[0]; ve('pedido simples, sem cabeçalho que o Google recusa', p0.op.method === 'POST' && !p0.op.headers && p0.op.credentials === 'omit' && !p0.url.includes(SENHA));
+    const oi = await Lg.conferir(E0().google); ve('oi: conta e agendas', oi.conta === 'agenda.teste@exemplo.com' && oi.outras.length === 1 && oi.agenda.nome === 'FMM Teste' && oi.versao === VERSAO_TEXTO, oi);
+    const p0 = X.pedidos[0]; if (VIA === 'texto') ve('pedido simples, sem cabeçalho que o Google recusa', p0.op.method === 'POST' && !p0.op.headers && p0.op.credentials === 'omit' && !p0.url.includes(SENHA)); else ve('pela conta: lê a lista, cria a agenda e não passa pelo texto', X.z.pedidos.map(p => `${p.met} ${p.cam}`).join() === 'GET /users/me/calendarList,POST /calendars' && !X.pedidos.length && /fmm-agenda-do-app/.test(X.app.desc), X.z.pedidos.map(p => `${p.met} ${p.cam}`));
     let r = await sinc(), s = await Lg.situacao(); ve('primeira conversa sem erro', !s.erro && !!s.em, s.erro); ve('primeira: tudo foi', X.evs.length === 5, X.evs.map(e => e.t)); ve('lidos: sem o recusado', s.fora.length === 2 && !s.fora.some(e => e.t === 'Não vou'), s.fora.map(e => e.t)); ve('lidos: livre fica marcado', s.fora.find(e => e.t === 'Lembrete')?.livre === true); ve('avisos gravados', JSON.stringify(X.de('v-t45-s1').av) === '[1440,60]');
-    const c1 = { ...X.conto }; await sinc(); ve('segunda conversa não regrava nada', X.conto.criar === c1.criar && X.conto.mudar === c1.mudar && X.conto.pedidos === c1.pedidos + 1, [c1, X.conto]);
+    const c1 = { ...X.conto }, z1 = X.z.pedidos.length; await sinc(); ve('segunda conversa não regrava nada', X.conto.criar === c1.criar && X.conto.mudar === c1.mudar && (VIA === 'texto' ? X.conto.pedidos === c1.pedidos + 1 : X.z.pedidos.length === z1 + 2 && X.z.pedidos.slice(z1).every(p => p.met === 'GET')), [c1, X.conto, X.z.pedidos.slice(z1).map(p => `${p.met} ${p.cam}`)]);
     // muda no app
     let v = await serv('t45-s1'); v.hora = '10:00'; await db.gravar('servicos', v); await sinc(); ve('mudou no app, mudou lá', X.de('v-t45-s1').a === +t0(mais(3), '10:00') && X.evs.length === 5);
     // muda no Google
@@ -143,7 +147,10 @@ export async function agendaConversa() {
     // agenda apagada no Google
     X.cals.delete(X.props.get('agenda')); await sinc(); ve('agenda apagada lá: nasce outra com tudo', X.evs.length >= 4 && !(await Lg.situacao()).erro && !(await Lg.situacao()).sum.length, [X.evs.length, (await Lg.situacao()).sum]);
     // erros
-    for (const [f, k] of [['rede', 'acesso'], ['<html>Entrar</html>', 'resposta'], [{ ok: false, erro: 'senha' }, 'senha'], [{ ok: false, erro: 'falha', msg: 'You do not have permission to call CalendarApp.getCalendarById. Required permissions: https://www.googleapis.com/auth/calendar' }, 'permissao'], [{ ok: false, erro: 'falha', msg: 'You have been creating or deleting too many calendars or calendar events in a short time.' }, 'limite'], [{ ok: false, erro: 'falha', msg: 'Lock timeout: another process was holding the lock for too long.' }, 'ocupado'], [{ ok: false, erro: 'falha', msg: 'Qualquer outra' }, 'falha'], ['{"a":1}', 'resposta']]) { X.falha = f; await sinc(); const e = (await Lg.situacao()).erro; ve(`erro ${k}`, e?.k === k && /[.)]$/.test(e.m) || (k === 'falha' && e?.k === 'falha'), e); }
+    if (VIA === 'conta') {
+      for (const [f, k] of [['rede', 'rede'], [[403, 'insufficientPermissions', 'Request had insufficient authentication scopes.'], 'permissao'], [[403, 'accessNotConfigured', 'Google Calendar API has not been used in project 1 before or it is disabled.'], 'api'], [[403, 'rateLimitExceeded', 'Rate Limit Exceeded'], 'limite'], [[500, 'backendError', 'Backend Error'], 'ocupado'], [[400, 'invalid', 'Bad Request'], 'falha'], [[401, 'authError', 'Invalid Credentials'], 'entrar']]) { X.z.erro = f; await sinc(); const e = (await Lg.situacao()).erro; ve(`conta: erro ${k}`, e?.k === k && (/[.)]$/.test(e.m) || k === 'falha') && !/texto|implanta/.test(e.m), e); }
+      let q = 0; X.z.erro = () => (++q === 1 ? [429, 'rateLimitExceeded', 'Rate Limit Exceeded'] : null); await sinc(); ve('conta: um tropeço passa sozinho', !(await Lg.situacao()).erro && q > 1, (await Lg.situacao()).erro); X.z.erro = null;
+    } else for (const [f, k] of [['rede', 'acesso'], ['<html>Entrar</html>', 'resposta'], [{ ok: false, erro: 'senha' }, 'senha'], [{ ok: false, erro: 'falha', msg: 'You do not have permission to call CalendarApp.getCalendarById. Required permissions: https://www.googleapis.com/auth/calendar' }, 'permissao'], [{ ok: false, erro: 'falha', msg: 'You have been creating or deleting too many calendars or calendar events in a short time.' }, 'limite'], [{ ok: false, erro: 'falha', msg: 'Lock timeout: another process was holding the lock for too long.' }, 'ocupado'], [{ ok: false, erro: 'falha', msg: 'Qualquer outra' }, 'falha'], ['{"a":1}', 'resposta']]) { X.falha = f; await sinc(); const e = (await Lg.situacao()).erro; ve(`erro ${k}`, e?.k === k && /[.)]$/.test(e.m) || (k === 'falha' && e?.k === 'falha'), e); }
     X.falha = null; await sinc(); ve('o erro some quando volta', !(await Lg.situacao()).erro);
     // desligar no meio
     { X.atraso = 120; const p = Lg.sincronizar(); await espera(20); cfg.salvarGoogle(null); await Lg.esquecer(); await p; X.atraso = 0; ve('desligar no meio não deixa sobra', !(await loc.ler('gcal'))); }
@@ -167,7 +174,7 @@ export async function agendaDois() {
 // muita coisa de uma vez: vai em partes, e uma parada no meio continua de onde parou
 export async function agendaMuitos(n = 130) {
   const [Q, ve] = caderno(), X = google(); await semearAgenda(); for (let i = 0; i < n; i++) await db.gravar('atividades', { ...G.tarefaNova({ tipo: 'Outra', titulo: `Tarefa ${i}`, data: mais(1 + (i % 90)), hora: `${String(8 + (i % 9)).padStart(2, '0')}:00`, clienteId: 't45-c1' }), id: `t45-m${i}` }, true);
-  await com(X, async () => { let k = 0; X.antes = () => { if (++k === 3) X.falha = 'rede'; }; await sinc(); const meio = X.evs.length; ve('parou no meio com aviso', meio === 40 && (await Lg.situacao()).erro?.k === 'acesso', [meio, (await Lg.situacao()).erro]); X.antes = null; X.falha = null; const c0 = X.conto.criar; await sinc(); ve('continuou de onde parou', X.evs.length === n + 5 && X.conto.criar - c0 === n + 5 - meio, [X.evs.length, X.conto.criar - c0]); ve('no máximo 20 por pedido', X.pedidos.every(p => (p.corpo.por || []).length <= 20)); });
+  await com(X, async () => { let k = 0; X.antes = () => { if (++k === 3) X.falha = 'rede'; }; X.z.antes = p => { if (p.met === 'POST' && ++k === 48) X.z.erro = 'rede'; }; await sinc(); const meio = X.evs.length; ve('parou no meio com aviso', meio === (VIA === 'conta' ? 46 : 40) && (await Lg.situacao()).erro?.k === (VIA === 'conta' ? 'rede' : 'acesso'), [meio, (await Lg.situacao()).erro]); X.antes = null; X.falha = null; X.z.antes = null; X.z.erro = null; const c0 = X.conto.criar; await sinc(); ve('continuou de onde parou', X.evs.length === n + 5 && X.conto.criar - c0 === n + 5 - meio, [X.evs.length, X.conto.criar - c0]); ve('no máximo 20 por pedido', X.pedidos.every(p => (p.corpo.por || []).length <= 20)); });
   await limpar(); return Q;
 }
 
@@ -261,15 +268,16 @@ export function reuniaoRegras() {
 // a sala que nasce sozinha, com o banco deste navegador e o Google de mentira
 export async function reuniaoSala() {
   const [Q, ve] = caderno(); await semearAgenda(); const at = id => db.ler('atividades', id);
-  { const X = google(); await com(X, async () => { await db.gravar('atividades', reu()); await sinc(); const s = await Lg.situacao(); ve('sem o serviço no Google: marca igual, sem sala e sem erro', !s.erro && s.sala === false && !!X.de('t-t45-r1') && !(await at('t45-r1')).link, s.erro); }); }
+  if (VIA === 'conta') { const X = google(); X.z.salaNao = true; await com(X, async () => { await db.gravar('atividades', reu()); await sinc(); const s = await Lg.situacao(); ve('a conta não deixa criar sala: marca igual, sem erro', !s.erro && s.sala === false && !!X.de('t-t45-r1') && !(await at('t45-r1')).link, [s.erro, s.sala]); }); }
+  else { const X = google(); await com(X, async () => { await db.gravar('atividades', reu()); await sinc(); const s = await Lg.situacao(); ve('sem o serviço no Google: marca igual, sem sala e sem erro', !s.erro && s.sala === false && !!X.de('t-t45-r1') && !(await at('t45-r1')).link, s.erro); }); }
   await semearAgenda(); const X = google({ sala: true });
   await com(X, async () => {
-    ve('conferir diz que cria sala', (await Lg.conferir({ url: URLG, senha: SENHA })).sala === true); await db.gravar('atividades', reu({ avisado: { em: h, q: 'x' } })); await sinc(); let a = await at('t45-r1'), s = await Lg.situacao(); ve('a sala nasce e volta para o app', /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(a.link) && a.sala === 'google' && s.sala === true && !s.erro, [a.link, s.erro]); ve('uma sala só, e só para a reunião', X.conto.salas === 1, X.conto.salas);
+    ve('conferir diz que cria sala', (await Lg.conferir(E0().google)).sala === true); await db.gravar('atividades', reu({ avisado: { em: h, q: 'x' } })); await sinc(); let a = await at('t45-r1'), s = await Lg.situacao(); ve('a sala nasce e volta para o app', /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(a.link) && a.sala === 'google' && s.sala === true && !s.erro, [a.link, s.erro]); ve('uma sala só, e só para a reunião', X.conto.salas === 1, X.conto.salas);
     const c1 = { ...X.conto }; await sinc(); await sinc(); ve('depois disso, fica quieto', X.conto.mudar === c1.mudar && X.conto.salas === 1, [c1, X.conto]); a = await at('t45-r1'); a.hora = '15:00'; await db.gravar('atividades', a); await sinc(); ve('mudar a hora mantém a sala', X.de('t-t45-r1').a === +t0(mais(4), '15:00') && X.conto.salas === 1 && (await at('t45-r1')).link === a.link);
     a = await at('t45-r1'); delete a.link; delete a.sala; await db.gravar('atividades', a); await sinc(); ve('se o link se perder aqui, volta do Google', !!(await at('t45-r1')).link && X.conto.salas === 1, X.conto.salas);
     X.demora = 3; await db.gravar('atividades', reu({ id: 't45-r2', data: mais(5) })); await sinc(); ve('sala que demora um pouco', !!(await at('t45-r2')).link); X.demora = 99; await db.gravar('atividades', reu({ id: 't45-r3', data: mais(6), hora: '08:00' })); await sinc(); s = await Lg.situacao(); ve('sala que não vem: sem erro e sem link', !(await at('t45-r3')).link && !s.erro && !!X.de('t-t45-r3')); X.de('t-t45-r3').demora = 0; await Lg.guardar(y => { delete y.env['t-t45-r3']; }); await sinc(); ve('pedir de novo aproveita a mesma sala', !!(await at('t45-r3')).link && X.conto.salas === 3, X.conto.salas); X.demora = 0;
     // a pessoa muda a reunião durante a conversa
-    await db.gravar('atividades', reu({ id: 't45-r4', data: mais(7) })); X.antes = async () => { X.antes = null; const b = await at('t45-r4'); b.obs = 'levar o contrato'; await db.gravar('atividades', b); }; await sinc(); a = await at('t45-r4'); ve('mudança feita no meio da conversa não se perde', a.obs === 'levar o contrato' && !!a.link, a);
+    await db.gravar('atividades', reu({ id: 't45-r4', data: mais(7) })); X.antes = X.z.antes = async () => { X.antes = X.z.antes = null; const b = await at('t45-r4'); b.obs = 'levar o contrato'; await db.gravar('atividades', b); }; await sinc(); a = await at('t45-r4'); ve('mudança feita no meio da conversa não se perde', a.obs === 'levar o contrato' && !!a.link, a);
     await db.gravar('atividades', reu({ id: 't45-r5', data: mais(8), link: 'https://us05web.zoom.us/j/1' })); const n = X.conto.salas; await sinc(); ve('com link de outro serviço, não cria sala', X.conto.salas === n && (await at('t45-r5')).link === 'https://us05web.zoom.us/j/1');
   });
   await limpar(); return Q;

@@ -86,6 +86,11 @@ import * as Ida from './telaidas.js';
 import { diasDeIda } from './idas.js';
 import { lerPos } from './numero.js';
 import { proximoNumero, nomeMes } from './gestao.js';
+import * as Nu from './nuvem.js';
+import * as Sc from './sinc.js';
+import { telaConta, acompanharConta, INFO_CONTA } from './telaonline.js';
+import { veValores, dePreco, telaFechada, online, mudaEmpresa, seMuda } from './acesso.js';
+import { foraDaqui, blocoFora, telaFora } from './laudofora.js';
 import { fotosGerais, listaGerais, partesDaFoto, faltaFotografar, dizerNaPrimeira } from './fotosgerais.js';
 import { numeroRepetido, semNumero, numerarNCs, porNum, progressoAmbiente, ambientesOrdenados, pavNome, pavDe, nomeAmb, plantaDoAmb, todasFotos, idsFoto, idsPlanta, prefixo, nadaVerificado, textoNada, motivoContra, preMarcadas, FORN, pedeForn, fotoLaudo, palavra, Palavra, naPalavra } from './laudo.js';
 
@@ -178,6 +183,7 @@ async function deFora(id) {
   if (Date.now() - avisou > 6e4) { avisou = Date.now(); toast('Este trabalho mudou em outra janela. Aqui já aparece a versão nova.', 5000); }
 }
 db.ouvirJanelas(m => {
+  if (m.t === 'conta') return void Sc.outraJanela();   // outra janela recebeu dados de outro aparelho
   if (!V || m.id !== V.id) return;
   if (m.t === 'gravou') { clearTimeout(tFora); tFora = setTimeout(() => deFora(m.id), 500); }
   else if (m.t === 'abri') db.avisarJanelas({ t: 'tambem', id: m.id, para: m.de });
@@ -252,14 +258,14 @@ const INFO = {
   digital: ['Assinatura digital', 'A assinatura desenhada no app é uma imagem. A digital fica dentro do arquivo: mostra quem assinou e acusa mudança feita depois.\n- Conta gov.br: gratuita. A lei chama de assinatura avançada.\n- Certificado ICP-Brasil: pago. A lei chama de assinatura qualificada, a de nível mais alto.\nEntre empresas e pessoas, a do gov.br vale quando as duas partes aceitam. Confirme com o cliente ou combine na proposta. Se ele exigir ICP-Brasil, use o certificado.\nEntregue sempre o arquivo: no papel, a assinatura digital não vale.'],
   pdfs: ['PDFs guardados', 'O app guarda o PDF gerado, para você saber sempre o que o cliente recebeu.\n- O que foi enviado ou salvo não é trocado nem apagado.\n- O que ainda não saiu do app dá lugar ao próximo.\n- Se o laudo mudar depois de entregue, o app pergunta se é para corrigir ou criar uma revisão.\n- O PDF com assinatura digital fica junto do PDF que você assinou, e é ele que abre.\nEles entram na cópia de segurança e saem do aparelho junto com o laudo, se ele for excluído.'],
   arquivos: ['Outros arquivos', 'Acompanham o laudo e são opcionais:\n- Planilha: abre no Excel ou no Google Planilhas, com uma linha para cada registro e colunas para responsável, prazo e situação. Serve para cobrar os reparos.\n- Lista de materiais: o que comprar para os tratamentos do laudo. Aparece quando eles usam materiais.\n- Fotos: um arquivo .zip com as fotos como saem no laudo, com o número da ficha no nome.\nO laudo assinado continua sendo o documento técnico.'],
-  modelos: ['Meus modelos', 'São os textos que você já usou e quer aproveitar.\n- Guardar: salva o texto desta ficha para este item do checklist. Na inspeção predial, a análise vai junto: causas, origem, prioridade e tratamento.\n- Usar: na próxima ficha do mesmo item, o texto entra pronto, já com o nome do ambiente certo.\nConfira sempre o texto antes de emitir. Medidas, local e fotos não são guardados. Os modelos ficam neste aparelho.\nPara rever, corrigir ou apagar todos: menu Empresa, Modelos de ficha.'],
+  modelos: ['Meus modelos', 'São os textos que você já usou e quer aproveitar.\n- Guardar: salva o texto desta ficha para este item do checklist. Na inspeção predial, a análise vai junto: causas, origem, prioridade e tratamento.\n- Usar: na próxima ficha do mesmo item, o texto entra pronto, já com o nome do ambiente certo.\nConfira sempre o texto antes de emitir. Medidas, local e fotos não são guardados. Os modelos ficam nos dados da empresa.\nPara rever, corrigir ou apagar todos: menu Empresa, Modelos de ficha.'],
   etapasD: ['As etapas da demanda', 'Toque em uma etapa, ou em "Passar para…", para mudar onde a demanda está, com quem fica e até quando.\n- Recebida: o pedido chegou e ainda não foi analisado.\n- Análise: a equipe vê o local e define a solução.\n- Propostas: a equipe pede e compara os preços de empresas.\n- Aprovação: espera a decisão do síndico, do conselho ou da assembleia.\n- Obra: a empresa contratada pelo condomínio está executando.\n- Conferida: a equipe viu o serviço pronto. Anote a garantia: o app avisa 30 dias antes de ela terminar.\nFora dessa ordem há duas situações:\n- Só acompanhar: sem obra por enquanto, só observar nas visitas.\n- Adiada: decidiram esperar. O motivo sai no relatório.\nÀs vezes uma etapa não existe. Pule para a que vale.'],
   condVe: ['O que o condomínio vê', 'Nada sai do app sem você ligar a chave da demanda. Quem lê é leigo: escreva como se explicasse a um vizinho, sem termo técnico.\n- O que é: o problema, em uma ou duas frases.\n- Por que fazer: o que acontece se ninguém fizer nada.\n- Próximo passo: o que vem agora.\nNunca saem:\n- as anotações da equipe e os andamentos com cadeado;\n- as fotos marcadas "Só a equipe";\n- a nota fiscal;\n- o que falta, quando está com a equipe ou com a empresa.\nNão cite nome, telefone nem unidade de morador. O app avisa quando encontra algo parecido, mas a conferência é sua.'],
   statusVis: ['Como marcar cada ponto', 'O roteiro segue o prédio de cima para baixo, só com os sistemas que ele tem.\n- Em ordem: você olhou e está como deveria.\n- Atenção: há algo a resolver ou a observar. Anote, fotografe e toque em "Abrir demanda".\n- Não visto: não deu para olhar hoje. Volta marcado na próxima visita.\n- Não existe: o prédio não tem isso. Sai do roteiro das próximas visitas.\nO que já é demanda aparece no alto, em "Ver nesta visita". É uma visita de acompanhamento e não substitui a inspeção predial.'],
   tempo: ['Tempo no dia', 'O sol e a chuva mudam o que se vê no local. Uma mancha úmida depois de dias de chuva não diz o mesmo que uma mancha úmida depois de dias secos.\n- Marque como estava o tempo durante a vistoria.\n- Marque também se choveu nos dias anteriores. Quem mora no imóvel costuma saber.\nA resposta é opcional e sai na folha de controle. Se você voltar ao local antes de emitir o laudo, use "Outra visita ao local": cada ida fica com o seu dia, o tempo, quem acompanhou e o que foi feito.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
-Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Loc.INFO_LOC, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS, INFO_GUIA, INFO_MAT, INFO_GOOGLE, INFO_REUNIAO);
+Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Loc.INFO_LOC, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS, INFO_GUIA, INFO_MAT, INFO_GOOGLE, INFO_REUNIAO, INFO_CONTA);
 // monta o texto do "i": linhas que começam com "- " viram lista
 function textoInfo(k) {
   const [t, s] = (INFO[k] || ['Ajuda', 'Sem informação para este campo.']).map(x => naPalavra(V, x)); let h = '', lista = false;
@@ -401,6 +407,7 @@ async function abrirRota() {
   await telaDaRota(p); return alvo;
 }
 async function telaDaRota(p) {
+  if (!veValores() && dePreco(p)) { V = null; return telaFechada(CTX, p); }   // conta online: a gestora não liberou a parte financeira
   if (p[0] === 'nova') return telaTipoLaudo();
   if (p[0] === 'busca') { V = null; return telaBusca(CTX); }
   if (['clientes', 'c', 'copia', 'gestao', 's', 'a', 'empresa', 'dia'].includes(p[0])) { V = null; buscaIni = ''; }
@@ -412,6 +419,7 @@ async function telaDaRota(p) {
   if (p[0] === 'excluidos') { V = null; return Lixo.telaLixo(CTX); }
   if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
   if (p[0] === 'tutoriais') { V = null; return telaTutoriais(CTX); }
+  if (p[0] === 'conta') { V = null; return telaConta(CTX, p[1], p[2]); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
   if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? telaAgenda(CTX, p[2]) : p[1] === 'financeiro' ? (p[2] === 'fixas' ? telaFixas(CTX) : Ges.telaFinanceiro(CTX, p[2])) : p[1] === 'situacao' ? telaSituacao(CTX, p[2], p[3]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
@@ -421,7 +429,7 @@ async function telaDaRota(p) {
       const v = await db.lerVistoria(p[1]) || lerNovo(p[1]); if (!vale()) return; V = v && !v.lixo ? normalizar(v) : null;
       if (V) { if (!relida) db.avisarJanelas({ t: 'abri', id: V.id }); basear(V); }
     }
-    if (!V) { location.hash = ''; return; }
+    if (!V) { const x = foraDaqui().find(y => y.id === p[1]); if (x) return telaFora(CTX, x); location.hash = ''; return; }
     if (base.id !== V.id) basear(V);   // aberto por uma lista, já com os dados na mão
     if (ehPar(V) && citasEmDia(V)) salvar();   // mudou a ordem de fotos ou fichas: os números citados no texto acompanham
     if (V.tipoLaudo === 'croqui') return telaCroqui();
@@ -481,7 +489,7 @@ let buscaIni = '';   // a busca continua na volta de um trabalho e some quando a
 async function telaInicio() {
   const vale = nesta(), [brutas, clientes, servicos, lancamentos, atividades, demandas, visitas] = await Promise.all([db.listarVistorias(), ...['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'].map(g => db.listar(g))]);
   const lista = brutas.map(normalizar).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')), num = new Map(lista.map((v, i) => [v, i]));
-  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), E = cfg.ler(), Dd = { clientes, servicos, ...separarLancs(lancamentos), atividades, demandas, visitas, vistorias: lista, E }, dia = separar(Dd, nomeTrab);
+  if (lista.length) pedirGuarda(); const nLixo = await Lixo.conferirLixo(CTX), E = cfg.ler(), fora = foraDaqui().filter(x => !lista.some(v => v.id === x.id)), Dd = { clientes, servicos, ...separarLancs(lancamentos), atividades, demandas, visitas, vistorias: lista, fora, E }, dia = separar(Dd, nomeTrab);
   const sit = new Map(lista.map(v => [v, situacao(v)]));
   const GR = [['todos', 'Todos'], ['andamento', 'Em andamento'], ['emitido', 'Emitidos'], ['croqui', 'Croquis']].map(([k, t]) => [k, t, lista.filter(v => k === 'todos' || sit.get(v).grupo === k).length]).filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro') || 'todos'; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
@@ -503,9 +511,10 @@ async function telaInicio() {
     ${GR.length > 2 || TP.length > 1 ? `<div class="chips filtros">${GR.length > 2 ? GR.map(([k, t, n]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-gr="${k}">${t} <small>${n}</small></button>`).join('') : ''}${TP.length > 1 ? `<select class="chip" id="ftipo" aria-label="Tipo de laudo"><option value="">Todos os tipos</option>${TP.map(([k, t, n]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${esc(t)} (${n})</option>`).join('')}</select>` : ''}</div>` : ''}
     <div id="trabs">${lista.length ? Ini.listaPorMes(Ini.porMes(lista), v => cartaoTrab(v, sit.get(v), num.get(v))) : '<p class="vazio">Nenhum trabalho ainda.</p>'}</div>
     <p class="vazio" id="nadaf" hidden>Nenhum trabalho encontrado.</p><div id="tudo" hidden>${linkTudo}</div>
+    ${blocoFora(fora)}
     <a class="btn link" href="#/copia">Guardar ou abrir uma cópia de segurança</a>${Ap.linkInstalar()}
     ${nLixo ? `<a class="btn link" href="#/excluidos">Excluídos: ${plural(nLixo, 'trabalho', 'trabalhos')} para recuperar</a>` : ''}
-    <p class="nota">Os dados ficam neste aparelho e funcionam sem internet.</p>
+    <p class="nota">${online() ? 'Os laudos e as fotos ficam neste aparelho. O resto vai também para a conta da empresa. Tudo funciona sem internet.' : 'Os dados ficam neste aparelho e funcionam sem internet.'}</p>
   </main>`;
   const txt = lista.map(textoDe), filtrar = () => {
     const ps = semAc(buscaIni).split(/\s+/).filter(Boolean); let n = 0;
@@ -721,8 +730,8 @@ function telaDados() {
   // número: sugere o próximo do ano e avisa se outro laudo deste aparelho já usa o mesmo
   const cNum = app.querySelector('[data-raiz]'), v0 = V; let todos = null, vezNum = 0;
   const dicaNum = async () => {
-    todos ??= await db.listarVistorias(); if (V !== v0 || !cNum.isConnected) return; const rep = await conferirNumero(todos), p = $('#num-dica'), ano = new Date().getFullYear(), prox = proximoNumero(todos.filter(x => x.id !== v0.id && x.tipoLaudo !== 'croqui').map(x => x.numero), ano, '/');
-    p.innerHTML = rep ? `<b class="ruim">Este número já está em outro trabalho: ${esc(rep)}.</b>` : semNumero(V) && Number(prox.split('/')[0]) > 1 ? `Pelos trabalhos deste aparelho, o próximo é <b>${prox}</b>. <button class="btn link junto" type="button">Usar este número</button>` : '';
+    todos ??= await db.listarVistorias(); if (V !== v0 || !cNum.isConnected) return; const rep = await conferirNumero(todos), p = $('#num-dica'), ano = new Date().getFullYear(), prox = proximoNumero([...todos.filter(x => x.id !== v0.id && x.tipoLaudo !== 'croqui').map(x => x.numero), ...Sc.usados('laudos')], ano, '/');
+    p.innerHTML = rep ? `<b class="ruim">Este número já está em outro trabalho: ${esc(rep)}.</b>` : semNumero(V) && Number(prox.split('/')[0]) > 1 ? `Pelos trabalhos ${online() ? 'da equipe' : 'deste aparelho'}, o próximo é <b>${prox}</b>. <button class="btn link junto" type="button">Usar este número</button>` : '';
     const b = p.querySelector('button'); if (b) b.onclick = () => { V.numero = cNum.value = prox; salvar(); dicaNum(); };
   };
   cNum.oninput = e => { V.numero = e.target.value; salvar(); clearTimeout(vezNum); vezNum = setTimeout(dicaNum, 500); }; dicaNum();
@@ -889,8 +898,8 @@ function ligarFotos(lista, depois, pre = '') {
 const excluirFotoAnot = f => idsFoto(f).forEach(soltarFoto);
 
 // ---------- para emitir: o que falta, com o caminho para resolver ----------
-let repetido = { id: '', nome: '' };   // outro laudo deste aparelho com o mesmo número
-async function conferirNumero(l) { const v = V, r = numeroRepetido(v, l || await db.listarVistorias()); repetido = { id: v.id, nome: r ? nomeTrab(normalizar(r)) || 'sem nome' : '' }; return repetido.nome; }
+let repetido = { id: '', nome: '' };   // outro laudo com o mesmo número, neste aparelho ou em outro da equipe
+async function conferirNumero(l) { const v = V, r = numeroRepetido(v, [...(l || await db.listarVistorias()), ...foraDaqui()]); repetido = { id: v.id, nome: !r ? '' : r.fora ? `${r.nome || 'sem nome'}, em outro aparelho` : nomeTrab(normalizar(r)) || 'sem nome' }; return repetido.nome; }
 function listaPend() {
   const E = cfg.ler(), rt = rtDaEmpresa(E), d = digitos(V.cliente.cpf);
   return pendencias(V, { docRuim: !!d.length && !docValido(d), rt: pedeRT() && !rt.assinaturaId ? rt.nome : '', numRep: repetido.id === V.id ? repetido.nome : '', eqs: E.equipamentos });
@@ -1002,7 +1011,7 @@ function aplicarModelo(n, a, m) {
 function escolherModelo(n, a, depois) {
   const E = cfg.ler(), meus = (E.modelos || []).filter(x => x.itemId === n.itemId);
   const m = modal(`<h2>Meus modelos ${btnI('modelos')}</h2><p class="mini">Toque para usar nesta ficha. Local, medidas e fotos não mudam.</p>
-    <div class="modelos">${meus.map(x => `<div><button class="btn sec" data-mu="${x.id}">${esc(x.titulo)}<small>${esc(x.descricao ? x.descricao.replace(/[{}]/g, '') : x.requisito || 'descrição automática')}</small></button><button class="rem" data-mx="${x.id}" aria-label="Excluir o modelo ${esc(x.titulo)}">🗑</button></div>`).join('')}</div>`, [{ t: 'Fechar', f: () => {} }]);
+    <div class="modelos">${meus.map(x => `<div><button class="btn sec" data-mu="${x.id}">${esc(x.titulo)}<small>${esc(x.descricao ? x.descricao.replace(/[{}]/g, '') : x.requisito || 'descrição automática')}</small></button>${mudaEmpresa('modelos') ? `<button class="rem" data-mx="${x.id}" aria-label="Excluir o modelo ${esc(x.titulo)}">🗑</button>` : ''}</div>`).join('')}</div>`, [{ t: 'Fechar', f: () => {} }]);
   m.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => {
     const usar = () => { m.remove(); aplicarModelo(n, a, meus.find(x => x.id === b.dataset.mu)); salvar(); depois(); toast('Modelo aplicado. Confira o texto.'); };
     if (n.descManual) confirmar('Trocar a descrição que você escreveu nesta ficha pela do modelo?', 'Trocar', usar); else usar();
@@ -1020,7 +1029,7 @@ function guardarModelo(n, a, depois) {
 // Assinatura do laudo com a S Pen (tela cheia). Cada engenheiro tem a sua assinatura salva na tela Empresa.
 async function assinarLaudo(depois) {
   const E = cfg.ler();
-  const eng = E.engenheiros.find(e => e.id === V.responsavel.engId) || E.engenheiros.find(e => e.nome === V.responsavel.nome) || E.engenheiros[0];
+  const eng = cfg.pessoaDo(V.responsavel, E) || E.engenheiros[0];
   const r = await assinar({ salva: eng?.assinaturaId, nome: `${esc(V.responsavel.nome)} · ${esc(V.responsavel.crea)}` });
   if (!r) return;
   let blob = r.blob, meta = r.meta || null;
@@ -1045,7 +1054,7 @@ async function assinarLaudo(depois) {
 }
 const rtDaEmpresa = E => E.engenheiros.find(e => e.id === E.rtId) || E.engenheiros[0];
 // o RT só precisa assinar quando quem elaborou é outra pessoa e essa pessoa não está liberada para assinar sozinha
-const engDoLaudo = E => E.engenheiros.find(e => e.id === V.responsavel.engId) || E.engenheiros.find(e => e.nome === V.responsavel.nome);
+const engDoLaudo = E => cfg.pessoaDo(V.responsavel, E);
 const pedeRT = () => { const E = cfg.ler(); return precisaAssRT(E, engDoLaudo(E)); };   // assinam duas pessoas: quem vistoriou e o responsável técnico
 const precisaAssRT = (E, eng) => { const rt = rtDaEmpresa(E); return !!(rt && V.responsavel.nome && rt.nome && V.responsavel.nome.trim() !== rt.nome.trim() && !eng?.assinaSozinho); };
 async function assinarRT(depois) {
@@ -1847,7 +1856,7 @@ function telaNC(ncId) {
   const excluir = () => { Des.retirar({ ncs: [n], resp: V.ncs.some(x => x !== n && x.ambId === a.id && x.itemId === n.itemId) ? [] : [[a, n.itemId]] }, `Ficha ${num} excluída.`); if (ehSaida(V)) { acertarItem(V, a, n.itemId); salvar(); } location.hash = volta; };
   if ($('#xnc')) $('#xnc').onclick = () => (Des.fichaVazia(n) ? excluir() : confirmar(`Excluir a ficha ${num}${n.fotos.length ? ', com as fotos' : ''}?`, 'Excluir', excluir));
   if ($('#repete')) $('#repete').onclick = () => repetirNC(n, a);
-  if ($('#guardam')) $('#guardam').onclick = () => guardarModelo(n, a, () => telaNC(ncId));
+  if ($('#guardam')) $('#guardam').onclick = seMuda(CTX, 'modelos', () => guardarModelo(n, a, () => telaNC(ncId)));
   if ($('#usamod')) $('#usamod').onclick = () => escolherModelo(n, a, () => telaNC(ncId));
 
   if (app.querySelector('[data-trena]')) {
@@ -1969,9 +1978,11 @@ async function telaPrevia() {
 
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
 const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, volta, nomeBase, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
-Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX); Lg.ligar(CTX); acompanhar(CTX);
+Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX); Lg.ligar(CTX); acompanhar(CTX); Sc.ligar(CTX);
 Ap.ligarAparelho(CTX, () => { if (/^#?\/?(dia|gestao)?$/.test(location.hash) && !document.querySelector('.modal,.tour')) rota(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
-montarMenu(`Versão ${VERSAO}`); iniciarTour(CTX);
+montarMenu(`Versão ${VERSAO}`); acompanharConta(CTX); iniciarTour(CTX);
 // a tela em que o app abre neste aparelho, escolhida no fim do painel. Só vale quando o endereço chega sem página
-const abre = { dia: '#/dia', gestao: '#/gestao' }[localStorage.getItem('fmm-abre')]; if (abre && !location.hash) history.replaceState(null, '', abre);
-voltarResgate().catch(() => 0).then(n => { rota(); if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });
+const doGoogle = Nu.voltando(), abre = { dia: '#/dia', gestao: '#/gestao' }[localStorage.getItem('fmm-abre')]; if (abre && !location.hash && !doGoogle) history.replaceState(null, '', abre);
+// a volta da tela de entrada do Google: troca o código pela entrada e limpa o endereço
+const entrarDaVolta = async () => { if (!doGoogle) return ''; try { const t = await Nu.voltar(); history.replaceState(null, '', Nu.casa() + t); Sc.logo(200); return ''; } catch (e) { history.replaceState(null, '', Nu.casa() + (e.tela || '#/conta')); return e.message; } };
+voltarResgate().catch(() => 0).then(async n => { const erro = await entrarDaVolta(); await Sc.pronta(); rota(); if (erro) toast(erro, 9000); else if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });

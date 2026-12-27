@@ -9,12 +9,12 @@ const AREAS = [
   { k: 'laudos', t: 'Laudos e vistorias', h: '#/', ic: ic('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>') },
   { k: 'clientes', t: 'Clientes', h: '#/clientes', ic: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.9c2 .7 3.2 2.4 3.5 5.1"/>') },
   { k: 'gestao', t: 'Gestão', h: '#/gestao', ic: ic('<path d="M4 20V10M10 20V4M16 20v-7M21.500 20H2.500"/>'), sub: [['#/gestao', 'Painel da empresa'], ['#/gestao/servicos', 'Serviços'], ['#/gestao/assessoria', 'Assessoria condominial'], ['#/gestao/agenda', 'Agenda'], ['#/gestao/financeiro', 'Financeiro'], ['#/gestao/situacao', 'Caixa e decisões'], ['#/gestao/precos', 'Preços e propostas']] },
-  { k: 'empresa', t: 'Empresa', h: '#/empresa', ic: ic('<path d="M4 21V6l8-3v18M12 9l8 2.5V21M2.5 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.5h2"/>'), sub: [['#/empresa/dados', 'Dados, logo e apresentação'], ['#/empresa/equipe', 'Equipe e assinaturas'], ['#/empresa/equipamentos', 'Equipamentos'], ['#/empresa/layout', 'Layout do laudo'], ['#/empresa/modelos', 'Modelos de ficha'], ['#/empresa/normas', 'Normas citadas'], ['#/empresa/ia', 'Inteligência artificial']] },
+  { k: 'empresa', t: 'Empresa', h: '#/empresa', ic: ic('<path d="M4 21V6l8-3v18M12 9l8 2.5V21M2.5 21h19M7 9h2M7 13h2M7 17h2M15 14h2M15 17.5h2"/>'), sub: [['#/empresa/dados', 'Dados, logo e apresentação'], ['#/empresa/equipe', 'Equipe e assinaturas'], ['#/conta', 'Conta da empresa'], ['#/empresa/equipamentos', 'Equipamentos'], ['#/empresa/layout', 'Layout do laudo'], ['#/empresa/modelos', 'Modelos de ficha'], ['#/empresa/normas', 'Normas citadas'], ['#/empresa/ia', 'Inteligência artificial']] },
   { k: 'copia', t: 'Cópia de segurança', h: '#/copia', ic: ic('<path d="M12 3v11M8 10.5l4 4 4-4M4 15v5h16v-5"/>') },
   { k: 'tutoriais', t: 'Tutoriais', h: '#/tutoriais', ic: ic('<circle cx="12" cy="12" r="9"/><path d="M9.300 9.400a2.750 2.750 0 1 1 4 2.450c-.850.450-1.300 1-1.300 1.900M12 16.900v.1"/>') },
   { k: 'aparelho', t: 'Este aparelho', h: '#/aparelho', ic: ic('<rect x="6.5" y="2.500" width="11" height="19" rx="2.2"/><path d="M10 18.300h4M9.500 10.500l1.800 1.800 3.400-3.600"/>') },
 ];
-const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' || p === 'a' ? 'gestao' : ['empresa', 'copia', 'aparelho', 'busca', 'dia', 'tutoriais'].includes(p) ? p : 'laudos'; };
+const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' || p === 'a' ? 'gestao' : p === 'conta' ? 'empresa' : ['empresa', 'copia', 'aparelho', 'busca', 'dia', 'tutoriais'].includes(p) ? p : 'laudos'; };
 
 let nav = null, soltar = null, quem = null;
 const aberta = () => document.body.classList.contains('menu-on');
@@ -33,7 +33,7 @@ export const linkTudo = '<a class="btn link" href="#/busca" data-levar>Procurar 
 export function montarMenu(rodape) {
   nav = document.createElement('nav'); nav.id = 'menu'; nav.setAttribute('aria-label', 'Menu principal');
   nav.innerHTML = `<div class="menu-t"><img src="assets/fmm-logo-simbolo-terracota.svg" alt=""><b>FMM Vistorias</b><button type="button" data-menux aria-label="Fechar o menu">×</button></div>
-    <ul>${AREAS.map(a => `<li><a href="${a.h}" data-area="${a.k}">${a.ic}<span>${a.t}</span></a>${a.sub ? `<ul>${a.sub.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul><p>${rodape}</p>`;
+    <ul>${AREAS.map(a => `<li><a href="${a.h}" data-area="${a.k}">${a.ic}<span>${a.t}</span></a>${a.sub ? `<ul>${a.sub.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul><a class="menu-c" href="#/conta" hidden></a><p>${rodape}</p>`;
   const fundo = document.createElement('div'); fundo.className = 'menu-f'; document.body.append(fundo, nav);
   fundo.onclick = fecharMenu; nav.querySelector('[data-menux]').onclick = fecharMenu;
   nav.addEventListener('click', e => { const a = e.target.closest('a'); if (a && aberta()) { if (a.getAttribute('href') === (location.hash || '#/')) e.preventDefault(); fecharMenu(); } });

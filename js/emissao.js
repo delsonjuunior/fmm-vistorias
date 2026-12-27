@@ -8,6 +8,9 @@ import { numeroRepetido, pedeForn, preMarcadas, semNumero, palavra } from './lau
 import { proxRev } from './revisao.js';
 import { comoAntes } from './fotosgerais.js';
 import { plural } from './analise.js';
+import { online } from './acesso.js';
+import { usados } from './sinc.js';
+import { foraDaqui } from './laudofora.js';
 
 const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
 export const dataHora = iso => { const d = new Date(iso), n = x => String(x).padStart(2, '0'); return `${n(d.getDate())}/${n(d.getMonth() + 1)}/${d.getFullYear()} às ${n(d.getHours())}:${n(d.getMinutes())}`; };
@@ -78,10 +81,10 @@ export function conferirAntigas(C, depois, ir) {
 }
 // Número: o PDF final não sai com 000. Sugere o próximo do ano e avisa se outro laudo já usa
 export async function pedirNumero(C, depois) {
-  const v = C.v(), todos = (await db.listarVistorias()).filter(x => x.id !== v.id), prox = proximoNumero(todos.filter(x => x.tipoLaudo !== 'croqui').map(x => x.numero), new Date().getFullYear(), '/');
-  const m = C.modal(`<h2>Número do ${palavra(v)}</h2><p class="mini">Este ${palavra(v)} ainda está sem número. Pelos trabalhos deste aparelho, o próximo é ${prox}. Se a sua numeração for outra, troque.</p><label class="fld">Número<input id="nlau" value="${prox}" maxlength="20" autocomplete="off"></label><p class="mini" id="nrep" role="status"></p>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Usar este número', prim: true, f: () => {} }]);
+  const v = C.v(), todos = (await db.listarVistorias()).filter(x => x.id !== v.id), prox = proximoNumero([...todos.filter(x => x.tipoLaudo !== 'croqui').map(x => x.numero), ...usados('laudos')], new Date().getFullYear(), '/');
+  const m = C.modal(`<h2>Número do ${palavra(v)}</h2><p class="mini">Este ${palavra(v)} ainda está sem número. Pelos trabalhos ${online() ? 'da equipe' : 'deste aparelho'}, o próximo é ${prox}. Se a sua numeração for outra, troque.</p><label class="fld">Número<input id="nlau" value="${prox}" maxlength="20" autocomplete="off"></label><p class="mini" id="nrep" role="status"></p>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Usar este número', prim: true, f: () => {} }]);
   m.onclick = null; const c = m.querySelector('#nlau'), ok = m.querySelector('.mbot .prim');
-  const ver = () => { const n = c.value.trim(), r = numeroRepetido({ ...v, numero: n }, [...todos, v]); ok.disabled = semNumero({ numero: n }); m.querySelector('#nrep').innerHTML = r ? `<b class="ruim">Outro trabalho já usa este número: ${esc(C.nomeTrab(C.normalizar(r)) || 'sem nome')}.</b>` : ''; };
+  const ver = () => { const n = c.value.trim(), r = numeroRepetido({ ...v, numero: n }, [...todos, v, ...foraDaqui()]); ok.disabled = semNumero({ numero: n }); m.querySelector('#nrep').innerHTML = r ? `<b class="ruim">Outro trabalho já usa este número: ${esc((r.fora ? `${r.nome || 'sem nome'}, em outro aparelho` : C.nomeTrab(C.normalizar(r))) || 'sem nome')}.</b>` : ''; };
   c.oninput = ver; ver(); ok.onclick = () => { v.numero = c.value.trim(); C.salvar(); m.remove(); depois(); };
   c.onkeydown = e => { if (e.key === 'Enter' && !ok.disabled) ok.click(); };
 }

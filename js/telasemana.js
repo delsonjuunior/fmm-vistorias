@@ -10,6 +10,7 @@ import { plural } from './analise.js';
 import { esc, numero, ligarCampos, janela } from './campos.js';
 import { ico, icoTarefa } from './icones.js';
 import { nesta, refazer } from './guarda.js';
+import { seMuda } from './acesso.js';
 import { janelaMensagem, destinos, ola } from './cobrar.js';
 import { lerGestao, cli, serv, janelaTarefa, paraCalendario, telaLista, botoesMarcar } from './telagestao.js';
 import { janelaReuniao, novaReuniao, acoesReuniao, comoFoi, foraDoGoogle } from './telareuniao.js';
@@ -107,7 +108,8 @@ function avisar() {
   janelaMensagem(C, { t: 'Avisar a mudança de horário', sub: [c && R.nomeCli(c), nomeDia(s.vistoria)].filter(Boolean).join('\u00A0· '), c, ds: destinos(c, 'visita'), assunto: `Novo horário da ${G.ehVisita(s.tipo) ? 'visita' : 'vistoria'}: ${E.nome}`, texto: k => `${ola(k, c)} Tudo bem?\n\nPreciso ajustar o horário da ${G.ehVisita(s.tipo) ? 'visita' : 'vistoria'} de ${nomeDia(s.vistoria)}: em vez das ${Ag.falaHora(m.antes)}, seria às ${Ag.falaHora(m.hora)}.\n\nEsse horário funciona para você? Se não der, me diga qual é o melhor.\n\n${E.nome}`, fim: () => {} });
 }
 // horas de laudo por dia: vale para a conta do prazo
-function janelaHoras() { const E = cfg.ler(), x = { h: Pz.porDia(E) }, m = janela(C, 'Horas de laudo por dia', `${numero(x, 'h', 'Horas por dia útil, somando a equipe', 'h')}<p class="mini">É o tempo que sobra para escrever, descontando vistorias, visitas e o resto do trabalho. Em dia cheio de compromissos, o app já conta menos.</p>`, async () => { if (!(x.h > 0) || x.h > 48) { C.toast('Informe um número maior que zero.'); return false; } E.horasDia = x.h; cfg.salvar(E); voltar(); }); ligarCampos(m, x, () => {}); }
+const janelaHoras = () => seMuda(C, 'horasDia', abrirHoras)();
+function abrirHoras() { const E = cfg.ler(), x = { h: Pz.porDia(E) }, m = janela(C, 'Horas de laudo por dia', `${numero(x, 'h', 'Horas por dia útil, somando a equipe', 'h')}<p class="mini">É o tempo que sobra para escrever, descontando vistorias, visitas e o resto do trabalho. Em dia cheio de compromissos, o app já conta menos.</p>`, async () => { if (!(x.h > 0) || x.h > 48) { C.toast('Informe um número maior que zero.'); return false; } E.horasDia = x.h; cfg.salvar(E); voltar(); }); ligarCampos(m, x, () => {}); }
 
 // ---------- janelas ----------
 function janelaEv(e) {

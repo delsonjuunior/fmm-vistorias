@@ -8,3 +8,6 @@ async function tx(modo, f) {
 export const ler = id => tx('readonly', s => s.get(id));
 export const gravar = o => tx('readwrite', s => s.put(o));
 export const apagar = id => tx('readwrite', s => s.delete(id));
+// vários de uma vez, pelo começo do nome, e gravar ou tirar vários na mesma hora
+export const todos = p => tx('readonly', s => s.getAll(IDBKeyRange.bound(p, `${p}\uffff`)));
+export const varios = (por, tirar = []) => tx('readwrite', s => { por.forEach(o => s.put(o)); tirar.forEach(i => s.delete(i)); return {}; });

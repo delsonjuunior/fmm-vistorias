@@ -15,6 +15,7 @@ import { destinos, janelaMensagem } from './cobrar.js';
 import { janelaNegociar } from './negociar.js';
 import { dica } from './prazo.js';
 import { guardarFoto, naTela } from './guarda.js';
+import { usados } from './sinc.js';
 
 const { cheio } = R;
 let aberta = '';   // a parte aberta continua aberta quando a tela é refeita
@@ -26,7 +27,7 @@ export function visitasPagas(D, s) {
 // x: o que a ficha do serviço empresta: { C, D, s, re, pagina, guardar, grava, c cliente, ed imóvel }
 export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
   const E = cfg.ler(), P = G.precos(E), { $ } = C, pr = (s.prop ||= {}), t = G.tipoServ(s.tipo), env = !!s.propEm, pag = T.pagDe(s, P), modo = T.modoDe(s), cheia = modo === 'c', rt = E.engenheiros.find(e => e.id === E.rtId) || E.engenheiros[0], mudou = env && s.enviado && (s.enviado.valor !== s.valor || s.enviado.rev !== (s.rev || 0));
-  const prox = () => G.proximoNumero(D.servicos.map(x => x.numero)), rv = n => String(n).padStart(2, '0'), ate = K.semJuros(P), vis = visitasPagas(D, s), comp = T.compDe(E, s), soma = T.somaComp(comp), difere = cheia && soma !== null && s.valor > 0 && Math.abs(soma - s.valor) > 0.009;
+  const prox = () => G.proximoNumero([...D.servicos.map(x => x.numero), ...usados('servicos')]), rv = n => String(n).padStart(2, '0'), ate = K.semJuros(P), vis = visitasPagas(D, s), comp = T.compDe(E, s), soma = T.somaComp(comp), difere = cheia && soma !== null && s.valor > 0 && Math.abs(soma - s.valor) > 0.009;
   const det = (k, tit, sub, corpo) => `<details class="mais" data-pt="${k}" ${aberta === k ? 'open' : ''}><summary>${tit} <small>${sub}</small></summary><div class="form">${corpo}</div></details>`, meu = k => (pr[k] !== undefined ? '<b class="t">mudado aqui</b> · ' : '');
   const texto = ([k, r, a]) => { const v = T.textoDe(E, s, k), n = T.linhas(v).length; return det(k, r, meu(k) + (T.ehTexto(k) ? esc(v.replace(/\n+/g, ' ').slice(0, 70)) + (v.length > 70 ? '…' : '') || 'vazio' : n ? plural(n, 'item', 'itens') : 'vazio'), `<label class="fld"><span>${a}</span><textarea data-tx="${k}" rows="4">${esc(v)}</textarea></label>${pr[k] !== undefined ? `<button type="button" class="btn link" data-tv="${k}">Voltar ao texto do modelo</button>` : ''}`); };
   // taxa do cartão: já está no preço, falta embutir ou ainda não há tabela de taxas

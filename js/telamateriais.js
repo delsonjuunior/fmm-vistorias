@@ -4,11 +4,12 @@ import * as L from './listamateriais.js';
 import { MATERIAIS } from './terapias.js';
 import { esc, campo, ligarCampos, janela, telaArquivo } from './campos.js';
 import { escolher } from './tecnico.js';
+import { mudaEmpresa } from './acesso.js';
 
 let aberto = '';   // o material aberto continua aberto quando a tela é refeita
 export const INFO_MAT = {
   materiais: ['Lista de materiais', 'Reúne os materiais dos tratamentos deste laudo, para o cliente pedir preços e conferir a entrega. É opcional.\n- Os materiais vêm pelo tipo técnico, sem marca, como no laudo.\n- A quantidade pode ficar em branco: quem vai executar confirma depois de medir.\n- O nome do cliente não sai na lista, porque ela costuma ir para lojas e prestadores.'],
-  prodRef: ['Produto de referência', 'Marca e modelo que vocês conhecem e aprovam. É opcional.\nSai na lista como referência: o cliente pode comprar outro que atenda ao que foi especificado. O laudo continua sem marcas.\nO que for escrito aqui fica guardado neste aparelho e aparece como sugestão nas próximas listas.'],
+  prodRef: ['Produto de referência', 'Marca e modelo que vocês conhecem e aprovam. É opcional.\nSai na lista como referência: o cliente pode comprar outro que atenda ao que foi especificado. O laudo continua sem marcas.\nO que for escrito aqui fica guardado nos dados da empresa e aparece como sugestão nas próximas listas.'],
 };
 // cartão do painel e botão de "Outros arquivos": só quando os tratamentos têm materiais
 export const cartaoLista = v => (L.temLista(v) ? `<a class="cartao fino" href="#/v/${v.id}/materiais"><b>Lista de materiais</b><span>${L.fraseLista(v)}</span></a>` : '');
@@ -22,7 +23,7 @@ export function telaMateriais(C, volta = '') {
       ${campo(x, 'q', 'Quantidade (opcional)', 'placeholder="ex.: 3 tubos de 400 g"')}${campo(x, 'p', `Produto de referência (opcional) ${C.btnI('prodRef')}`, 'placeholder="ex.: marca e modelo"')}
       ${prod.length ? `<div class="chips" role="group" aria-label="Produtos já usados">${prod.map(y => `<button type="button" class="chip" data-mp="${esc(y)}">${esc(y)}</button>`).join('')}</div>` : ''}
       ${campo(x, 'o', 'Observação (opcional)', 'placeholder="ex.: na cor da fachada"')}
-      <button type="button" class="btn link" data-mx>Tirar da lista</button>${L.produtosDe(E, x).length ? '<button type="button" class="btn link" data-me>Esquecer os produtos sugeridos</button>' : ''}</div></details>`; };
+      <button type="button" class="btn link" data-mx>Tirar da lista</button>${L.produtosDe(E, x).length && mudaEmpresa('produtos') ? '<button type="button" class="btn link" data-me>Esquecer os produtos sugeridos</button>' : ''}</div></details>`; };
   C.app.innerHTML = `${C.topo('Lista de materiais', r)}
   <main class="pad form">
     <h2 class="topo0">Materiais dos tratamentos ${C.btnI('materiais')}</h2><p class="mini">Para o cliente pedir preços e conferir a entrega. Toque em um material para pôr a quantidade ou um produto de referência.</p>
@@ -33,7 +34,7 @@ export function telaMateriais(C, volta = '') {
     <div class="acoes"><button type="button" class="btn prim grande" id="menv" ${on.length ? '' : 'disabled'}>Compartilhar a lista em PDF</button><button type="button" class="btn sec" id="mver" ${on.length ? '' : 'disabled'}>Ver o PDF</button></div>
     <a class="btn sec grande" href="${r}">Concluir ›</a>
   </main>`;
-  const q = s => C.app.querySelector(s), de = id => L.materiais(v).find(x => x.id === id), lembra = (x, nome) => { if (L.lembrarProduto(E, x, nome)) cfg.salvar(E); };
+  const q = s => C.app.querySelector(s), de = id => L.materiais(v).find(x => x.id === id), lembra = (x, nome) => { if (mudaEmpresa('produtos') && L.lembrarProduto(E, x, nome)) cfg.salvar(E); };
   C.app.querySelectorAll('[data-mt]').forEach(d => {
     const id = d.dataset.mt, x = { ...de(id) }, sub = () => { d.querySelector('summary small').innerHTML = resumo(de(id)); };
     d.ontoggle = () => { if (d.open) { aberto = id; C.app.querySelectorAll('[data-mt][open]').forEach(o => { if (o !== d) o.open = false; }); } else if (aberto === id) aberto = ''; };

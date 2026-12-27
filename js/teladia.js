@@ -13,6 +13,7 @@ import { janelaGoogle } from './telagagenda.js';
 import { avisoVersao } from './aparelho.js';
 import { palavra } from './laudo.js';
 import { situacao } from './pendencias.js';
+import { veValores } from './acesso.js';
 import { lerGestao, cli, serv, quando, semValor, rs, janelaTarefa, janelaLanc, cartaoCaixa } from './telagestao.js';
 import { janelaBaixa, janelaNota, janelaQr } from './receber.js';
 import { janelaCobrar, janelaMensagem, destinos, textoPedido, textoRetomar } from './cobrar.js';
@@ -52,16 +53,16 @@ async function semNota(l) { const ant = l.nf; l.nf = 'nao'; await G.gravarLanc(l
 
 // cada ação: { t texto, f função } ou { t, h link }. p: a principal
 function acoesDe(a) {
-  const s = servDe(a), c = cliDe(a), l = lancDe(a), t = tarDe(a), vs = s ? D.vistorias.filter(v => v.servicoId === s.id) : [], v = vs.find(y => !y.emitidoEm) || vs.find(y => y.mudou) || vs[0];
+  const s = servDe(a), c = cliDe(a), l = lancDe(a), t = tarDe(a), vs = s ? D.vistorias.filter(v => v.servicoId === s.id) : [], v = vs.find(y => !y.emitidoEm) || vs.find(y => y.mudou) || vs[0], of = s && !v && (D.fora || []).find(y => y.servicoId === s.id), din = veValores();   // of: o laudo já existe, em outro aparelho da equipe
   const B = (tx, f, p) => ({ t: tx, f, p }), A = (tx, h, p) => ({ t: tx, h, p }), S = (tx, ac, p) => B(tx, () => noServico(C, s.id, ac, re), p), dataL = B('Mudar a data', () => outraData('Mudar o vencimento', l.venc, async d => { l.venc = d; await G.gravarLanc(l); }, 'Vence em'));
-  const doc = s ? G.nomeDoc(s.tipo) : 'laudo', tl = s && G.tipoServ(s.tipo).laudo, abrir = p => (v ? A(`Abrir o ${palavra(v)}`, `#/v/${v.id}${situacao(v).tela || ''}`, p) : S(tl ? `Começar o ${doc}` : 'Começar', 'laudo', p));
+  const doc = s ? G.nomeDoc(s.tipo) : 'laudo', tl = s && G.tipoServ(s.tipo).laudo, abrir = p => (v ? A(`Abrir o ${palavra(v)}`, `#/v/${v.id}${situacao(v).tela || ''}`, p) : of ? A(`Ver onde está o ${of.pal}`, `#/v/${of.id}`, p) : S(tl ? `Começar o ${doc}` : 'Começar', 'laudo', p));
   switch (a.a) {
     case 'tarefa': { if (t.meio && G.ehReuniao(t)) { const r = acoesReuniao(C, D, t, re); return [...r, B('Feito', () => feito(t), !r.some(x => x.p)), B('Mudar', () => janelaTarefa(C, D, t, re))]; } const msg = s && c && t.tipo === 'Ligar ou escrever' && ['contato', 'proposta'].includes(s.etapa); return [...(msg ? [B('Escrever', () => escrever(s, c, s.etapa === 'proposta'), true)] : []), B('Feito', () => feito(t), !msg), B('Mudar a data', () => outraData('Mudar a data da tarefa', t.data, async d => { t.data = d; await db.gravar('atividades', t); })), B('Editar', () => janelaTarefa(C, D, t, re))]; }
     case 'nota': return [B('Já emiti', () => janelaNota(C, D, l, re), true), B('Não precisa', () => semNota(l))];
     case 'receber': return [B('Cobrar', () => janelaCobrar(C, D, l, re), true), B('Recebi', () => janelaBaixa(C, D, l, re)), B('QR Code', () => janelaQr(C, { valor: l.valor, sub: [l.desc, c && R.nomeCli(c)].filter(cheio).join('\u00A0· '), fechou: re, recebi: () => janelaBaixa(C, D, l, re, { forma: 'PIX' }) })), dataL];
     case 'pagar': return [B('Paguei', () => janelaBaixa(C, D, l, re), true), dataL];
     case 'imposto': return [B('Lançar a guia', () => janelaLanc(C, D, G.lancNovo({ tipo: 'desp', cat: 'Impostos', desc: `Imposto de ${G.nomeMes(a.id)}`, valor: a.v, venc: a.d }), re, true), true), A('Ver a situação', a.h)];
-    case 'pedido': return [B('Responder', () => escrever(s, c, false), true), A('Montar a proposta', `#/s/${s.id}/proposta`), S('Marcar visita', 'visita'), B('Já respondi', async () => { await lembrar(s, VER); re(); }), S('Não fechou', 'perdeu')];
+    case 'pedido': return [B('Responder', () => escrever(s, c, false), true), ...(din ? [A('Montar a proposta', `#/s/${s.id}/proposta`)] : []), S('Marcar visita', 'visita'), B('Já respondi', async () => { await lembrar(s, VER); re(); }), ...(din ? [S('Não fechou', 'perdeu')] : [])];
     case 'enviar': return [A('Abrir a proposta', `#/s/${s.id}/proposta`, true), S('Não fechou', 'perdeu')];
     case 'proposta': return [B('Retomar', () => escrever(s, c, true), true), S('Cliente aceitou', 'aceitou'), ...(G.tipoServ(s.tipo).mensal || !s.valor ? [] : [B('Negociar', () => janelaNegociar(C, D, s, re))]), S('Não fechou', 'perdeu')];
     case 'marcar': return [S('Marcar a data', 'vistoria', true), ...(G.ehVisita(s.tipo) ? [] : [abrir()])];

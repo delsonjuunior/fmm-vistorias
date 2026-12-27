@@ -7,7 +7,7 @@ import * as Re from './reuniao.js';
 
 const { cheio } = R;
 // ver: agendas da conta que aparecem no app, cada uma como { id, nome, cor, quem }. vis, prazo, tar e tard: o que o app manda. so: a pessoa dona desta agenda, quando não é para mandar o que é dos outros
-export const PADRAO = { url: '', senha: '', conta: '', ver: [], vis: true, prazo: true, tar: true, tard: false, so: '' };
+export const PADRAO = { url: '', senha: '', conta: '', ver: [], vis: true, prazo: true, tar: true, tard: false, so: '', ag: '', em: '' };   // ag: a agenda do app, quando a ligação é pela conta da empresa. em: quando a pessoa mudou uma escolha
 export const ler = E => ({ ...PADRAO, ...(E.google || {}) });
 export const ligado = E => !!(E.google?.url && E.google?.senha);
 export const MANDA = [['vis', 'Vistorias e visitas', 'com endereço e contato'], ['prazo', 'Entregas e prazos', 'no dia, sem hora marcada'], ['tar', 'Reuniões e tarefas com hora marcada', 'reunião, ligação, horas de laudo'], ['tard', 'Tarefas sem hora', 'aparecem no alto do dia']];
@@ -48,8 +48,8 @@ export function compromissos(D, E, h = G.hojeISO()) {
   }
   for (const a of D.atividades || []) {
     if (!a.data || a.data < h || (a.feitoEm && a.data !== h) || !(a.hora ? o.tar : o.tard)) continue;   // a tarefa feita hoje fica até o fim do dia, com a marca
-    const s = D.servicos.find(x => x.id === a.servicoId), c = cli(a.clienteId || s?.clienteId); if (!meu(a.quem || s?.resp)) continue; const fora = Ag.lugar(a, c, s?.edId), meio = a.meio ? G.meioDe(a) : '', link = meio === 'meet' && cheio(a.link) && a.sala !== 'google' ? a.link : '';   // sala: a que nasceu neste mesmo compromisso já aparece nele, com o botão do Meet
-    por(`t-${a.id}`, 'tar', `${a.feitoEm ? '✓ ' : ''}${[meio ? Re.titulo(a) : a.titulo || a.tipo, c && R.nomeCli(c)].filter(Boolean).join(' · ')}`, a.data, a.hora, Ag.duraTar(a), { obs: [link && `Link da reunião: ${link}`, meio === 'tel' && 'Reunião por telefone', a.obs].filter(cheio).join('\n'), tel: meio === 'tel' ? Ag.contato(c, Ag.FAZ[a.tipo]).tel : '', local: link || (fora ? [fora.endereco, fora.cidade].filter(cheio).join(', ') : ''), perto: ['meet', 'tel'].includes(meio), sala: !!a.meio && Re.semSala(a) && !!a.hora && !a.feitoEm });
+    const s = D.servicos.find(x => x.id === a.servicoId), c = cli(a.clienteId || s?.clienteId); if (!meu(a.quem || s?.resp)) continue; const fora = Ag.lugar(a, c, s?.edId), meio = a.meio ? G.meioDe(a) : '', aqui = !D.salas || D.salas.has(`t-${a.id}`), link = meio === 'meet' && cheio(a.link) && !(a.sala === 'google' && aqui) ? a.link : '';   // sala: a que nasceu neste mesmo compromisso já aparece nele, com o botão do Meet. aqui: ela nasce nesta agenda, e não na de outra pessoa da equipe
+    por(`t-${a.id}`, 'tar', `${a.feitoEm ? '✓ ' : ''}${[meio ? Re.titulo(a) : a.titulo || a.tipo, c && R.nomeCli(c)].filter(Boolean).join(' · ')}`, a.data, a.hora, Ag.duraTar(a), { obs: [link && `Link da reunião: ${link}`, meio === 'tel' && 'Reunião por telefone', a.obs].filter(cheio).join('\n'), tel: meio === 'tel' ? Ag.contato(c, Ag.FAZ[a.tipo]).tel : '', local: link || (fora ? [fora.endereco, fora.cidade].filter(cheio).join(', ') : ''), perto: ['meet', 'tel'].includes(meio), sala: aqui && !!a.meio && Re.semSala(a) && !!a.hora && !a.feitoEm });
   }
   return l;
 }

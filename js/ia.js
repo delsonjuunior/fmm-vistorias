@@ -20,6 +20,7 @@ import { verificando, resolvida, nomeRes, dataRef } from './revisao.js';
 import { ehLoc, ehSaida, comEntradaFora } from './roteiro-locacao.js';
 import { nomeMud, textoAut, antesDoBem, porTipoMud, resumoBens, resumoChaves, faltaTxt, qtd } from './locacao.js';
 import { norma } from './normas.js';
+import { online } from './acesso.js';
 
 const cheio = s => s !== false && String(s ?? '').trim() !== '';   // false aparece nas listas montadas com "condição && texto"
 const semAc = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -32,7 +33,11 @@ export const IAS = [
   ['gemini', 'Gemini', 'https://gemini.google.com/app', 'Configurações e ajuda › Atividade › desative "Manter atividade".', 'https://support.google.com/gemini/answer/13278892?hl=pt-BR'],
   ['outra', 'Outra', '', '', ''],
 ];
-export const cfgIA = E => ({ uso: true, qual: '', nome: '', nota: true, ...(E?.ia || {}) });
+// com a conta da empresa, mostrar os botões e pôr a frase no laudo valem para todos; a ferramenta é escolha de cada aparelho
+const CH = 'fmm-ia';
+const minha = () => { if (!online()) return {}; try { return JSON.parse(localStorage.getItem(CH)) || {}; } catch { return {}; } };
+export function minhaIA(x) { if (!online()) return false; try { localStorage.setItem(CH, JSON.stringify({ ...minha(), ...x })); } catch { /* sem espaço: fica a da empresa */ } return true; }
+export const cfgIA = E => ({ uso: true, qual: '', nome: '', nota: true, ...(E?.ia || {}), ...minha() });
 export const nomeIA = E => { const c = cfgIA(E), x = IAS.find(i => i[0] === c.qual); return !x ? '' : x[0] === 'outra' ? c.nome.trim() : x[1]; };
 export const linkIA = E => IAS.find(i => i[0] === cfgIA(E).qual)?.[2] || '';
 

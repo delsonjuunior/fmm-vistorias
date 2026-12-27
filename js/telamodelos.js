@@ -6,6 +6,7 @@ import { GRUPOS_INSPECAO } from './roteiro-inspecao.js';
 import { GRUPOS_INVESTIGACAO } from './roteiro-investigacao.js';
 import { simples } from './clientes.js';
 import { esc, campo, area, chips, ligarCampos, janela } from './campos.js';
+import { seMuda } from './acesso.js';
 
 const cheio = s => !!String(s ?? '').trim();
 const DE = [['Inspeção predial', GRUPOS_INSPECAO], ['Vistoria cautelar', GRUPOS_CAUTELAR], ['Investigação', GRUPOS_INVESTIGACAO]];
@@ -25,10 +26,10 @@ export function telaModelos(C) {
     const ps = simples(e.target.value).split(' ').filter(Boolean); let n = 0;
     C.app.querySelectorAll('[data-gp]').forEach(g => { let k = 0; g.querySelectorAll('[data-m]').forEach(b => { const ok = ps.every(p => b.dataset.tx.includes(p)); b.hidden = !ok; k += ok; }); g.hidden = !k; n += k; }); C.$('#nada').hidden = !!n;
   };
-  C.app.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => editar(C, E, E.modelos.find(m => m.id === b.dataset.m), re); });
+  C.app.querySelectorAll('[data-m]').forEach(b => { b.onclick = seMuda(C, 'modelos', () => editar(C, E, E.modelos.find(m => m.id === b.dataset.m), re)); });
 }
 // aberto pela busca única
-export const abrirModelo = (C, id, re) => { const E = cfg.ler(), m = (E.modelos || []).find(x => x.id === id); if (m) editar(C, E, m, re); };
+export const abrirModelo = (C, id, re) => { const E = cfg.ler(), m = (E.modelos || []).find(x => x.id === id); if (m) seMuda(C, 'modelos', editar)(C, E, m, re); };
 function editar(C, E, m, re) {
   const d = deOnde(m), x = { ...m }, tec = !!m.tec, receb = !tec && m.anom === undefined;
   const f = janela(C, 'Modelo de ficha', `<p class="mini">${esc([d.tipo, d.grupo, d.item].filter(Boolean).join(' · '))}</p>${campo(x, 'titulo', 'Título')}

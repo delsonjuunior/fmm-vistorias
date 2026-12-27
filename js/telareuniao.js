@@ -80,7 +80,7 @@ function seguir(C, D, a, depois) { if (Re.semSala(a)) return criarSala(C, D, a, 
 export async function criarSala(C, D, a, depois) { const s = Gg.ligado(cfg.ler()) ? await Lg.situacao() : null; return s?.sala ? sozinha(C, D, a, depois) : janelaSala(C, D, a, depois); }
 async function sozinha(C, D, a, depois) {
   let fora = false; const m = C.modal('<h2>Criando a sala</h2><p role="status">A reunião já está marcada. O Google Meet devolve o link em alguns segundos…</p>', [{ t: 'Deixar para depois', f: () => { fora = true; depois(); } }]); m.onclick = null;
-  let o = null; for (let i = 0; i < 2 && !fora; i++) { await Lg.guardar(s => { delete s.env[`t-${a.id}`]; }); await Promise.race([Lg.sincronizar(), new Promise(r => setTimeout(r, 30000))]); o = await db.ler('atividades', a.id); if (!o || !Re.semSala(o)) break; }
+  let o = null; for (let i = 0; i < 2 && !fora; i++) { await Lg.querSala(a.id); await Promise.race([Lg.sincronizar(), new Promise(r => setTimeout(r, 30000))]); o = await db.ler('atividades', a.id); if (!o || !Re.semSala(o)) break; }
   if (fora) return undefined; m.remove(); await depois(); if (!o) return undefined; if (cheio(o.link)) return avisarReuniao(C, D, o, depois);
   const { erro } = await Lg.situacao(); return janelaSala(C, D, o, depois, { motivo: erro ? erro.m : 'O Google não devolveu a sala desta vez.' });
 }

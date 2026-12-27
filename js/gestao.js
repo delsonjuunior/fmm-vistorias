@@ -2,6 +2,7 @@
 // Aqui ficam as regras e as contas. As telas estão em telagestao.js e telaservico.js. Os valores são sempre os que a empresa informou neste aparelho.
 import * as db from './db.js';
 import { plural } from './analise.js';
+import { veValores } from './acesso.js';
 import { nomeCli, nomeEd, vencimentos, cheio, simples } from './clientes.js';
 import { avisosAssess, ehAssess } from './assessoria.js';
 import { dataDeExcel } from './xlsx.js';
@@ -173,12 +174,13 @@ export function avisos(D, h = hojeISO()) {
     if (dia <= (rec ? 3 : 7)) por('dinheiro', dia < 0 || (!rec && !dia) ? 3 : 6, rec ? 'receber' : 'pagar', `${rec ? 'Receber' : 'Pagar'} ${brl(l.valor)}`, sub(cb && `cobrado em ${dataBR(cb).slice(0, 5)}`, nf && 'nota a emitir'), aba, l.venc, { ...x, a: rec ? 'receber' : 'pagar' });
     else if (nf && dia <= 7) por('dinheiro', 6, 'nota', `Emitir a nota de ${brl(l.valor)}`, sub(`vence em ${dataBR(l.venc).slice(0, 5)}`), aba, l.venc, { ...x, a: 'nota' });
   }
+  const din = veValores();   // conta online: proposta e pagamento só avisam quem vê a parte financeira
   for (const s of D.servicos) {
-    const c = cli(s.clienteId), quem = [c && nomeCli(c), tipoServ(s.tipo).t].filter(Boolean).join(' · '), lk = `#/s/${s.id}`, temT = D.atividades.some(a => a.servicoId === s.id && !a.feitoEm && a.data), vs = D.vistorias.filter(v => v.servicoId === s.id), emit = vs.length && vs.every(v => v.emitidoEm), x = { sid: s.id, cid: s.clienteId };
+    const c = cli(s.clienteId), quem = [c && nomeCli(c), tipoServ(s.tipo).t].filter(Boolean).join(' · '), lk = `#/s/${s.id}`, temT = D.atividades.some(a => a.servicoId === s.id && !a.feitoEm && a.data), vs = docsDe(D, s.id), emit = vs.length && vs.every(v => v.emitidoEm), x = { sid: s.id, cid: s.clienteId };
     const des = e => [...(s.hist || [])].reverse().find(y => y.e === e)?.em || diaDe(s.criadoEm || h), vis = ehVisita(s.tipo), maiu = t => t.replace(/^./, y => y.toUpperCase());
     if (s.etapa === 'contato' && !temT) { const pronta = cheio(s.numero) && s.valor > 0; por('pedido', 0, 'contato', pronta ? `Enviar a proposta ${s.numero}` : entre(des('contato'), h) ? 'Responder ao pedido' : 'Pedido novo: responder', quem, pronta ? `${lk}/proposta` : lk, des('contato'), { ...x, a: pronta ? 'enviar' : 'pedido' }); }
-    if (s.etapa === 'proposta' && s.rev && !s.propEm) por('proposta', 3, 'proposta', `Enviar a revisão ${String(s.rev).padStart(2, '0')} da proposta${s.numero ? ` ${s.numero}` : ''}`, quem, `${lk}/proposta`, s.revEm || des('proposta'), { ...x, a: 'enviar' });
-    else if (s.etapa === 'proposta' && !temT) { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', 4, 'proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade, { ...x, a: 'proposta' }); else if (entre(em, h) >= 5) por('proposta', 4, 'proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5), { ...x, a: 'proposta' }); }
+    if (din && s.etapa === 'proposta' && s.rev && !s.propEm) por('proposta', 3, 'proposta', `Enviar a revisão ${String(s.rev).padStart(2, '0')} da proposta${s.numero ? ` ${s.numero}` : ''}`, quem, `${lk}/proposta`, s.revEm || des('proposta'), { ...x, a: 'enviar' });
+    else if (din && s.etapa === 'proposta' && !temT) { const em = s.propEm || des('proposta'); if (s.validade && n(s.validade) <= 3) por('proposta', 4, 'proposta', n(s.validade) < 0 ? 'Proposta vencida: renovar ou encerrar' : 'Proposta perto de vencer', quem, lk, s.validade, { ...x, a: 'proposta' }); else if (entre(em, h) >= 5) por('proposta', 4, 'proposta', `Retomar a proposta${s.numero ? ` ${s.numero}` : ''}`, `${quem} · enviada há ${plural(entre(em, h), 'dia', 'dias')}`, lk, maisDias(em, 5), { ...x, a: 'proposta' }); }
     if (s.etapa === 'fechado' && !s.vistoria && !ehAssess(s)) por('prazo', 2, 'vistoria', vis ? 'Marcar a visita' : comVistoria(s.tipo) ? 'Marcar a vistoria' : tipoServ(s.tipo).laudo ? 'Marcar a vistoria ou começar o documento' : 'Marcar a visita ou começar', quem, lk, des('fechado'), { ...x, a: 'marcar' });
     if (['fechado', 'execucao'].includes(s.etapa) && s.vistoria && n(s.vistoria) >= 0 && n(s.vistoria) <= 7) por('agenda', n(s.vistoria) ? 5 : 1, 'vistoria', `${vis ? 'Visita' : 'Vistoria'}${s.hora ? ` às ${s.hora}` : ''}`, quem, vs.length ? `#/v/${vs[0].id}` : lk, s.vistoria, { ...x, a: 'vistoria' });
     else if (s.etapa === 'fechado' && s.vistoria && n(s.vistoria) < 0 && !vs.length && !ehAssess(s)) por('prazo', 2, 'vistoria', vis ? `Visita de ${dataBR(s.vistoria).slice(0, 5)}: registrar ou mudar a data` : `Vistoria de ${dataBR(s.vistoria).slice(0, 5)}: começar o ${nomeDoc(s.tipo)} ou mudar a data`, quem, lk, s.vistoria, { ...x, a: vis ? 'visitou' : 'passou' });
@@ -186,7 +188,7 @@ export function avisos(D, h = hojeISO()) {
     const mud = vs.find(v => v.mudou);
     if (s.etapa === 'execucao' && emit && !ehAssess(s)) por('prazo', 2, 'entrega', mud ? `${maiu(nomeDoc(s.tipo))} mudou depois do PDF: gerar outro` : `${maiu(nomeDoc(s.tipo))} pronto: registrar a entrega`, quem, mud ? `#/v/${mud.id}/pend` : lk, vs.map(v => v.emitidoEm).sort().at(-1), { ...x, a: mud ? 'mudou' : 'entregar' });
     else if (['fechado', 'execucao'].includes(s.etapa) && s.entrega && n(s.entrega) <= 7) por('prazo', n(s.entrega) < 0 ? 2 : n(s.entrega) < 2 ? 3 : 5, 'entrega', tipoServ(s.tipo).mensal ? 'Prazo do serviço' : `Prazo de entrega do ${nomeDoc(s.tipo)}`, quem, lk, s.entrega, { ...x, a: 'prazo' });
-    if (s.etapa === 'entregue') { const r = resumoServ(s, D.lancamentos); if (!s.valor && !r.R.length) por('dinheiro', 5, 'receber', 'Informar o valor do serviço entregue', quem, `${lk}/valores`, s.entregueEm || h, { ...x, a: 'valor' }); else if (!r.falta && !r.semLanc) por('acomp', 7, 'concluir', 'Tudo pago: concluir o serviço', quem, lk, s.entregueEm || h, { ...x, a: 'concluir' }); else if (r.semLanc) por('dinheiro', 3, 'receber', `Lançar o recebimento de ${brl(r.semLanc)}`, quem, `${lk}/valores`, s.entregueEm || h, { ...x, a: 'lancar' }); }
+    if (din && s.etapa === 'entregue') { const r = resumoServ(s, D.lancamentos); if (!s.valor && !r.R.length) por('dinheiro', 5, 'receber', 'Informar o valor do serviço entregue', quem, `${lk}/valores`, s.entregueEm || h, { ...x, a: 'valor' }); else if (!r.falta && !r.semLanc) por('acomp', 7, 'concluir', 'Tudo pago: concluir o serviço', quem, lk, s.entregueEm || h, { ...x, a: 'concluir' }); else if (r.semLanc) por('dinheiro', 3, 'receber', `Lançar o recebimento de ${brl(r.semLanc)}`, quem, `${lk}/valores`, s.entregueEm || h, { ...x, a: 'lancar' }); }
   }
   for (const a of avisosAssess(D, h)) out.push({ ...a, a: 'abrir', g: a.k === 'vistoria' && a.n >= 0 && / às |^Visita/.test(a.t) ? 'agenda' : a.k === 'renovar' ? 'acomp' : 'prazo', u: a.k === 'renovar' ? 8 : a.n < 0 ? 2 : a.n === 0 ? (a.k === 'vistoria' ? 1 : 3) : 5 });
   for (const c of D.clientes) if (!c.arquivado) for (const a of vencimentos(c, D.vistorias.filter(v => v.clienteId === c.id), h, 30)) {
@@ -203,9 +205,11 @@ export function avisos(D, h = hojeISO()) {
 }
 
 // ---------- antes de concluir ----------
+// os documentos de um serviço: os deste aparelho e, com a conta online, a ficha dos que estão nos outros (D.fora)
+export const docsDe = (D, id) => [...D.vistorias, ...(D.fora || [])].filter(v => v.servicoId === id);
 // o que ainda está pendente em um serviço. Cada item: { t o que falta, h link para resolver, ac ação da ficha do serviço }
 export function faltas(s, D) {
-  const out = [], por = (t, h, ac = '') => out.push({ t, h, ac }), lk = `#/s/${s.id}`, sv = tipoServ(s.tipo), vs = D.vistorias.filter(v => v.servicoId === s.id), r = resumoServ(s, D.lancamentos), doc = nomeDoc(s.tipo), Doc = doc.replace(/^./, x => x.toUpperCase());
+  const out = [], por = (t, h, ac = '') => out.push({ t, h, ac }), lk = `#/s/${s.id}`, sv = tipoServ(s.tipo), vs = docsDe(D, s.id), r = resumoServ(s, D.lancamentos), doc = nomeDoc(s.tipo), Doc = doc.replace(/^./, x => x.toUpperCase());
   if (sv.laudo && !vs.length) por(`Nenhum ${doc} foi feito por este serviço`, lk, 'laudo');
   for (const v of vs) {
     const nome = vs.length > 1 ? `${Doc} ${v.numero && !/^0+\//.test(v.numero) ? v.numero : v.revisao || ''}`.trim() : Doc;
@@ -215,8 +219,8 @@ export function faltas(s, D) {
   }
   if (!sv.mensal && !['entregue', 'fim'].includes(s.etapa) && !s.entregueEm) por(sv.vis ? 'Visita sem registro' : 'Entrega sem registro', sv.vis ? `${lk}/visita` : lk, sv.vis ? '' : 'entrega');
   if (sv.vis && (s.entregueEm || ['entregue', 'fim'].includes(s.etapa))) for (const t of faltasVisita(s)) por(t, `${lk}/visita`);
-  if (r.falta > 0) por(`Falta receber ${brl(r.falta)}`, `${lk}/valores`); if (r.semLanc > 0) por(`${brl(r.semLanc)} sem lançar em Valores`, `${lk}/valores`); if (!s.valor && !r.R.length) por('Sem valor informado', `${lk}/valores`);
-  const nf = r.R.filter(l => l.nf === 'emitir').length; if (nf) por(plural(nf, 'nota fiscal por emitir', 'notas fiscais por emitir'), `${lk}/valores`);
+  if (veValores()) { if (r.falta > 0) por(`Falta receber ${brl(r.falta)}`, `${lk}/valores`); if (r.semLanc > 0) por(`${brl(r.semLanc)} sem lançar em Valores`, `${lk}/valores`); if (!s.valor && !r.R.length) por('Sem valor informado', `${lk}/valores`);
+  const nf = r.R.filter(l => l.nf === 'emitir').length; if (nf) por(plural(nf, 'nota fiscal por emitir', 'notas fiscais por emitir'), `${lk}/valores`); }
   for (const x of prazos(D, s)) if (!x.ok && x.tipo !== 'dil' && !x.vid) por(`Prazo em aberto: ${x.t.replace(/^./, y => y.toLowerCase())}`, x.h);
   const t = D.atividades.filter(a => a.servicoId === s.id && !a.feitoEm); if (t.length) por(`${plural(t.length, 'tarefa em aberto', 'tarefas em aberto')}: ${t.slice(0, 2).map(a => a.titulo || a.tipo).join(', ')}${t.length > 2 ? '…' : ''}`, `${lk}/tarefas`);
   return out;

@@ -99,6 +99,8 @@ export function gravar(g, o, mesmaData = false) { if (!mesmaData) o.atualizadoEm
 // vários de uma vez: entram todos ou nenhum
 export function gravarVarios(g, l) { const em = new Date().toISOString(); l.forEach(o => { o.atualizadoEm = em; o.criadoEm ??= em; }); return tx(g, 'readwrite', s => { l.forEach(o => s.put(structuredClone(o))); }); }
 export const excluir = (g, id) => tx(g, 'readwrite', s => s.delete(id));
+// lê e troca na mesma gravação, sem ninguém mexer no meio. f recebe o que está gravado e devolve o novo, null para excluir ou undefined para deixar como está
+export const mexer = (g, id, f) => tx(g, 'readwrite', s => { const r = s.get(id); r.onsuccess = () => { const n = f(r.result); if (n === null) s.delete(id); else if (n !== undefined) s.put(n); }; });
 export const chavesFotos = () => tx('fotos', 'readonly', s => s.getAllKeys());
 export async function copiarFoto(id) { const b = id && await lerFoto(id); if (!b) return null; const n = uid(); await salvarFoto(n, b); return n; }
 export const excluirVistoria = async id => { await tx('fotos', 'readwrite', s => s.delete(IDBKeyRange.bound(`rasc-${id}-`, `rasc-${id}-\uffff`))); return tx('vistorias', 'readwrite', s => s.delete(id)); };

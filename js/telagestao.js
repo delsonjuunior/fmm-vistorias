@@ -24,16 +24,18 @@ import * as Gg from './gagenda.js';
 import * as Lg from './ligagoogle.js';
 import { linhaSituacao, avisosGoogle, ligarAvisos, janelaGoogle } from './telagagenda.js';
 import { visoes } from './telames.js';
+import { veValores } from './acesso.js';
+import { foraDaqui } from './laudofora.js';
 export { eventos, notaPadrao };
 
 const { cheio } = R;
 let C = null, D = null;
-export async function lerGestao(ctx) { C = ctx; const E = cfg.ler(), [d, s] = await Promise.all([G.lerTudo(E), Lg.situacao()]); D = d; D.vistorias = D.vistorias.map(C.normalizar); D.gsit = s; D.google = Gg.ligado(E) ? Gg.paraAgenda(s.fora, E) : []; return D; }   // google: compromissos lidos da conta da empresa
+export async function lerGestao(ctx) { C = ctx; const E = cfg.ler(), [d, s] = await Promise.all([G.lerTudo(E), Lg.situacao()]); D = d; D.vistorias = D.vistorias.map(C.normalizar); D.fora = foraDaqui().filter(x => !D.vistorias.some(v => v.id === x.id)); D.gsit = s; D.google = Gg.ligado(E) ? Gg.paraAgenda(s.fora, E) : []; return D; }   // google: compromissos lidos da conta da empresa
 export const cli = id => D.clientes.find(c => c.id === id), serv = id => D.servicos.find(s => s.id === id);
-// valores escondidos: para abrir a gestão na frente de outra pessoa
-export const oculto = () => localStorage.getItem('fmm-oculta') === '1';
+// valores escondidos: para abrir a gestão na frente de outra pessoa. Quem não vê a parte financeira (conta online) nem tem o botão de mostrar
+export const oculto = () => !veValores() || localStorage.getItem('fmm-oculta') === '1';
 export const rs = n => (oculto() ? 'R$ •••' : G.brl(n)), rs0 = n => (oculto() ? 'R$ •••' : G.brl0(n));
-export const olho = () => `<button type="button" class="olho" data-olho aria-pressed="${oculto()}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>${oculto() ? '<path d="M4 20 20 4"/>' : ''}</svg>${oculto() ? 'Mostrar' : 'Esconder'} valores</button>`;
+export const olho = () => !veValores() ? '' : `<button type="button" class="olho" data-olho aria-pressed="${oculto()}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>${oculto() ? '<path d="M4 20 20 4"/>' : ''}</svg>${oculto() ? 'Mostrar' : 'Esconder'} valores</button>`;
 export const ligarOlho = f => { const b = C.$('[data-olho]'); if (b) b.onclick = () => { localStorage.setItem('fmm-oculta', oculto() ? '0' : '1'); f(); }; };
 export const quando = n => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : n < 0 ? `há ${-n} dias` : `em ${n} dias`);
 export const tile = (t, v, s = '', al = '', h = '') => `<${h ? `a href="${h}"` : 'div'} class="tile"><span>${t}</span><b>${v}</b>${s ? `<small class="${al}">${s}</small>` : ''}</${h ? 'a' : 'div'}>`;
@@ -146,7 +148,7 @@ export function ligarTarefas(re, cx = C.app) {
 // ---------- lista de serviços ----------
 export const cartaoServ = (s, av = []) => { const c = cli(s.clienteId), e = c?.edifs.find(x => x.id === s.edId), a = av.find(x => x.sid === s.id), r = G.resumoServ(s, D.lancamentos);
   const info = a ? `<b class="t">${esc(semValor(a.t))}</b> · ${quando(a.n)}` : s.etapa === 'proposta' && s.validade ? `proposta vale até ${G.dataBR(s.validade).slice(0, 5)}` : s.etapa === 'fim' ? `concluído em ${G.dataBR(s.fimEm)}` : s.etapa === 'perdido' ? esc([`em ${G.dataBR(s.perdidoEm)}`, s.motivo.toLowerCase()].filter(Boolean).join(': ')) : s.entrega && ['fechado', 'execucao'].includes(s.etapa) ? `entregar até ${G.dataBR(s.entrega).slice(0, 5)}` : '';
-  return `<a class="cartao srv" href="#/s/${s.id}"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}</span><b>${esc(c ? R.nomeCli(c) : 'Cliente não informado')}</b>${e && R.nomeEd(e) !== (c && R.nomeCli(c)) || cheio(s.titulo) ? `<span>${esc([s.titulo, e && R.nomeEd(e) !== R.nomeCli(c) ? R.nomeEd(e) : ''].filter(cheio).join('\u00A0· '))}</span>` : ''}<span class="srv-v">${s.valor ? `${rs0(s.valor)}${G.tipoServ(s.tipo).mensal ? ' por mês' : ''}` : 'sem valor'}${s.numero ? ` <small>proposta ${esc(s.numero)}</small>` : ''}${s.etapa === 'entregue' && r.falta ? ` <small>falta ${rs0(r.falta)}</small>` : ''}</span>${info ? `<span class="mini">${info}</span>` : ''}</a>`; };
+  return `<a class="cartao srv" href="#/s/${s.id}"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}</span><b>${esc(c ? R.nomeCli(c) : 'Cliente não informado')}</b>${e && R.nomeEd(e) !== (c && R.nomeCli(c)) || cheio(s.titulo) ? `<span>${esc([s.titulo, e && R.nomeEd(e) !== R.nomeCli(c) ? R.nomeEd(e) : ''].filter(cheio).join('\u00A0· '))}</span>` : ''}${veValores() || s.numero ? `<span class="srv-v">${!veValores() ? '' : s.valor ? `${rs0(s.valor)}${G.tipoServ(s.tipo).mensal ? ' por mês' : ''}` : 'sem valor'}${s.numero ? ` <small>proposta ${esc(s.numero)}</small>` : ''}${s.etapa === 'entregue' && r.falta ? ` <small>falta ${rs0(r.falta)}</small>` : ''}</span>` : ''}${info ? `<span class="mini">${info}</span>` : ''}</a>`; };
 // além do grupo (em aberto, concluídos, não fecharam): tipo, quem cuida e período. origem, motivo e "sem horas" vêm da tela Decisões
 const SEM = { tipo: '', quem: '', per: '', origem: '', motivo: '', sem: '', de: '' }; let filtro = { ...SEM }, filtAb = false;
 export function filtrarServicos(x) { filtro = { ...SEM, ...x }; sessionStorage.setItem('fmm-filtro-serv', x.motivo ? 'perdido' : 'todos'); }

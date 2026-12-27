@@ -6,6 +6,7 @@ import * as U from './guiacliente.js';
 import { plural } from './analise.js';
 import { esc, campo, ligarCampos, telaArquivo } from './campos.js';
 import { destinos, janelaMensagem, ola } from './cobrar.js';
+import { mudaEmpresa } from './acesso.js';
 
 const { cheio } = R, MAX_AP = 6;
 let aberta = '';   // a parte aberta continua aberta quando a tela é refeita
@@ -37,7 +38,7 @@ export function telaGuia({ C, D, s, re, pagina, guardar, grava, c, ed, marcar, o
       ${eqs.length ? `<div class="fld"><span>Quem vai</span><div class="chips" role="group" aria-label="Quem vai">${eqs.map(e => chip('gq', e.id, quem.includes(e.id), e.nome)).join('')}</div></div>` : ''}
       ${campo(x, 'mais', 'Quem mais vai (opcional)', 'placeholder="ex.: Fulano, técnico em edificações"')}</div>
     <h2>Textos ${C.btnI('guiaTexto')}</h2><div class="partes">${U.PARTES.map(parte).join('')}</div>
-    ${Object.keys(tx).length ? `<button type="button" class="btn sec" data-gmod>Guardar como modelo de "${esc(t.c)}"</button>` : ''}
+    ${Object.keys(tx).length && mudaEmpresa('guias') ? `<button type="button" class="btn sec" data-gmod>Guardar como modelo de "${esc(t.c)}"</button>` : ''}
     <div class="acoes"><button type="button" class="btn prim grande" data-genv>Enviar ${viz ? 'ao morador' : 'ao cliente'}</button><button type="button" class="btn sec" data-gver>Ver o guia em PDF</button></div>`);
   const q = y => C.app.querySelector(y), qs = y => C.app.querySelectorAll(y);
   ligarCampos(q('#gdados'), x, k => { meu()[k] = x[k]; guardar(); }, k => { if (k === 'tempo') re(); });

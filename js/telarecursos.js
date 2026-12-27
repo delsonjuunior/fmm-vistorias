@@ -7,6 +7,7 @@ import { MAX, TABELAS } from './cartao.js';
 import { plural } from './analise.js';
 import { esc, campo, area, chave, ligarCampos } from './campos.js';
 import { guardarFoto, naTela } from './guarda.js';
+import { daGestao, soLer } from './acesso.js';
 
 const FORMATO = 'fmm-propostas-1';
 const abertos = new Set();
@@ -23,7 +24,7 @@ export function telaRecursos(C, pagina) {
       <details class="mais"><summary>Já vem marcado em <small>${marcado(r)}</small></summary><div class="chips">${G.SERVICOS.filter(s => s.id !== 'outro').map(s => `<button type="button" class="chip ${r.para.includes(s.id) ? 'on' : ''}" aria-pressed="${r.para.includes(s.id)}" data-pa="${s.id}">${esc(s.t)}</button>`).join('')}</div></details>
       ${r.meu ? '<button type="button" class="btn sec perigo" data-rx>Excluir o recurso</button>' : (E.recursos || []).some(m => m.id === r.id && (m.t !== undefined || m.x !== undefined)) ? '<button type="button" class="btn link" data-rv>Voltar ao texto do app</button>' : ''}</div></details>`).join('')}</div>
     <button type="button" class="btn sec" data-rmais>+ Recurso</button>
-    <h2>Modelo de propostas em arquivo</h2><p class="mini">Leva os textos, os recursos e as fotos para outro aparelho da empresa. Preços, clientes e dados bancários não vão.</p><div class="linha2 bts"><button type="button" class="btn sec" data-exp>Salvar o modelo</button><label class="btn sec">Trazer um modelo<input type="file" accept=".json,application/json" data-impm hidden></label></div>`);
+    <h2>Modelo de propostas em arquivo</h2><p class="mini">Leva os textos, os recursos e as fotos para outro aparelho da empresa. Preços, clientes e dados bancários não vão.</p><div class="linha2 bts"><button type="button" class="btn sec" data-exp>Salvar o modelo</button>${daGestao() ? '<label class="btn sec">Trazer um modelo<input type="file" accept=".json,application/json" data-impm hidden></label>' : ''}</div>`);
   app.querySelectorAll('[data-rq]').forEach(d => {
     const r = l.find(x => x.id === d.dataset.rq), q = x => d.querySelector(x), poe = (k, v) => { meuRecurso(E, r.id)[k] = v; cfg.salvar(E); };
     d.addEventListener('toggle', e => { if (e.target !== d) return; if (d.open) abertos.add(r.id); else if (d.isConnected) abertos.delete(r.id); });
@@ -38,7 +39,8 @@ export function telaRecursos(C, pagina) {
   });
   app.querySelector('[data-rmais]').onclick = () => { const id = `r${db.uid()}`; (E.recursos ||= []).push({ id, t: '', x: '', fotos: [], para: [], tem: true }); cfg.salvar(E); abertos.add(id); re(); setTimeout(() => { const i = app.querySelector(`[data-rq="${id}"] [data-f="t"]`); i?.scrollIntoView({ block: 'center' }); i?.focus({ preventScroll: true }); }, 60); };
   app.querySelector('[data-exp]').onclick = async () => { try { C.entregar(await modeloEmArquivo(E), 'Modelo de propostas.json'); } catch (e) { C.toast(`Não foi possível salvar: ${e.message}`, 5000); } };
-  app.querySelector('[data-impm]').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) trazerModelo(C, f, re); };
+  if (app.querySelector('[data-impm]')) app.querySelector('[data-impm]').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) trazerModelo(C, f, re); };
+  soLer(app.querySelector('main'), 'recursos', '[data-exp]');
 }
 
 // ---------- modelo em arquivo ----------

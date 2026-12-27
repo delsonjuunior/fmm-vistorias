@@ -12,6 +12,8 @@ import { naTela, guardarFoto, naoGravou } from './guarda.js';
 import { lerChave } from './pix.js';
 import { lerTag } from './link.js';
 import { telaModelos } from './telamodelos.js';
+import { linhaConta } from './telaonline.js';
+import { online, ondeFica, veValores, daGestao, soLer } from './acesso.js';
 
 const cheio = s => String(s ?? '').trim() !== '', pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil'];
@@ -25,22 +27,23 @@ export function telaEmpresa(ctx, sub) { C = ctx; const E = cfg.ler(); return ({ 
 
 // ---------- página de entrada ----------
 function telaResumo(E) {
-  const falta = FALTA.filter(([k]) => !cheio(E[k])).map(x => x[1]), rt = rtDe(E), eq = E.equipamentos, venc = eq.map(calib).filter(c => c?.al).length, c = cfgIA(E);
+  const falta = FALTA.filter(([k]) => !cheio(E[k]) && (k !== 'pix' || veValores())).map(x => x[1]), rt = rtDe(E), eq = E.equipamentos, venc = eq.map(calib).filter(c => c?.al).length, c = cfgIA(E);
   const semAss = E.engenheiros.filter(g => !g.assinaturaId).length;
-  const linha = (h, t, s, al = '') => `<a class="cartao emp-l" href="#/empresa/${h}"><span><b>${t}</b><span>${esc(s)}</span>${al ? `<em>${esc(al)}</em>` : ''}</span><i aria-hidden="true">›</i></a>`;
+  const linha = (h, t, s, al = '', k = '') => `<a class="cartao emp-l" href="#/${k || `empresa/${h}`}" ${k && `data-l="${k}"`}><span><b>${t}</b><span>${esc(s)}</span>${al ? `<em>${esc(al)}</em>` : ''}</span><i aria-hidden="true">›</i></a>`;
   C.app.innerHTML = `${C.topo('Empresa')}<main class="pad form">
     <div class="emp-cab"><img id="logoimg" alt="Logo da empresa"><div><b>${esc(E.nome || 'Nome da empresa')}</b><span>${esc([E.cidade, E.telefone].filter(cheio).join(' · '))}</span></div></div>
-    <p class="mini">O que está aqui entra em todos os laudos e propostas. Fica guardado neste aparelho.</p>
+    <p class="mini">O que está aqui entra em todos os laudos e propostas. Fica guardado ${ondeFica()}.</p>
     <h2>Cadastro</h2>
     ${linha('dados', 'Dados, logo e apresentação', [E.site, E.email].filter(cheio).join(' · ') || 'nome, contato, logo, cores e o texto de apresentação', falta.length ? `Falta: ${falta.join(', ')}` : '')}
     ${linha('equipe', 'Responsável técnico e equipe', E.engenheiros.length > 1 ? `${rt.nome || 'Sem nome'} e mais ${E.engenheiros.length - 1}` : rt.nome || 'Cadastre quem assina', semAss ? (E.engenheiros.length > 1 ? `${semAss} sem assinatura salva` : 'Sem assinatura salva') : '')}
     ${linha('equipamentos', 'Equipamentos', pl(eq.length, 'cadastrado', 'cadastrados'), venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
+    ${linha('', 'Conta da empresa', 'Cada pessoa com o seu e-mail, e os mesmos dados em todos os aparelhos', '', 'conta')}
     <h2>Laudo</h2>
     ${linha('layout', 'Layout do laudo', padraoDaEmpresa(E).nome)}
     ${linha('modelos', 'Modelos de ficha', E.modelos?.length ? pl(E.modelos.length, 'texto guardado', 'textos guardados') : 'Nenhum ainda: guarde a partir de uma ficha')}
     ${linha('normas', 'Normas citadas', `Edições conferidas em ${G.dataBR(CONFERIDO)}`)}
     ${linha('ia', 'Inteligência artificial', c.uso === false ? 'Desligada' : nomeIA(E) || 'Rascunho e conferência de textos, sem dados do cliente')}</main>`;
-  logo(E);
+  logo(E); linhaConta().then(({ cl, t }) => { const cx = C.app.querySelector('[data-l="conta"] > span'); if (!cx) return; if (cl === 'at') cx.insertAdjacentHTML('beforeend', `<em>${esc(t)}</em>`); else cx.querySelector('span').textContent = t; });
 }
 async function logo(E) { const i = document.querySelector('#logoimg'); if (i) i.src = E.logoId ? await C.urlFoto(E.logoId) : 'assets/fmm-logo-completo-terracota.svg'; }
 
@@ -52,16 +55,16 @@ function telaDados(E) {
     <label class="fld"><span>CNPJ</span><input data-f="cnpj" data-mask="doc" value="${esc(E.cnpj)}" inputmode="numeric" placeholder="00.000.000/0000-00"><small class="dica-doc mini"></small></label>
     <div class="linha2"><label class="fld"><span>Telefone</span><input type="tel" data-f="telefone" data-mask="tel" value="${esc(E.telefone)}"></label>${campo(E, 'cidade', 'Cidade/UF')}</div>
     ${campo(E, 'email', 'E-mail', 'autocapitalize="off"', 'email')}${campo(E, 'site', 'Site', 'autocapitalize="off" inputmode="url"')}${campo(E, 'endereco', 'Endereço (opcional)')}
-    <h2>Para receber</h2>
+    ${veValores() ? `<h2>Para receber</h2>
     ${campo(E, 'pix', 'Chave PIX', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="CNPJ, celular, e-mail ou chave aleatória"')}<p class="mini" id="pixt" role="status"></p>
     ${campo(E, 'pixNome', 'Nome de quem recebe, como aparece no banco', `placeholder="${esc(E.razao || E.nome || '')}"`)}
     <div class="linha2">${campo(E, 'banco', 'Banco (opcional)')}${campo(E, 'agencia', 'Agência (opcional)', 'autocomplete="off"')}</div>${campo(E, 'conta', 'Conta (opcional)', 'autocomplete="off"')}
-    <p class="mini">Entram nas cobranças, no QR Code e na proposta completa. Ficam só neste aparelho e na sua cópia de segurança. Confira com atenção: o app não tem como saber se a chave é a sua.</p>
+    <p class="mini">Entram nas cobranças, no QR Code e na proposta completa. Ficam ${ondeFica()}. Confira com atenção: o app não tem como saber se a chave é a sua.</p>
     <h2>Link de pagamento do cartão</h2>
     ${campo(E, 'linkTag', 'InfiniteTag da empresa', 'autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="email" placeholder="ex.: minhaempresa"')}<p class="mini" id="tagt" role="status"></p>
     <details class="mais"><summary>Como preparar a conta da InfinitePay</summary><ol class="lista-s"><li>A InfiniteTag é o nome da empresa na InfinitePay. Ela aparece no perfil do aplicativo, com um cifrão na frente.</li><li>Nas configurações do Checkout, ligue "Habilitar checkout integrado". Sem isso, o app não consegue criar o link.</li><li>Em "Parcelamento e taxas", escolha até quantas vezes a empresa paga a taxa. Use o mesmo número que está em <a class="t" href="#/gestao/precos/tabela">Preços</a>.</li></ol></details>
     <h2>Nota fiscal</h2>
-    <div class="chaves">${chave(E, 'nota', 'Emitir nota fiscal de todo serviço', 'cada recebimento novo já nasce com a nota a emitir')}</div>
+    <div class="chaves">${chave(E, 'nota', 'Emitir nota fiscal de todo serviço', 'cada recebimento novo já nasce com a nota a emitir')}</div>` : ''}
     <h2>Depois da entrega</h2>
     ${campo(E, 'linkAval', 'Endereço para o cliente avaliar a empresa (opcional)', 'autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="ex.: https://g.page/r/…/review"')}
     <p class="mini" id="avalt" role="status"></p>
@@ -77,7 +80,7 @@ function telaDados(E) {
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
     <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
     <div class="cx"><h2>Como sai no laudo</h2><p id="prev">${esc(cfg.textoApresentacao(E))}</p></div></main>`;
-  const verPix = () => { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); const g = lerTag(E.linkTag), y = C.$('#tagt'); y.textContent = !g ? 'Com ela, o app cria o link de cada cobrança já com o valor.' : g.erro || `Página da empresa: infinitepay.io/${g.tag}`; y.classList.toggle('t', !!g?.erro); const av = (E.linkAval || '').trim(), z = C.$('#avalt'), ruim = av && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(av); z.textContent = !av ? 'No Google, abra o Perfil da Empresa e procure a opção de pedir avaliações: ela mostra o endereço para copiar.' : ruim ? 'O endereço precisa começar com https:// e não pode ter espaço.' : 'Entra na mensagem em que você pede a avaliação.'; z.classList.toggle('t', !!ruim); };
+  const verPix = () => { if (C.$('#pixt')) { const k = lerChave(E.pix), t = C.$('#pixt'); t.textContent = !k ? '' : k.erro || `Reconhecida como ${k.tipo === 'aleatória' ? 'chave aleatória' : k.tipo}${k.v === E.pix.trim() ? '' : `: ${k.v}`}${k.duvida ? '. Se for um celular, escreva com o DDD entre parênteses.' : ' ✓'}`; t.classList.toggle('t', !!k?.erro); const g = lerTag(E.linkTag), y = C.$('#tagt'); y.textContent = !g ? 'Com ela, o app cria o link de cada cobrança já com o valor.' : g.erro || `Página da empresa: infinitepay.io/${g.tag}`; y.classList.toggle('t', !!g?.erro); } const av = (E.linkAval || '').trim(), z = C.$('#avalt'), ruim = av && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(av); z.textContent = !av ? 'No Google, abra o Perfil da Empresa e procure a opção de pedir avaliações: ela mostra o endereço para copiar.' : ruim ? 'O endereço precisa começar com https:// e não pode ter espaço.' : 'Entra na mensagem em que você pede a avaliação.'; z.classList.toggle('t', !!ruim); };
   const cx = C.$('#ed'); C.mascarar(cx); ligarCampos(cx, E, () => { gravar(E); C.$('#prev').textContent = cfg.textoApresentacao(E); verPix(); }); logo(E); verPix();
   C.$('#logoin').onchange = async e => {
     const f = e.target.files[0], volta = naTela(refaz); if (!f) return; let id = null;
@@ -85,7 +88,7 @@ function telaDados(E) {
     if (!id) return; const ant = E.logoId; E.logoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta();
   };
   if (C.$('#logorem')) C.$('#logorem').onclick = async () => { await db.excluirFoto(E.logoId); E.logoId = null; gravar(E); refaz(); };
-  C.$('#coresPad').onclick = () => { const p = cfg.padrao(); E.cor = p.cor; E.cor2 = p.cor2; gravar(E); refaz(); };
+  C.$('#coresPad').onclick = () => { const p = cfg.padrao(); E.cor = p.cor; E.cor2 = p.cor2; gravar(E); refaz(); }; soLer(cx, 'nome');
 }
 
 // ---------- responsável técnico e equipe ----------
@@ -93,7 +96,7 @@ function telaEquipe(E, aberto = '') {
   const refaz = (a = '') => { const y = scrollY; telaEquipe(E, a); scrollTo(0, y); }, rt = rtDe(E), um = E.engenheiros.length === 1, meu = cfg.eu(E);
   C.app.innerHTML = `${C.topo('Responsável técnico e equipe', '#/empresa')}<main class="pad form">
     <p class="mini">O responsável técnico aparece em todos os laudos: apresentação, folha de controle e assinatura. Quem fez a vistoria, se for outra pessoa, aparece e assina ao lado.</p>
-    <datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    ${online() ? `<p class="mini">A assinatura não vai para a conta: cada pessoa cria a sua no aparelho em que emite.${daGestao() ? ' O que cada um vê se define em <a class="t" href="#/conta">Conta da empresa</a>.' : ''}</p>` : ''}<datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     ${E.engenheiros.map((g, i) => { const eRt = rt === g; return `<details class="cartao ctt" data-g="${g.id}" ${um || aberto === g.id ? 'open' : ''}><summary><span class="av p">${esc((g.nome || '?').trim().split(/\s+/).filter((x, j, l) => !j || j === l.length - 1).map(x => x[0]).join('').toUpperCase())}</span><span class="cli-t"><b>${esc(g.nome || 'Sem nome')}</b><span>${esc([g.titulo, eRt ? (/engenheira|arquiteta|tecnóloga|técnica/i.test(g.titulo) ? 'responsável técnica' : 'responsável técnico') : '', meu?.id === g.id && !um ? 'usa este aparelho' : !i && !um && !meu ? 'padrão dos laudos novos' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span></span></summary>
       <div class="form">${campo(g, 'nome', 'Nome completo')}${campo(g, 'titulo', 'Cargo', 'list="cargos" placeholder="ex.: Engenheira Civil"')}${campo(g, 'crea', 'Registro profissional', 'placeholder="ex.: CREA-SP nº …, CAU nº …"')}${campo(g, 'email', 'E-mail', 'placeholder="o da conta do Google da pessoa" autocapitalize="off" spellcheck="false"', 'email')}
         <div class="fld"><span class="rot">Assinatura ${C.btnI('assinatura')}</span><div class="ass-prev">${g.assinaturaId ? `<img data-ass="${g.assinaturaId}" alt="Assinatura de ${esc(g.nome)}">` : '<span class="mini">Sem assinatura salva</span>'}</div></div>
@@ -110,6 +113,7 @@ function telaEquipe(E, aberto = '') {
   });
   C.app.querySelectorAll('[data-ass]').forEach(m => C.urlFoto(m.dataset.ass).then(u => { m.src = u; }));
   C.$('#enadd').onclick = () => { const g = { id: db.uid(), nome: '', titulo: '', crea: '', assinaturaId: null }; E.engenheiros.push(g); gravar(E); refaz(g.id); foco(`[data-g="${g.id}"]`); };
+  soLer(C.app.querySelector('main'), 'engenheiros', '[data-assina],[data-f="eu"]', 'Só quem é da gestão muda os dados da equipe. A sua assinatura e a escolha "Usa este aparelho" são suas.');
 }
 const foco = s => { const d = document.querySelector(s); d?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); d?.querySelector('input:not([type=file]),textarea')?.focus({ preventScroll: true }); };
 
@@ -134,4 +138,5 @@ function telaEquip(E, aberto = '') {
   });
   C.app.querySelectorAll('[data-im]').forEach(m => C.urlFoto(m.dataset.im).then(u => { m.src = u; }));
   C.$('#eqadd').onclick = () => { const e = { id: db.uid(), nome: '', modelo: '', uso: '', marcado: true, quando: 'sempre', fotoId: null, calibracao: '' }; E.equipamentos.push(e); gravar(E); refaz(e.id); foco(`[data-q="${e.id}"]`); };
+  soLer(C.app.querySelector('main'), 'equipamentos');
 }

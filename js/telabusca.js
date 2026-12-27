@@ -6,8 +6,9 @@ import { plural } from './analise.js';
 import { indice, procurar, pedido, marcas, trecho } from './busca.js';
 import { lerGestao, oculto, janelaTarefa, janelaLanc } from './telagestao.js';
 import { deOnde, abrirModelo } from './telamodelos.js';
+import { online } from './acesso.js';
 
-const POUCOS = 4, MUITOS = 40;
+const POUCOS = 4, MUITOS = 40, ALCANCE = () => (online() ? 'A busca olha o que está neste aparelho. Dos laudos feitos em outro aparelho da equipe, só o nome e o número.' : 'A busca olha só o que está neste aparelho.');
 let termo = '', grupo = '', volta = false, ate = MUITOS;   // volta: a tela abre como estava, porque a pessoa voltou de um resultado ou trouxe o texto da busca de uma lista
 const limpar = (t = '') => { termo = t.trim(); grupo = ''; ate = MUITOS; };
 document.addEventListener('click', e => { const a = e.target.closest?.('a[href="#/busca"]:not(.voltar)'); if (a) { volta = a.matches('[data-levar]'); if (volta) limpar(document.querySelector('#busca')?.value); } });
@@ -25,8 +26,8 @@ export async function telaBusca(C) {
     if (!ind || !q.isConnected) return; const p = pedido(termo), r = procurar(ind, termo), tem = !!termo.trim(); if (!r.grupos.some(g => g.k === grupo)) grupo = '';
     $('#bx').hidden = !q.value; $('#bn').textContent = !tem ? '' : r.total ? plural(r.total, 'resultado', 'resultados') : '';
     $('#bg').innerHTML = r.grupos.length > 1 ? `<button type="button" class="chip ${grupo ? '' : 'on'}" data-bg="" aria-pressed="${!grupo}">Tudo</button>${r.grupos.map(g => `<button type="button" class="chip ${grupo === g.k ? 'on' : ''}" data-bg="${g.k}" aria-pressed="${grupo === g.k}">${g.c} <small>${g.l.length}</small></button>`).join('')}` : '';
-    $('#br').innerHTML = !tem ? `<p class="mini">Escreva um nome, um endereço, parte de um telefone ou do CPF, o número do laudo, o mês da vistoria ou uma palavra do texto.</p><p class="mini">Com duas palavras, aparece só o que tem as duas. Exemplo: <b>infiltração garagem</b>.</p><p class="nota">A busca olha só o que está neste aparelho.</p>`
-      : !r.total ? `<p class="vazio">${termo.trim().length < 2 ? 'Escreva mais uma letra.' : 'Nada encontrado. Confira a grafia ou use menos palavras. A busca olha só o que está neste aparelho.'}</p>`
+    $('#br').innerHTML = !tem ? `<p class="mini">Escreva um nome, um endereço, parte de um telefone ou do CPF, o número do laudo, o mês da vistoria ou uma palavra do texto.</p><p class="mini">Com duas palavras, aparece só o que tem as duas. Exemplo: <b>infiltração garagem</b>.</p><p class="nota">${ALCANCE()}</p>`
+      : !r.total ? `<p class="vazio">${termo.trim().length < 2 ? 'Escreva mais uma letra.' : `Nada encontrado. Confira a grafia ou use menos palavras. ${ALCANCE()}`}</p>`
         : r.grupos.filter(g => !grupo || g.k === grupo).map(g => { const n = grupo ? ate : r.grupos.length > 1 ? POUCOS : MUITOS, l = g.l.slice(0, n), falta = g.l.length - l.length; return `<section><h2>${g.t} <small>${g.l.length}</small></h2><div class="lista grade">${l.map(e => cartao(e, p)).join('')}</div>${falta ? `<button type="button" class="btn link" data-mais="${g.k}" data-n="${l.length}">Ver ${grupo && falta > MUITOS ? `mais ${MUITOS}` : falta > 1 ? `os outros ${falta}` : 'o outro'}</button>` : ''}</section>`; }).join('');
   };
   q.oninput = () => { termo = q.value; ate = MUITOS; $('#bx').hidden = !termo; clearTimeout(relogio); relogio = setTimeout(des, 100); };

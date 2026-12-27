@@ -12,6 +12,7 @@ import { rotuloNum } from './laudo.js';
 import { esc, campo, area, chips, numero, escolha, chave, umaLinha, ligarCampos, janela, telaArquivo } from './campos.js';
 import { lerGestao, tile, linhaFaz, quando } from './telagestao.js';
 import { naTela, nesta, guardarFoto, andamento } from './guarda.js';
+import { online } from './acesso.js';
 
 const { cheio } = R;
 let C = null, D = null, s = null, c = null, ed = null, E = null, aba = '', sub = '', onde = '';   // onde: o endereço da tela aberta
@@ -48,7 +49,7 @@ export async function telaPredios(ctx) {
     <button class="btn ${at.length ? 'sec' : 'prim'} grande" id="anovo">+ Novo contrato de assessoria</button>
     ${pro.length ? `<h2>Ainda sem contrato fechado <small>${pro.length}</small></h2><div class="lista grade">${pro.map(simples).join('')}</div>` : ''}
     ${fim.length ? `<details class="mais"><summary>Contratos encerrados <small>${fim.length}</small></summary><div class="lista grade">${fim.map(simples).join('')}</div></details>` : ''}
-    <p class="mini">As demandas e as visitas ficam neste aparelho. Para outra pessoa da equipe ver, ela precisa abrir a sua cópia de segurança.</p></main>`;
+    ${online() ? '' : '<p class="mini">As demandas e as visitas ficam neste aparelho. Para a equipe ver no aparelho dela, use a <a class="t" href="#/conta">Conta da empresa</a> ou a cópia de segurança.</p>'}</main>`;
   C.$('#anovo').onclick = () => { sessionStorage.setItem('fmm-tipo-novo', 'assess'); location.hash = '#/gestao/novo'; };
 }
 

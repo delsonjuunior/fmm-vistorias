@@ -6,12 +6,15 @@ import * as Pz from './prazo.js';
 import { ativo, demandasDe } from './assessoria.js';
 import { abertos } from './intimacao.js';
 import { plural, listaTxt } from './analise.js';
+import { veValores, veTudo } from './acesso.js';
 
 // tom: 'al' pede ação já, 'aten' pede atenção, 'ok' está em dia, 'neu' é só para acompanhar e 'info' ainda não dá para dizer
 export const SINAL = { al: 'Urgente', aten: 'Atenção', ok: 'Em dia', neu: 'Para acompanhar', info: 'Falta informação' };
 export const ESPERA = 2, CEDO = 10, MIN_RESP = 5;   // dias que um pedido pode esperar; até que dia o mês ainda está no começo; respostas para falar em "como de costume"
 const dm = d => G.dataBR(d).slice(0, 5), mesDe = d => (d || '').slice(0, 7), Mai = t => t.replace(/^./, x => x.toUpperCase()), frase = l => (l.length ? `${Mai(listaTxt(l))}.` : '');
 const vale = (D, l) => D.servicos.find(s => s.id === l.servicoId)?.etapa !== 'perdido', emAndamento = s => ['fechado', 'execucao'].includes(s.etapa);
+
+const vazio = () => (veTudo() ? 'aten' : 'neu');   // quem vê só o próprio trabalho pode não ter nada na mesa: não é sinal de falta de serviço na empresa
 
 // ---------- caixa ----------
 export function areaCaixa(D, P, h = G.hojeISO()) {
@@ -44,7 +47,7 @@ export function areaVendas(D, av, h = G.hojeISO()) {
   const o = { k: 'vendas', t: 'Propostas', o: 'as propostas', h: '#/gestao/servicos', ...(v ? { v } : { n: ab.length }), r: listaTxt([v ? `em ${plural(ab.length, 'proposta aberta', 'propostas abertas')}` : ab.length === 1 ? 'proposta aberta' : 'propostas abertas', ped.length && plural(ped.length, 'pedido novo', 'pedidos novos')].filter(Boolean)) };
   const l = [velhos.length === 1 ? `um pedido espera resposta há ${dias} dias` : velhos.length && `${velhos.length} pedidos esperam resposta, o mais antigo há ${dias} dias`, parou === 1 ? 'uma proposta está parada' : parou && `${parou} propostas estão paradas`].filter(Boolean);
   if (l.length) return { ...o, tom: 'aten', s: frase(l) };
-  if (!ab.length && !ped.length) return { ...o, tom: 'aten', s: 'Nenhum pedido ou proposta em aberto.' };
+  if (!ab.length && !ped.length) return { ...o, tom: vazio(), s: 'Nenhum pedido ou proposta em aberto.' };
   return { ...o, tom: 'ok', s: v && cv.sim + cv.nao >= MIN_RESP ? `No ritmo dos últimos 12 meses (${cv.pct}% aceitas), entram cerca de ${G.brl0(v * cv.pct / 100)}.` : ab.length ? 'Todas dentro do prazo de resposta.' : 'Pedidos respondidos em dia.' };
 }
 
@@ -55,7 +58,7 @@ export function areaTrabalho(D, E, h = G.hojeISO()) {
   const pz = abertos(D), venc = pz.filter(x => x.v < h).length, logo = pz.filter(x => x.v >= h && x.f <= h).length;   // os do processo e o da Prefeitura
   const l = [venc && plural(venc, 'prazo de processo ou da Prefeitura venceu', 'prazos de processo ou da Prefeitura venceram'), logo && plural(logo, 'prazo de processo ou da Prefeitura vence nos próximos dias', 'prazos de processo ou da Prefeitura vencem nos próximos dias'), atr && plural(atr, 'entrega passou do prazo', 'entregas passaram do prazo'), dem && plural(dem, 'demanda de condomínio está atrasada', 'demandas de condomínio estão atrasadas')].filter(Boolean); if (l.length) return { ...o, tom: atr || venc ? 'al' : 'aten', s: frase(l), ...(venc || logo ? { h: '#/dia/prazo' } : {}) };
   if (passa) return { ...o, tom: 'aten', s: `${plural(passa, 'entrega não cabe', 'entregas não cabem')} no prazo, com ${plural(r.pd, 'hora', 'horas')} de laudo por dia.` };
-  if (!an.length) return { ...o, tom: 'aten', s: 'Nenhum serviço em andamento.' };
+  if (!an.length) return { ...o, tom: vazio(), s: 'Nenhum serviço em andamento.' };
   return { ...o, tom: 'ok', s: [px && `Próxima entrega em ${dm(px)}.`, r.falta && fim && `Tudo fica pronto em ${dm(fim)}, com ${plural(r.pd, 'hora', 'horas')} por dia.`, r.sem.length && `${plural(r.sem.length, 'serviço ainda não tem', 'serviços ainda não têm')} horas previstas.`].filter(Boolean).join(' ') || 'Nenhuma entrega com data marcada.' };
 }
 
@@ -64,16 +67,17 @@ export function areaPend(D, E, av, h = G.hojeISO()) {
   const ab = D.lancamentos.filter(l => !l.pago && !l.semData && l.venc && l.venc < h && vale(D, l)), rec = ab.filter(l => l.tipo === 'rec'), pagar = ab.filter(l => l.tipo === 'desp' && !l.auto), nf = D.lancamentos.filter(l => l.tipo === 'rec' && l.pago && l.pago <= h && l.nf === 'emitir').length, cal = (E?.equipamentos || []).filter(e => e.calVal && e.calVal < h).length, imp = [...av.agora, ...av.depois].find(a => a.a === 'imposto');
   const l = [pagar.length && `${plural(pagar.length, 'conta vencida', 'contas vencidas')} (${G.brl0(G.soma(pagar))})`, rec.length && `${plural(rec.length, 'recebimento em atraso', 'recebimentos em atraso')} (${G.brl0(G.soma(rec))})`, nf && plural(nf, 'nota a emitir', 'notas a emitir'), imp && `o imposto do mês passado, que ${imp.n < 0 ? 'venceu' : 'vence'} em ${dm(imp.d)}`, cal && plural(cal, 'equipamento com a calibração vencida', 'equipamentos com a calibração vencida')].filter(Boolean);
   const n = pagar.length + rec.length + nf + cal + (imp ? 1 : 0), din = pagar.length + rec.length + nf + (imp ? 1 : 0);
-  return { k: 'pend', t: 'Pendências', o: 'as pendências', n, r: n ? 'para resolver' : 'em aberto', h: din ? '#/dia/dinheiro' : cal ? '#/empresa/equipamentos' : '#/dia', tom: pagar.length || imp?.n < 0 ? 'al' : n ? 'aten' : 'ok', s: n ? frase(l) : 'Contas, recebimentos, notas e calibrações em dia.' };
+  return { k: 'pend', t: 'Pendências', o: 'as pendências', n, r: n ? 'para resolver' : 'em aberto', h: din ? '#/dia/dinheiro' : cal ? '#/empresa/equipamentos' : '#/dia', tom: pagar.length || imp?.n < 0 ? 'al' : n ? 'aten' : 'ok', s: n ? frase(l) : veValores() ? 'Contas, recebimentos, notas e calibrações em dia.' : 'Calibração dos equipamentos em dia.' };
 }
 
 // ---------- tudo junto ----------
 const N = ['', 'Um ponto pede', 'Dois pontos pedem', 'Três pontos pedem', 'Quatro pontos pedem', 'Cinco pontos pedem'];
 export const usa = D => D.servicos.length > 0 || D.lancamentos.length > 0;
+// sem acesso à parte financeira (conta online), ficam as propostas, o trabalho e as pendências
 export function resumo(D, E, av, h = G.hojeISO()) {
-  const P = G.precos(E || {}), cx = areaCaixa(D, P, h), areas = [cx, areaMes(D, E || {}, cx.mn, h), areaVendas(D, av, h), areaTrabalho(D, E, h), areaPend(D, E, av, h)], ruim = areas.filter(a => ['al', 'aten'].includes(a.tom)).sort((a, b) => (b.tom === 'al') - (a.tom === 'al')), al = ruim.some(a => a.tom === 'al');
-  const falta = [!D.saldo && 'informe o saldo do banco', !D.fixas.length && 'cadastre as contas fixas', !(P.imposto > 0) && 'escreva a porcentagem de imposto'].filter(Boolean);
-  return { h, areas, pontos: ruim.length, urgente: al, falta, tom: al ? 'al' : ruim.length ? 'aten' : falta.length ? 'info' : 'ok', t: ruim.length ? `${N[ruim.length]} atenção: ${listaTxt(ruim.map(a => a.o))}.` : falta.length ? 'Nada pede atenção no que já está anotado.' : 'A empresa está em dia: nada vencido, e o caixa cobre os próximos 90 dias.' };
+  const din = veValores(), P = G.precos(E || {}), cx = din && areaCaixa(D, P, h), areas = [...(din ? [cx, areaMes(D, E || {}, cx.mn, h)] : []), areaVendas(D, av, h), areaTrabalho(D, E, h), areaPend(D, E, av, h)], ruim = areas.filter(a => ['al', 'aten'].includes(a.tom)).sort((a, b) => (b.tom === 'al') - (a.tom === 'al')), al = ruim.some(a => a.tom === 'al');
+  const falta = !din ? [] : [!D.saldo && 'informe o saldo do banco', !D.fixas.length && 'cadastre as contas fixas', !(P.imposto > 0) && 'escreva a porcentagem de imposto'].filter(Boolean);
+  return { h, areas, pontos: ruim.length, urgente: al, falta, tom: al ? 'al' : ruim.length ? 'aten' : falta.length ? 'info' : 'ok', t: ruim.length ? `${N[ruim.length]} atenção: ${listaTxt(ruim.map(a => a.o))}.` : falta.length ? 'Nada pede atenção no que já está anotado.' : din ? 'A empresa está em dia: nada vencido, e o caixa cobre os próximos 90 dias.' : 'Tudo em dia: nada pede atenção agora.' };
 }
 
 // ---------- de onde veio o dinheiro ----------

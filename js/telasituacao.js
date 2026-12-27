@@ -10,6 +10,7 @@ import { lerGestao, cli, rs, rs0, oculto, olho, ligarOlho, semValor, tile, linha
 import { nomeCli } from './clientes.js';
 import { janelaSaldo } from './telafixas.js';
 import { nesta, refazer } from './guarda.js';
+import { seMuda } from './acesso.js';
 
 const ABAS = [['', 'Caixa'], ['decisoes', 'Decisões'], ['fechar', 'Fechar o mês']], TOM = { al: 'aviso forte', aten: 'aviso', ok: 'aviso bom', info: 'aviso neutro', neu: 'aviso neutro' };
 const pagina = (C, aba, corpo) => { C.app.innerHTML = `${C.topo('Caixa e decisões', '#/gestao')}<nav class="abas" aria-label="Partes desta tela">${ABAS.map(([k, t]) => `<a href="#/gestao/situacao${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><main class="pad gest sit">${corpo}</main>`; };
@@ -35,7 +36,7 @@ async function telaCaixa(C) {
   const sobrou = R.l.length ? `<section class="cx larga-c" id="cxres"><h2>O que sobrou em cada mês <small>${oculto() || !R.l.some(x => Math.abs(x.v) >= 1000) ? 'em R$' : 'em R$ mil'}</small></h2>${oculto() ? escondido : '<div id="gres"></div>'}<p>${R.vermelho ? `<b>${R.vermelho === 1 ? 'Um mês' : `${R.vermelho} meses`} no vermelho${R.l.length < 12 ? '' : ' nos últimos 12'}.</b> ` : '<b>Nenhum mês no vermelho.</b> '}${R.anos.map(a => `${a.ano === R.ano ? 'Neste ano' : `Em ${a.ano}`}, entraram ${rs0(a.rec)} e saíram ${rs0(a.desp)}. ${a.res < 0 ? 'Faltaram' : 'Sobraram'} <b>${rs0(Math.abs(a.res))}</b>.`).join(' ')}</p></section>` : '';
   pagina(C, '', `${frase(f)}${S || R.l.length ? olhoAlto() : ''}${passos}<div class="sit-g">${caixa}${preciso}${sobrou}${fatorR(D, E, h)}</div>`);
   const { app } = C, q = s => app.querySelector(s); ligarOlho(re); app.querySelectorAll('[data-saldo]').forEach(b => { b.onclick = () => janelaSaldo(C, D, re); });
-  if (q('[data-meta]')) q('[data-meta]').onclick = () => janelaMeta(C, E, mn, re); app.querySelectorAll('[data-simples]').forEach(b => { b.onclick = () => { E.simples = b.dataset.simples; cfg.salvar(E); re(); }; });
+  if (q('[data-meta]')) q('[data-meta]').onclick = seMuda(C, 'meta', () => janelaMeta(C, E, mn, re)); app.querySelectorAll('[data-simples]').forEach(b => { b.onclick = seMuda(C, 'simples', () => { E.simples = b.dataset.simples; cfg.salvar(E); re(); }); });
   if (q('#gcx')) { const l = [{ n: 0, d: h, v: pv.ini, rec: 0, contas: 0, imp: 0 }, ...pv.partes], justo = v => v < 0 || (mn.fixas > 0 && v < mn.fixas / 2);
     colunasZero(q('#gcx'), l.map(x => ({ t: x.n ? `${x.n} dias` : 'hoje', s: dm(x.d), v: x.v, r: `${justo(x.v) ? '⚠ ' : ''}${mil(x.v)}`, al: justo(x.v), tit: x.n ? `Até ${G.dataBR(x.d)}` : 'Hoje', nome: `${x.n ? `Em ${x.n} dias` : 'Hoje'}: ${G.brl(x.v)}`, dica: [['no caixa', G.brl(x.v)], ...(x.n ? [['a receber no período', G.brl(x.rec)], ['de contas', G.brl(-x.contas)], ...(x.imp ? [['de imposto', G.brl(-x.imp)]] : [])] : [])] })),
       { rotulo: 'Previsão do caixa em 90 dias', alt: 206, tab: { legenda: 'valores em reais', cab: ['Até', 'Entra', 'Sai', 'Caixa'], linhas: l.map(x => [dm(x.d), x.n ? G.val(x.rec) : '', x.n ? G.val(-x.contas - x.imp) : '', G.val(x.v).replace('-', '−')]) } }); }

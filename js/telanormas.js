@@ -1,6 +1,7 @@
 // Tela "Normas citadas": a edição de cada norma que sai nos laudos. A empresa troca o ano ou o título aqui, sem esperar versão nova do app.
 import * as cfg from './config.js';
 import { CONFERIDO, NBR, OUTRAS, ajustarNormas, nomeNorma } from './normas.js';
+import { mudaEmpresa, seMuda } from './acesso.js';
 
 const semAc = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const mesesDesde = d => (Date.now() - new Date(`${d}T12:00:00`)) / 2629800000;
@@ -20,7 +21,7 @@ export function telaNormas(C) {
     <h2>Normas ABNT <small>${nums.length}${nAj ? ` · ${nAj} ${nAj === 1 ? 'trocada' : 'trocadas'} pela empresa` : ''}</small></h2>
     <div class="lista" id="nl">${nums.map(k => `<button class="cartao norma" data-nk="${k}"><span>${esc(nomeNorma(k))}</span>${aj[k] ? '<span class="mini t">trocada pela empresa</span>' : ''}</button>`).join('')}</div>
     <p class="vazio" id="nada" hidden>Nenhuma norma encontrada.</p>
-    <div class="linha2"><button class="btn sec" id="nmais">+ Outra norma ABNT</button><button class="btn sec" id="nconf">Conferi todas hoje</button></div>
+    ${mudaEmpresa('normas') ? '<div class="linha2"><button class="btn sec" id="nmais">+ Outra norma ABNT</button><button class="btn sec" id="nconf">Conferi todas hoje</button></div>' : ''}
     <h2>Leis, NRs, ITs, IBAPE, DNIT e normas estrangeiras <small>${OUTRAS.length}</small></h2>
     <div class="lista" id="nl2">${OUTRAS.map(o => `<div class="cartao norma"><span>${esc(o[1])}</span></div>`).join('')}</div>
   </main>`;
@@ -37,9 +38,9 @@ export function telaNormas(C) {
       grava(n, a === NBR[n]?.[0] && tt === NBR[n]?.[1] ? null : { ano: a, t: tt }); toast(`NBR ${n} atualizada.`);
     } }]);
   };
-  app.querySelectorAll('[data-nk]').forEach(b => { b.onclick = () => editar(+b.dataset.nk); });
-  $('#nmais').onclick = () => editar(0);
-  $('#nconf').onclick = () => { const d = new Date(), h = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; E.normasConf = h; cfg.salvar(E); telaNormas(C); toast('Data da conferência registrada.'); };
+  app.querySelectorAll('[data-nk]').forEach(b => { b.onclick = seMuda(C, 'normas', () => editar(+b.dataset.nk)); });
+  if ($('#nmais')) $('#nmais').onclick = () => editar(0);
+  if ($('#nconf')) $('#nconf').onclick = () => { const d = new Date(), h = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; E.normasConf = h; cfg.salvar(E); telaNormas(C); toast('Data da conferência registrada.'); };
   $('#nq').oninput = e => {
     const q = semAc(e.target.value).split(/\s+/).filter(Boolean); let n = 0;
     app.querySelectorAll('.norma').forEach(el => { const ok = q.every(p => semAc(el.textContent).includes(p)); el.hidden = !ok; n += ok; }); $('#nada').hidden = !!n;

@@ -7,6 +7,7 @@ import { leiDe, nomeLei, comLei, entregarAte, textoGar, chaveCad } from './autov
 import { uma, texto } from './tecnico.js';
 import { noTrabalho } from './guarda.js';
 import { assinar } from './desenho.js';
+import { mudaEmpresa } from './acesso.js';
 
 const cheio = s => String(s ?? '').trim() !== '', chave = v => chaveCad(v, cfg.ler().rtId);
 
@@ -46,7 +47,7 @@ export function ligarDados(C, refaz, { aoLigar = () => {} } = {}) {
   app.querySelectorAll('[data-conta]').forEach(b => { b.onclick = () => { a.conta = b.dataset.conta; C.salvar(); refaz(); }; });
   ['rec', 'dias'].forEach(k => app.querySelector(`[data-c="inspecao.auto.${k}"]`)?.addEventListener('input', () => { $('#auto-ate').innerHTML = ateTxt(v); }));
   const era = avisoLei(C), cid = a.s && app.querySelector('[data-c="imovel.cidade"]'); if (cid) cid.addEventListener('change', () => { if (avisoLei(C) !== era) refaz(); });   // outra cidade, outra lei
-  const cad = app.querySelector('[data-c="inspecao.auto.cad"]'), guarda = () => { const E = cfg.ler(), k = chave(v), n = a.cad.trim(); if (k && n && E.cadPref?.[k] !== n) { E.cadPref = { ...E.cadPref, [k]: n }; cfg.salvar(E); } };
+  const cad = app.querySelector('[data-c="inspecao.auto.cad"]'), guarda = () => { const E = cfg.ler(), k = chave(v), n = a.cad.trim(); if (k && n && E.cadPref?.[k] !== n && mudaEmpresa('cadPref')) { E.cadPref = { ...E.cadPref, [k]: n }; cfg.salvar(E); } };
   if (cad) cad.addEventListener('change', guarda);
   if ($('#autocad')) $('#autocad').onclick = () => { a.cad = cfg.ler().cadPref[chave(v)]; C.salvar(); refaz(); };
 }

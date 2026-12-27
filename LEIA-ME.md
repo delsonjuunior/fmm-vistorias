@@ -317,7 +317,11 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - correções: a ficha **Acompanhamento da abertura** compara as leituras pela data, também quando são de meses diferentes; a foto salva sai com a terminação .jpg; **Adicionar locais** funciona na compra que ainda não tem nenhum; a proposta resumida cabe em duas folhas, sem título sozinho no fim da folha; e a ficha só cita o ponto do croqui quando ele está marcado em uma planta do laudo.
 39. Acertos de tela (4.5.1):
    - valores acima de R$ 100 mil encostavam um no outro no quadro **Caixa** do painel, e na seta da lista **Decisões**, em celulares estreitos;
-   - na leitura automática dos ensaios, o número não se separa mais da unidade no fim da linha, como já era no PDF.
+   - na leitura automática dos ensaios, o número não se separa mais da unidade no fim da linha, como já era no PDF;
+   - na primeira abertura de uma versão nova, o botão **Atualizar** aparece assim que o tutorial da tela é fechado. Antes, era preciso abrir outra tela e voltar ao início;
+   - no croqui, na anotação e no enquadramento da foto, os botões do topo cabem inteiros em celulares estreitos;
+   - em **Arrumar as fotos**, o aviso com "Desfazer" não cobre mais a lista de **Passar para…**;
+   - o painel e o tutorial do Financeiro passam a chamar a aba pelo nome certo, **Caixa**.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
@@ -456,6 +460,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v45.js`: confere a agenda do mês, a ligação com o Google Agenda e a reunião pelo Meet, em regras (`agendaRegras()`, `reuniaoRegras()`), conversas (`agendaConversa()`, `agendaDois()`, `reuniaoSala()`) e telas (`agendaTelas()`, `reuniaoTelas()`). O Google é de mentira: nada sai para a internet.
 - `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), as telas e a agenda ligada pela conta. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
 - `dev/mesa.js`: junta os testes e os atalhos em uma linha, sem abrir janelas nem baixar arquivos.
+- `dev/passo.js`: percorre as telas como uma pessoa faria, pelo nome dos botões (`ligar()`).
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.
 - `dev/pdf_assinado.js`: faz um PDF com assinatura digital de mentira, só para os testes.

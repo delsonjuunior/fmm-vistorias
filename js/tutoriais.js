@@ -214,7 +214,7 @@ export const TUT = {
   financeiro: { g: 'ges', t: 'Financeiro', h: '#/gestao/financeiro', p: [
     ['main .mes', 'Mês', 'Troque o mês pelas setas. O que ficou atrasado de outros meses aparece em uma linha separada.'],
     ['.tiles', 'Resumo do mês', 'O que entrou, o que falta entrar, o que foi pago e o que ainda falta pagar.'],
-    ['main .vai', 'Contas fixas, situação e fechamento', 'Contas fixas lança sozinho o que se repete. Situação mostra a previsão do caixa. Fechar o mês gera a página do contador.', N],
+    ['main .vai', 'Contas fixas, caixa e fechamento', 'Contas fixas lança sozinho o que se repete. Caixa mostra a previsão dos próximos 90 dias. Fechar o mês gera a página do contador.', N],
     ['details.notas', 'Notas fiscais a emitir', 'O app lembra de cada recebimento com nota. Depois de emitir, toque em "Emitida".'],
     ['main [data-lk]', 'Cobrar', 'Monta a mensagem de cobrança, com PIX, QR Code ou link do cartão.'],
     ['main [data-lb]', 'Recebi', 'Registre o dia, a forma e o valor. No cartão, o app desconta a taxa e mostra quando cai na conta.'],

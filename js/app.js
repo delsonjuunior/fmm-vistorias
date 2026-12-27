@@ -277,7 +277,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '4.5';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '4.5.1';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = cfg.quemUsa(E);
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -1979,7 +1979,12 @@ async function telaPrevia() {
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
 const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, volta, nomeBase, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX); Des.ligarDesfazer(CTX); Lg.ligar(CTX); acompanhar(CTX); Sc.ligar(CTX);
-Ap.ligarAparelho(CTX, () => { if (/^#?\/?(dia|gestao)?$/.test(location.hash) && !document.querySelector('.modal,.tour')) rota(); else toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); });
+// versão nova: na tela inicial, o botão Atualizar aparece na hora ou, com o tutorial ou uma janela aberta, assim que ela fecha
+Ap.ligarAparelho(CTX, () => {
+  const inicio = () => /^#?\/?(dia|gestao)?$/.test(location.hash), livre = () => !document.querySelector('.modal,.tour');
+  if (!inicio()) return toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); if (livre()) return rota();
+  const t = setInterval(() => { if (!inicio()) clearInterval(t); else if (livre()) { clearInterval(t); rota(); } }, 500);
+});
 montarMenu(`Versão ${VERSAO}`); acompanharConta(CTX); iniciarTour(CTX);
 // a tela em que o app abre neste aparelho, escolhida no fim do painel. Só vale quando o endereço chega sem página
 const doGoogle = Nu.voltando(), abre = { dia: '#/dia', gestao: '#/gestao' }[localStorage.getItem('fmm-abre')]; if (abre && !location.hash && !doGoogle) history.replaceState(null, '', abre);

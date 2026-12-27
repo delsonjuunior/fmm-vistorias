@@ -31,7 +31,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     m.innerHTML = `
       <div class="tc-topo"><b>${titulo}</b><div class="tc-bt">
         <button class="btn sec ico" id="nu" title="Desfazer">↶</button><button class="btn sec ico" id="nr" title="Refazer">↷</button>
-        <button class="btn sec" id="nx">Cancelar</button><button class="btn prim" id="nok">✓&nbsp;Concluir</button></div></div>
+        <button class="btn sec" id="nx">Cancelar</button><button class="btn prim" id="nok"><span class="vt">✓&nbsp;</span>Concluir</button></div></div>
       <div class="ferr" role="toolbar">${FERR.map(([k, s, t]) => `<button data-f="${k}" class="${k === 'seta' ? 'on' : ''}" title="${t}">${s} ${t}</button>`).join('')}</div>
       <div class="an-corpo">
         <div class="pap an-tela"><canvas id="ncv"></canvas></div>

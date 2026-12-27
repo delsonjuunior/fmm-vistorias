@@ -8,6 +8,7 @@ import { GRUPOS_DOC, USOS_ED, EXPOSICAO, TIPOLOGIAS, idadeEd, prazoDaLei, textoM
 import { plural } from './analise.js';
 import { rotuloNum, palavra, Palavra } from './laudo.js';
 import { campo, area, chips, umaLinha, ligarCampos, telaArquivo } from './campos.js';
+import { blocoEndereco, ligarEndereco, irAoNumero } from './telaendereco.js';
 import { naTela, nesta, guardarFoto, andamento, naoGravou } from './guarda.js';
 import { linhaDoc, noLugar, pedirDocs } from './pedirdocs.js';
 import * as G from './gestao.js';
@@ -39,13 +40,12 @@ const sai = '<em class="sai">sai no laudo</em>';
 // ---------- formulários: cada campo grava na hora ----------
 
 const doc = (o, rot, buscar) => `<div class="com-bt"><label class="fld"><span>${rot}</span><input data-f="doc" data-mask="doc" value="${esc(o.doc || '')}" inputmode="numeric"><small class="dica-doc mini"></small></label>${buscar ? '<button type="button" class="btn sec" data-cnpj>Buscar pelo CNPJ</button>' : ''}</div>${buscar ? '<p class="mini">A busca envia só o número a um serviço público e traz nome, endereço e telefone da Receita Federal.</p>' : ''}`;
-const cep = o => `<div class="com-bt"><label class="fld"><span>CEP</span><input data-f="cep" data-mask="cep" value="${esc(o.cep || '')}" inputmode="numeric" placeholder="00000-000"></label><button type="button" class="btn sec" data-cep>Buscar endereço</button></div>`;
 const tel = o => `<label class="fld"><span>Telefone</span><input type="tel" data-f="telefone" data-mask="tel" value="${esc(o.telefone || '')}" inputmode="tel" placeholder="(13) 90000-0000"></label>`;
 function ligar(cx, o, refazer) {
   if (!cx) return;
-  ligarCampos(cx, o, guardar); cx.querySelectorAll('[data-fc]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); refazer(); }; });
-  const consulta = (sel, nome, f) => { const b = cx.querySelector(sel); if (b) b.onclick = async () => { const t = b.textContent; b.disabled = true; b.textContent = 'Buscando…'; try { if (!navigator.onLine) throw new Error('sem internet agora'); await f(); guardar(); refazer(); } catch (e) { C.toast(`${nome}: ${e.name === 'AbortError' ? 'o serviço demorou a responder' : e.message === 'Failed to fetch' ? 'sem resposta do serviço' : e.message}. Preencha à mão.`, 4500); if (b.isConnected) { b.disabled = false; b.textContent = t; } } }; };
-  consulta('[data-cep]', 'CEP', async () => { C.toast(await R.preencherCep(o) ? 'Endereço preenchido.' : 'Endereço preenchido. Falta o número.'); });
+  ligarCampos(cx, o, guardar); ligarEndereco(cx, o, guardar); cx.querySelectorAll('[data-fc]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); refazer(); }; });
+  const consulta = (sel, nome, f) => { const b = cx.querySelector(sel); if (b) b.onclick = async () => { const t = b.textContent; b.disabled = true; b.textContent = 'Buscando…'; try { if (!navigator.onLine) throw new Error('sem internet agora'); await f(); guardar(); refazer(); if (sel === '[data-cep]') irAoNumero(C.app); } catch (e) { C.toast(`${nome}: ${e.name === 'AbortError' ? 'o serviço demorou a responder' : e.message === 'Failed to fetch' ? 'sem resposta do serviço' : e.message}. Preencha à mão.`, 4500); if (b.isConnected) { b.disabled = false; b.textContent = t; } } }; };
+  consulta('[data-cep]', 'CEP', async () => { C.toast(await R.preencherCep(o) ? 'Endereço preenchido.' : 'Endereço preenchido. Escreva o número.'); });
   consulta('[data-cnpj]', 'CNPJ', async () => {
     const r = await R.buscarCnpj(o.doc), alvo = o.perfil === 'cond' ? (o.edifs[0] ||= R.edNova({ tipo: 'edificio' })) : o;
     if (!cheio(o.nome)) o.nome = r.nome; for (const k of ['endereco', 'cidade', 'cep']) if (!cheio(alvo[k])) alvo[k] = r[k]; if (alvo !== o && !cheio(alvo.nome)) alvo.nome = o.nome;
@@ -158,7 +158,7 @@ function abaDados() {
       ${doc(c, c.perfil === 'pessoa' ? 'CPF' : 'CNPJ', c.perfil !== 'pessoa')}
       <div class="linha2 solta">${tel(c)}${campo(c, 'email', 'E-mail', 'inputmode="email" autocapitalize="none"', 'email')}</div>
       ${cond ? '' : chips(c, 'condicao', `Relação com o imóvel ${sai}`, CONDICOES.filter(o => o.id !== 'locador' || c.condicao === o.id).map(o => [o.id, condDe(o.id, c.trat)]))}
-      ${cond ? `<p class="mini">O endereço e os dados técnicos do prédio ficam em <a class="t" href="#/c/${c.id}/imoveis${c.edifs[0] ? `/${c.edifs[0].id}` : ''}">Imóveis</a>. Síndico, zelador e administradora ficam em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a>.</p>` : `<h2>Endereço para contrato e nota fiscal</h2>${cep(c)}${campo(c, 'endereco', 'Endereço')}${campo(c, 'cidade', 'Cidade/UF')}`}
+      ${cond ? `<p class="mini">O endereço e os dados técnicos do prédio ficam em <a class="t" href="#/c/${c.id}/imoveis${c.edifs[0] ? `/${c.edifs[0].id}` : ''}">Imóveis</a>. Síndico, zelador e administradora ficam em <a class="t" href="#/c/${c.id}/contatos">Contatos e acesso</a>.</p>` : `<h2>Endereço para contrato e nota fiscal</h2>${blocoEndereco(c)}`}
       <details class="mais" ${nm ? 'open' : ''}><summary>Mais detalhes <small>${nm} de ${mais.length} preenchidos · não saem no laudo</small></summary><div class="form">
         ${chips(c, 'origem', 'Como chegou até a empresa', R.COMO_CHEGOU.map(x => [x, x]))}
         ${campo(c, 'indicadoPor', 'Quem indicou')}
@@ -199,11 +199,10 @@ function abaImovel(edId) {
     <div id="fed" class="form"><h2>Identificação</h2>
       ${chips(e, 'tipo', 'Tipo', R.TIPOS_ED, true)}
       ${campo(e, 'nome', `${obra ? 'O que será executado (ex.: edifício de 12 pavimentos, com subsolo)' : pred ? 'Nome do edifício ou condomínio' : 'Empreendimento ou condomínio (se houver)'} ${sai}`)}
-      ${pred || obra ? '' : campo(e, 'unidade', `Unidade ou complemento ${sai}`, 'placeholder="ex.: Apto 52, Bloco B"')}
+
       ${campo(e, 'construtora', `${obra ? 'Responsável pela obra (construtora ou órgão)' : 'Construtora ou incorporadora'} ${sai}`)}
-      ${cep(e)}
-      ${campo(e, 'endereco', `Endereço (rua e número) ${sai}`)}
-      <div class="linha2">${campo(e, 'cidade', `Cidade/UF ${sai}`)}${obra ? campo(e, 'inicio', 'Início previsto', '', 'date') : campo(e, 'area', `${pred || casa ? 'Área construída' : 'Área privativa'} (m²)`, 'inputmode="decimal"')}</div>
+      ${blocoEndereco(e, { un: !pred && !obra, sai })}
+      ${obra ? campo(e, 'inicio', 'Início previsto', '', 'date') : campo(e, 'area', `${pred || casa ? 'Área construída' : 'Área privativa'} (m²)`, 'inputmode="decimal"')}
       ${pred || casa ? `<details class="mais" ${nt && pred ? 'open' : ''}><summary>Idade, porte e uso <small>${nt} de ${tec.length} preenchidos · usados na inspeção predial</small></summary><div class="form">
         <div class="linha2">${campo(e, 'ocup', 'Início da ocupação', 'placeholder="ex.: 08/1994"')}${campo(e, 'habite', 'Habite-se', 'placeholder="ex.: 06/1994"')}</div>
         ${id !== null || pl ? `<p class="mini">${id !== null ? `Idade aproximada: <b>${plural(id, 'ano', 'anos')}</b>. ` : ''}${pl ? `Há lei municipal: ${esc(pl.lei.nome)}.${pl.meses ? ` Para este imóvel, a inspeção é a cada <b>${textoMeses(pl.meses)}</b>.` : pl.fora ? ' Este imóvel está fora do alcance dela.' : pl.falta.length ? ` Para calcular o prazo, falta ${esc(pl.falta.join(' e '))}.` : ''}` : ''}</p>` : ''}

@@ -72,7 +72,7 @@ export const TUT = {
     ['#creu', 'Reunião', 'Marca uma conversa por vídeo, por telefone ou presencial, e avisa o cliente.', N],
     ['#novol', 'Novo laudo', 'Já abre com os dados deste cliente e do imóvel preenchidos.'],
     [['main h2', /Dados do cliente/], 'Dados do cliente', 'O que está escrito aqui sai nos laudos e nas propostas. O app salva sozinho.', { mais: 2 }],
-    ['main [data-cep]', 'Buscar endereço', 'Escreva o CEP e toque aqui para o app preencher o endereço e a cidade. Precisa de internet.', { em: '.linha2' }],
+    ['main [data-cep]', 'Buscar endereço', 'Escreva o CEP e toque aqui para o app preencher a rua, o bairro e a cidade. Depois, escreva o número. Precisa de internet.', { em: '.com-bt' }],
   ] },
   'cli-imoveis': { g: 'cli', t: 'Ficha do cliente: imóveis', h: '#/c/{c}/imoveis', p: [
     ['a.cartao.cli', 'Imóveis do cliente', 'Um cliente pode ter vários: apartamento, casa, prédio ou obra. Cada laudo é ligado a um deles.'],
@@ -136,6 +136,7 @@ export const TUT = {
     ['main a.cartao[href$="/guia"]', 'Guia da visita para o cliente', 'Um PDF que explica o que vai acontecer no dia e o que pedimos. Mande alguns dias antes.', N],
     ['main a.cartao[href$="/visita"]', 'Registro da visita', 'O que foi visto, o que foi dito e as fotos. É a memória da empresa: não vai para o cliente.', N],
     ABAS('Proposta tem o preço e o PDF. Valores tem os recebimentos. Tarefas e horas guarda lembretes e o tempo gasto.', 'Partes do serviço'),
+    ['#svis', 'Visitas ao imóvel', 'Marque todas as idas ao local, uma por uma ou em série: todo dia útil, toda semana ou todo mês. Todas entram na agenda.', { mais: 1, novo: 1 }],
     [['main h2', /^Laudos/], 'Laudos', 'Crie o laudo por aqui: ele já vem com o cliente, o imóvel e o que foi contado no pedido.', { mais: 1 }],
     [['main h2', /Dados do serviço/], 'Dados do serviço', 'Data e horário da vistoria, prazo e valor. As datas entram na agenda e em Meu dia.', { mais: 2 }],
     [['main h2', /Depois da entrega/], 'Depois da entrega', 'Lembretes para apresentar o laudo, dar baixa na ART, pedir uma avaliação e voltar a falar com o cliente. Toque em um para escrever, mudar a data ou dizer que não se aplica.', { mais: 1, novo: 1 }],

@@ -14,7 +14,7 @@ export const ESPERA = 2, CEDO = 10, MIN_RESP = 5;   // dias que um pedido pode e
 const dm = d => G.dataBR(d).slice(0, 5), mesDe = d => (d || '').slice(0, 7), Mai = t => t.replace(/^./, x => x.toUpperCase()), frase = l => (l.length ? `${Mai(listaTxt(l))}.` : '');
 const vale = (D, l) => D.servicos.find(s => s.id === l.servicoId)?.etapa !== 'perdido', emAndamento = s => ['fechado', 'execucao'].includes(s.etapa);
 
-const vazio = () => (veTudo() ? 'aten' : 'neu');   // quem vê só o próprio trabalho pode não ter nada na mesa: não é sinal de falta de serviço na empresa
+const vazio = D => (!usa(D) ? 'info' : veTudo() ? 'aten' : 'neu');   // aparelho sem nada anotado: não é problema da empresa, só falta informação. E quem vê só o próprio trabalho pode não ter nada na mesa: não é sinal de falta de serviço na empresa
 
 // ---------- caixa ----------
 export function areaCaixa(D, P, h = G.hojeISO()) {
@@ -47,7 +47,7 @@ export function areaVendas(D, av, h = G.hojeISO()) {
   const o = { k: 'vendas', t: 'Propostas', o: 'as propostas', h: '#/gestao/servicos', ...(v ? { v } : { n: ab.length }), r: listaTxt([v ? `em ${plural(ab.length, 'proposta aberta', 'propostas abertas')}` : ab.length === 1 ? 'proposta aberta' : 'propostas abertas', ped.length && plural(ped.length, 'pedido novo', 'pedidos novos')].filter(Boolean)) };
   const l = [velhos.length === 1 ? `um pedido espera resposta há ${dias} dias` : velhos.length && `${velhos.length} pedidos esperam resposta, o mais antigo há ${dias} dias`, parou === 1 ? 'uma proposta está parada' : parou && `${parou} propostas estão paradas`].filter(Boolean);
   if (l.length) return { ...o, tom: 'aten', s: frase(l) };
-  if (!ab.length && !ped.length) return { ...o, tom: vazio(), s: 'Nenhum pedido ou proposta em aberto.' };
+  if (!ab.length && !ped.length) return { ...o, tom: vazio(D), s: 'Nenhum pedido ou proposta em aberto.' };
   return { ...o, tom: 'ok', s: v && cv.sim + cv.nao >= MIN_RESP ? `No ritmo dos últimos 12 meses (${cv.pct}% aceitas), entram cerca de ${G.brl0(v * cv.pct / 100)}.` : ab.length ? 'Todas dentro do prazo de resposta.' : 'Pedidos respondidos em dia.' };
 }
 
@@ -58,7 +58,7 @@ export function areaTrabalho(D, E, h = G.hojeISO()) {
   const pz = abertos(D), venc = pz.filter(x => x.v < h).length, logo = pz.filter(x => x.v >= h && x.f <= h).length;   // os do processo e o da Prefeitura
   const l = [venc && plural(venc, 'prazo de processo ou da Prefeitura venceu', 'prazos de processo ou da Prefeitura venceram'), logo && plural(logo, 'prazo de processo ou da Prefeitura vence nos próximos dias', 'prazos de processo ou da Prefeitura vencem nos próximos dias'), atr && plural(atr, 'entrega passou do prazo', 'entregas passaram do prazo'), dem && plural(dem, 'demanda de condomínio está atrasada', 'demandas de condomínio estão atrasadas')].filter(Boolean); if (l.length) return { ...o, tom: atr || venc ? 'al' : 'aten', s: frase(l), ...(venc || logo ? { h: '#/dia/prazo' } : {}) };
   if (passa) return { ...o, tom: 'aten', s: `${plural(passa, 'entrega não cabe', 'entregas não cabem')} no prazo, com ${plural(r.pd, 'hora', 'horas')} de laudo por dia.` };
-  if (!an.length) return { ...o, tom: vazio(), s: 'Nenhum serviço em andamento.' };
+  if (!an.length) return { ...o, tom: vazio(D), s: 'Nenhum serviço em andamento.' };
   return { ...o, tom: 'ok', s: [px && `Próxima entrega em ${dm(px)}.`, r.falta && fim && `Tudo fica pronto em ${dm(fim)}, com ${plural(r.pd, 'hora', 'horas')} por dia.`, r.sem.length && `${plural(r.sem.length, 'serviço ainda não tem', 'serviços ainda não têm')} horas previstas.`].filter(Boolean).join(' ') || 'Nenhuma entrega com data marcada.' };
 }
 
@@ -77,7 +77,7 @@ export const usa = D => D.servicos.length > 0 || D.lancamentos.length > 0;
 export function resumo(D, E, av, h = G.hojeISO()) {
   const P = G.precos(E || {}), cx = pode('caixa') && areaCaixa(D, P, h), sv = pode('servicos'), areas = [...(cx ? [cx] : []), ...(pode('financeiro') ? [areaMes(D, E || {}, cx ? cx.mn : { v: 0 }, h)] : []), ...(sv ? [areaVendas(D, av, h), areaTrabalho(D, E, h)] : []), areaPend(D, E, av, h)], ruim = areas.filter(a => ['al', 'aten'].includes(a.tom)).sort((a, b) => (b.tom === 'al') - (a.tom === 'al')), al = ruim.some(a => a.tom === 'al');
   const falta = !cx ? [] : [!D.saldo && 'informe o saldo do banco', !D.fixas.length && 'cadastre as contas fixas', !(P.imposto > 0) && 'escreva a porcentagem de imposto'].filter(Boolean);
-  return { h, areas, pontos: ruim.length, urgente: al, falta, tom: al ? 'al' : ruim.length ? 'aten' : falta.length ? 'info' : 'ok', t: ruim.length ? `${N[ruim.length]} atenção: ${listaTxt(ruim.map(a => a.o))}.` : falta.length ? 'Nada pede atenção no que já está anotado.' : cx ? 'A empresa está em dia: nada vencido, e o caixa cobre os próximos 90 dias.' : 'Tudo em dia: nada pede atenção agora.' };
+  return { h, areas, pontos: ruim.length, urgente: al, falta, tom: al ? 'al' : ruim.length ? 'aten' : falta.length || !usa(D) ? 'info' : 'ok', t: ruim.length ? `${N[ruim.length]} atenção: ${listaTxt(ruim.map(a => a.o))}.` : !usa(D) ? 'Ainda não há serviços nem lançamentos para resumir.' : falta.length ? 'Nada pede atenção no que já está anotado.' : cx ? 'A empresa está em dia: nada vencido, e o caixa cobre os próximos 90 dias.' : 'Tudo em dia: nada pede atenção agora.' };
 }
 
 // ---------- de onde veio o dinheiro ----------

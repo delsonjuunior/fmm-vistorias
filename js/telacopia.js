@@ -12,8 +12,11 @@ import { pausar, daCopia } from './sinc.js';
 
 const NOMES = { vistorias: ['trabalho', 'trabalhos'], clientes: ['cliente', 'clientes'], servicos: ['serviço', 'serviços'], lancamentos: ['lançamento', 'lançamentos'], atividades: ['atividade', 'atividades'], demandas: ['demanda', 'demandas'], visitas: ['visita técnica', 'visitas técnicas'] };
 const dias = iso => Math.floor((Date.now() - new Date(iso)) / 864e5), n2 = x => String(x).padStart(2, '0'), hora = d => `${n2(d.getHours())}:${n2(d.getMinutes())}`;
-const dataH = iso => { const d = new Date(iso); return `${n2(d.getDate())}/${n2(d.getMonth() + 1)}/${d.getFullYear()} às ${hora(d)}`; };
+export const dataH = iso => { const d = new Date(iso); return `${n2(d.getDate())}/${n2(d.getMonth() + 1)}/${d.getFullYear()} às ${hora(d)}`; };
 export const mb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`).replace('.', ',');
+// o que há no aparelho, em uma linha: serve para conferir com outro. Contas fixas, saldo e meses fechados vão junto na cópia, sem entrar na contagem de lançamentos
+const so = (g, l) => (g === 'lancamentos' ? (l || []).filter(x => x.tipo === 'rec' || x.tipo === 'desp') : l || []);
+export const contagem = t => Cp.GAVETAS.filter(g => so(g, t[g]).length).map(g => plural(so(g, t[g]).length, ...NOMES[g]).replace(' ', '\u00a0')).join(' · ');
 export const nomeArq = (t, d = new Date()) => `FMM Vistorias - ${t} ${d.getFullYear()}-${n2(d.getMonth() + 1)}-${n2(d.getDate())} ${n2(d.getHours())}h${n2(d.getMinutes())}.zip`;
 
 // aviso de andamento, com os botões da tela parados até terminar. Texto vazio: terminou
@@ -24,12 +27,12 @@ export function progresso(tela) {
 // aviso na tela inicial: mudou algo há mais de 7 dias da última cópia (ou nunca houve cópia). Com a cópia automática em dia, a de fora do aparelho é lembrada a cada 30
 export function lembrete(lista) {
   const p = Pasta.resumo(), u = Cp.ultima();
-  if (p?.pede) return '<div class="aviso acao"><span><b>A cópia automática parou.</b> O navegador pede a sua permissão de novo para gravar na pasta.</span><button type="button" class="btn sec" data-pasta-ok>Permitir e continuar</button></div>';
-  if (p?.erro) return `<div class="aviso acao"><span><b>A cópia automática parou:</b> ${p.erro}.</span><a class="btn sec" href="#/copia">Ver a cópia</a></div>`;
+  if (p?.pede) return '<div class="aviso acao" data-lembra><span><b>A cópia automática parou.</b> O navegador pede a sua permissão de novo para gravar na pasta.</span><button type="button" class="btn sec" data-pasta-ok>Permitir e continuar</button></div>';
+  if (p?.erro) return `<div class="aviso acao" data-lembra><span><b>A cópia automática parou:</b> ${p.erro}.</span><a class="btn sec" href="#/copia">Ver a cópia</a></div>`;
   const auto = Pasta.emDia(p); if (auto && p.nuvem) return '';
   const l = lista.filter(v => !u || (v.atualizadoEm || '') > u.em), velho = l.map(v => v.criadoEm || v.atualizadoEm || '').sort()[0], lim = auto ? 30 : 7;
   if (!l.length || (u ? dias(u.em) < lim : !velho || dias(velho) < lim)) return '';
-  return `<div class="aviso acao"><span>${auto ? `A cópia automática está em dia, mas fica neste aparelho. ${u ? `A última guardada fora dele foi há ${dias(u.em)} dias.` : 'Guarde também uma fora dele.'}` : `${u ? `Última cópia de segurança há ${dias(u.em)} dias` : 'Ainda não há cópia de segurança'}. ${plural(l.length, 'trabalho está só neste aparelho', 'trabalhos estão só neste aparelho')}.`}</span><a class="btn sec" href="#/copia">Fazer a cópia</a></div>`;
+  return `<div class="aviso acao" data-lembra><span>${auto ? `A cópia automática está em dia, mas fica neste aparelho. ${u ? `A última guardada fora dele foi há ${dias(u.em)} dias.` : 'Guarde também uma fora dele.'}` : `${u ? `Última cópia de segurança há ${dias(u.em)} dias` : 'Ainda não há cópia de segurança'}. ${plural(l.length, 'trabalho está só neste aparelho', 'trabalhos estão só neste aparelho')}.`}</span><a class="btn sec" href="#/copia">Fazer a cópia</a></div>`;
 }
 let C0 = null; export const ligar = C => { C0 = C; }, ligarAutomatica = Pasta.ligarRelogio;
 document.addEventListener('click', async e => {
@@ -52,7 +55,7 @@ async function fazerCopia(C, modo, anda, depois = () => {}) {
     anda(''); depois();
   } catch (e) { console.error(e); anda(''); toast(`Não foi possível fazer a cópia: ${e.message}.`, 6000); }
 }
-export const copiaRapida = C => fazerCopia(C, 'tudo', progresso(C.app));   // na tela de entrada, com o app fechado
+export const copiaRapida = (C, depois) => fazerCopia(C, 'tudo', progresso(C.app), depois);   // na tela de entrada, com o app fechado, e na mudança de endereço
 
 // ---------- abrir ----------
 // anda: o aviso de andamento. re(): refaz a tela depois de juntar
@@ -72,6 +75,13 @@ function abrirCopia(C, anda, re) {
   };
   return { erro, perguntar };
 }
+// os arquivos que a pessoa escolheu
+const escolhidos = (C, anda, { erro, perguntar }) => async e => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  try { anda('Lendo o arquivo…'); const r = await Cp.abrir(fs); anda(''); if (r.umLaudo) { C.toast('Trabalho importado.'); location.hash = `#/v/${r.umLaudo.id}`; return; } perguntar(r); } catch (er) { erro(er); }
+};
+// o mesmo botão em outra tela: no início do endereço novo (telamudar.js)
+export function ligarAbrir(C, el, re) { const anda = progresso(C.app.querySelector('main')); el.onchange = escolhidos(C, anda, abrirCopia(C, anda, re)); }
 // os dados que já estavam no aparelho antes do login entram como se fossem uma cópia de segurança. Os antigos continuam guardados à parte
 export async function juntarAntes(C, re) {
   const anda = progresso(C.app.querySelector('main')), { erro, perguntar } = abrirCopia(C, anda, re);
@@ -80,15 +90,14 @@ export async function juntarAntes(C, re) {
 
 export async function telaCopia(C) {
   const vale = nesta(), { app, $, esc, topo, modal, toast } = C, T = await Cp.lerTudo(), ids = await Cp.idsDaCopia(), novos = await Cp.idsNovos(), falta = await Cp.faltando(), est = await navigator.storage?.estimate?.().catch(() => null), fixo = await navigator.storage?.persisted?.().catch(() => null), u = Cp.ultima(), ch = Cp.completa(u), p = Pasta.resumo(); if (!vale()) return;
-  // contas fixas, saldo e meses fechados vão junto na cópia, sem entrar na contagem de lançamentos
-  const so = (g, l) => (g === 'lancamentos' ? (l || []).filter(x => x.tipo === 'rec' || x.tipo === 'desp') : l || []), cont = t => Cp.GAVETAS.filter(g => so(g, t[g]).length).map(g => plural(so(g, t[g]).length, ...NOMES[g]).replace(' ', '\u00a0')).join(' · '), mexidos = Cp.GAVETAS.reduce((n, g) => n + T[g].filter(o => !u || (o.atualizadoEm || '') > u.em).length, 0), arqs = T.vistorias.filter(v => v.arq).length, emit = T.vistorias.filter(v => v.emitidoEm && !v.arq && v.tipoLaudo !== 'croqui').length;
+  const mexidos = Cp.mexidos(T, u), arqs = T.vistorias.filter(v => v.arq).length, emit = T.vistorias.filter(v => v.emitidoEm && !v.arq && v.tipoLaudo !== 'croqui').length;
   const quando = iso => `${dataH(iso)}${dias(iso) ? ` (há ${plural(dias(iso), 'dia', 'dias')})` : ''}`, parc = !!novos, mudou = !!novos?.length || mexidos > 0;
   const tamF = db.espacoDados(est);
   app.innerHTML = `${topo('Cópia de segurança')}
   <main class="pad form ficha">
     <p class="mini">${online() ? 'Clientes, serviços e agenda estão também na conta da empresa. Os laudos, as fotos e os arquivos ficam só neste aparelho: a cópia protege contra perda, troca de celular e limpeza do navegador, e também passa os laudos para outro aparelho.' : 'Tudo o que você faz no app fica só neste aparelho. A cópia protege contra perda, troca de celular e limpeza do navegador, e também passa os trabalhos para outro aparelho.'}</p>
     <h2>Guardar</h2>
-    <div class="cartao"><b>${cont(T) || 'Nada para guardar ainda'}</b><span>${plural(ids.length, 'foto ou arquivo', 'fotos e arquivos')}${ids.length && tamF > 1e5 ? ` · cerca de ${mb(tamF)}` : ''}</span>${arqs ? `<span class="mini">${plural(arqs, 'laudo arquivado', 'laudos arquivados')}: as fotos ${arqs > 1 ? 'deles' : 'dele'} estão no arquivo que você guardou</span>` : ''}<span class="mini">${ch ? `Última cópia completa: ${quando(ch.em)}${ch.partes > 1 ? `, em ${ch.partes} partes` : ''}` : novos ? 'A cópia completa parou no meio. Use "Copiar só o que mudou" para levar o resto.' : 'Nenhuma cópia completa feita neste aparelho'}</span>${u?.parcial ? `<span class="mini">Última do que mudou: ${quando(u.em)}</span>` : ''}</div>
+    <div class="cartao"><b>${contagem(T) || 'Nada para guardar ainda'}</b><span>${plural(ids.length, 'foto ou arquivo', 'fotos e arquivos')}${ids.length && tamF > 1e5 ? ` · cerca de ${mb(tamF)}` : ''}</span>${arqs ? `<span class="mini">${plural(arqs, 'laudo arquivado', 'laudos arquivados')}: as fotos ${arqs > 1 ? 'deles' : 'dele'} estão no arquivo que você guardou</span>` : ''}<span class="mini">${ch ? `Última cópia completa: ${quando(ch.em)}${ch.partes > 1 ? `, em ${ch.partes} partes` : ''}` : novos ? 'A cópia completa parou no meio. Use "Copiar só o que mudou" para levar o resto.' : 'Nenhuma cópia completa feita neste aparelho'}</span>${u?.parcial ? `<span class="mini">Última do que mudou: ${quando(u.em)}</span>` : ''}</div>
     ${parc ? `<button class="btn ${mudou ? 'prim' : 'sec'} grande" data-cp="mudou">Copiar só o que mudou</button><p class="mini">${mudou ? `Desde a última cópia: ${listaTxt([mexidos && plural(mexidos, 'registro mexido', 'registros mexidos'), novos.length && plural(novos.length, 'foto ou arquivo novo', 'fotos e arquivos novos')].filter(Boolean))}. Guarde junto com as anteriores: para recuperar tudo, você vai precisar da completa e de todas as que vieram depois dela.` : 'Nada mudou desde a última cópia.'}</p>` : ''}
     <button class="btn ${parc ? 'sec' : 'prim'} grande" data-cp="tudo">${parc ? 'Fazer outra cópia completa' : 'Fazer a cópia completa'}</button>
     <p class="mini">Guarde o arquivo fora do aparelho: Google Drive, e-mail ou computador. Ele contém dados de clientes: não deixe em pasta compartilhada.${tamF > Cp.LIMITE ? ` Como são muitas fotos, ela sai em partes de até ${mb(Cp.LIMITE)}.` : ''}</p>
@@ -112,10 +121,7 @@ export async function telaCopia(C) {
   if ($('#fixar')) $('#fixar').onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Pronto: o navegador não vai apagar os dados sozinho.' : 'O navegador não aceitou agora. Instale o app na tela inicial e tente de novo.', 5000); if (ok) re(); };
 
   const { erro, perguntar } = abrirCopia(C, anda, re);
-  $('#abrir').onchange = async e => {
-    const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
-    try { anda('Lendo o arquivo…'); const r = await Cp.abrir(fs); anda(''); if (r.umLaudo) { toast('Trabalho importado.'); location.hash = `#/v/${r.umLaudo.id}`; return; } perguntar(r); } catch (er) { erro(er); }
-  };
+  $('#abrir').onchange = escolhidos(C, anda, { erro, perguntar });
   // escolher uma pasta: quem desiste da janela do aparelho não vê erro
   const escolher = async modo => { try { return await window.showDirectoryPicker({ id: 'fmm-copia', mode: modo, startIn: 'documents' }); } catch (e) { if (e.name !== 'AbortError') erro(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? new Error('O navegador não deixou usar esta pasta. Escolha outra, dentro de Documentos.') : e); return null; } };
   if ($('#abrirp')) $('#abrirp').onclick = async () => { const d = await escolher('read'); if (!d) return; try { anda('Lendo a pasta…'); const r = await Pasta.abrirPasta(d); anda(''); perguntar(r); } catch (e) { erro(e); } };

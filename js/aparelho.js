@@ -1,4 +1,6 @@
 // O aparelho em uso: iPhone ou não, app instalado ou aberto no navegador, versão nova e entrega de arquivos (guardar e enviar).
+import { avisoMudanca } from './endereco.js';
+
 let C = null, convite = null, nova = null, trocando = false;
 
 const UA = () => navigator.userAgent;
@@ -21,15 +23,18 @@ const PASSOS = {
   android: ['Abra esta página no Chrome.', 'Toque nos três pontinhos, no alto da tela.', 'Toque em <b>Adicionar à tela inicial</b> e depois em <b>Instalar</b>.', 'Daqui em diante, abra o app pelo ícone.'],
   pc: ['Abra esta página no Chrome ou no Edge.', 'Clique no ícone de instalar, no fim da barra de endereço (ou no menu do navegador, em <b>Instalar</b>).', 'Daqui em diante, abra o app pelo ícone.'],
 };
+const plataforma = () => (ehIOS() ? 'ios' : /Android/.test(UA()) ? 'android' : 'pc');
+export const passosInstalar = onde => PASSOS[plataforma()].map(p => p.replace('esta página', `<b>${onde}</b>`));   // onde: um endereço que não é o desta página (telamudar.js)
 export async function instalar() {
   if (convite) { const c = convite; c.prompt(); const r = await c.userChoice.catch(() => null); if (r?.outcome === 'accepted') { convite = null; porConvite(); } return; }
-  const k = ehIOS() ? 'ios' : /Android/.test(UA()) ? 'android' : 'pc', porta = document.body.classList.contains('na-porta');   // porta: ainda na tela de entrada
+  const k = plataforma(), porta = document.body.classList.contains('na-porta');   // porta: ainda na tela de entrada
   C.modal(`<h2>Instalar o app</h2><ol class="passos">${PASSOS[k].map(p => `<li>${p}</li>`).join('')}</ol>${k === 'ios' && porta ? '<p class="mini">O app instalado começa vazio, e a senha se cria nele. Se você recebeu um convite, copie o link antes: no app instalado, toque em <b>Primeiro acesso</b> e cole o link.</p>' : k === 'ios' ? '<p class="mini">O app instalado começa vazio: os trabalhos feitos no navegador não passam sozinhos. Se já houver algum, faça antes uma cópia de segurança e abra essa cópia no app instalado.</p>' : ''}`,
     [...(k === 'ios' && !porta ? [{ t: 'Fazer a cópia', f: () => { location.hash = '#/copia'; } }] : []), { t: 'Entendi', prim: true, f: () => {} }]);
 }
 
 // ---------- versão nova: é baixada inteira por trás e só entra quando a pessoa aceita, para não trocar arquivos no meio de uma vistoria ----------
-export const avisoVersao = () => (nova ? '<div class="aviso acao"><span><b>Há uma versão nova do app.</b> A troca leva alguns segundos e não mexe nos seus trabalhos.</span><button class="btn prim" type="button" data-atualizar>Atualizar</button></div>' : '');
+// antes dela, o aviso de que o app mudou de endereço: no antigo, não chega mais versão nova
+export const avisoVersao = () => avisoMudanca() + (nova ? '<div class="aviso acao"><span><b>Há uma versão nova do app.</b> A troca leva alguns segundos e não mexe nos seus trabalhos.</span><button class="btn prim" type="button" data-atualizar>Atualizar</button></div>' : '');
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-atualizar]'); if (!b || !nova) return; b.disabled = true; b.textContent = 'Atualizando…'; trocando = true; nova.postMessage('atualizar'); setTimeout(() => location.reload(), 6000); });
 export function ligarAparelho(ctx, chegou) {
   C = ctx; if (!navigator.onLine) try { localStorage.setItem('fmm-aparelho', JSON.stringify({ ...JSON.parse(localStorage.getItem('fmm-aparelho') || '{}'), semRede: Date.now() })); } catch { /* sem espaço */ }   // responde sozinho ao teste "sem internet"

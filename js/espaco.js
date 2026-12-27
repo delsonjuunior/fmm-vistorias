@@ -2,8 +2,8 @@
 // O espaço sem código ('') é o de sempre, de quem já usava o app antes das contas: os nomes antigos continuam valendo, e nada precisa ser copiado.
 // Trocar de espaço é gravar o código e abrir o app de novo. Assim nenhuma tela mistura o que é de duas pessoas.
 const ATUAL = 'fmm-espaco', LISTA = 'fmm-espacos', MARCA = 'fmm-de';
-// o que é do aparelho, e não de quem entrou: o endereço da conta, os testes do aparelho, o pedido de guarda ao navegador e o preparo da conta
-const DO_APARELHO = [ATUAL, LISTA, 'fmm-online', 'fmm-aparelho', 'fmm-guarda', 'fmm-preparo'];
+// o que é do aparelho, e não de quem entrou: o endereço da conta, os testes do aparelho, o pedido de guarda ao navegador, o preparo da conta e a mudança de endereço do app
+const DO_APARELHO = [ATUAL, LISTA, 'fmm-online', 'fmm-aparelho', 'fmm-guarda', 'fmm-preparo', 'fmm-endereco'];
 const BANCOS = ['fmm-vistorias', 'fmm-local'];
 
 const pega = k => { try { return localStorage.getItem(k); } catch { return null; } };

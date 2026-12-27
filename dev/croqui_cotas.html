@@ -1,6 +1,7 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste das cotas</title>
 <link rel="stylesheet" href="../css/app.css"></head><body>
 <script type="module">
+import '/dev/so_aqui.js';
 // Testes automáticos da correção de paredes pela cota (dados fictícios). Abrir no navegador e chamar await testar().
 import { editarCroqui } from '../js/croqui.js';
 const W = 1600, H = 1240, dorme = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s);
@@ -58,12 +59,14 @@ window.abrirVisual = (itens, opcoes = { esp: 0.15 }, mais = {}) => { editarCroqu
 Object.assign(window, { editarCroqui, caso, mede, soltas, cotas, ev, arrasta, ferr, cota, dorme, q, cp, L, R });
 </script></body></html>
 <script type="module">
+import '/dev/so_aqui.js';
 // Apartamento fictício com sala, cozinha e área de serviço no mesmo espaço, quarto, banheiro e escritório
 window.CASA = () => [L(300, 200, 1100, 200), L(1100, 200, 1100, 900), L(1100, 900, 300, 900), L(300, 900, 300, 200), L(300, 500, 700, 500), L(560, 500, 560, 900), L(560, 700, 700, 700), L(700, 500, 700, 900),
   { t: 'porta', k: 'giro', a: [460, 500, 540, 500] }, { t: 'porta', k: 'giro', a: [700, 540, 700, 610] }, { t: 'porta', k: 'giro', a: [700, 730, 700, 810], m: true }];
 Element.prototype.setPointerCapture = () => {};
 </script>
 <script type="module">
+import '/dev/so_aqui.js';
 window.escolhe = async i => { const b = document.querySelectorAll('.modal .opcoes button'), t = document.querySelector('.modal p')?.innerText.slice(0, 40); b[i]?.click(); await dorme(150); return t; };
 // 2.3: itens que encostam, tamanho pelas bordas, pia em L/U e papel
 window.testar23 = async () => {
@@ -97,6 +100,7 @@ window.toca = async (x, y) => { ev('pointerdown', x, y); ev('pointerup', x, y); 
 window.recarrega = async () => { await Promise.all(['../js/croqui.js', '../js/ajuste.js', '../js/cad.js', '../css/app.css', location.pathname].map(u => fetch(u, { cache: 'reload' }))); location.reload(); };
 </script>
 <script type="module">
+import '/dev/so_aqui.js';
 // 2.2: medidas já tiradas são mantidas; divergências são apontadas; saída com confirmação; trena em qualquer medida
 import { editarCroqui } from '../js/croqui.js';
 const med = it => it.filter(o => o.t === 'cota').map(o => { const a = o.a; return [o.vm ?? null, +(Math.hypot(a[2] - a[0], a[3] - a[1]) / 100).toFixed(3)]; });

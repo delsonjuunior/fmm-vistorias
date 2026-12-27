@@ -16,6 +16,8 @@ export const lerTudo = async () => Object.fromEntries(await Promise.all(GAVETAS.
 // a última cópia feita (em, tam) e a última completa. Até a versão 3.6, todas eram completas
 export const ultima = () => { try { return JSON.parse(LS.getItem(ULTIMA) || 'null'); } catch { return null; } };
 export const completa = (u = ultima()) => (!u ? null : u.parcial ? u.cheia || null : u);
+// quantos registros mudaram depois dela. T: tudo o que há no aparelho
+export const mexidos = (T, u = ultima()) => GAVETAS.reduce((n, g) => n + T[g].filter(o => !u || (o.atualizadoEm || '') > u.em).length, 0);
 
 // no laudo arquivado (arquivar.js), só as fotos saem do aparelho. Os PDFs e os croquis ficam: são leves, e o croqui ainda serve para copiar em outra unidade
 const ficam = v => new Set([...(v.emitidos || []).flatMap(e => [e.id, e.dig?.id]), ...idsPlanta(v.planta), ...(v.pavs || []).flatMap(p => idsPlanta(p.planta))].filter(Boolean));

@@ -40,7 +40,7 @@ export function precisa([a = '', b = '', c = '']) {
   if (a === 's') return c === 'valores' ? DINHEIRO : [c === 'proposta' || c === 'ia' ? 'precos' : 'servicos']; if (a === 'a') return ['assessoria'];
   if (a === 'gestao') return [b === 'financeiro' && c === 'fixas' ? 'caixa' : DA_GESTAO[b] || 'painel'];
   if (a === 'empresa') return b === 'equipe' ? ['empresa', 'laudos'] : b === 'ia' ? ['empresa', 'ia'] : ['empresa'];   // equipe: é onde cada um cria a própria assinatura
-  return a === 'copia' ? ['copia'] : [];
+  return a === 'copia' || a === 'mudar' ? ['copia'] : [];
 }
 export const pedacos = h => String(h || '').replace(/^#\/?/, '').split('/');
 export function abreTela(p) { const l = typeof p === 'string' ? pedacos(p) : p; if (l[0] === 'usuarios') return online() && daGestao(); if (l[0] === 'empresas') return ehGeral(); const x = precisa(l); return !x.length || x.some(pode); }

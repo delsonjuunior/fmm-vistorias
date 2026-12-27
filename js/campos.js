@@ -36,6 +36,8 @@ export function ligarCampos(cx, o, grava, refaz = () => {}) {
     el.addEventListener('change', () => { if (tn === 'rs') el.value = o[k] ? val(o[k]) : ''; refaz(k); }); });
   cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { const k = b.dataset.fc, ja = o[k] === b.dataset.v; if (ja && 'so' in b.dataset) return; o[k] = ja ? '' : b.dataset.v; grava(k); refaz(k); }; });
 }
+// passo numerado que abre e fecha, para o que se faz uma vez só: preparar a conta e mudar de endereço. ok: já feito
+export const passo = (n, t, h, ok, aberto) => `<details class="cx prep ${ok ? 'ok' : ''}" data-passo="${n}" ${aberto ? 'open' : ''}><summary><i>${ok ? '✓' : n}</i><b>${t}</b></summary><div>${h}</div></details>`;
 // janela com campos: não fecha ao tocar fora, e só fecha no botão principal se ok() não devolver false
 export function janela(C, titulo, html, ok, { t = 'Salvar', nao = 'Cancelar', outro = null } = {}) {
   const m = C.modal(`<h2>${esc(titulo)}</h2><div class="form">${html}</div>`, [{ t: nao, f: () => {} }, { t, prim: true, f: () => {} }, ...(outro ? [{ t: outro.t, perigo: true, f: outro.f }] : [])]);

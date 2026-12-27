@@ -1,4 +1,4 @@
-// FMM Vistorias — versão 4.5 (laudos, pareceres, propostas, clientes, gestão, assessoria condominial, Meu dia, busca única, tutoriais e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; compra de imóvel usado; parecer técnico; revistoria)
+// FMM Vistorias (laudos, pareceres, propostas, clientes, gestão, assessoria condominial, Meu dia, busca única, tutoriais e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; compra de imóvel usado; parecer técnico; revistoria)
 import './toque.js';
 import { LS } from './espaco.js';
 import * as db from './db.js';
@@ -73,6 +73,8 @@ import { ligarGuarda, naTela as soAqui, nesta, refazer, noTrabalho, receberFotos
 import * as Em from './emissao.js';
 import { telaAssinar, cartaoAssinar } from './pdfassinado.js';
 import * as Ap from './aparelho.js';
+import * as En from './endereco.js';
+import { INFO_MUDAR, telaMudar, telaEncerrado, avisoTrazer, ligarTrazer } from './telamudar.js';
 import { telaAparelho } from './telaaparelho.js';
 import { mascaraCep, cheio } from './clientes.js';
 import { montarMenu, marcarMenu, botaoMenu, botaoBusca, linkTudo } from './menu.js';
@@ -272,7 +274,7 @@ const INFO = {
   tempo: ['Tempo no dia', 'O sol e a chuva mudam o que se vê no local. Uma mancha úmida depois de dias de chuva não diz o mesmo que uma mancha úmida depois de dias secos.\n- Marque como estava o tempo durante a vistoria.\n- Marque também se choveu nos dias anteriores. Quem mora no imóvel costuma saber.\nA resposta é opcional e sai na folha de controle. Se você voltar ao local antes de emitir o laudo, use "Outra visita ao local": cada ida fica com o seu dia, o tempo, quem acompanhou e o que foi feito.'],
   repetir: ['Repetir em outro lugar', 'Use quando o mesmo defeito aparece em mais de um ambiente. O app cria uma ficha em cada lugar escolhido, com o mesmo título, requisito e destaque.\nO local exato, a medida e a foto ficam em branco, porque são próprios de cada lugar. O que faltar aparece em "Para emitir".'],
 };
-Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Loc.INFO_LOC, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS, INFO_GUIA, INFO_MAT, INFO_GOOGLE, INFO_REUNIAO, INFO_CONTA, INFO_PREPARAR, INFO_USUARIOS, INFO_EMPRESAS);
+Object.assign(INFO, Tec.INFO_TEC, INFO_COMPRA, Loc.INFO_LOC, Par.INFO_PARECER, Caut.INFO_CAUT, Auto.INFO_AUTO, INFO_VIS, INFO_GUIA, INFO_MAT, INFO_GOOGLE, INFO_REUNIAO, INFO_CONTA, INFO_PREPARAR, INFO_USUARIOS, INFO_EMPRESAS, INFO_MUDAR);
 // monta o texto do "i": linhas que começam com "- " viram lista
 function textoInfo(k) {
   const [t, s] = (INFO[k] || ['Ajuda', 'Sem informação para este campo.']).map(x => naPalavra(V, x)); let h = '', lista = false;
@@ -284,7 +286,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '5.0';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '5.0.1';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = cfg.quemUsa(E);
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -427,6 +429,7 @@ async function telaDaRota(p) {
   if (p[0] === 'c' && p[1]) return Cli.telaCliente(CTX, p[1], p[2], p[3], p[4]);
   if (p[0] === 'a' && p[1]) return Ass.telaPredio(CTX, p[1], p[2], p[3]);
   if (p[0] === 'copia') return p[1] === 'arquivar' ? Arq.telaArquivar(CTX) : Copia.telaCopia(CTX);
+  if (p[0] === 'mudar') { V = null; return telaMudar(CTX); }
   if (p[0] === 'excluidos') { V = null; return Lixo.telaLixo(CTX); }
   if (p[0] === 'aparelho') { V = null; return telaAparelho(CTX); }
   if (p[0] === 'tutoriais') { V = null; return telaTutoriais(CTX); }
@@ -515,7 +518,7 @@ async function telaInicio() {
   app.innerHTML = `${topo('Laudos e vistorias')}
   <main class="pad">
 
-    ${Ap.avisoVersao()}${Po.avisoPrazo()}${Ap.avisoInstalar()}
+    ${Ap.avisoVersao()}${Po.avisoPrazo()}${Ap.avisoInstalar()}${avisoTrazer(CTX, lista.length || (online() ? 0 : clientes.length + servicos.length))}
     <a class="btn prim grande" href="#/nova">+ Novo trabalho</a>
     ${Ini.blocoHoje(dia.dia, dia, usa(Dd) ? resumo(Dd, E, dia) : null)}
     ${Copia.lembrete(lista)}
@@ -537,7 +540,7 @@ async function telaInicio() {
   app.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); });
   if ($('#ftipo')) $('#ftipo').onchange = e => { tipo = e.target.value; sessionStorage.setItem('fmm-filtro-tipo', tipo); filtrar(); };
   if ($('#busca')) { $('#busca').value = buscaIni; $('#busca').oninput = e => { buscaIni = e.target.value; filtrar(); }; } else buscaIni = '';
-  filtrar(); Ini.ligarHoje(CTX, refazer(telaInicio));
+  filtrar(); Ini.ligarHoje(CTX, refazer(telaInicio)); ligarTrazer(CTX, refazer(telaInicio));
 }
 
 function telaTipoLaudo() {
@@ -1993,25 +1996,28 @@ async function telaPrevia() {
 // ---------- empresa: dados, identidade visual, engenheiros (com assinatura) e equipamentos ----------
 const CTX = { versao: VERSAO, rota, reabrir: id => { V = null; if (location.hash === `#/v/${id}`) rota(); else location.hash = `#/v/${id}`; }, sincronizarPacotes, irInicio: () => telaInicio(), v: () => V, verArquivo, pdfSaiu, novaVistoria, normalizar, nomeTrab, cartaoTrab, volta, nomeBase, abrirTrab: (v, resto = '') => { V = v; recomecar(v.id); location.hash = `#/v/${v.id}${resto}`; }, entregar, mascaraTel, mascaraDoc, docValido, app, $, esc, topo, modal, confirmar, toast, salvar, btnI, dataBR, campo, opcoes, pegar, definir, urlFoto, figFoto, ligarFotos, excluirFotoAnot, soltarFoto, novaNC, mascarar: ligarMascaras, trena };   // o que os módulos de tela recebem do app
 Tec.ligar(CTX); Copia.ligar(CTX); ligarGuarda(CTX);
-// versão nova: na tela inicial, o botão Atualizar aparece na hora ou, com o tutorial ou uma janela aberta, assim que ela fecha. Na entrada, aparece sem apagar o que a pessoa já escreveu
-Ap.ligarAparelho(CTX, () => {
-  if (!porta) return; if (!Po.passa(porta)) { const cx = $('.ent-c'); if (cx && !cx.querySelector('[data-atualizar]')) cx.insertAdjacentHTML('afterbegin', Ap.avisoVersao()); return; }
+// versão nova, ou o endereço novo no ar: na tela inicial, o aviso aparece na hora ou, com o tutorial ou uma janela aberta, assim que ela fecha. Na entrada, aparece sem apagar o que a pessoa já escreveu
+const avisar = texto => {
+  if (!porta) return; if (!Po.passa(porta)) { const cx = $('.ent-c'); if (cx) { while (cx.firstElementChild?.matches('.aviso')) cx.firstElementChild.remove(); cx.insertAdjacentHTML('afterbegin', Ap.avisoVersao()); } return; }
   const inicio = () => /^#?\/?(dia|gestao)?$/.test(location.hash), livre = () => !document.querySelector('.modal,.tour');
-  if (!inicio()) return toast('Há uma versão nova do app. Atualize na tela inicial, quando puder.', 5000); if (livre()) return rota();
+  if (!inicio()) return toast(texto, 5000); if (livre()) return rota();
   const t = setInterval(() => { if (!inicio()) clearInterval(t); else if (livre()) { clearInterval(t); rota(); } }, 500);
-});
+};
+Ap.ligarAparelho(CTX, () => avisar('Há uma versão nova do app. Atualize na tela inicial, quando puder.'));
 // voltar do Google pelo botão do navegador traz a tela como estava, com o botão ainda ocupado
 addEventListener('pageshow', e => { if (e.persisted && /^#\/gestao\/agenda/.test(location.hash)) rota(); });
 // a volta da tela do Google, que liga a agenda da pessoa: troca o código pela autorização e limpa o endereço
 async function voltaDoGoogle() { try { const t = await Nu.voltar(); history.replaceState(null, '', Nu.casa() + t); Sc.logo(200); return ''; } catch (e) { history.replaceState(null, '', Nu.casa() + (e.tela || '#/gestao/agenda/google')); return e.message; } }
 async function comecar() {
   const prova = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && sessionStorage.getItem('prova-antes'); if (prova) await import(prova);   // só no computador de quem desenvolve: o servidor de mentira das provas entra antes do app
+  if (En.encerrado()) return telaEncerrado(CTX);   // endereço antigo, com a mudança já feita: nada do app é ligado
   if (await Po.daAntiga()) await Lg.largarConta(); const e = await Po.estado(), google = Nu.voltando();
-  if (!Po.passa(e)) { porta = e; document.body.classList.add('na-porta'); if (google) history.replaceState(null, '', Nu.casa()); return rota(); }   // só a tela de entrada: nada do app é ligado
+  if (!Po.passa(e)) { porta = e; document.body.classList.add('na-porta'); if (google) history.replaceState(null, '', Nu.casa()); await rota(); return mudouDeEndereco(); }   // só a tela de entrada: nada do app é ligado
   Des.ligarDesfazer(CTX); Lg.ligar(CTX); acompanhar(CTX); Sc.ligar(CTX); Copia.ligarAutomatica(); montarMenu(`Versão ${VERSAO}`); acompanharConta(CTX); iniciarTour(CTX); vigiarLinks();
   // a tela em que o app abre neste aparelho, escolhida no fim do painel. Só vale quando o endereço chega sem página
   const abre = { dia: '#/dia', gestao: '#/gestao' }[LS.getItem('fmm-abre')]; if (abre && !location.hash && !google && abreTela(abre)) history.replaceState(null, '', abre);
   const n = await voltarResgate().catch(() => 0), erro = google ? await voltaDoGoogle() : ''; await Sc.pronta(); porta = e; await rota();
-  if (erro) toast(erro, 9000); else if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); return undefined;
+  if (erro) toast(erro, 9000); else if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); return mudouDeEndereco();
 }
+const mudouDeEndereco = () => En.vigiar(() => avisar('O app mudou de endereço. Veja como levar os dados, na tela inicial.'));
 comecar().catch(e => telaErro(e, () => location.reload()));

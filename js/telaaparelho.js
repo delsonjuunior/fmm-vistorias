@@ -82,7 +82,7 @@ export async function telaAparelho(ctx) {
   app.innerHTML = `${topo('Este aparelho')}
   <main class="pad form ficha tst">
     ${Ap.avisoVersao()}${Ap.avisoInstalar()}
-    <div class="cartao"><b>${esc(q.nome)}</b><span>${esc(q.nav)}</span><span class="mini">Versão ${C.versao} do app</span></div>${Ap.linkInstalar()}
+    <div class="cartao"><b>${esc(q.nome)}</b><span>${esc(q.nav)}</span><span class="mini">Versão ${C.versao} do app, em ${esc(location.host)}</span></div>${Ap.linkInstalar()}
     <h2>O que o app confere sozinho</h2>
     <ul class="tst-l">${TESTES.map(([k, t]) => `<li data-t="${k}"><i aria-hidden="true">…</i><div><b>${t}</b><span>Aguardando a vez</span></div></li>`).join('')}</ul>
     <button class="btn sec" id="tdn">Conferir de novo</button>
@@ -134,7 +134,7 @@ export async function telaAparelho(ctx) {
   const NOME = 'Teste do aparelho.pdf'; raiz.querySelectorAll('[data-arq]').forEach(b => { b.onclick = () => (b.dataset.arq === 'ver' ? telaArquivo(C, PDF, NOME, 'application/pdf') : C.entregar(PDF, NOME, b.dataset.arq === 'env')); });
   raiz.querySelectorAll('[data-resp]').forEach(b => { b.onclick = () => { const [kk, v] = b.dataset.resp.split(':'), novo = mem()[kk] === v ? '' : v; lembrar({ [kk]: novo }); raiz.querySelectorAll(`[data-resp^="${kk}:"]`).forEach(x => x.classList.toggle('on', x.dataset.resp === `${kk}:${novo}`)); }; });
 
-  const texto = () => { const n = mem(), sn = x => ({ s: 'sim', n: 'NÃO' }[x] || 'não respondido'); return [`FMM Vistorias ${C.versao}: teste do aparelho em ${quando(Date.now())}`, `${q.nome} · ${q.nav}`, '',
+  const texto = () => { const n = mem(), sn = x => ({ s: 'sim', n: 'NÃO' }[x] || 'não respondido'); return [`FMM Vistorias ${C.versao}: teste do aparelho em ${quando(Date.now())}`, `${q.nome} · ${q.nav} · ${location.host}`, '',
     ...TESTES.map(([kk, t]) => (res[kk] ? `${{ ok: 'Certo', av: 'Atenção', ruim: 'PROBLEMA' }[res[kk][0]]} – ${t}: ${res[kk][1]}` : `Sem resposta – ${t}`)), '',
     `Caneta e dedo: ${conta() || 'não testado'}`, `Câmera em pé e nítida: ${sn(n.cam)}${n.camEm ? ` (${n.camEm})` : ''}`, `Arquivo abriu e chegou ao destino: ${sn(n.arq)}`, `Abriu sem internet: ${n.semRede ? quando(n.semRede) : 'não testado'}`, '',
     `Erros registrados: ${err.length || 'nenhum'}`, ...err.map(e => `- ${quando(e.em)}${e.n > 1 ? ` (${e.n}x)` : ''} ${e.m} [${[e.tela, e.pilha].filter(Boolean).join(' · ')}]`)].join('\n'); };

@@ -17,7 +17,7 @@ const AREAS = [
   { k: 'tutoriais', t: 'Tutoriais', h: '#/tutoriais', ic: ic('<circle cx="12" cy="12" r="9"/><path d="M9.300 9.400a2.750 2.750 0 1 1 4 2.450c-.850.450-1.300 1-1.300 1.900M12 16.900v.1"/>') },
   { k: 'aparelho', t: 'Este aparelho', h: '#/aparelho', ic: ic('<rect x="6.5" y="2.500" width="11" height="19" rx="2.2"/><path d="M10 18.300h4M9.500 10.500l1.800 1.800 3.400-3.600"/>') },
 ];
-const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' || p === 'a' ? 'gestao' : p === 'conta' ? (online() ? 'conta' : 'empresa') : ['empresa', 'usuarios', 'empresas', 'copia', 'aparelho', 'busca', 'dia', 'tutoriais'].includes(p) ? p : 'laudos'; };
+const areaDe = h => { const p = h.replace(/^#\/?/, '').split('/')[0]; return p === 'clientes' || p === 'c' ? 'clientes' : p === 'gestao' || p === 's' || p === 'a' ? 'gestao' : p === 'conta' ? (online() ? 'conta' : 'empresa') : p === 'mudar' ? 'copia' : ['empresa', 'usuarios', 'empresas', 'copia', 'aparelho', 'busca', 'dia', 'tutoriais'].includes(p) ? p : 'laudos'; };
 
 let nav = null, soltar = null, quem = null;
 const aberta = () => document.body.classList.contains('menu-on');

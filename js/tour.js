@@ -108,7 +108,7 @@ export function chegou(k, { raiz = document, direto = false } = {}) {
   const h = location.hash; let n = 0; digitou = false;
   const vai = () => {
     if (location.hash !== h || T || (raiz !== document && !raiz.isConnected) || digitou) return;   // quem já começou a escrever sabe o que quer: fica para a próxima vez
-    if (document.hidden || document.body.classList.contains('menu-on') || document.querySelector('.modal') || (raiz === document && document.querySelector('.tela-cheia')) || Date.now() - tocou < 450) { if (++n < 600) espera = setTimeout(vai, 400); return; }
+    if (document.hidden || document.body.classList.contains('menu-on') || document.querySelector('.modal,[data-antes]') || (raiz === document && document.querySelector('.tela-cheia')) || Date.now() - tocou < 450) { if (++n < 600) espera = setTimeout(vai, 400); return; }
     if (TUT[k].ate && !raiz.querySelector(TUT[k].ate) && ++n < 12) { espera = setTimeout(vai, 400); return; }   // a parte que demora a aparecer também entra na explicação
     const ps = passosNaTela(k, raiz); mostrar(k, raiz, quer ? ps : ps.filter(p => !ja.includes(p[1])));
   };

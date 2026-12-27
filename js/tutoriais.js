@@ -32,7 +32,7 @@ export const TUT = {
     ['main a[href="#/nova"]', 'Novo trabalho', 'Começa um laudo, um parecer ou um croqui. O app monta os campos e o checklist do tipo escolhido.'],
     ['.hoje', 'Meu dia', 'O que precisa de você hoje: vistorias, pedidos de clientes, cobranças e prazos. Toque em um item para resolver.'],
     ['#trabs .cartao', 'Seus trabalhos', 'Toque para continuar de onde parou. O cartão mostra o que já foi feito e o que falta.'],
-    ['.aviso.acao || main a.btn.link[href="#/copia"]', 'Cópia de segurança', 'Os laudos e as fotos ficam só neste aparelho. Faça a cópia toda semana e guarde o arquivo fora dele.'],
+    ['[data-lembra] || main a.btn.link[href="#/copia"]', 'Cópia de segurança', 'Os laudos e as fotos ficam só neste aparelho. Faça a cópia toda semana e guarde o arquivo fora dele.'],
   ] },
   nova: { g: 'dia', t: 'Novo trabalho', h: '#/nova', p: [
     ['.opc', 'Tipo de trabalho', 'Escolha pelo que o cliente pediu. Cada tipo traz o checklist, as normas e os capítulos certos. Se errar, troque depois em Dados.'],

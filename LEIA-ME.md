@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 5.0
+# FMM Vistorias — versão 5.0.1
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB). Se a empresa quiser, cada pessoa entra com a própria senha, e os cadastros, a agenda e a gestão também ficam em uma conta online dela, sem custo (item 41).
 
@@ -334,6 +334,13 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **agenda do Google**, opcional: cada pessoa liga a própria depois de entrar, e pode ser de outro e-mail;
    - **como preparar**: em **Empresa › Login e conta online**, em quatro passos, uma vez só, com uma conta gratuita do Supabase no nome da empresa. Os documentos das pessoas são digitados ali e vão direto para o banco da empresa: nada disso fica no código do app;
    - quem tinha guardado a conta na 4.5.2 continua com o app aberto, e o endereço já vem preenchido nos passos novos.
+42. Mudança para o endereço próprio (5.0.1). Os dados ficam no aparelho e pertencem ao endereço, então cada aparelho leva os seus por uma cópia de segurança:
+   - quando **app.fmmengenharia.com.br** entra no ar, o app no endereço antigo percebe sozinho e mostra o aviso no início;
+   - **Mudança de endereço**: quatro passos, com o texto certo para Android, iPhone e computador. Guardar a cópia, abrir e instalar o app novo, trazer a cópia e conferir;
+   - se algo mudar depois da cópia, o primeiro passo volta a ficar pendente;
+   - no endereço novo, o início oferece **Trazer a cópia** enquanto o app está vazio;
+   - **Já está tudo no novo** encerra o app antigo naquele aparelho, sem apagar nada. Dá para abrir o antigo mesmo assim;
+   - as páginas de teste da pasta `dev` só funcionam no computador, no endereço local.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
@@ -345,6 +352,13 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
 
 ## Endereço publicado
 **https://delsonjuunior.github.io/fmm-vistorias/** (GitHub Pages, repositório público delsonjuunior/fmm-vistorias). Só o código fica lá; as vistorias ficam no aparelho.
+
+O endereço próprio será **https://app.fmmengenharia.com.br/**, no mesmo GitHub Pages. A ordem da troca:
+1. Todos os aparelhos com a 5.0.1 ou mais nova e com uma cópia completa guardada fora deles. Depois da troca, o endereço antigo não entrega mais versão nova.
+2. Publicar na raiz o arquivo `CNAME`, com uma linha: `app.fmmengenharia.com.br`.
+3. Criar o registro CNAME `app` no DNS do domínio, com o valor `delsonjuunior.github.io`.
+4. Com o certificado pronto, marcar **Enforce HTTPS** nas configurações do GitHub Pages.
+5. Em cada aparelho, seguir o aviso do app.
 
 **No Galaxy (celular e tablet)**: abra o endereço no Chrome, toque no menu ⋮ e depois em **Adicionar à tela inicial** (ou **Instalar app**).
 
@@ -478,6 +492,8 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v45.js`: confere a agenda do mês, a ligação com o Google Agenda e a reunião pelo Meet, em regras (`agendaRegras()`, `reuniaoRegras()`), conversas (`agendaConversa()`, `agendaDois()`, `reuniaoSala()`) e telas (`agendaTelas()`, `reuniaoTelas()`). O Google é de mentira: nada sai para a internet.
 - `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), todas as telas com cada combinação de funções (`contaFuncoes()`), os tutoriais (`contaTutoriais()`) e a agenda ligada pelo login. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
 - `dev/teste_entrada.js`: faz o caminho inteiro, com o app recarregando de verdade: preparar a conta, criar a senha, entrar, cuidar dos usuários e das empresas clientes, vencer, bloquear e trocar de pessoa no aparelho (`comecar('tudo')`, `nota()`, `terminar()`). Não roda na porta 8765, onde pode haver dados de verdade: ligue outra com `servidor.ps1 -Porta 8770`. `dev/antes_nuvem.js` põe o servidor de mentira antes de o app abrir.
+- `dev/teste_mudanca.html`: faz a mudança de endereço inteira entre duas portas, do aviso ao app antigo encerrado, e compara os dados dos dois lados (`M.tudo()`, `M.nota()`). Ligue `servidor.ps1 -Porta 8770` e `servidor.ps1 -Porta 8771 -Cors`. Apaga o que houver nessas duas portas.
+- `dev/so_aqui.js`: impede que as páginas de teste funcionem fora do endereço local.
 - `dev/mesa.js`: junta os testes e os atalhos em uma linha, sem abrir janelas nem baixar arquivos.
 - `dev/passo.js`: percorre as telas como uma pessoa faria, pelo nome dos botões (`ligar()`).
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).

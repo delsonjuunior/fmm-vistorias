@@ -331,3 +331,19 @@ export async function reuniaoTelas() {
   } catch (e) { ve('a prova parou', false, String(e.stack).slice(0, 500)); } finally { window.open = abrir; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: cb }); while (janela()) janela().remove(); }
   await limpar(); location.hash = '#/'; return Q;
 }
+// ajustes de acabamento dos PDFs: a proposta resumida de cada serviço cabe em duas folhas, com o título sempre junto do conteúdo, e a ficha só cita o ponto do croqui quando está marcada numa planta
+export async function ajustesPDF() {
+  const [Q, ve] = caderno(), P = await import('../js/pdfproposta.js'), Lp = await import('./ler_pdf.js'), h = G.hojeISO(), TIT = /^\d\. (Objeto|Escopo do serviço|O que será entregue|Etapas|Investimento|O que precisamos|Condições gerais|Referências técnicas|Aceite$)/;
+  const c = { ...R.clienteNovo('cond'), id: 't45-cp', nome: 'Condomínio Exemplo do Mar', contatos: [{ id: 'k1', nome: 'Marta Exemplo', papel: 'síndica', faz: ['aprova'] }] }, ed = R.edNova({ id: 't45-ep', nome: 'Edifício Exemplo', endereco: 'Rua Exemplo, 200', cidade: 'Santos/SP' });
+  for (const t of G.SERVICOS) {
+    const s = { ...G.servicoNovo({ clienteId: c.id, edId: ed.id, tipo: t.id }), id: 't45-sp', numero: '046-2026', etapa: 'proposta', propEm: h, validade: G.maisDias(h, 30), valor: 1800, prazo: '10' };
+    const l = await Lp.linhas(await P.gerarProposta(s, c, ed)), n = Math.max(...l.map(x => x.p)), m = l.filter(x => x.y > 75), tit = m.filter(x => TIT.test(x.t)), ass = m.filter(x => /^Local e data:|CPF ou CNPJ:|^\d\. Aceite$/.test(x.t)).map(x => x.p);
+    ve(`${t.id}: até duas folhas`, n < 3, n); ve(`${t.id}: título com o conteúdo`, tit.length > 3 && tit.every(x => m.some(y => y.p === x.p && y.y < x.y - 8)), tit.map(x => `p${x.p} ${x.t}`)); ve(`${t.id}: aceite inteiro na mesma folha`, ass.length > 2 && new Set(ass).size === 1, ass);
+  }
+  const { montar } = await import('./laudos_teste.js'), { plantaTeste } = await import('./teste_v41.js'), { gerarPDF } = await import('../js/pdf.js'), v = montar('areas', 'parte1');
+  v.id = 't45-cq'; v.planta = null; v.opcionais.croqui = true; v.pavs = [{ id: 'p1', tipo: 'unico', nome: 'Térreo', planta: await plantaTeste() }, { id: 'p2', tipo: 'unico', nome: 'Cobertura' }]; const am = v.ambientes.filter(a => !['G', 'P'].includes(a.tipo)), a1 = am[0], a2 = { ...JSON.parse(JSON.stringify(a1)), id: 't45-a2', nome: 'Casa de máquinas', pavId: 'p2' }; a1.pavId = 'p1'; v.ambientes = [a1, a2, ...v.ambientes.filter(a => !am.includes(a))];
+  const base = v.ncs[0]; v.ncs = [a1, a2].map((a, i) => ({ ...JSON.parse(JSON.stringify(base)), id: `t45-n${i}`, ambId: a.id, fotos: [], croqui: { x: 0.3, y: 0.4 }, local: '' }));
+  const tx = (await Lp.linhas(await gerarPDF(v, { lerFoto: db.lerFoto }))).map(x => x.t).join(' ').replace(/\s+/g, ' ');
+  ve('a ficha marcada na planta cita o ponto', /ponto 01 do croqui/.test(tx), tx.slice(0, 200)); ve('a ficha sem planta não cita', !/ponto 02 do croqui/.test(tx)); ve('a folha do croqui avisa qual ficou de fora', /Sem planta: NC-02/.test(tx));
+  return Q;
+}

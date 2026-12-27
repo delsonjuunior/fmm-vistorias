@@ -5,7 +5,7 @@ import * as cfg from './config.js';
 import * as db from './db.js';
 import * as T from './propostas.js';
 import { recursosDaProposta } from './recursos.js';
-import { base, fazer, folha, porExtenso, rtDe, linhaAss, assinado } from './pdfproposta.js';
+import { base, fazer, folha, porExtenso, rtDe, linhaAss, assinado, comTit } from './pdfproposta.js';
 import { brl, extenso, dataBR, entre, tipoServ, precos, hojeISO, n1 } from './gestao.js';
 import { nomeCli, nomeEd, papelTxt, cheio } from './clientes.js';
 import { plural } from './analise.js';
@@ -21,7 +21,6 @@ async function montar(s, c, ed, { previa = false } = {}) {
   const ops = T.formasDe(s, P), comp = T.compDe(E, s).filter(x => cheio(x.t)), soma = T.somaComp(comp), abate = comp.some(x => x.k === 'abat'), recs = recursosDaProposta(E, s), doc = formatarDoc(c?.doc), ass = await assinado(E, pr.assina && !previa);
   let n = 0, m = 0; const sec = tit => { m = 0; return K.h2(`${++n}. ${tit}`); }, sub = tit => ({ text: `${n}.${++m} ${tit}`, font: 'Mont', bold: true, fontSize: 10.2 * ESC, color: C.graf, margin: [0, 5, 0, 5], headlineLevel: 1 }), par = (text, o = {}) => ({ text, style: 'p', ...o });
   const destaque = text => ({ table: { widths: ['*'], body: [[{ text, alignment: 'justify', fillColor: C.terraClaro }]] }, layout: { hLineWidth: () => 0, vLineWidth: i => (i ? 0 : 3), vLineColor: () => C.terra, paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 8, paddingBottom: () => 7 }, margin: [0, 3, 0, 9], unbreakable: true });
-  const comTit = (tit, ...l) => ({ stack: [{ ...tit, headlineLevel: undefined }, ...l], unbreakable: true });   // título e o que vem logo depois, sempre na mesma folha
   // um item não se parte entre duas folhas, e o título nunca fica longe do primeiro item
   const lista = (l, fim = 5) => { const u = K.ul(l); return l.length ? [{ ...u, margin: [5, 0, 0, fim], ul: u.ul.map(x => ({ ...x, unbreakable: true })) }] : []; }, comLista = (tit, l) => (l.length < 5 ? [comTit(tit, ...lista(l))] : [comTit(tit, ...lista(l.slice(0, 1), 0)), ...lista(l.slice(1))]), v = s.valor || 0;
 

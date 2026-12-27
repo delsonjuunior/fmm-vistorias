@@ -672,7 +672,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       const fotos = n.fotos.filter(f => img[fid(f)]).map((f, i) => ({ im: img[fid(f)], leg: legFoto(`${num}.${i + 1}`, f, dF, deEnt ? 'Entrada' : 'Foto') }));
       const fotosR = rev ? (n.rev?.fotos || []).filter(f => img[fid(f)]).map((f, i) => ({ im: img[fid(f)], leg: legFoto(`${num}.${i + 1}`, f, n.rev.em || dataRef(v), legR) })) : [];
       const onde = TEC ? nomeA(a) : a.tipo === 'P' ? (it.grupo || a.nome) : `${nomeA(a)}${it.grupo && it.grupo !== a.nome ? ` · ${it.grupo}` : ''}`;
-      const lugar = par ? inicialMai(PAR.onde(n)) : `${onde}${n.local ? ` · ${semPonto(n.local)}` : ''}`, noCq = n.croqui && temCq ? `ponto ${num.slice(3)} do croqui, item ${par ? PAR.itemCroqui(X) : '7.1'}` : '';
+      const lugar = par ? inicialMai(PAR.onde(n)) : `${onde}${n.local ? ` · ${semPonto(n.local)}` : ''}`, noCq = naPlanta(n) ? `ponto ${num.slice(3)} do croqui, item ${par ? PAR.itemCroqui(X) : '7.1'}` : '';
       const loc = lugar || noCq ? [dt('Localização'), T(lugar ? `${lugar}${noCq ? ` (${noCq})` : ''}.` : `${inicialMai(noCq)}.`)] : [];
       const dados = [...loc, dt('Descrição'), T(NH(n.descricao || `Constatou-se ${inicialMin(n.titulo)}.`))];
       const DT = TEC?.dados(X, n);   // { a: sistema, b: descrição e medidas }

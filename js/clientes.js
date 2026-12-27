@@ -5,6 +5,7 @@ import { TIPOS_IMOVEL, docsDe } from './roteiro.js';
 import { DOCS_INSP, situacaoDoc, proximaSugerida, ehAuto } from './roteiro-inspecao.js';
 import { dataRef } from './revisao.js';
 import { idsPlanta } from './laudo.js';
+import { lerEnd, juntarEnd } from './logradouro.js';
 
 export const cheio = s => s !== false && !!String(s ?? '').trim();   // false aparece nas listas montadas com "condição && texto": é vazio
 const digs = s => String(s || '').replace(/\D/g, '');
@@ -209,12 +210,12 @@ export async function buscarCep(cep) {
   let r; try { r = await pedir(`https://viacep.com.br/ws/${d}/json/`); if (r.erro) throw new Error('não encontrado'); return { rua: r.logradouro, bairro: r.bairro, cidade: `${r.localidade}/${r.uf}` }; }
   catch (e) { if (e.message === 'não encontrado') throw e; r = await pedir(`https://brasilapi.com.br/api/cep/v1/${d}`); return { rua: r.street, bairro: r.neighborhood, cidade: `${r.city}/${r.state}` }; }
 }
-// põe a rua, o bairro e a cidade do CEP em um cadastro, mantendo o número já digitado. Devolve se havia número
-export async function preencherCep(o) { const r = await buscarCep(o.cep), num = (String(o.endereco || '').match(/,\s*(\d+\w?)/) || [])[1]; o.endereco = [[r.rua, num].filter(Boolean).join(', '), r.bairro].filter(Boolean).join(' - '); o.cidade = r.cidade; return !!num; }
+// põe a rua, o bairro e a cidade do CEP em um cadastro, mantendo o número e o complemento já digitados. CEP único da cidade não traz rua: fica a que estava. Devolve se havia número
+export async function preencherCep(o) { const r = await buscarCep(o.cep), p = lerEnd(o.endereco); o.endereco = juntarEnd({ ...p, rua: r.rua || p.rua, bairro: r.bairro || p.bairro }); o.cidade = r.cidade; return !!p.num; }
 export async function buscarCnpj(cnpj) {
   const d = digs(cnpj); if (d.length !== 14) throw new Error('o CNPJ tem 14 números');
   const r = await pedir(`https://brasilapi.com.br/api/cnpj/v1/${d}`);
-  return { nome: nomeProprio(r.razao_social), fantasia: nomeProprio(r.nome_fantasia), endereco: [nomeProprio([r.descricao_tipo_de_logradouro, r.logradouro].filter(Boolean).join(' ')), r.numero].filter(Boolean).join(', ') + (r.bairro ? ` - ${nomeProprio(r.bairro)}` : ''), complemento: nomeProprio(r.complemento), cidade: r.municipio ? `${nomeProprio(r.municipio)}/${r.uf}` : '', cep: String(r.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2'), telefone: r.ddd_telefone_1 || '', email: String(r.email || '').toLowerCase(), situacao: r.descricao_situacao_cadastral || '' };
+  return { nome: nomeProprio(r.razao_social), fantasia: nomeProprio(r.nome_fantasia), endereco: juntarEnd({ rua: nomeProprio([r.descricao_tipo_de_logradouro, r.logradouro].filter(Boolean).join(' ')), num: r.numero, compl: nomeProprio(r.complemento), bairro: nomeProprio(r.bairro) }), cidade: r.municipio ? `${nomeProprio(r.municipio)}/${r.uf}` : '', cep: String(r.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2'), telefone: r.ddd_telefone_1 || '', email: String(r.email || '').toLowerCase(), situacao: r.descricao_situacao_cadastral || '' };
 }
 
 // ---------- atalhos ----------

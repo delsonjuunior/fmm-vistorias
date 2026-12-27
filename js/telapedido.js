@@ -6,6 +6,7 @@ import * as G from './gestao.js';
 import * as R from './clientes.js';
 import { listaTxt } from './analise.js';
 import { esc, campo, area, chips, escolha, ligarCampos, janela } from './campos.js';
+import { blocoEndereco, ligarEndereco, irAoNumero } from './telaendereco.js';
 import { lerGestao, cli } from './telagestao.js';
 import { lerPedido, imovelDe } from './pedido.js';
 import { nesta } from './guarda.js';
@@ -65,12 +66,11 @@ export async function telaNovoServico(ctx, cliId, edId) {
   const imovel = () => {
     const b = $('#nimv'), c = x.c, cond = !c && x.perfil === 'cond', e = x.im, abre = c ? x.ed === '+' || !c.edifs.length : novo();
     b.innerHTML = !c && !abre ? '' : `<h2>Onde é?</h2>${c?.edifs.length ? `<div class="fld"><span>Imóvel ou obra</span><div class="chips">${c.edifs.map(y => `<button type="button" class="chip ${x.ed === y.id ? 'on' : ''}" data-ed="${y.id}">${esc(R.nomeEd(y))}</button>`).join('')}<button type="button" class="chip ${x.ed === '+' ? 'on' : ''}" data-ed="+">Outro imóvel</button><button type="button" class="chip ${x.ed ? '' : 'on'}" data-ed="">Definir depois</button></div></div>` : ''}
-      ${abre ? `<div class="cx nv">${cond ? '' : `${chips(e, 'tipo', 'Tipo', R.TIPOS_ED, true)}<div class="linha2">${campo(e, 'nome', 'Condomínio ou empreendimento')}${campo(e, 'unidade', 'Unidade', 'placeholder="ex.: Apto 52, Bloco B"')}</div>`}
-        <div class="com-bt"><label class="fld"><span>CEP</span><input data-f="cep" data-mask="cep" value="${esc(e.cep)}" inputmode="numeric" placeholder="00000-000"></label><button type="button" class="btn sec" data-cep>Buscar endereço</button></div>
-        ${campo(e, 'endereco', 'Endereço (rua e número)')}${campo(e, 'cidade', 'Cidade/UF')}<p class="mini">Vai para a proposta, a rota e o laudo. Se ainda não souber, deixe em branco.</p></div>` : ''}`;
+      ${abre ? `<div class="cx nv">${cond ? '' : `${chips(e, 'tipo', 'Tipo', R.TIPOS_ED, true)}${campo(e, 'nome', 'Condomínio ou empreendimento')}`}
+        ${blocoEndereco(e, { un: !cond })}<p class="mini">Vai para a proposta, a rota e o laudo. Se ainda não souber, deixe em branco.</p></div>` : ''}`;
     b.querySelectorAll('[data-ed]').forEach(y => { y.onclick = () => { x.ed = y.dataset.ed; imovel(); }; });
-    ligarCampos(b, e, () => {}, k => { if (k === 'tipo') imovel(); }); C.mascarar(b);
-    const q = b.querySelector('[data-cep]'); if (q) q.onclick = async () => { const t = q.textContent; q.disabled = true; q.textContent = 'Buscando…'; try { if (!navigator.onLine) throw new Error('sem internet agora'); const num = await R.preencherCep(e); if (b.isConnected) imovel(); C.toast(num ? 'Endereço preenchido.' : 'Endereço preenchido. Falta o número.'); } catch (er) { C.toast(`CEP: ${er.name === 'AbortError' ? 'o serviço demorou a responder' : er.message === 'Failed to fetch' ? 'sem resposta do serviço' : er.message}. Preencha à mão.`, 4500); if (q.isConnected) { q.disabled = false; q.textContent = t; } } };
+    ligarCampos(b, e, () => {}, k => { if (k === 'tipo') imovel(); }); ligarEndereco(b, e); C.mascarar(b);
+    const q = b.querySelector('[data-cep]'); if (q) q.onclick = async () => { const t = q.textContent; q.disabled = true; q.textContent = 'Buscando…'; try { if (!navigator.onLine) throw new Error('sem internet agora'); const num = await R.preencherCep(e); if (b.isConnected) { imovel(); irAoNumero(b); } C.toast(num ? 'Endereço preenchido.' : 'Endereço preenchido. Escreva o número.'); } catch (er) { C.toast(`CEP: ${er.name === 'AbortError' ? 'o serviço demorou a responder' : er.message === 'Failed to fetch' ? 'sem resposta do serviço' : er.message}. Preencha à mão.`, 4500); if (q.isConnected) { q.disabled = false; q.textContent = t; } } };
   };
 
   // ---------- pedido colado ----------

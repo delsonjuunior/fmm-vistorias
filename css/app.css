@@ -757,7 +757,7 @@ details.parte>summary:focus-visible{outline:2px solid var(--terra);outline-offse
   .desenho .tc-bt{gap:6px}.desenho .tc-bt .btn{padding:8px 10px}
 }
 @media (max-width:400px){.desenho>.tc-topo{padding:8px;gap:6px}.desenho>.tc-topo>b{font-size:14px}.desenho .tc-bt{gap:5px}.desenho .tc-bt .btn{padding:8px;font-size:14px}.desenho .tc-bt .btn.ico{min-width:36px;padding:8px 4px}.desenho .vt{display:none}}
-@media (max-width:350px){#docsrec,.eqs{grid-template-columns:1fr}.desenho>.tc-topo{padding:8px 6px;gap:4px}.desenho>.tc-topo>b{font-size:13.5px}.desenho .tc-bt{gap:4px}.desenho .tc-bt .btn{padding:8px 5px;font-size:13px}.desenho .tc-bt .btn.ico{min-width:32px;padding:8px 2px}}
+@media (max-width:350px){#docsrec,.eqs,.linha2:has(>.fld>input[type=tel]){grid-template-columns:1fr}.desenho>.tc-topo{padding:8px 6px;gap:4px}.desenho>.tc-topo>b{font-size:13.5px}.desenho .tc-bt{gap:4px}.desenho .tc-bt .btn{padding:8px 5px;font-size:13px}.desenho .tc-bt .btn.ico{min-width:32px;padding:8px 2px}}
 /* com o painel aberto no celular em pé, os botões de zoom cobririam o pouco desenho que sobra (os dois dedos continuam aproximando) */
 @media (max-width:599px) and (orientation:portrait){.desenho:has(.an-lado:not(.rec)) .zoom-flut{display:none}}
 /* ---- 3.7: o dia na tela inicial, lista por mês e filtro por tipo ---- */

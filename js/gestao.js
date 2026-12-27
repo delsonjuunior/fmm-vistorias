@@ -197,7 +197,7 @@ export function avisos(D, h = hojeISO()) {
       if (!D.vistorias.some(x => x.loc?.ent?.id === a.vid) && !D.servicos.some(s => s.tipo === 'loc' && aberto(s) && (a.ed.id ? s.edId === a.ed.id : s.clienteId === c.id))) por('acomp', 8, 'renovar', 'Combinar a vistoria de saída', `${nomeCli(c)} · ${nomeEd(a.ed)}`, `#/v/${a.vid}`, a.data, { cid: c.id, eid: a.ed.id || '', vid: a.vid, a: 'renovar', tp: 'loc', nota: 'O contrato de locação termina nesta data.' });
       continue;
     }
-    const insp = a.tipo === 'insp'; por('acomp', insp ? 8 : 9, insp ? 'renovar' : 'doc', insp ? 'Oferecer nova inspeção predial' : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, insp ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data, { cid: c.id, eid: a.ed.id, a: insp ? 'renovar' : 'abrir' });
+    const insp = a.tipo === 'insp'; por('acomp', insp ? 8 : 9, insp ? 'renovar' : 'doc', insp ? a.t.replace('Próxima', 'Oferecer nova') : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, insp ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data, { cid: c.id, eid: a.ed.id, a: insp ? 'renovar' : 'abrir' });
   }
   out.push(...avisosPrazo(D, h));   // os do processo e o da notificação da Prefeitura
   for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= 45) por('acomp', 8, 'equip', `Calibração ${n(e.calVal) < 0 ? 'vencida' : 'perto de vencer'}`, [e.nome, e.modelo].filter(cheio).join(' · '), '#/empresa/equipamentos', e.calVal, { a: 'abrir' });

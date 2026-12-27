@@ -2,7 +2,7 @@
 // O laudo guarda uma cópia dos dados: mudar o cadastro não altera laudo já feito.
 import * as db from './db.js';
 import { TIPOS_IMOVEL, docsDe } from './roteiro.js';
-import { DOCS_INSP, situacaoDoc, proximaSugerida } from './roteiro-inspecao.js';
+import { DOCS_INSP, situacaoDoc, proximaSugerida, ehAuto } from './roteiro-inspecao.js';
 import { dataRef } from './revisao.js';
 import { idsPlanta } from './laudo.js';
 
@@ -171,7 +171,7 @@ export function vencimentos(c, vs, hoje, ate = 60) {
   for (const ed of c.edifs || []) {
     for (const d of docsDoEd(ed)) { const r = ed.docs?.[d.k]; if (r?.s === 'r' && r.val && dias(r.val) <= ate) out.push({ tipo: 'doc', ed, t: d.t, data: r.val, dias: dias(r.val) }); }
     const l = vs.filter(v => v.tipoLaudo === 'inspecao' && v.emitidoEm && v.edId === ed.id).sort((a, b) => dataRef(b).localeCompare(dataRef(a)))[0], p = l && proximaInsp(l);
-    if (p && dias(p) <= Math.max(ate, 180)) out.push({ tipo: 'insp', ed, t: 'Próxima inspeção predial', data: p, dias: dias(p) });
+    if (p && dias(p) <= Math.max(ate, 180)) out.push({ tipo: 'insp', ed, t: `Próxima ${ehAuto(l) ? 'autovistoria' : 'inspeção'} predial`, data: p, dias: dias(p) });
   }
   // contrato de locação perto do fim: hora de combinar a vistoria de saída. O aviso some quando ela é criada, ou um mês depois da data
   for (const v of vs) {

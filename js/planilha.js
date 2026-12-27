@@ -7,7 +7,7 @@ import { acharAnom } from './roteiro-cautelar.js';
 import { ehInsp, ehInv, ehCompra, comPrioridade, planoDeAcao, limiteDe, nomeSis, nomeOrigem, nomeNatureza, codTratamentos, codEnsaio } from './analise.js';
 import { comVisita, dataRef, medidasRev, modo, resultados, nomeRes } from './revisao.js';
 import { minuscula } from './catalogo.js';
-import { textoPrazo } from './roteiro-inspecao.js';
+import { textoPrazo, ehAuto } from './roteiro-inspecao.js';
 import { SITUACAO_HIP } from './roteiro-investigacao.js';
 import { ensaio } from './ensaios.js';
 import { QUANDO } from './roteiro-compra.js';
@@ -72,7 +72,7 @@ export async function planilhaNCs(v) {
   const cel = (ref, txt, st) => (typeof txt === 'number' ? `<c r="${ref}" s="${st}"><v>${txt}</v></c>` : txt === '' || txt == null ? `<c r="${ref}" s="${st}"/>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xml(txt)}</t></is></c>`);
   const lin = (r, cs_, alt) => `<row r="${r}"${alt ? ` ht="${alt}" customHeight="1"` : ''}>${cs_.join('')}</row>`;
   const linhas = [
-    lin(1, [cel('A1', insp ? 'Plano de ação da inspeção predial' : inv ? 'Relação de manifestações patológicas' : compra ? 'Lista de reparos' : par ? 'Relação de constatações' : loc ? 'Relação de ocorrências' : caut ? 'Relação de anomalias' : 'Plano de acompanhamento das não conformidades', 1)], 26),
+    lin(1, [cel('A1', insp ? `Plano de ação da ${ehAuto(v) ? 'autovistoria' : 'inspeção'} predial` : inv ? 'Relação de manifestações patológicas' : compra ? 'Lista de reparos' : par ? 'Relação de constatações' : loc ? 'Relação de ocorrências' : caut ? 'Relação de anomalias' : 'Plano de acompanhamento das não conformidades', 1)], 26),
     lin(2, [cel('A2', `${Palavra(v)} nº ${v.numero} · revisão ${v.revisao}${dia ? ` · vistoria de ${S ? 'saída, em ' : ''}${dia}` : ''}${S ? ` · entrada em ${dataBR(v.loc.ent.data) || 'data não informada'}` : ''}`, 2)]),
     lin(3, [cel('A3', local || 'Imóvel não informado', 2)]),
     lin(4, [cel('A4', `Elaborado por ${E.nome}. Planilha de apoio: não substitui o ${palavra(v)}, que é o documento técnico assinado.`, 3)]),

@@ -395,6 +395,11 @@ export async function autoRegras() {
   const w = await laudoAuto({ a: { ...N, cad: '77', gar: 'sim', garM: '12', garTxt: 'x', ass: { id: 't44-ass', em: '2026-12-20T10:00:00Z' } } }); w.emitidoEm = '2026-12-20'; ve('a assinatura vai na cópia de segurança', L.todasFotos(w).includes('t44-ass')); const rv = R.novaRevisao(structuredClone(w), 'rep', { id: 'x', hoje: '2026-12-26' }).inspecao.auto, rc = R.novaRevisao(structuredClone(w), 'comp', { id: 'x', hoje: '2026-12-26' }).inspecao.auto;
   eq('nova vistoria: a garantia e a ciência recomeçam', [rv.s, rv.num, rv.cad, rv.gar, rv.garM, rv.garTxt, rv.ass], ['sim', '123/2026', '77', '', '', '', null]); eq('só correção: a ciência recomeça', [rc.gar, rc.garM, rc.garTxt, rc.ass], ['sim', '12', 'x', null]);
   eq('cadastro guardado por cidade e por responsável técnico', [A.chaveCad(v, 'e1'), A.chaveCad(outra, 'e2'), A.chaveCad(await laudoAuto({ cidade: '' }), 'e1')], ['santos|e1', 'cubatão|e2', '']);
+  // o nome certo no que sai para o cliente e nos lembretes
+  const Ia = await import('../js/ia.js'), Pl = await import('../js/planilha.js'), Cl = await import('../js/clientes.js'), Z = await import('../js/zip.js'), dois = [v, await laudoAuto({ s: '' })], um = (x, f = () => {}) => { const l = structuredClone(x); f(l); return l; };
+  eq('mensagem ao cliente', dois.map(x => /Segue o laudo (.*?) \(/.exec(Ia.mensagemPadrao(x))?.[1]), ['da autovistoria predial', 'da inspeção predial']);
+  eq('título da planilha', await Promise.all(dois.map(async x => { const b = await Pl.planilhaNCs(x), z = await Z.lerZip(b.blob || b); return /<c r="A1"[^>]*>.*?<t[^>]*>([^<]*)</.exec(await z.get('xl/worksheets/sheet1.xml').texto())?.[1]; })), ['Plano de ação da autovistoria predial', 'Plano de ação da inspeção predial']);
+  eq('lembrete da próxima', dois.map(x => Cl.vencimentos({ edifs: [Cl.edNova({ id: 'e', tipo: 'predio' })] }, [um(x, l => { l.edId = 'e'; l.emitidoEm = '2026-12-20'; l.inspecao.prox = { meses: '6' }; })], '2026-12-27').filter(a => a.tipo === 'insp').map(a => a.t)), [['Próxima autovistoria predial'], ['Próxima inspeção predial']]);
   return Q;
 }
 // o PDF nas cidades conhecidas, em outra e na inspeção comum. Devolve também os arquivos, para olhar as páginas

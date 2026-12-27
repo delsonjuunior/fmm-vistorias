@@ -404,7 +404,7 @@ function telaDocs(alvo = '') {
   if (C.$('#dpedir')) C.$('#dpedir').onclick = () => {
     const I2 = v.inspecao, K = v.cliente, Rsp = docsCad && responsavel(docsCad), hoje = hojeISO(), achar = k => [Rsp?.[k], docsCad?.[k], K[k]].find(cheio) || '';
     pedirDocs(C, { lista: pedir.map(x => ({ k: x.d.k, t: x.d.t, obs: venc(x) ? `o que temos venceu em ${BR(x.r.val)}` : '', nota: venc(x) ? '<b class="t">vencido</b>' : x.r.ped ? `<small class="mini">pedido em ${BR(x.r.ped)}</small>` : '', on: venc(x) || !!x.r.ped || x.r.s === 'n' || x.d.grave || pedir.length < 14 })),
-      texto: l => textoPedido([Rsp?.nome, I2.resp.nome, ['Sr.', 'Sra.'].includes(K.tratamento) ? K.nome : K.repr].find(cheio), `a inspeção predial d${artNome(v.imovel.empreendimento)}`, l, cfg.ler().nome), tel: achar('telefone'), email: achar('email'), assunto: `Documentos para a inspeção predial${cheio(v.imovel.empreendimento) ? `: ${v.imovel.empreendimento.trim()}` : ''}`,
+      texto: l => textoPedido([Rsp?.nome, I2.resp.nome, ['Sr.', 'Sra.'].includes(K.tratamento) ? K.nome : K.repr].find(cheio), `a ${ehAuto(v) ? 'autovistoria' : 'inspeção'} predial d${artNome(v.imovel.empreendimento)}`, l, cfg.ler().nome), tel: achar('telefone'), email: achar('email'), assunto: `Documentos para a ${ehAuto(v) ? 'autovistoria' : 'inspeção'} predial${cheio(v.imovel.empreendimento) ? `: ${v.imovel.empreendimento.trim()}` : ''}`,
       semContato: `Preencha o telefone ou o e-mail em <a class="t" href="#/v/${v.id}/dados/cliente.telefone">Dados da vistoria</a> para enviar direto.`,
       depois: async l => {
         if (!v.emitidoEm) { l.forEach(({ k }) => { R[k] = { ...R[k], ped: hoje }; }); C.salvar(); }   // no laudo já emitido, um pedido novo não conta como mudança

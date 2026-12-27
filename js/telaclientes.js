@@ -33,7 +33,7 @@ const fotoDe = x => x.fotoId || x.edifs?.find(e => e.fotoId)?.fotoId || '';
 const avatar = (x, g = '') => `<span class="av ${g}">${fotoDe(x) ? `${imgDe(fotoDe(x), iniciais(R.nomeCli(x)))}` : esc(iniciais(R.nomeCli(x)))}</span>`;
 const imgDe = (id, ini) => `<img data-foto="${id}" data-ini="${esc(ini)}" alt="">`;   // a foto pode estar só no aparelho em que foi tirada: aí ficam as iniciais
 const fotos = () => C.app.querySelectorAll('[data-foto]').forEach(i => C.urlFoto(i.dataset.foto).then(u => { if (u) i.src = u; else if (i.dataset.ini) i.replaceWith(i.dataset.ini); }));
-const textoAviso = a => (a.tipo === 'loc' ? `${a.t}: ${C.dataBR(a.data)}${a.dias < 0 ? ' (passou da data)' : ''}` : a.tipo === 'insp' ? `Próxima inspeção predial: ${a.data.slice(5, 7)}/${a.data.slice(0, 4)}${a.dias < 0 ? ' (passou da data)' : ''}` : `${a.t}: ${a.dias < 0 ? `vencido há ${plural(-a.dias, 'dia', 'dias')}` : a.dias ? `vence em ${plural(a.dias, 'dia', 'dias')}` : 'vence hoje'}`);
+const textoAviso = a => (a.tipo === 'loc' ? `${a.t}: ${C.dataBR(a.data)}${a.dias < 0 ? ' (passou da data)' : ''}` : a.tipo === 'insp' ? `${a.t}: ${a.data.slice(5, 7)}/${a.data.slice(0, 4)}${a.dias < 0 ? ' (passou da data)' : ''}` : `${a.t}: ${a.dias < 0 ? `vencido há ${plural(-a.dias, 'dia', 'dias')}` : a.dias ? `vence em ${plural(a.dias, 'dia', 'dias')}` : 'vence hoje'}`);
 const sai = '<em class="sai">sai no laudo</em>';
 
 // ---------- formulários: cada campo grava na hora ----------

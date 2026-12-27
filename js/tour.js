@@ -20,7 +20,9 @@ export const pedir = k => { try { sessionStorage.setItem(PEDIDO, k); } catch { /
 const pedido = k => { try { if (sessionStorage.getItem(PEDIDO) !== k) return false; sessionStorage.removeItem(PEDIDO); return true; } catch { return false; } };
 
 // ---------- achar o item de cada passo ----------
-const visivel = e => { if (e.closest('[hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden'; };
+// dentro de um cartão recolhido o item tem medida, mas não aparece: só o título do cartão conta
+const recolhido = e => { for (let d = e.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) if (e.closest('summary')?.parentElement !== d && e !== d) return true; return false; };
+const visivel = e => { if (e.closest('[hidden]') || recolhido(e)) return false; const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden'; };
 // passo: [alvo, título, texto, extra]. alvo: seletor, ou [seletor, texto que o item precisa ter]; " || " separa alternativas, na ordem. extra: { em: destaca o bloco em volta, mais: junta os próximos n irmãos }
 export function achar([alvo, , , x = {}], raiz = document) {
   if (!alvo) return []; const [css, re] = Array.isArray(alvo) ? alvo : [alvo];

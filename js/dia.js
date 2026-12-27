@@ -17,6 +17,9 @@ export function adiados(h = G.hojeISO()) { let o = {}; try { o = JSON.parse(loca
 export function adiar(a, ate = '') { const o = adiados(); if (ate) o[chaveDe(a)] = ate; else delete o[chaveDe(a)]; try { localStorage.setItem(CH, JSON.stringify(o)); } catch { /* sem espaço */ } }
 
 // ---------- listas ----------
+const hora = a => `${a.t} ${a.s}`.match(/\b\d\d:\d\d\b/)?.[0] || '99';
+// os compromissos trocam de lugar só entre si, pelo dia e pela hora; sem hora, ficam no fim do dia deles
+export const emOrdem = l => { const c = l.filter(a => a.g === 'agenda').sort((a, b) => a.d.localeCompare(b.d) || hora(a).localeCompare(hora(b))); return l.map(a => (a.g === 'agenda' ? c.shift() : a)); };
 // pedido, proposta e prazo de processo apertado (al) pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
 const paraAgora = a => a.a === 'concluir' || a.al || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
 export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
@@ -24,7 +27,7 @@ export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
   // laudo preparado antes, sem serviço, com a vistoria para hoje ou amanhã: também é compromisso
   const dia = doDia(D, nomeTrab, h); for (const x of [...dia.hoje, ...dia.amanha]) if (x.id.startsWith('l-')) l.push({ k: 'vistoria', g: 'agenda', u: x.d === h ? 1 : 5, t: x.t, s: x.s, h: x.h, d: x.d, n: G.entre(h, x.d), vid: x.id.slice(2), a: 'laudo', local: x.local, tel: x.tel });
   l.sort((a, b) => a.u - b.u || a.d.localeCompare(b.d)); const v = l.filter(a => !ad[chaveDe(a)]);
-  return { h, dia, agora: v.filter(paraAgora), depois: v.filter(a => !paraAgora(a) && a.g !== 'acomp').sort((a, b) => a.d.localeCompare(b.d) || a.u - b.u), acomp: v.filter(a => !paraAgora(a) && a.g === 'acomp'), adiados: l.filter(a => ad[chaveDe(a)]).map(a => ({ ...a, ate: ad[chaveDe(a)] })) };
+  return { h, dia, agora: emOrdem(v.filter(paraAgora)), depois: v.filter(a => !paraAgora(a) && a.g !== 'acomp').sort((a, b) => a.d.localeCompare(b.d) || hora(a).localeCompare(hora(b)) || a.u - b.u), acomp: v.filter(a => !paraAgora(a) && a.g === 'acomp'), adiados: l.filter(a => ad[chaveDe(a)]).map(a => ({ ...a, ate: ad[chaveDe(a)] })) };
 }
 export const grupos = l => G.ASSUNTOS.map(([k, t]) => ({ k, t, l: l.filter(a => a.g === k) })).filter(g => g.l.length);
 export const ICONE = { pedido: 'contato', agenda: 'vistoria', prazo: 'entrega', dinheiro: 'receber', proposta: 'proposta', tarefa: 'lista', acomp: 'renovar' };

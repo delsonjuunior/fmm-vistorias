@@ -53,7 +53,8 @@ export async function andar(espera = 260) {
 export async function umaTela(k, h, { espera = 260, tela = 350 } = {}) {
   location.hash = h; for (let i = 0; i < 40 && document.querySelector('.topo [data-tour]')?.dataset.tour !== k; i++) await new Promise(s => setTimeout(s, 100)); for (let i = 0; i < 150 && document.querySelector('#ger:not([hidden])'); i++) await new Promise(s => setTimeout(s, 100));   // o app só chama o tutorial depois que o PDF fica pronto
   await new Promise(s => setTimeout(s, tela)); const certo = document.querySelector('.topo [data-tour]')?.dataset.tour, faltam = TUT[k].p.filter(p => p[0] && !Tour.achar(p).length).map(p => p[1]);
-  if (!Tour.mostrar(k)) return { h, tela: certo || 'sem o ?', n: 0, faltam, out: ['não abriu'] }; return { h, tela: certo || 'sem o ?', faltam, ...(await andar(espera)) };
+  const some = TUT[k].p.filter(p => p[0] && Tour.achar(p).some(e => e.checkVisibility && !e.checkVisibility())).map(p => `${p[1]}: item escondido, dentro de um cartão recolhido`);
+  if (!Tour.mostrar(k)) return { h, tela: certo || 'sem o ?', n: 0, faltam, out: ['não abriu'] }; const r = await andar(espera); return { h, tela: certo || 'sem o ?', faltam, ...r, out: [...some, ...r.out] };
 }
 // os tutoriais com mais de uma tela de exemplo: defeitos de cada uma e passos que não aparecem em nenhuma
 export async function novos({ so = null, ...op } = {}) {

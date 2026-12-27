@@ -1,6 +1,6 @@
-# FMM Vistorias — versão 4.4
+# FMM Vistorias — versão 4.5
 
-App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB).
+App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB). Se a empresa quiser, os cadastros, a agenda e a gestão também ficam em uma conta online dela, sem custo (item 38).
 
 ## Como abrir no computador
 Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegador abre em http://localhost:8765. Para desligar, feche a janela preta.
@@ -305,12 +305,22 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **roteiro de campo para imprimir**: os locais, os itens, as perguntas e o que levar, com espaço para escrever à mão;
    - **lista de materiais**: junta o que os tratamentos do laudo pedem, para o cliente comprar. As marcas são só as que a empresa digitar;
    - **tutorial**: quem já conhecia uma tela vê só o que é novo nela.
+38. Agenda do mês, Google Agenda, reunião pelo Meet e conta da empresa (4.5):
+   - **agenda do mês**: além da semana e da lista, o mês inteiro em uma tela, com vistorias, prazos, reuniões e tarefas. Tocar em um dia abre os compromissos dele;
+   - **Google Agenda**, em **Gestão › Agenda**: o que está marcado no app vai para uma agenda própria no Google da pessoa, e as agendas que ela escolher aparecem no app, só para leitura. Se a data ou a hora mudar em um lado, muda no outro. Laudos, fotos e valores não vão. São dois caminhos, os dois sem custo: um toque, para quem entra na conta da empresa, ou um texto pronto, colado uma vez no Google;
+   - **reunião com o cliente**: pelo Google Meet, presencial ou por telefone, a partir de Meu dia, da ficha do cliente ou do serviço. O convite sai pronto para o WhatsApp ou o e-mail, com a data, a hora e o link. Com a agenda ligada, o app cria a sala; sem ela, abre a tela do Google já preenchida, e a pessoa cola o link;
+   - **conta da empresa**, opcional: cada pessoa entra com o próprio e-mail do Google e vê os mesmos clientes, serviços, tarefas, agenda e financeiro em todos os aparelhos. Sem internet, o app funciona igual e envia depois;
+   - **quem vê o quê**: a gestora inclui as pessoas e escolhe, para cada uma, só o próprio trabalho ou o de todos, com ou sem os valores. Quem não vê os valores também não os recebe no aparelho;
+   - **duas pessoas no mesmo registro**: o app junta o que cada uma mudou. Se foi o mesmo campo, fica o mais novo, e **Para conferir** mostra o outro, com a opção de trocar;
+   - **o que continua no aparelho**: laudos, fotos, comprovantes e assinaturas. O laudo de outra pessoa aparece na lista, com o nome de quem está com ele. A conta não substitui a cópia de segurança;
+   - **como preparar**: em **Empresa › Conta da empresa › Ver os passos**. Uma pessoa faz uma vez, no computador, com contas gratuitas no nome da empresa (Supabase e Google). Nenhuma chave fica no código do app;
+   - correções: a ficha **Acompanhamento da abertura** compara as leituras pela data, também quando são de meses diferentes; a foto salva sai com a terminação .jpg; e **Adicionar locais** funciona na compra que ainda não tem nenhum.
 
 ## Ainda não tem (próximas versões)
-- Login, nuvem (Supabase e Google Drive) e sincronização entre aparelhos.
-- Confirmação automática do pagamento pelo cartão ou pelo link (depende do servidor).
-- Assessoria condominial com os mesmos dados em todos os aparelhos e com uma página para o condomínio acompanhar pela internet (depende do servidor).
-- Ligação direta com a IA, sem copiar e colar (depende do servidor).
+- Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
+- Confirmação automática do pagamento pelo cartão ou pelo link.
+- Página para o condomínio acompanhar a assessoria pela internet.
+- Ligação direta com a IA, sem copiar e colar.
 
 ## Endereço publicado
 **https://delsonjuunior.github.io/fmm-vistorias/** (GitHub Pages, repositório público delsonjuunior/fmm-vistorias). Só o código fica lá; as vistorias ficam no aparelho.
@@ -376,6 +386,14 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/caixa.js`, `js/decisoes.js`, `js/telasituacao.js` e `js/pdfmes.js`: previsão do caixa, mínimo do mês, Fator R, decisões e fechamento do mês;
   - `js/telasemana.js`, `js/horas.js` e `js/prazo.js`: agenda da semana, horas de cada serviço e prazo possível;
   - `js/depois.js` e `js/teladepois.js`: lembretes e mensagens de depois da entrega;
+  - `js/telames.js`: agenda do mês;
+  - `js/gagenda.js`, `js/ligagoogle.js` e `js/telagagenda.js`: o que vai para o Google Agenda e o que vem de lá, a conversa com ele e a tela da ligação;
+  - `js/gcalrest.js` e `js/roteirogoogle.js`: os dois caminhos da ligação, pela conta da empresa ou pelo texto colado no Google (Apps Script);
+  - `js/reuniao.js` e `js/telareuniao.js`: reunião com o cliente, sala do Meet e convite;
+  - `js/acesso.js`: o que cada pessoa vê e pode mudar;
+  - `js/nuvem.js` e `js/sqlonline.js`: entrada com o Google, conversa com o servidor e o texto que prepara o banco, com as regras de acesso;
+  - `js/juncao.js` e `js/sinc.js`: junção do que cada aparelho mudou e a hora de enviar e receber;
+  - `js/telaonline.js` e `js/laudofora.js`: telas da conta e o laudo que está em outro aparelho;
   - `js/intimacao.js` e `js/telaintimacao.js`: prazos do processo e da Prefeitura;
   - `js/visitatecnica.js`, `js/telavisitatec.js` e `js/pdfvisita.js`: registro da visita de levantamento ou de orientação;
   - `js/guiacliente.js`, `js/telaguia.js` e `js/pdfguia.js`: guia da visita para o cliente;
@@ -432,6 +450,8 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v42.js`: confere as contas do cartão, o QR Code, a leitura do pedido, os textos da proposta e as faltas (`regras()`), o link com respostas simuladas (`link()`), o caminho inteiro nas telas, do pedido ao recebimento (`telas()`), e a planilha de preços (`planilha()`). Cria clientes e serviços fictícios (`semear()`, `limpar()`).
 - `dev/teste_v43.js`: confere as contas fixas, a previsão do caixa, o mínimo do mês, o Fator R, as decisões, a agenda da semana, o prazo possível e os lembretes de depois da entrega (`regras()`), as contas fixas no banco do navegador (`fixaNoBanco()`) e a cópia de segurança de tudo isso (`copia()`, com o navegador vazio). `semear()` cria uma empresa fictícia com um ano de lançamentos e `limpar()` apaga tudo.
 - `dev/teste_v44.js`: confere o painel, a locação, a autovistoria, os prazos, as visitas, as medições, as fotos, o guia, o roteiro e a lista de materiais, em regras (`…Regras()`), telas (`…Telas()`) e PDFs (`…PDF()`), e a cópia de segurança (`copia()`). `comparar(endereço)` gera os mesmos laudos na versão publicada e na nova e aponta qualquer diferença.
+- `dev/teste_v45.js`: confere a agenda do mês, a ligação com o Google Agenda e a reunião pelo Meet, em regras (`agendaRegras()`, `reuniaoRegras()`), conversas (`agendaConversa()`, `agendaDois()`, `reuniaoSala()`) e telas (`agendaTelas()`, `reuniaoTelas()`). O Google é de mentira: nada sai para a internet.
+- `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), as telas e a agenda ligada pela conta. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
 - `dev/mesa.js`: junta os testes e os atalhos em uma linha, sem abrir janelas nem baixar arquivos.
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).
 - `dev/croqui_comodo.js`: confere o cômodo por medidas em várias posições.

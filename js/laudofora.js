@@ -11,7 +11,7 @@ export const foraDaqui = () => laudosFora().map(x => ({ id: x.id, numero: x.nume
 const estado = x => (x.emitidoEm ? `PDF gerado em ${G.dataBR(x.emitidoEm)}${x.mudou ? ', mudou depois' : ''}` : `sem PDF, mexido em ${G.dataBR(x.em)}`);
 export const cartaoFora = x => `<a class="cartao lf" href="#/v/${esc(x.id)}"><span class="mini t">${esc(x.doc)}</span><b>${esc(x.nome || 'Sem nome')}</b><span class="mini">${esc(x.pal)} ${esc(rotuloNum(x))} · ${estado(x)}</span><span class="mini">Está em outro aparelho: <b class="t">${esc(x.onde || 'sem nome')}</b></span></a>`;
 // a lista recolhida, para a tela inicial e a ficha do cliente
-export const blocoFora = l => (l.length ? `<details class="mais"><summary>Nos outros aparelhos da equipe <small>${l.length}</small></summary><div class="lista grade">${l.slice(0, 60).map(cartaoFora).join('')}</div>${l.length > 60 ? `<p class="mini">Aparecem os 60 mexidos por último. Os outros estão na busca.</p>${linkTudo}` : ''}</details>` : '');
+export const blocoFora = l => (l.length ? `<details class="mais"><summary>Nos outros aparelhos da equipe <small class="n">${l.length}</small></summary><div class="lista grade">${l.slice(0, 60).map(cartaoFora).join('')}</div>${l.length > 60 ? `<p class="mini">Aparecem os 60 mexidos por último. Os outros estão na busca.</p>${linkTudo}` : ''}</details>` : '');
 
 // o endereço de um laudo que não está aqui
 export function telaFora(C, x) {

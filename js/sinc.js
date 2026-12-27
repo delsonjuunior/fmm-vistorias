@@ -196,7 +196,7 @@ async function tirarDados() {
 export async function desligar({ apagar = false } = {}) { clearTimeout(relogio); if (indo) await indo.catch(() => {}); if (apagar) await tirarDados(); else await esquecer(); await largarConta(); await N.sair(); avisa('fim'); await redesenhar(true); }
 export const temRetrato = async () => (await loc.ler('antes-conta').catch(() => null))?.em || '';
 // volta ao que havia neste aparelho antes de ligar a conta. A conta não muda
-export async function voltarAntes() { const o = await loc.ler('antes-conta'); if (!o) return false; await largarConta(true); await esquecer(); for (const g of GAV) { for (const x of await db.listar(g)) await db.excluir(g, x.id); for (const x of o.d[g]) await db.gravar(g, x, true); } if (o.E) cfg.trocar(o.E); await N.sair(); await loc.apagar('antes-conta'); avisa('fim'); return true; }
+export async function voltarAntes() { const o = await loc.ler('antes-conta'); if (!o) return false; await largarConta(true); await esquecer(); for (const g of GAV) { for (const x of await db.listar(g)) await db.excluir(g, x.id); for (const x of o.d[g]) await db.gravar(g, x, true); } cfg.trocar(o.E || null); await N.sair(); await loc.apagar('antes-conta'); avisa('fim'); return true; }
 
 // a memória desta janela, lida de novo: ao abrir o app e quando outra janela recebe dados, entra ou sai
 export async function recomecar() {

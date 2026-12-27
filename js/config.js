@@ -61,7 +61,7 @@ const curiosos = new Set(); export const aoSalvar = f => { curiosos.add(f); retu
 export const reler = () => { cache = null; return ler(); };   // outra janela gravou
 // cópia de segurança: o texto guardado e a troca dos dados da empresa pelos da cópia
 export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
-export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify({ ...c, google: undefined })); return ler(); }
+export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify(c && { ...c, google: undefined })); return ler(); }   // sem nada: volta ao de fábrica
 // imagens da empresa: logo, assinaturas, fotos dos equipamentos e dos recursos da proposta
 export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
 

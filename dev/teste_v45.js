@@ -10,6 +10,7 @@ import * as Gg from '../js/gagenda.js';
 import * as Lg from '../js/ligagoogle.js';
 import * as Tg from '../js/telagagenda.js';
 import * as Re from '../js/reuniao.js';
+import { emOrdem } from '../js/dia.js';
 import { textoGoogle, VERSAO_TEXTO } from '../js/roteirogoogle.js';
 import { rest, BASE, PASSE } from './google_rest.js';
 
@@ -97,6 +98,8 @@ export function agendaRegras() {
   // levar e desfazer
   const D4 = base(), a4 = Gg.levar(D4, 'v-t45-s1', { data: mais(9), hora: '15:00', min: 60 }); ve('levar: data, hora e duração', a4.o.vistoria === mais(9) && a4.o.hora === '15:00' && a4.o.dur === 60); Gg.voltarAtras(D4, 'v-t45-s1', a4.antes); ve('desfazer volta tudo, inclusive o que não existia', D4.servicos[0].vistoria === mais(3) && D4.servicos[0].hora === '09:00' && JSON.stringify(D4.servicos[0].dur) === JSON.stringify(base().servicos[0].dur)); ve('levar: prazo calculado não muda', Gg.levar(D4, 'p-dil-t45-s1', { data: h, hora: '', min: 0 }) === null);
   // código de outro aparelho
+  // Meu dia: os compromissos saem pela hora, e o que não é compromisso fica onde estava
+  { const x = (g, t, s, d) => ({ g, t, s, d }), a = '2026-12-28', o = emOrdem([x('prazo', 'Prazo', '', a), x('agenda', 'Vistoria às 14:00', '', a), x('agenda', 'Reunião', '09:00 · por vídeo', a), x('agenda', 'Visita', '', a), x('agenda', 'Visita às 16:00', '', '2026-12-27')]).map(i => i.t).join('|'); ve('Meu dia pela hora', o === 'Prazo|Visita às 16:00|Reunião|Vistoria às 14:00|Visita', o); }
   const cod = Tg.codigo(E), lid = Tg.lerCodigo(`Oi, segue:\n${cod.slice(0, 40)}\n${cod.slice(40)}`); ve('código leva a ligação inteira, mesmo quebrado em linhas', lid?.url === URLG && lid.senha === SENHA); ve('código errado', Tg.lerCodigo('FMM-AGENDA:xxxx') === null && Tg.lerCodigo('oi') === null);
   return Q;
 }

@@ -474,7 +474,7 @@ export const TUT = {
   ] },
   'v-fotos': { g: 'lau', t: 'Fotos gerais do imóvel', h: '#/v/{v}/fotos', p: [
     ['main label.btn.prim', 'Tirar foto', 'Fachada, acesso, porta da unidade e medidores. A primeira fachada pode ir na capa.', { em: '.linha2' }],
-    ['main [data-lay]', 'Arranjo no PDF', 'Quantas fotos por linha saem no laudo.', { em: '.chips, .lay, div' }],
+    ['main details.lay-esc', 'Arranjo no PDF', 'Quantas fotos por linha saem no laudo. No automático, o app decide pela quantidade.'],
     ['main .foto || main figure', 'Foto', 'Toque para marcar, enquadrar ou ocultar um rosto ou uma placa. A legenda sai no laudo.'], QF,
     CONCLUI(),
   ] },
@@ -764,8 +764,8 @@ export const TUT = {
   ] },
   'emp-equipe': { g: 'emp', t: 'Equipe e assinaturas', h: '#/empresa/equipe', p: [
     ['main details || main .cx', 'Responsável técnico', 'O nome, o cargo e o registro no conselho. Saem em todos os laudos.'],
-    ['main [data-g][open] [data-f="email"]', 'E-mail da pessoa', 'É o da conta do Google dela. Serve para entrar na conta da empresa e ligar a própria agenda.', { em: '.fld', novo: 1 }],
-    ['main [data-assina]', 'Assinatura', 'Desenhe uma vez e use nos próximos documentos.'],
+    ['main [data-g][open] [data-f="email"] || main [data-g]', 'E-mail da pessoa', e => `${e?.matches?.('[data-g]') ? 'Fica dentro do cartão da pessoa. ' : ''}É o da conta do Google dela. Serve para entrar na conta da empresa e ligar a própria agenda.`, { em: '.fld', novo: 1 }],
+    ['main [data-assina] || main [data-g]', 'Assinatura', e => `${e?.matches?.('[data-g]') ? 'Também fica dentro do cartão. ' : ''}Desenhe uma vez e use nos próximos documentos.`],
     ['#enadd', 'Adicionar profissional', 'Quem faz a vistoria, se for outra pessoa. O nome aparece no laudo ao lado do responsável.'],
   ] },
   'emp-equip': { g: 'emp', t: 'Equipamentos', h: '#/empresa/equipamentos', p: [

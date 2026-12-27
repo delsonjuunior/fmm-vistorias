@@ -28,7 +28,7 @@ const quemMuda = k => (SO_GESTAO.includes(k) ? 'Só quem é da gestão muda' : '
 export const seMuda = (C, k, f) => (...a) => (mudaEmpresa(k) ? f(...a) : void C.toast(`${quemMuda(k)} isto.`, 4000));
 // uma página inteira: quem não pode só lê, com os campos desligados. menos: o que continua ligado. t: o que dizer no alto
 export function soLer(cx, k, menos = '', t = '') {
-  if (mudaEmpresa(k) || !cx) return; const fica = `[data-ajuda],[role="tab"]${menos && `,${menos}`}`;
+  if (mudaEmpresa(k) || !cx) return; const fica = `[data-ajuda],[role="tab"]${menos && `,${menos}`}`; cx.classList.add('lendo');
   cx.querySelectorAll('input,textarea,select,button').forEach(e => { if (!e.matches(fica)) e.disabled = true; }); cx.querySelectorAll('label.btn').forEach(e => { if (!e.matches(fica)) e.hidden = true; });
   cx.insertAdjacentHTML('afterbegin', `<p class="aviso neutro">${t || `${quemMuda(k)} esta página.`}</p>`);
 }

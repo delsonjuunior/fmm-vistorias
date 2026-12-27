@@ -277,7 +277,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '4.5.1';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '4.5.2';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = cfg.quemUsa(E);
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -1990,4 +1990,8 @@ montarMenu(`Versão ${VERSAO}`); acompanharConta(CTX); iniciarTour(CTX);
 const doGoogle = Nu.voltando(), abre = { dia: '#/dia', gestao: '#/gestao' }[localStorage.getItem('fmm-abre')]; if (abre && !location.hash && !doGoogle) history.replaceState(null, '', abre);
 // a volta da tela de entrada do Google: troca o código pela entrada e limpa o endereço
 const entrarDaVolta = async () => { if (!doGoogle) return ''; try { const t = await Nu.voltar(); history.replaceState(null, '', Nu.casa() + t); Sc.logo(200); return ''; } catch (e) { history.replaceState(null, '', Nu.casa() + (e.tela || '#/conta')); return e.message; } };
-voltarResgate().catch(() => 0).then(async n => { const erro = await entrarDaVolta(); await Sc.pronta(); rota(); if (erro) toast(erro, 9000); else if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });
+// quem ainda não entrou vê o motivo na própria tela da conta, até tentar de novo. Quem já está na conta vê só um aviso
+const contarErro = async m => { if (!m) return ''; if (!Nu.conta() || await Nu.entrada()) return m; await Sc.guardar(s => { s.erro = { k: 'volta', m, em: new Date().toISOString() }; }); return ''; };
+// voltar do Google pelo botão do navegador traz a tela como estava, com o botão ainda ocupado
+addEventListener('pageshow', e => { if (e.persisted && /^#\/(conta|gestao\/agenda)/.test(location.hash)) rota(); });
+voltarResgate().catch(() => 0).then(async n => { const erro = await entrarDaVolta().then(contarErro); await Sc.pronta(); rota(); if (erro) toast(erro, 9000); else if (n) toast('A última mudança, que não tinha terminado de gravar, foi recuperada.', 5000); });

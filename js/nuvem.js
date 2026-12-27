@@ -36,7 +36,7 @@ export const ref = url => (String(url).match(/^https:\/\/([a-z0-9-]+)\.supabase\
 export function lerEndereco(t) {
   const s = String(t || '').trim(), m = s.match(/https?:\/\/([a-z0-9]{12,40})\.supabase\.(?:co|in)/i) || s.match(/supabase\.com\/dashboard\/project\/([a-z0-9]{12,40})/i) || s.match(/^([a-z0-9]{20})$/i);
   if (m) return { url: `https://${m[1].toLowerCase()}.supabase.co` };
-  return { erro: s ? 'Este não parece o endereço do projeto. Ele começa com https:// e termina com .supabase.co' : 'Cole o endereço do projeto.' };
+  return { erro: s ? 'Este não parece o endereço do projeto. Abra o projeto no Supabase e copie o que está na barra de endereço do navegador.' : 'Cole o endereço do projeto.' };
 }
 const miolo = jwt => { try { return JSON.parse(new TextDecoder().decode(de64(jwt.split('.')[1]))); } catch { return null; } };
 // só a chave pública. A secreta abre o banco inteiro: nunca entra no app
@@ -57,9 +57,9 @@ export function lerConvite(t) {
 }
 
 // ---------- o pedido ----------
-async function ir(c, caminho, corpo, cab = {}, tempo = 40000) {
+async function ir(c, caminho, corpo, cab = {}, tempo = 40000) {   // corpo null: só lê
   if (navigator.onLine === false) throw falha('rede'); const a = new AbortController(), t = setTimeout(() => a.abort(), tempo); let r, j = null;
-  try { r = await fetch(c.url + caminho, { method: 'POST', headers: { apikey: c.chave, 'Content-Type': 'application/json', ...cab }, body: JSON.stringify(corpo ?? {}), signal: a.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); const x = await r.text(); try { j = x ? JSON.parse(x) : null; } catch { /* não é do banco */ } }
+  try { r = await fetch(c.url + caminho, { ...(corpo === null ? { method: 'GET', headers: { apikey: c.chave, ...cab } } : { method: 'POST', headers: { apikey: c.chave, 'Content-Type': 'application/json', ...cab }, body: JSON.stringify(corpo ?? {}) }), signal: a.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); const x = await r.text(); try { j = x ? JSON.parse(x) : null; } catch { /* não é do banco */ } }
   catch (e) { throw falha(e?.name === 'AbortError' ? 'demora' : navigator.onLine === false ? 'rede' : 'endereco'); } finally { clearTimeout(t); }
   return { st: r.status, j };
 }
@@ -71,6 +71,11 @@ function erroDe({ st, j }) {
 }
 // o projeto existe, a chave vale e o banco foi preparado?
 export async function testar(c) { const r = await ir(c, '/rest/v1/rpc/fmm_versao'); if (r.st >= 300 || !r.j?.ok) throw r.st < 300 ? falha('sql') : erroDe(r); return r.j.versao; }
+// como está a entrada do projeto. O Supabase mostra isto sem pedir quem é. Só conta como desligado o que ele diz que está
+export async function lerEntrada(c, tempo = 15000) {
+  const r = await ir(c, '/auth/v1/settings', null, {}, tempo); if (!r.j?.external) throw r.st < 300 || r.st === 404 ? new Falha('falha', 'O Supabase não informou como está a entrada. Confira você, item por item.') : erroDe(r);
+  return { google: r.j.external.google !== false, email: r.j.external.email === true, novos: r.j.disable_signup !== true };
+}
 
 let sessao; export const relerEntrada = () => { sessao = undefined; };   // undefined: ainda não lida
 export async function entrada() { if (sessao === undefined) sessao = (await loc.ler(SESSAO).catch(() => null)) || null; const c = conta(); return sessao && c && sessao.url === c.url ? sessao : null; }
@@ -97,17 +102,28 @@ export async function pedir(nome, corpo, tempo) {
 // a agenda própria do app, a lista de agendas e a leitura das outras. Nada de e-mail, arquivos ou contatos
 export const ESCOPOS = ['https://www.googleapis.com/auth/calendar.app.created', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events.readonly'];
 // email: o que o Google já mostra escolhido. mesmo: só vale esse e-mail (ligar a agenda não pode trocar a pessoa que está no aparelho)
+// Sem e-mail definido, pede a lista de contas: com um Google só aberto no navegador, ele entraria direto com o dono do computador
 export async function entrar({ agenda = true, volta = '#/conta', email = '', mesmo = false } = {}, vai = u => { location.href = u; }) {
   const c = conta(); if (!c) throw falha('endereco'); if (navigator.onLine === false) throw falha('rede');
+  // com o Google desligado no projeto, a pessoa cairia numa página de erro em inglês. Sem resposta clara, segue
+  const x = await lerEntrada(c, 6000).catch(e => { if (e.k === 'pausada') throw e; return null; }); if (x && !x.google) throw new Falha('preparo', 'A entrada com o Google ainda não está ligada no Supabase. Quem preparou a conta confere o passo 5.');
   const v = para64(crypto.getRandomValues(new Uint8Array(48))), h = para64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   await loc.gravar({ id: IDA, v, em: Date.now(), volta, agenda, url: c.url, so: mesmo ? email : '' });
-  vai(`${c.url}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: casa(), ...(agenda ? { scopes: ESCOPOS.join(' ') } : {}), code_challenge: h, code_challenge_method: 's256', ...(agenda ? { access_type: 'offline', prompt: 'consent' } : { prompt: 'select_account' }), ...(email ? { login_hint: email } : {}) })}`);
+  vai(`${c.url}/auth/v1/authorize?${new URLSearchParams({ provider: 'google', redirect_to: casa(), ...(agenda ? { scopes: ESCOPOS.join(' ') } : {}), code_challenge: h, code_challenge_method: 's256', ...(agenda ? { access_type: 'offline', prompt: email ? 'consent' : 'select_account consent' } : { prompt: 'select_account' }), ...(email ? { login_hint: email } : {}) })}`);
+}
+// por que o Google ou o Supabase não completaram, com o que fazer
+function porque(q) {
+  const k = q.get('error_code') || '', d = q.get('error_description') || '';
+  if (k === 'signup_disabled') return 'O Supabase não está aceitando pessoas novas. Quem preparou a conta liga "Allow new users to sign up", no passo 5.';
+  if (/exchange external code/i.test(d)) return 'O Supabase não conseguiu confirmar a entrada com o Google. Quem preparou a conta confere o Client ID e o Client secret, no passo 5.';
+  if (/^(bad_oauth|oauth|flow_state)_/.test(k)) return 'A entrada demorou e venceu. Toque em "Entrar com o Google" de novo.';
+  return q.get('error') === 'access_denied' ? 'A entrada foi cancelada na tela do Google.' : `O Google não completou a entrada: ${(d || q.get('error') || k).slice(0, 160)}`;
 }
 export const voltando = (l = location) => /[?&#](code|error|error_code)=/.test(l.search + l.hash) && !/^#\//.test(l.hash);
 // a volta do Google: troca o código pela entrada. Devolve a tela em que a pessoa estava
 export async function voltar(l = location) {
   const q = new URLSearchParams(l.search.replace(/^\?/, '') || l.hash.replace(/^#/, '')), ida = await loc.ler(IDA).catch(() => null), c = conta(); await loc.apagar(IDA).catch(() => {}); const tela = ida?.volta || '#/conta';
-  if (q.get('error') || q.get('error_code')) throw Object.assign(new Falha('falha', q.get('error') === 'access_denied' ? 'A entrada foi cancelada na tela do Google.' : `O Google não completou a entrada: ${(q.get('error_description') || q.get('error') || '').slice(0, 160)}`), { tela });
+  if (q.get('error') || q.get('error_code')) throw Object.assign(new Falha('falha', porque(q)), { tela });
   if (!ida || !c || ida.url !== c.url) throw Object.assign(new Falha('falha', 'A entrada começou em outro navegador ou venceu. Toque em "Entrar com o Google" de novo.'), { tela });
   const r = await ir(c, '/auth/v1/token?grant_type=pkce', { auth_code: q.get('code'), code_verifier: ida.v }); if (r.st >= 300 || !r.j?.access_token) throw Object.assign(r.st >= 500 ? erroDe(r) : new Falha('falha', 'O código de entrada venceu. Toque em "Entrar com o Google" de novo.'), { tela });
   const veio = r.j.user?.email || ''; if (ida.so && veio && veio.toLowerCase() !== ida.so.toLowerCase()) throw Object.assign(new Falha('falha', `Na tela do Google foi escolhido outro e-mail (${veio}). Para ligar a agenda, escolha ${ida.so}.`), { tela });
@@ -122,7 +138,7 @@ export async function sair() {
 // ---------- o passe da agenda do Google, que vence a cada hora ----------
 export async function passeAgenda(novo = false) {
   const g = await loc.ler(AGENDA).catch(() => null); if (!g) throw falha('entrar', 'para ligar a agenda'); if (!novo && g.ate - Date.now() > 60000) return g.a;
-  if (!g.r) throw new Falha('agenda', 'O Google não deu a renovação da agenda. Entre de novo com o Google e deixe marcadas as permissões da agenda.');
+  if (!g.r) throw new Falha('agenda', 'O Google não deu a renovação da agenda. Entre de novo com o Google e marque todas as permissões da agenda.');
   return sozinho('fmm-agenda-passe', async () => {
     const x = await loc.ler(AGENDA); if (x && x.a !== g.a && x.ate - Date.now() > 60000) return x.a; const r = await pedir('fmm_google', { p_renova: g.r });
     if (!r?.ok) throw r?.motivo === 'chaves' ? new Falha('chaves', 'Falta guardar na conta o ID e o segredo do Google, para a agenda continuar ligada depois da primeira hora.') : r?.motivo === 'vencida' ? new Falha('agenda', 'A autorização da agenda venceu. Entre de novo com o Google.') : new Falha('servidor', `O Google não renovou a agenda agora${r?.msg ? `: ${r.msg}` : ''}. O app tenta de novo.`);

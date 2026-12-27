@@ -322,6 +322,12 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - no croqui, na anotação e no enquadramento da foto, os botões do topo cabem inteiros em celulares estreitos;
    - em **Arrumar as fotos**, o aviso com "Desfazer" não cobre mais a lista de **Passar para…**;
    - o painel e o tutorial do Financeiro passam a chamar a aba pelo nome certo, **Caixa**.
+40. Primeira entrada na conta da empresa (4.5.2):
+   - na primeira entrada, o Google sempre mostra a lista de contas. Antes, em um computador com um Google só aberto, ele podia seguir direto com a conta de outra pessoa;
+   - os seis passos da preparação usam os nomes que o Supabase e o Google mostram hoje. No passo 5, o botão **Conferir a entrada** diz o que ainda falta ligar;
+   - quem parou a preparação no meio encontra, em **Conta da empresa**, o botão **Continuar os passos**;
+   - se a entrada não der certo, o motivo fica escrito na tela da conta, com o que fazer;
+   - quem já entrou manda o link para o próprio celular ou tablet em **Entrar em outro aparelho seu**.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.

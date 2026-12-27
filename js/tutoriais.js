@@ -748,10 +748,12 @@ export const TUT = {
     ['#ctpes', 'Pessoas', 'Inclua cada uma com o e-mail do Google. Toque no nome para escolher o que ela vê: só o próprio trabalho, o de todos ou também os valores.'],
     ['#ctgg', 'Chaves do Google', 'Com elas guardadas, a agenda de cada pessoa fica ligada sem precisar autorizar de novo.'],
     ['#ctma', 'A sua agenda do Google', 'Mostra se está ligada e abre a escolha do que vai e do que aparece.'],
+    ['#ctoutro', 'No celular e no tablet', 'Mande o link para você e entre com o mesmo e-mail em cada aparelho.'],
   ] },
   'conta-preparar': { g: 'emp', t: 'Preparar a conta', h: '#/conta/preparar', p: [
     ['main details.prep', 'Um passo por vez', 'Toque no passo para abrir. O que já foi feito ganha a marca, e você pode parar e continuar depois.'],
     ['main [data-passo="3"]', 'O texto do banco', 'O app escreve o texto que cria a conta. Você só copia e cola.'],
+    ['main [data-passo="5"]', 'Confira antes de entrar', 'O botão "Conferir a entrada" mostra o que ainda falta ligar no Supabase.'],
     ['main [data-passo="6"]', 'No fim, a equipe', 'A gestora entra primeiro e inclui as outras pessoas. Cada uma recebe um convite.'],
   ] },
   'emp-dados': { g: 'emp', t: 'Dados, logo e apresentação', h: '#/empresa/dados', p: [

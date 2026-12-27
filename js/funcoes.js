@@ -49,5 +49,6 @@ export const modeloDe = (l, tudo) => MODELOS_F.find(m => m.tudo === !!tudo && me
 export const cabe = (l, limite) => (limite ? l.filter(k => limite.includes(k) || (k.startsWith('t-') && limite.includes(TODOS_TIPOS))) : l);   // limite: o que o plano da empresa tem. Vazio: tudo
 // o que está liberado e o que não está, em palavras. limite: o que o plano da empresa tem
 export function resumoF(l, limite = null) { const tem = cabe(l, limite), nos = FUNCOES.filter(f => !limite || limite.includes(f.k)); return { pode: GRUPOS_F.map(([g, t]) => [t, nos.filter(f => f.g === g && tem.includes(f.k)).map(f => f.t)]).filter(x => x[1].length), nao: nos.filter(f => !tem.includes(f.k)).map(f => f.t) }; }
+export const nomesF = l => l.join(' · ');   // quase todo nome de função tem "e" no meio ("Caixa e decisões"): juntar os dois últimos com outro "e" confunde
 // os tipos em palavras: "todos os tipos", "3 tipos: …"
 export function tiposTxt(l) { if (!l.includes('laudos')) return ''; if (l.includes(TODOS_TIPOS)) return 'todos os tipos de laudo'; const t = TIPOS_F.filter(x => l.includes(x.k)).map(x => x.t); return t.length ? t.join(', ') : 'nenhum tipo de laudo'; }

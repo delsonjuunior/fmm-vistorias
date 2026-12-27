@@ -3,7 +3,7 @@
 import * as G from './gestao.js';
 import * as N from './nuvem.js';
 import { acesso } from './acesso.js';
-import { TODAS, resumoF, tiposTxt } from './funcoes.js';
+import { TODAS, nomesF, resumoF, tiposTxt } from './funcoes.js';
 import { esc, campo, area, chave, chips, dinheiro, numero, ligarCampos, janela } from './campos.js';
 import { plural, listaTxt } from './analise.js';
 import { nesta, refazer } from './guarda.js';
@@ -49,7 +49,7 @@ function lista() {
 }
 
 // ---------- uma empresa ----------
-const htmlPlano = l => { if (!l) return '<p>Tudo o que o app tem, e o que ele ganhar depois.</p>'; const r = resumoF(l), t = tiposTxt(l); return `<dl class="us-p">${r.pode.map(([g, f]) => `<div><dt>${esc(g)}</dt><dd>${esc(listaTxt(f))}</dd></div>`).join('')}${t ? `<div><dt>Tipos de laudo</dt><dd>${esc(t.replace(/^todos os tipos de laudo$/, 'todos'))}</dd></div>` : ''}</dl>${r.nao.length ? `<p class="mini"><b>Fora do plano:</b> ${esc(listaTxt(r.nao))}.</p>` : ''}`; };
+const htmlPlano = l => { if (!l) return '<p>Tudo o que o app tem, e o que ele ganhar depois.</p>'; const r = resumoF(l), t = tiposTxt(l); return `<dl class="us-p">${r.pode.map(([g, f]) => `<div><dt>${esc(g)}</dt><dd>${esc(nomesF(f))}</dd></div>`).join('')}${t ? `<div><dt>Tipos de laudo</dt><dd>${esc(t.replace(/^todos os tipos de laudo$/, 'todos'))}</dd></div>` : ''}</dl>${r.nao.length ? `<p class="mini"><b>Fora do plano:</b> ${esc(nomesF(r.nao))}</p>` : ''}`; };
 const dl = l => `<dl class="dia-f">${l.filter(x => cheio(x[1])).map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 function ficha(x, re) {
   const [c, t] = estadoEmp(x), u = x.uso, d = parada(x), g = x.gestores, falta = g.filter(p => !p.tem), venceu = x.ate && x.ate < D.hoje, b = (k, a, s, cl = 'sec') => `<button type="button" class="btn ${cl}" data-fz="${k}">${a}<small>${s}</small></button>`;

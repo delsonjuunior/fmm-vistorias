@@ -6,7 +6,7 @@ import * as G from './gestao.js';
 import * as N from './nuvem.js';
 import * as Sc from './sinc.js';
 import { acesso, ehGeral } from './acesso.js';
-import { DINHEIRO, FUNCOES, GRUPOS_F, MODELOS_F, TIPOS_F, TODOS_TIPOS, funcao, ligar, desligar, modeloDe, cabe, resumoF, tiposTxt } from './funcoes.js';
+import { DINHEIRO, FUNCOES, GRUPOS_F, MODELOS_F, TIPOS_F, TODOS_TIPOS, funcao, ligar, desligar, modeloDe, cabe, nomesF, resumoF, tiposTxt } from './funcoes.js';
 import { esc, campo, chave, chips, escolha, ligarCampos, janela } from './campos.js';
 import { plural, listaTxt } from './analise.js';
 import { nesta, refazer } from './guarda.js';
@@ -49,9 +49,9 @@ const docNome = d => (String(d).includes('/') ? 'CNPJ' : 'CPF');
 export function htmlPode(p, limite = null) {
   if (p.geral) return '<p>Tudo, mais os usuários e as empresas clientes.</p>'; if (p.gestao) return '<p>Tudo o que a empresa tem, mais os usuários dela.</p>';
   const r = resumoF(p.funcoes || [], limite), t = tiposTxt(p.funcoes || []);
-  return `<dl class="us-p">${r.pode.map(([g, l]) => `<div><dt>${esc(g)}</dt><dd>${esc(listaTxt(l))}</dd></div>`).join('') || '<div><dd>Nenhuma função.</dd></div>'}${t ? `<div><dt>Tipos de laudo</dt><dd>${esc(t.replace(/^todos os tipos de laudo$/, 'todos'))}</dd></div>` : ''}<div><dt>Trabalho</dt><dd>${p.tudo ? 'vê o de todos' : 'só o que a pessoa criou e o que está no nome dela'}</dd></div></dl>`;
+  return `<dl class="us-p">${r.pode.map(([g, l]) => `<div><dt>${esc(g)}</dt><dd>${esc(nomesF(l))}</dd></div>`).join('') || '<div><dd>Nenhuma função.</dd></div>'}${t ? `<div><dt>Tipos de laudo</dt><dd>${esc(t.replace(/^todos os tipos de laudo$/, 'todos'))}</dd></div>` : ''}<div><dt>Trabalho</dt><dd>${p.tudo ? 'vê o de todos' : 'só o que a pessoa criou e o que está no nome dela'}</dd></div></dl>`;
 }
-const htmlNao = (p, limite) => { const r = resumoF(p.funcoes || [], limite); return p.gestao || p.geral || !r.nao.length ? '' : `<p>${esc(listaTxt(r.nao))}.</p>`; };
+const htmlNao = (p, limite) => { const r = resumoF(p.funcoes || [], limite); return p.gestao || p.geral || !r.nao.length ? '' : `<p>${esc(nomesF(r.nao))}</p>`; };
 
 // ---------- onde: a própria empresa ou uma cliente ----------
 // { id (null: a própria), nome, casa, limite (funções do plano), max (pessoas do plano), ate, base (endereço das telas), volta, lista }
@@ -225,7 +225,7 @@ const prazoTxt = d => (d ? `até ${G.dataBR(d)}` : 'sem prazo');
 function mudancas(det) {
   const o = [], d = det || {};
   if (d.geral) o.push(d.geral[1] ? 'passou para a gestão geral' : 'saiu da gestão geral'); else if (d.gestao) o.push(d.gestao[1] ? 'passou para a gestão da conta' : 'saiu da gestão da conta');
-  if (d.funcoes) { const [a, b] = d.funcoes.map(x => x || []), mais = b.filter(k => !a.includes(k)), menos = a.filter(k => !b.includes(k)); if (!d.funcoes[1]) o.push('todas as funções no plano'); else { if (mais.length) o.push(`ligou ${listaTxt(mudou(mais))}`); if (menos.length) o.push(`desligou ${listaTxt(mudou(menos))}`); } }
+  if (d.funcoes) { const [a, b] = d.funcoes.map(x => x || []), mais = b.filter(k => !a.includes(k)), menos = a.filter(k => !b.includes(k)); if (!d.funcoes[1]) o.push('todas as funções no plano'); else { if (mais.length) o.push(`ligou ${mudou(mais).join(', ')}`); if (menos.length) o.push(`desligou ${mudou(menos).join(', ')}`); } }
   if (d.tudo && !d.gestao && !d.geral) o.push(d.tudo[1] ? 'passou a ver o trabalho de todos' : 'passou a ver só o próprio trabalho'); if (d.ate) o.push(`prazo ${prazoTxt(d.ate[1])} (era ${prazoTxt(d.ate[0])})`);
   Object.keys(NOMEC).filter(k => d[k]).forEach(k => o.push(['plano', 'pessoas'].includes(k) ? `${NOMEC[k]} passou de ${d[k][0] || 'nenhum'} para ${d[k][1] || 'nenhum'}` : `mudou ${NOMEC[k]}`)); return o.join('; ');
 }

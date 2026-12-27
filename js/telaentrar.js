@@ -4,7 +4,7 @@ import * as N from './nuvem.js';
 import * as Po from './porteiro.js';
 import { ESPACO, donoDe, irPara, oQueTem } from './espaco.js';
 import { acesso } from './acesso.js';
-import { resumoF } from './funcoes.js';
+import { nomesF, resumoF } from './funcoes.js';
 import { esc } from './campos.js';
 import { plural, listaTxt } from './analise.js';
 import { linkZap } from './clientes.js';
@@ -75,7 +75,7 @@ function primeiro(m = '') {
 }
 function criar(l, codigo, x) {
   const e = x.eu, n = String(x.nome || '').trim().split(/\s+/)[0], r = resumoF(e.funcoes || [], x.limite), so = e.geral ? 'Tudo, mais os usuários e as empresas clientes.' : e.gestao ? 'Tudo o que a empresa tem, mais os usuários dela.' : '';
-  pagina(`<h1>Olá${n ? `, ${esc(n)}` : ''}</h1><section class="ent-r"><p><b>${esc(x.empresa)}</b> liberou o seu acesso${e.ate ? ` até ${dataBR(e.ate)}` : ''}.</p>${so ? `<p>${so}</p>` : `<dl>${r.pode.map(([t, f]) => `<div><dt>${esc(t)}</dt><dd>${esc(listaTxt(f))}</dd></div>`).join('')}</dl>`}</section>
+  pagina(`<h1>Olá${n ? `, ${esc(n)}` : ''}</h1><section class="ent-r"><p><b>${esc(x.empresa)}</b> liberou o seu acesso${e.ate ? ` até ${dataBR(e.ate)}` : ''}.</p>${so ? `<p>${so}</p>` : `<dl>${r.pode.map(([t, f]) => `<div><dt>${esc(t)}</dt><dd>${esc(nomesF(f))}</dd></div>`).join('')}</dl>`}</section>
     <form class="form"><p>Agora crie a sua senha. Só você fica sabendo qual é.</p><input class="ent-u" name="username" autocomplete="username" value="${esc(l)}" readonly tabindex="-1" aria-hidden="true">${senhaIn('en1', 'Senha nova', 'new-password')}${senhaIn('en2', 'Repita a senha', 'new-password')}<p class="mini">Pelo menos 8 letras, números ou símbolos.</p><div data-er role="alert"></div><button class="btn prim grande">Criar a senha e entrar</button></form>`);
   ligarPartes(); enviar('Criando…', async () => { const a = q('#en1').value, f = N.senhaFraca(a, l, x.nome); if (f) return void erro(f); if (a !== q('#en2').value) return void erro('As duas senhas estão diferentes.'); return chegou(await N.criarSenha(x.porta, codigo, a, conta())); });
 }

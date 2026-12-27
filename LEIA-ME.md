@@ -334,17 +334,17 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **agenda do Google**, opcional: cada pessoa liga a própria depois de entrar, e pode ser de outro e-mail;
    - **como preparar**: em **Empresa › Login e conta online**, em quatro passos, uma vez só, com uma conta gratuita do Supabase no nome da empresa. Os documentos das pessoas são digitados ali e vão direto para o banco da empresa: nada disso fica no código do app;
    - quem tinha guardado a conta na 4.5.2 continua com o app aberto, e o endereço já vem preenchido nos passos novos.
-42. Mudança para o endereço próprio (5.0.1). Os dados ficam no aparelho e pertencem ao endereço, então cada aparelho leva os seus por uma cópia de segurança:
+42. Painel completo, endereço em partes e várias visitas (5.0.0.1):
+   - **Painel da empresa**: aparece inteiro também no aparelho em que ainda não há serviço nem lançamento, com a explicação do começo em cima;
+   - **endereço**: rua, número, complemento, bairro e cidade em campos separados, no cliente, no imóvel e no serviço novo. Depois da busca pelo CEP, o cursor vai para o número. No laudo e na proposta, o endereço continua saindo em uma linha;
+   - **Visitas ao imóvel**, na ficha do serviço: quantas forem precisas, uma por uma ou em série. Todas aparecem na agenda e no Meu dia.
+43. Mudança para o endereço próprio (5.0.1). Os dados ficam no aparelho e pertencem ao endereço, então cada aparelho leva os seus por uma cópia de segurança:
    - quando **app.fmmengenharia.com.br** entra no ar, o app no endereço antigo percebe sozinho e mostra o aviso no início;
    - **Mudança de endereço**: quatro passos, com o texto certo para Android, iPhone e computador. Guardar a cópia, abrir e instalar o app novo, trazer a cópia e conferir;
    - se algo mudar depois da cópia, o primeiro passo volta a ficar pendente;
    - no endereço novo, o início oferece **Trazer a cópia** enquanto o app está vazio;
    - **Já está tudo no novo** encerra o app antigo naquele aparelho, sem apagar nada. Dá para abrir o antigo mesmo assim;
    - as páginas de teste da pasta `dev` só funcionam no computador, no endereço local.
-42. Painel completo, endereço em partes e várias visitas (5.0.0.1):
-   - **Painel da empresa**: aparece inteiro também no aparelho em que ainda não há serviço nem lançamento, com a explicação do começo em cima;
-   - **endereço**: rua, número, complemento, bairro e cidade em campos separados, no cliente, no imóvel e no serviço novo. Depois da busca pelo CEP, o cursor vai para o número. No laudo e na proposta, o endereço continua saindo em uma linha;
-   - **Visitas ao imóvel**, na ficha do serviço: quantas forem precisas, uma por uma ou em série. Todas aparecem na agenda e no Meu dia.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
@@ -496,12 +496,9 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v45.js`: confere a agenda do mês, a ligação com o Google Agenda e a reunião pelo Meet, em regras (`agendaRegras()`, `reuniaoRegras()`), conversas (`agendaConversa()`, `agendaDois()`, `reuniaoSala()`) e telas (`agendaTelas()`, `reuniaoTelas()`). O Google é de mentira: nada sai para a internet.
 - `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), todas as telas com cada combinação de funções (`contaFuncoes()`), os tutoriais (`contaTutoriais()`) e a agenda ligada pelo login. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
 - `dev/teste_entrada.js`: faz o caminho inteiro, com o app recarregando de verdade: preparar a conta, criar a senha, entrar, cuidar dos usuários e das empresas clientes, vencer, bloquear e trocar de pessoa no aparelho (`comecar('tudo')`, `nota()`, `terminar()`). Não roda na porta 8765, onde pode haver dados de verdade: ligue outra com `servidor.ps1 -Porta 8770`. `dev/antes_nuvem.js` põe o servidor de mentira antes de o app abrir.
-<<<<<<< HEAD
 - `dev/teste_mudanca.html`: faz a mudança de endereço inteira entre duas portas, do aviso ao app antigo encerrado, e compara os dados dos dois lados (`M.tudo()`, `M.nota()`). Ligue `servidor.ps1 -Porta 8770` e `servidor.ps1 -Porta 8771 -Cors`. Apaga o que houver nessas duas portas.
 - `dev/so_aqui.js`: impede que as páginas de teste funcionem fora do endereço local.
-=======
 - `dev/teste_ajustes.js`: confere o endereço em partes, o painel sem dados e as visitas do serviço (`regras()`, `telas()`). A busca do CEP é de mentira.
->>>>>>> ajustes-50
 - `dev/mesa.js`: junta os testes e os atalhos em uma linha, sem abrir janelas nem baixar arquivos.
 - `dev/passo.js`: percorre as telas como uma pessoa faria, pelo nome dos botões (`ligar()`).
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).

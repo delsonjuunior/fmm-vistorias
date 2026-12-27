@@ -315,6 +315,9 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **o que continua no aparelho**: laudos, fotos, comprovantes e assinaturas. O laudo de outra pessoa aparece na lista, com o nome de quem está com ele. A conta não substitui a cópia de segurança;
    - **como preparar**: em **Empresa › Conta da empresa › Ver os passos**. Uma pessoa faz uma vez, no computador, com contas gratuitas no nome da empresa (Supabase e Google). Nenhuma chave fica no código do app;
    - correções: a ficha **Acompanhamento da abertura** compara as leituras pela data, também quando são de meses diferentes; a foto salva sai com a terminação .jpg; **Adicionar locais** funciona na compra que ainda não tem nenhum; a proposta resumida cabe em duas folhas, sem título sozinho no fim da folha; e a ficha só cita o ponto do croqui quando ele está marcado em uma planta do laudo.
+39. Acertos de tela (4.5.1):
+   - valores acima de R$ 100 mil encostavam um no outro no quadro **Caixa** do painel, e na seta da lista **Decisões**, em celulares estreitos;
+   - na leitura automática dos ensaios, o número não se separa mais da unidade no fim da linha, como já era no PDF.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.

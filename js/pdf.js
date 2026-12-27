@@ -19,7 +19,7 @@ import * as cfg from './config.js';
 import * as LAY from './layout.js';
 import * as CAPA from './pdfcapa.js';
 import { notaIA } from './ia.js';
-import { lerPos } from './numero.js';
+import { lerPos, semQuebra } from './numero.js';
 import { diaFoto, quandoFoto, ondeFoto } from './fotodados.js';
 import { fotosGerais } from './fotosgerais.js';
 import * as IDA from './idas.js';
@@ -349,8 +349,6 @@ function blocoFotos(fotos, lay, larg = LARG) {
 
 // letras do miolo na escala do layout (as muito pequenas não diminuem); a capa e o sumário ficam de fora
 const escFonte = fs => (ESC < 1 ? Math.max(fs * ESC, Math.min(fs, 7)) : fs * ESC);
-// Número e unidade, "item" e número, "NBR" e número ficam na mesma linha (espaço que não quebra).
-const semQuebra = s => s.replace(/(\d) (m[²³]?|mm|cm|km|kg|kN|MPa|kPa|[°º]C|%|lux|dB|V|A|W|kW|L)(?![\p{L}\p{N}])/gu, '$1\u00A0$2').replace(/(^|[^\p{L}])(item|itens|NBR|IEC|ISO|nº|arts?\.|R\$|folha|Foto) (?=\d)/gu, '$1$2\u00A0').replace(/(^|[^\p{L}])([Aa]nexo) (?=[A-Z](?!\p{L}))/gu, '$1$2\u00A0');
 // Em texto justificado o pdfmake abre espaço entre dois trechos vizinhos mesmo quando não há espaço entre eles ("Nome , CPF"). A pontuação passa para o trecho anterior.
 // Devolve listas novas: as listas do conteúdo podem ser as mesmas do catálogo ou da vistoria, que não podem mudar.
 function colar(n) {

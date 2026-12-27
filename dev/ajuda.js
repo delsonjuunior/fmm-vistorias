@@ -7,6 +7,7 @@ w.pausa = ms => new Promise(r => setTimeout(r, ms));
 w.jan = () => [...document.querySelectorAll('.modal')].at(-1);                       // a janela aberta por cima
 w.mb = re => [...(w.jan()?.querySelectorAll('button') || [])].find(b => re.test(b.innerText));   // botão dessa janela
 w.ir = async (h, ms = 700) => { location.hash = h; await w.pausa(ms); return document.documentElement.scrollHeight; };
+w.lido = s => document.querySelector(s).innerText.replace(/\u00a0/g, ' ');   // o texto como a pessoa lê, sem o espaço que prende o número à unidade
 w.tx = (n = 1500) => document.querySelector('main').innerText.replace(/\n+/g, ' | ').slice(0, n);
 w.bt = re => [...document.querySelectorAll('.modal button, .modal a, main button, main a, main label.btn, main summary')].find(b => re.test(b.innerText));
 w.item = i => document.querySelectorAll('.item')[i];

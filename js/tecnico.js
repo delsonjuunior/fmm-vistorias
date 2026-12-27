@@ -3,6 +3,7 @@
 // As ferramentas da tela principal chegam por ligar(); assim este arquivo não depende do app.js.
 import * as db from './db.js';
 import * as cfg from './config.js';
+import { semQuebra } from './numero.js';
 import { MANIF, manif, buscarManif, SISTEMAS, semAcento, minuscula, variacoes } from './catalogo.js';
 import { TERAPIAS, terapia, material, TIPO_TER, QUEM_TER } from './terapias.js';
 import { ENSAIOS, DO_TEMA, ensaio, lerLinha, lerConjunto, colsEnsaio, nLeituras, pontoNovo, registroNovo } from './ensaios.js';
@@ -556,7 +557,7 @@ function telaEnsaios(id) {
   J.temas.forEach(m => (DO_TEMA[m] || []).forEach(k => { if (!feitos.has(k) && !ligadas.has(k)) ligadas.set(k, []); }));
   v.ncs.forEach(n => (manif(n.tec?.man)?.en || []).forEach(k => { if (!feitos.has(k) && !ligadas.has(k)) ligadas.set(k, []); }));
   pagina('Ensaios e medições', `<div class="como-marcar"><span>${plural(J.ens.length, 'registro', 'registros')}</span>${I('ensaiosInv')}</div>
-    <div class="lista">${J.ens.map((e, i) => { const a = v.ambientes.find(x => x.id === e.ambId), c = lerConjunto(e.tp, e.pts, e); return `<a class="cartao fino" href="#/v/${v.id}/ensaios/${e.id}"><b>${codEnsaio(i)} · ${esc(nomeEnsaio(e))}</b><span>${a ? `${esc(nomeAmb(v, a))} · ` : ''}${plural(nLeituras(e), 'ponto', 'pontos')} · ${plural(e.fotos.length, 'foto', 'fotos')}</span><span class="mini">${esc(e.res || c?.t || '') || falta('sem resultado')}</span></a>`; }).join('') || '<p class="vazio">Nenhum ensaio registrado.</p>'}</div>
+    <div class="lista">${J.ens.map((e, i) => { const a = v.ambientes.find(x => x.id === e.ambId), c = lerConjunto(e.tp, e.pts, e); return `<a class="cartao fino" href="#/v/${v.id}/ensaios/${e.id}"><b>${codEnsaio(i)} · ${esc(nomeEnsaio(e))}</b><span>${a ? `${esc(nomeAmb(v, a))} · ` : ''}${plural(nLeituras(e), 'ponto', 'pontos')} · ${plural(e.fotos.length, 'foto', 'fotos')}</span><span class="mini">${esc(semQuebra(e.res || c?.t || '')) || falta('sem resultado')}</span></a>`; }).join('') || '<p class="vazio">Nenhum ensaio registrado.</p>'}</div>
     <button class="btn prim" id="emais">+ Registrar ensaio ou medição</button>
     ${ligadas.size ? `<h2>Sugeridos para este caso</h2><div class="cats">${[...ligadas].slice(0, 8).map(([k, hs]) => `<div class="cat-l"><button class="cat-n" data-ev="${k}"><b>${esc(ENSAIOS[k].t)}</b><small>${esc(ENSAIOS[k].p)}</small>${hs.length ? `<small>Ajuda a confirmar ou descartar: ${esc(hs.slice(0, 2).map(minuscula).join('; '))}</small>` : ''}</button><button class="btn mini-btn" data-en="${k}">+ Registrar</button></div>`).join('')}</div>` : ''}`);
   C.app.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => verEnsaio(b.dataset.ev));
@@ -566,7 +567,7 @@ function telaEnsaios(id) {
 function telaEnsaio(e) {
   const v = V(), J = v.invest, i = J.ens.indexOf(e), T = ensaio(e.tp), de = manter(() => telaEnsaio(e)), cols = colsEnsaio(e), grade = e.tp === 'lados', base = `invest.ens.${i}`;
   const eqs = v.equipamentos.map(k => cfg.equipamento(k)).filter(Boolean).map(q => [q.nome, q.modelo].filter(Boolean).join(' '));
-  const leitura = r => { const x = lerLinha(e.tp, r, e); return x ? `<p class="ler ${x.s}">${esc(x.t)}</p>` : ''; }, conj = lerConjunto(e.tp, e.pts, e);
+  const leitura = r => { const x = lerLinha(e.tp, r, e); return x ? `<p class="ler ${x.s}">${esc(semQuebra(x.t))}</p>` : ''; }, conj = lerConjunto(e.tp, e.pts, e);
   const fichas = ncsOrdenadas(v), un = r => r.match(/\((m|cm)\)$/)?.[1] || '', temTrena = e.pts.length && cols.some(([, r]) => un(r));   // medidas em m e cm aceitam a trena
   pagina(`${codEnsaio(i)} · ${nomeEnsaio(e)}`, `
     ${T ? `<div class="como-marcar"><span>${esc(T.p)}</span><button class="i" id="ecomo" aria-label="Como fazer">i</button></div>` : linhaT('Nome do ensaio', `${base}.nome`)}
@@ -578,7 +579,7 @@ function telaEnsaio(e) {
     ${temTrena ? C.trena.barra() : ''}
     ${grade ? '' : `<button class="btn sec" id="ptmais">+ Acrescentar ${e.tp === 'altura' ? 'leitura' : 'ponto'}</button>`}
     <div class="md-d" id="mddes"></div>
-    <div id="conj">${conj ? `<p class="ler ${conj.s}">${esc(conj.t)}</p>` : ''}</div>
+    <div id="conj">${conj ? `<p class="ler ${conj.s}">${esc(semQuebra(conj.t))}</p>` : ''}</div>
     ${texto('Resultado', `${base}.res`, 'o que as leituras mostram, em uma ou duas frases', 3)}
     ${conj || e.pts.some(r => lerLinha(e.tp, r, e)) ? '<button class="btn link" id="eusar">Usar a leitura automática no resultado</button>' : ''}
     ${texto('Condição do ensaio ou limitação', `${base}.lim`, 'ex.: feito dois dias depois da última chuva')}
@@ -589,7 +590,7 @@ function telaEnsaio(e) {
     <button class="btn perigo" id="edel">Excluir este registro</button>`, '/ensaios');
   ligarCampos(de); const { app, $ } = C;
   if ($('#ecomo')) $('#ecomo').onclick = () => verEnsaio(e.tp);
-  const reler = () => { e.pts.forEach((r, j) => { $(`#pl${j}`).innerHTML = leitura(r); }); const c = lerConjunto(e.tp, e.pts, e); $('#conj').innerHTML = c ? `<p class="ler ${c.s}">${esc(c.t)}</p>` : ''; $('#mddes').innerHTML = desenhoDaTela(C, e); };
+  const reler = () => { e.pts.forEach((r, j) => { $(`#pl${j}`).innerHTML = leitura(r); }); const c = lerConjunto(e.tp, e.pts, e); $('#conj').innerHTML = c ? `<p class="ler ${c.s}">${esc(semQuebra(c.t))}</p>` : ''; $('#mddes').innerHTML = desenhoDaTela(C, e); };
   $('#mddes').innerHTML = desenhoDaTela(C, e); ligarMedicoes(C, e, () => { C.salvar(); reler(); }, de);
   app.querySelectorAll('[data-pt]').forEach(el => el.oninput = () => { e.pts[+el.dataset.pt][el.dataset.k] = el.value; reler(); C.salvar(); });
   if (temTrena) {   // vai para o campo tocado por último ou para o primeiro vazio

@@ -34,8 +34,23 @@ export function olhar(raiz = document) {
     }
     if (e.tagName === 'IMG' && !e.hasAttribute('alt')) por('imagem sem descrição', nomeEl(e));
   });
+  encostados(raiz).forEach(t => por('textos encostados', t));
   const ids = new Map(); document.querySelectorAll('[id]').forEach(e => ids.set(e.id, (ids.get(e.id) || 0) + 1)); ids.forEach((q, i) => { if (q > 1) por('id repetido', `${i} ×${q}`); });
   return Object.fromEntries(Object.entries(out).map(([k, m]) => [k, [...m].map(([t, q]) => (q > 1 ? `${t} (×${q})` : t))]));
+}
+// textos de blocos diferentes que se tocam ou se cobrem na mesma linha, como dois valores lado a lado sem espaço
+export function encostados(raiz = document) {
+  const emLinha = e => /^(inline|contents)$/.test(getComputedStyle(e).display), bloco = e => { while (e.parentElement && emLinha(e)) e = e.parentElement; return e; };
+  const solto = e => { for (let x = e; x && x !== document.body; x = x.parentElement) if (/fixed|sticky/.test(getComputedStyle(x).position)) return true; return false; };
+  const corte = e => { let c = [-9e4, 9e4]; for (let x = e; x && x !== document.body; x = x.parentElement) if (/hidden|clip|auto|scroll/.test(getComputedStyle(x).overflowX)) { const r = x.getBoundingClientRect(); c = [Math.max(c[0], r.left), Math.min(c[1], r.right)]; } return c; };   // o que passa da caixa some, com reticências
+  const l = [], w = document.createTreeWalker(raiz.querySelector('#app main') || document.body, NodeFilter.SHOW_TEXT), g = document.createRange();
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement; if (!n.textContent.trim() || !e || e.closest('svg,script,style,option,textarea') || !vis(e) || solto(e)) continue; g.selectNodeContents(n); const b = bloco(e), c = corte(e); for (const q of g.getClientRects()) { const r = { left: Math.max(q.left, c[0]), right: Math.min(q.right, c[1]), top: q.top, bottom: q.bottom, height: q.height }; if (r.right - r.left > 1 && r.height > 4) l.push({ r, b, t: n.textContent.trim().replace(/\s+/g, ' ').slice(0, 24) }); } }
+  l.sort((a, b) => a.r.top - b.r.top); const out = new Set();
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j].r.top < l[i].r.bottom; j++) {
+    const [a, b] = [l[i], l[j]]; if (a.b === b.b || a.b.contains(b.b) || b.b.contains(a.b)) continue; const v = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top); if (v < Math.min(a.r.height, b.r.height) * 0.6) continue;
+    const h = Math.max(a.r.left, b.r.left) - Math.min(a.r.right, b.r.right); if (h < 3) { const [x, y] = a.r.left <= b.r.left ? [a, b] : [b, a]; out.add(`${nomeEl(x.b)} "${x.t}" e ${nomeEl(y.b)} "${y.t}" ${Math.round(h)}`); }
+  }
+  return [...out];
 }
 // o que está escrito no campo (ou o exemplo, se vazio) cabe nele? Lista de escolha: a opção escolhida, com a folga da seta
 const regua = document.createElement('canvas').getContext('2d');

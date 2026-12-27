@@ -11,7 +11,7 @@ import * as Pasta from './pasta.js';
 const MEM = 'fmm-aparelho';   // as respostas ficam guardadas: um dos testes pede para fechar o app
 const mem = () => { try { return JSON.parse(localStorage.getItem(MEM)) || {}; } catch { return {}; } };
 const lembrar = x => { const m = { ...mem(), ...x }; localStorage.setItem(MEM, JSON.stringify(m)); return m; };
-const seg = ms => `${(ms / 1000).toFixed(1).replace('.', ',')} s`, vir = n => String(n).replace('.', ','), mb = n => `${vir((n / 1048576).toFixed(n < 1e7 ? 1 : 0))} MB`;
+const seg = ms => `${(ms / 1000).toFixed(1).replace('.', ',')}\u00a0s`, vir = n => String(n).replace('.', ','), mb = n => `${vir((n / 1048576).toFixed(n < 1e7 ? 1 : 0))}\u00a0MB`;
 const quando = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
 const jpg = (c, q = .9) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
 

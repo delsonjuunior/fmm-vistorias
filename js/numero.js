@@ -11,3 +11,5 @@ export function lerNum(s, milhar = false) {
   const n = parseFloat(t); return Number.isFinite(n) ? n : null;
 }
 export const lerPos = (s, milhar) => { const n = lerNum(s, milhar); return n > 0 ? n : null; };
+// o número não se separa da unidade nem de "item", "NBR", "nº" no fim da linha (tela e PDF)
+export const semQuebra = s => s.replace(/(\d) (m[²³]?|mm|cm|km|kg|kN|MPa|kPa|[°º]C|%|lux|dB|V|A|W|kW|L)(?![\p{L}\p{N}])/gu, '$1\u00A0$2').replace(/(^|[^\p{L}])(item|itens|NBR|IEC|ISO|nº|arts?\.|R\$|folha|Foto) (?=\d)/gu, '$1$2\u00A0').replace(/(^|[^\p{L}])([Aa]nexo) (?=[A-Z](?!\p{L}))/gu, '$1$2\u00A0');

@@ -14,6 +14,7 @@ import { ambVazio, sairam, voltaram, TEMPO } from './desfazer.js';
 import { noTrabalho } from './guarda.js';
 import { iso } from './gestao.js';
 import { refazerEquip } from './caso.js';
+import { podeTipo } from './acesso.js';
 
 const cheio = s => !!String(s ?? '').trim(), REC = ['recebimento', 'obra', 'areas'], ehLocal = a => a.tipo !== 'G' && a.tipo !== 'P';
 const nome = (t, o) => (t === 'parecer' && ESPECIE[o]?.t) || OPCOES_LAUDO.find(x => x.id === t && x.o === (o || undefined))?.nome || `${TIPOS_LAUDO.find(x => x.id === t).nome}${t === 'cautelar' ? `: ${o === 'viario' ? 'via pública' : 'edificação'}` : ''}`;
@@ -27,7 +28,8 @@ export function trocarTipo(C, refazer) {
   if (v.ncs.length || caps || qs || conc || !v.ambientes.every(ambVazio)) return C.modal(`<h2>O tipo não troca mais</h2><p>Dá para trocar só enquanto ${par ? 'os capítulos estão vazios' : 'o checklist está vazio'}. Este ${palavra(v)} já tem ${listaTxt([resp && plural(resp, 'resposta', 'respostas'), caps && plural(caps, 'capítulo escrito', 'capítulos escritos'), qs && plural(qs, 'quesito', 'quesitos'), v.ncs.length && plural(v.ncs.length, 'ficha', 'fichas'), conc && 'a conclusão', !par && !resp && !v.ncs.length && 'fotos ou medidas'].filter(Boolean))}.</p><p>Para outro tipo, comece um trabalho novo. No alto da tela Dados dele, o botão de copiar traz o cliente e o imóvel deste.</p>`, [{ t: 'Fechar', f: () => {} }, { t: 'Começar outro', prim: true, f: () => { location.hash = '#/nova'; } }]);
   if (ehSaida(v)) return C.modal('<h2>Esta é a saída de uma locação</h2><p>Ela nasceu da vistoria de entrada e só serve para comparar com ela. Para outro tipo de documento, comece um trabalho novo.</p>', [{ t: 'Entendi', prim: true, f: () => {} }]);
   // entre a inspeção predial e a autovistoria, a troca é em Dados, sem perder nada
-  const obj = v.tipoLaudo === 'cautelar' ? v.cautelar.objeto : ehAuto(v) ? 'auto' : '', op = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').flatMap(t => (t.id === 'cautelar' ? [[t.id, 'edificacao'], [t.id, 'viario']] : [[t.id, ''], ...(t.id === v.tipoLaudo ? [] : (t.mais || []).map(x => [t.id, x.o]))])).filter(([t, o]) => t !== v.tipoLaudo || (t === 'cautelar' && o !== obj));
+  const obj = v.tipoLaudo === 'cautelar' ? v.cautelar.objeto : ehAuto(v) ? 'auto' : '', op = TIPOS_LAUDO.filter(t => t.ativo && t.id !== 'croqui').flatMap(t => (t.id === 'cautelar' ? [[t.id, 'edificacao'], [t.id, 'viario']] : [[t.id, ''], ...(t.id === v.tipoLaudo ? [] : (t.mais || []).map(x => [t.id, x.o]))])).filter(([t, o]) => (t !== v.tipoLaudo || (t === 'cautelar' && o !== obj)) && podeTipo(t, o));
+  if (!op.length) return C.modal('<h2>Não há outro tipo liberado</h2><p>O seu usuário só começa este tipo de laudo. Quem é da gestão libera os outros em Usuários.</p>', [{ t: 'Entendi', prim: true, f: () => {} }]);
   const m = C.modal(`<h2>Qual é o tipo certo?</h2><p class="mini">Agora: ${esc(nome(v.tipoLaudo, obj))}. O cliente, o imóvel, a data, as fotos gerais e a ART continuam.</p><div class="opcoes esq">${op.map(([t, o], i) => `<button class="btn sec" data-tt="${i}">${esc(nome(t, o))}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   const vai = (t, o) => { const sai = perde(C, v, t, o), f = () => trocar(C, t, o, refazer); if (!sai.length) return f();
     C.modal(`<h2>Trocar para "${esc(nome(t, o))}"?</h2><p>O que só existe no tipo de agora sai do ${palavra(v)}:</p><ul class="lista-s">${sai.map(x => `<li>${x}</li>`).join('')}</ul>`, [{ t: 'Cancelar', f: () => {} }, { t: 'Trocar', prim: true, f }]); };

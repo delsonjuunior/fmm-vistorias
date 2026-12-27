@@ -159,7 +159,7 @@ function telaLista(C) {
   const cartao = m => {
     const pr = LAY.ehPronto(m.id), pad = ehPadrao(m, E), dif = pr ? [] : diferencas(m);
     return `<div class="cartao lay-m ${pad ? 'pad-emp' : ''}"><a class="lay-t" href="#/empresa/layout/${m.id}">${LAY.iconeCapa(m.capa || 'fmm')}<span><b>${esc(m.nome)}</b>
-      <small>${esc(pr ? m.d : dif.length ? dif.slice(0, 3).join(' · ') + (dif.length > 3 ? ` · e mais ${dif.length - 3}` : '') : 'Ainda igual ao Padrão FMM')}</small>${pad ? '<em class="sigla">padrão da empresa</em>' : ''}</span></a>
+      <small>${esc(pr ? m.d : dif.length ? dif.slice(0, 3).join(' · ') + (dif.length > 3 ? ` · e mais ${dif.length - 3}` : '') : `Ainda igual ao ${LAY.PRONTOS[0].nome}`)}</small>${pad ? '<em class="sigla">padrão da empresa</em>' : ''}</span></a>
       <div class="pav-b"><a class="btn sec mini-btn" href="#/empresa/layout/${m.id}">${pr || !pode ? 'Ver as folhas' : 'Ajustar'}</a>${pode ? `<button class="btn sec mini-btn" data-copia="${m.id}">${pr ? 'Copiar e ajustar' : 'Duplicar'}</button>` : ''}${pad || !dono ? '' : `<button class="btn link" data-pad="${m.id}">Usar como padrão</button>`}${pr || !pode || (pad && !dono) ? '' : `<button class="btn link" data-exc="${m.id}">Excluir</button>`}</div></div>`;
   };
   app.innerHTML = `${topo('Layout do laudo', '#/empresa')}
@@ -171,7 +171,7 @@ function telaLista(C) {
     <h2>Grades de fotos <small>${E.grades?.length || 0}</small></h2>
     <p class="mini">A grade diz quantas fotos ficam em cada linha e com que altura. As suas aparecem junto com as prontas em "Arranjo das fotos no PDF", nas fichas, nas fotos gerais e nos capítulos do parecer.</p>
     <div class="lista">${LAY.gradesDaEmpresa(E).map(g => `<button class="cartao lay-g" data-gr="${g.k}">${LAY.iconeGrade(g)}<span><b>${esc(g.t)}</b><small>${esc(descGrade(g.lin))}</small></span><em>›</em></button>`).join('')}</div>
-    ${pode ? '<button class="btn sec" id="gnova">+ Nova grade de fotos</button>' : '<p class="aviso neutro">Só quem vê o trabalho de todos muda os modelos e as grades da empresa.</p>'}
+    ${pode ? '<button class="btn sec" id="gnova">+ Nova grade de fotos</button>' : '<p class="aviso neutro">Só quem tem a função "Modelos e equipamentos" muda os modelos e as grades da empresa.</p>'}
     <a class="btn prim grande" href="#/empresa">Concluir ›</a>
   </main>`;
   app.querySelectorAll('[data-copia]').forEach(b => { b.onclick = () => { const o = LAY.acharModelo(b.dataset.copia), n = LAY.copiar(o, LAY.nomeLivre(LAY.ehPronto(o.id) ? 'Meu layout' : `${o.nome} (cópia)`)); location.hash = `#/empresa/layout/${n.id}`; }; });
@@ -198,10 +198,10 @@ function telaModelo(C, m) {
   <main class="lay">${htmlPrevia}
     <section class="lay-ctrl form">${pronto ? `<div class="cartao"><b>${esc(m.nome)}</b>${m.d ? `<span>${esc(m.d)}</span>` : ''}</div>
       ${pode ? `<p class="mini">Este modelo vem pronto no app e não muda. Para ajustar capa, letra, margens ou fotos, faça uma cópia.</p>
-      <button class="btn prim" id="copiar">Copiar e ajustar</button>` : '<p class="aviso neutro">Só quem vê o trabalho de todos muda os modelos da empresa.</p>'}` : `<label class="fld">Nome do modelo<input id="nome" value="${esc(m.nome)}" maxlength="40"></label>
+      <button class="btn prim" id="copiar">Copiar e ajustar</button>` : '<p class="aviso neutro">Só quem tem a função "Modelos e equipamentos" muda os modelos da empresa.</p>'}` : `<label class="fld">Nome do modelo<input id="nome" value="${esc(m.nome)}" maxlength="40"></label>
       <div class="tec-secs">${LAY.GRUPOS.map(g => `<details class="tec-sec" data-g="${g.k}"><summary><span><b>${g.t}</b><small>${resumo(g)}</small></span><em>›</em></summary><div class="form"></div></details>`).join('')}</div>`}
       <div id="pad"></div>
-      ${pronto ? '' : '<button class="btn link" id="voltar">Voltar às opções do Padrão FMM</button>'}
+      ${pronto ? '' : '<button class="btn link" id="voltar">Voltar às opções do ${LAY.PRONTOS[0].nome}</button>'}
       <a class="btn ${pronto ? 'sec' : 'prim'} grande" href="#/empresa/layout">${pronto ? 'Voltar aos modelos' : 'Concluir ›'}</a>
     </section></main>`;
   const pintarPad = () => { $('#pad').innerHTML = ehPadrao(m, E) ? '<p class="mini">✓ É o <b>padrão da empresa</b>: vale para todos os laudos que não têm outro modelo escolhido.</p>' : !mudaEmpresa('layoutPadrao') ? '' : '<button class="btn sec" id="usar">Usar como padrão da empresa</button>'; const b = $('#usar'); if (b) b.onclick = () => { E.layoutPadrao = m.id; cfg.salvar(E); pintarPad(); toast('Este modelo agora é o padrão da empresa.'); }; };
@@ -210,7 +210,7 @@ function telaModelo(C, m) {
   if (pronto) { if ($('#copiar')) $('#copiar').onclick = () => { const n = LAY.copiar(m, LAY.nomeLivre('Meu layout')); location.replace(`#/empresa/layout/${n.id}`); }; return; }
 
   $('#nome').oninput = e => { m.nome = e.target.value.trim() || 'Sem nome'; cfg.salvar(E); $('#salvo').textContent = 'salvo ✓'; };
-  $('#voltar').onclick = () => confirmar('Voltar todas as opções deste modelo para as do Padrão FMM? O nome e os textos próprios continuam.', 'Voltar', () => { Object.keys(LAY.PADRAO).forEach(k => { if (k !== 'secoes') delete m[k]; }); guardar(); app.querySelectorAll('.tec-sec').forEach(pintar); });
+  $('#voltar').onclick = () => confirmar(`Voltar todas as opções deste modelo para as do ${LAY.PRONTOS[0].nome}? O nome e os textos próprios continuam.`, 'Voltar', () => { Object.keys(LAY.PADRAO).forEach(k => { if (k !== 'secoes') delete m[k]; }); guardar(); app.querySelectorAll('.tec-sec').forEach(pintar); });
   function pintar(d) {
     const g = LAY.GRUPOS.find(x => x.k === d.dataset.g), corpo = d.querySelector('.form'); d.querySelector('small').innerHTML = resumo(g);
     if (!d.open) { corpo.innerHTML = ''; return; }

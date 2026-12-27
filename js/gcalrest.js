@@ -1,4 +1,4 @@
-// A agenda do Google de cada pessoa, sem texto para colar: quem entrou na conta da empresa com o Google já autorizou, e o app fala direto com a agenda dela.
+// A agenda do Google de cada pessoa, sem texto para colar: quem tem login autoriza a própria agenda com um toque, e o app fala direto com ela.
 // O pedido e a resposta são os mesmos do texto que roda no Google (roteirogoogle.js): ligagoogle.js e as regras de gagenda.js não sabem a diferença.
 // O passe vence a cada hora; quem renova é a conta (nuvem.js). Aqui só entram a agenda do app, a lista de agendas e a leitura das que a pessoa escolher.
 import * as N from './nuvem.js';
@@ -8,11 +8,11 @@ let semSala = false;   // a conta não deixou criar a sala do Meet: não insiste
 const BASE = 'https://www.googleapis.com/calendar/v3', NOSSA = 'fmm-agenda-do-app', FUSO = 'America/Sao_Paulo', espera = ms => new Promise(r => { setTimeout(r, ms); });
 export const daConta = url => /^conta:/.test(url || '');
 const Falha = N.Falha, erroDe = (st, mot, msg) => {
-  if (st === 401) return new Falha('agenda', 'A autorização da agenda venceu. Entre de novo com o Google.');
-  if (/accessNotConfigured|SERVICE_DISABLED/i.test(mot) || /has not been used in project|is disabled/i.test(msg)) return new Falha('api', 'A Google Calendar API não está ativada no projeto do Google da empresa. Quem preparou a conta ativa no passo 4.');
+  if (st === 401) return new Falha('agenda', 'A autorização da agenda venceu. Ligue de novo.');
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(mot) || /has not been used in project|is disabled/i.test(msg)) return new Falha('api', 'A Google Calendar API não está ativada no projeto do Google da empresa. Quem é da gestão geral ativa pelos passos em Minha conta › Conta online.');
   if (st === 429 || /rateLimit|quota|usageLimits/i.test(mot)) return new Falha('limite', 'O Google pediu uma pausa, por excesso de pedidos. O app tenta de novo mais tarde.');
   if (st >= 500) return new Falha('ocupado', 'O Google está com um problema no momento. O app tenta de novo daqui a pouco.');
-  if (st === 403) return new Falha('permissao', 'Falta liberar a agenda. Entre de novo com o Google e marque todas as permissões da agenda.');
+  if (st === 403) return new Falha('permissao', 'Falta liberar a agenda. Ligue de novo e marque todas as permissões.');
   return new Falha('falha', `O Google recusou o pedido: ${String(msg || st).slice(0, 160)}`);
 };
 // um pedido ao Google. Passe vencido: renova uma vez. Excesso de pedidos ou queda: espera um pouco e repete

@@ -42,7 +42,7 @@ export function textoRetomar(s, { c, ed, quem, E = cfg.ler(), h = G.hojeISO() })
 }
 
 // ---------- janela de mensagem ----------
-// o: { t título, sub, c cliente, ds destinatários, texto(quem), assunto, meio (html antes da mensagem), extra (html depois dos botões), anotar(copiou), ligar(m, api), fim(), sem (aviso sem contato) }
+// o: { t título, sub, c cliente, ds destinatários, texto(quem), assunto, meio (html antes da mensagem), extra (html depois dos botões), anotar(copiou), ligar(m, api), fim(), sem (aviso sem contato), livre (sem telefone ou e-mail, a pessoa escolhe o contato no WhatsApp ou no e-mail) }
 export function janelaMensagem(C, o) {
   const ds = o.ds || [], x = { para: ds[0]?.id || '' }, quem = () => ds.find(d => d.id === x.para) || null;
   const m = C.modal(`<h2>${esc(o.t)}</h2>${o.sub ? `<p class="mini">${esc(o.sub)}</p>` : ''}
@@ -50,9 +50,9 @@ export function janelaMensagem(C, o) {
     <div class="linha3 bts"><button class="btn sec" data-cv="copia">Copiar</button><button class="btn sec" data-cv="zap">WhatsApp</button><button class="btn sec" data-cv="mail">E-mail</button></div>
     ${ds.length ? '' : `<p class="mini">${o.c ? `Para enviar direto, cadastre o telefone ou o e-mail na <a class="t" href="#/c/${o.c.id}/contatos">ficha do cliente</a>.` : o.sem || 'Este serviço está sem cliente. Copie a mensagem e envie por onde quiser.'}</p>`}${o.extra || ''}`, o.botoes || [{ t: 'Fechar', prim: true, f: () => o.fim?.() }]);
   m.onclick = null; const area = m.querySelector('#cmsg'); let meu = '';
-  const oi = t => t.split('\n')[0], por = (tudo = false) => { const t = o.texto(quem()); if (tudo || area.value === meu) area.value = t; else if (oi(area.value) === oi(meu)) area.value = oi(t) + area.value.slice(oi(meu).length); meu = t; m.querySelector('[data-cv="zap"]').disabled = !R.linkZap(quem()?.telefone); m.querySelector('[data-cv="mail"]').disabled = !cheio(quem()?.email); };   // o que a pessoa já mudou no texto fica: só o nome da saudação acompanha
+  const oi = t => t.split('\n')[0], por = (tudo = false) => { const t = o.texto(quem()); if (tudo || area.value === meu) area.value = t; else if (oi(area.value) === oi(meu)) area.value = oi(t) + area.value.slice(oi(meu).length); meu = t; m.querySelector('[data-cv="zap"]').disabled = !o.livre && !R.linkZap(quem()?.telefone); m.querySelector('[data-cv="mail"]').disabled = !o.livre && !cheio(quem()?.email); };   // o que a pessoa já mudou no texto fica: só o nome da saudação acompanha
   const des = () => { const b = m.querySelector('[data-ds]'); if (!b) return; b.innerHTML = chips(x, 'para', 'Para quem', ds.map(d => [d.id, [d.nome || 'Cliente', d.papel && R.papelTxt(d)].filter(Boolean).join(', ')]), true); ligarCampos(b, x, () => {}, () => { des(); por(); }); };
-  m.querySelectorAll('[data-cv]').forEach(b => { b.onclick = async () => { const t = area.value, k = b.dataset.cv, q = quem(); if (k === 'copia') await copiar(C, t, 'Mensagem copiada.'); else window.open(k === 'zap' ? R.linkZap(q.telefone, t) : `mailto:${encodeURIComponent(q.email.trim())}?subject=${encodeURIComponent(o.assunto || '')}&body=${encodeURIComponent(t)}`, k === 'zap' ? '_blank' : '_self'); await o.anotar?.(k === 'copia'); }; });
+  m.querySelectorAll('[data-cv]').forEach(b => { b.onclick = async () => { const t = area.value, k = b.dataset.cv, q = quem(); if (k === 'copia') await copiar(C, t, 'Mensagem copiada.'); else window.open(k === 'zap' ? R.linkZap(q?.telefone, t) || `https://wa.me/?text=${encodeURIComponent(t)}` : `mailto:${encodeURIComponent((q?.email || '').trim())}?subject=${encodeURIComponent(o.assunto || '')}&body=${encodeURIComponent(t)}`, k === 'zap' ? '_blank' : '_self'); await o.anotar?.(k === 'copia'); }; });
   des(); por(); o.ligar?.(m, { refazer: () => por(true), texto: () => area.value }); return m;
 }
 

@@ -1,5 +1,6 @@
 // Horas gastas em cada serviço: o app pergunta no fim da vistoria, ao gerar o PDF e na entrega, já com uma sugestão.
 // A sugestão da vistoria vem da hora das fotos; a do laudo, do que ainda sobra das horas previstas. Nada é anotado sem a pessoa confirmar.
+import { LS } from './espaco.js';
 import * as db from './db.js';
 import * as G from './gestao.js';
 import * as cfg from './config.js';
@@ -40,7 +41,7 @@ export async function tirar(sid, ids) { const s = await db.ler('servicos', sid);
 export async function naoPedir(sid, sim = true) { const s = await db.ler('servicos', sid); if (!s) return; s.semHoras = sim; await db.gravar('servicos', s); }
 
 // "Agora não": fica só neste aparelho e vale para aquele momento daquele trabalho
-const CH = 'fmm-horas-nao', nega = () => { try { return JSON.parse(localStorage.getItem(CH)) || []; } catch { return []; } }, negar = k => { try { localStorage.setItem(CH, JSON.stringify([...nega().filter(x => x !== k), k].slice(-80))); } catch { /* sem espaço */ } };
+const CH = 'fmm-horas-nao', nega = () => { try { return JSON.parse(LS.getItem(CH)) || []; } catch { return []; } }, negar = k => { try { LS.setItem(CH, JSON.stringify([...nega().filter(x => x !== k), k].slice(-80))); } catch { /* sem espaço */ } };
 
 // ---------- cartão e janela ----------
 const campos = (x, l) => `<div class="${l.length > 1 ? 'linha2' : 'hr-um'}">${l.map((q, i) => numero(x, `h${i}`, q.rot, 'h', 'placeholder="ex.: 3,5"')).join('')}</div>${l.filter(q => q.pq).map(q => `<p class="mini">${esc(q.pq)}</p>`).join('')}${cfg.ler().engenheiros.filter(e => String(e.nome || '').trim()).length > 1 ? '<p class="mini">Se foram duas pessoas, some as horas das duas.</p>' : ''}`;

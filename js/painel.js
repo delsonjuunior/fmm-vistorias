@@ -6,7 +6,7 @@ import * as Pz from './prazo.js';
 import { ativo, demandasDe } from './assessoria.js';
 import { abertos } from './intimacao.js';
 import { plural, listaTxt } from './analise.js';
-import { veValores, veTudo } from './acesso.js';
+import { pode, veTudo } from './acesso.js';
 
 // tom: 'al' pede ação já, 'aten' pede atenção, 'ok' está em dia, 'neu' é só para acompanhar e 'info' ainda não dá para dizer
 export const SINAL = { al: 'Urgente', aten: 'Atenção', ok: 'Em dia', neu: 'Para acompanhar', info: 'Falta informação' };
@@ -34,7 +34,7 @@ export function areaMes(D, E, mn, h = G.hojeISO()) {
   const m = mesDe(h), mt = Cx.meta(E, mn), entrou = Cx.receitaDe(D, m, h), alvo = mt.minha ? 'a meta' : 'o mínimo', do_ = mt.minha ? 'da meta' : 'do mínimo', fim = +G.maisDias(`${G.mesMais(m, 1)}-01`, -1).slice(8);
   const vem = G.soma(D.lancamentos.filter(l => l.tipo === 'rec' && l.cat !== 'Reembolso' && vale(D, l) && ((l.pago && l.pago > h && mesDe(l.pago) === m) || (!l.pago && !l.semData && l.venc >= h && mesDe(l.venc) === m)))), ant = G.mesMais(m, -1), antes = Cx.receitaDe(D, ant);
   const o = { k: 'mes', t: Mai(G.MESES[+m.slice(5) - 1]), o: 'o mês', h: '#/gestao/financeiro', v: entrou, r: 'entraram até hoje', p: mt.v ? Math.min(1, entrou / mt.v) : null, alvo: mt.v, minha: mt.minha };
-  if (!mt.v) return antes ? { ...o, tom: 'neu', s: `Em ${G.MESES[+ant.slice(5) - 1]}, entraram ${G.brl0(antes)}.` } : { ...o, tom: 'info', s: 'Cadastre as contas fixas para saber quanto precisa entrar.' };
+  if (!mt.v) return antes || !pode('caixa') ? { ...o, tom: 'neu', s: `Em ${G.MESES[+ant.slice(5) - 1]}, entraram ${G.brl0(antes)}.` } : { ...o, tom: 'info', s: 'Cadastre as contas fixas para saber quanto precisa entrar.' };
   if (entrou >= mt.v) return { ...o, tom: 'ok', s: `Já passou ${do_} de ${G.brl0(mt.v)}.` };
   if (G.r2(entrou + vem) >= mt.v) return { ...o, tom: 'ok', s: `Com o que vence até o dia ${fim}, chega ${mt.minha ? 'à meta' : 'ao mínimo'} de ${G.brl0(mt.v)}.` };
   return { ...o, tom: +h.slice(8) <= CEDO ? 'neu' : 'aten', s: `Faltam ${G.brl0(mt.v - entrou)} para ${alvo} de ${G.brl0(mt.v)}${vem ? `. Até o dia ${fim}, vencem ${G.brl0(vem)}` : ''}.` };
@@ -64,20 +64,20 @@ export function areaTrabalho(D, E, h = G.hojeISO()) {
 
 // ---------- pendências ----------
 export function areaPend(D, E, av, h = G.hojeISO()) {
-  const ab = D.lancamentos.filter(l => !l.pago && !l.semData && l.venc && l.venc < h && vale(D, l)), rec = ab.filter(l => l.tipo === 'rec'), pagar = ab.filter(l => l.tipo === 'desp' && !l.auto), nf = D.lancamentos.filter(l => l.tipo === 'rec' && l.pago && l.pago <= h && l.nf === 'emitir').length, cal = (E?.equipamentos || []).filter(e => e.calVal && e.calVal < h).length, imp = [...av.agora, ...av.depois].find(a => a.a === 'imposto');
+  const fin = pode('financeiro'), L = fin ? D.lancamentos : [], ab = L.filter(l => !l.pago && !l.semData && l.venc && l.venc < h && vale(D, l)), rec = ab.filter(l => l.tipo === 'rec'), pagar = ab.filter(l => l.tipo === 'desp' && !l.auto), nf = L.filter(l => l.tipo === 'rec' && l.pago && l.pago <= h && l.nf === 'emitir').length, cal = (E?.equipamentos || []).filter(e => e.calVal && e.calVal < h).length, imp = [...av.agora, ...av.depois].find(a => a.a === 'imposto');
   const l = [pagar.length && `${plural(pagar.length, 'conta vencida', 'contas vencidas')} (${G.brl0(G.soma(pagar))})`, rec.length && `${plural(rec.length, 'recebimento em atraso', 'recebimentos em atraso')} (${G.brl0(G.soma(rec))})`, nf && plural(nf, 'nota a emitir', 'notas a emitir'), imp && `o imposto do mês passado, que ${imp.n < 0 ? 'venceu' : 'vence'} em ${dm(imp.d)}`, cal && plural(cal, 'equipamento com a calibração vencida', 'equipamentos com a calibração vencida')].filter(Boolean);
   const n = pagar.length + rec.length + nf + cal + (imp ? 1 : 0), din = pagar.length + rec.length + nf + (imp ? 1 : 0);
-  return { k: 'pend', t: 'Pendências', o: 'as pendências', n, r: n ? 'para resolver' : 'em aberto', h: din ? '#/dia/dinheiro' : cal ? '#/empresa/equipamentos' : '#/dia', tom: pagar.length || imp?.n < 0 ? 'al' : n ? 'aten' : 'ok', s: n ? frase(l) : veValores() ? 'Contas, recebimentos, notas e calibrações em dia.' : 'Calibração dos equipamentos em dia.' };
+  return { k: 'pend', t: 'Pendências', o: 'as pendências', n, r: n ? 'para resolver' : 'em aberto', h: din ? '#/dia/dinheiro' : cal ? '#/empresa/equipamentos' : '#/dia', tom: pagar.length || imp?.n < 0 ? 'al' : n ? 'aten' : 'ok', s: n ? frase(l) : fin ? 'Contas, recebimentos, notas e calibrações em dia.' : 'Calibração dos equipamentos em dia.' };
 }
 
 // ---------- tudo junto ----------
 const N = ['', 'Um ponto pede', 'Dois pontos pedem', 'Três pontos pedem', 'Quatro pontos pedem', 'Cinco pontos pedem'];
 export const usa = D => D.servicos.length > 0 || D.lancamentos.length > 0;
-// sem acesso à parte financeira (conta online), ficam as propostas, o trabalho e as pendências
+// com a conta online, cada um vê as partes das funções que tem: o caixa, o mês, as propostas com o trabalho. As pendências ficam sempre
 export function resumo(D, E, av, h = G.hojeISO()) {
-  const din = veValores(), P = G.precos(E || {}), cx = din && areaCaixa(D, P, h), areas = [...(din ? [cx, areaMes(D, E || {}, cx.mn, h)] : []), areaVendas(D, av, h), areaTrabalho(D, E, h), areaPend(D, E, av, h)], ruim = areas.filter(a => ['al', 'aten'].includes(a.tom)).sort((a, b) => (b.tom === 'al') - (a.tom === 'al')), al = ruim.some(a => a.tom === 'al');
-  const falta = !din ? [] : [!D.saldo && 'informe o saldo do banco', !D.fixas.length && 'cadastre as contas fixas', !(P.imposto > 0) && 'escreva a porcentagem de imposto'].filter(Boolean);
-  return { h, areas, pontos: ruim.length, urgente: al, falta, tom: al ? 'al' : ruim.length ? 'aten' : falta.length ? 'info' : 'ok', t: ruim.length ? `${N[ruim.length]} atenção: ${listaTxt(ruim.map(a => a.o))}.` : falta.length ? 'Nada pede atenção no que já está anotado.' : din ? 'A empresa está em dia: nada vencido, e o caixa cobre os próximos 90 dias.' : 'Tudo em dia: nada pede atenção agora.' };
+  const P = G.precos(E || {}), cx = pode('caixa') && areaCaixa(D, P, h), sv = pode('servicos'), areas = [...(cx ? [cx] : []), ...(pode('financeiro') ? [areaMes(D, E || {}, cx ? cx.mn : { v: 0 }, h)] : []), ...(sv ? [areaVendas(D, av, h), areaTrabalho(D, E, h)] : []), areaPend(D, E, av, h)], ruim = areas.filter(a => ['al', 'aten'].includes(a.tom)).sort((a, b) => (b.tom === 'al') - (a.tom === 'al')), al = ruim.some(a => a.tom === 'al');
+  const falta = !cx ? [] : [!D.saldo && 'informe o saldo do banco', !D.fixas.length && 'cadastre as contas fixas', !(P.imposto > 0) && 'escreva a porcentagem de imposto'].filter(Boolean);
+  return { h, areas, pontos: ruim.length, urgente: al, falta, tom: al ? 'al' : ruim.length ? 'aten' : falta.length ? 'info' : 'ok', t: ruim.length ? `${N[ruim.length]} atenção: ${listaTxt(ruim.map(a => a.o))}.` : falta.length ? 'Nada pede atenção no que já está anotado.' : cx ? 'A empresa está em dia: nada vencido, e o caixa cobre os próximos 90 dias.' : 'Tudo em dia: nada pede atenção agora.' };
 }
 
 // ---------- de onde veio o dinheiro ----------

@@ -116,7 +116,7 @@ function doParecer(v, x, por) {
   if (croqui && !pl) por('croqui', 'r', 'Planta ou croqui', 'planta', 'a opção está ligada, mas não há planta', vist);
 }
 
-// x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva; numRep: outro laudo com o mesmo número; eqs: lista de equipamentos da empresa }
+// x: { docRuim: o CPF ou CNPJ digitado não confere; rt: nome do responsável técnico sem assinatura salva; semRT: o que falta no cadastro dele; numRep: outro laudo com o mesmo número; eqs: lista de equipamentos da empresa }
 export const pendencias = (v, x = {}) => coletar(v, x).filter(p => !p.so);
 // só o que depende de estar no local: é a lista da tela "Antes de sair do local"
 // cada ambiente vira uma linha só, com tudo o que falta nele
@@ -134,6 +134,7 @@ function coletar(v, x = {}) {
   // dados
   if (vazio(v.numero) || /^0+\//.test(v.numero)) por('dados', 'r', `Número do ${doc}`, 'dados/numero', 'ainda está com o número provisório');
   else if (x.numRep) por('dados', 'a', `Número do ${doc}`, 'dados/numero', `o mesmo número está em outro trabalho: ${x.numRep}`);
+  if (x.semRT) out.push({ sec: 'dados', g: 'r', t: 'Responsável técnico', det: x.semRT, link: '#/empresa/equipe' });
   if (ehPar(v)) { doParecer(v, x, por); equipamentos(v, x, out); fim(v, x, por, out, temVistoria(v)); return out; }
   if (vazio(v.cliente.nome)) por('dados', 'r', 'Nome do contratante', 'dados/cliente.nome');
   if (/\((a|ra)\)/.test(v.cliente.repr || '') && ['Empresa', 'Condomínio'].includes(v.cliente.tratamento)) por('dados', 'a', 'Representante do contratante', 'dados/cliente.repr', 'escreva a função sem o "(a)"');

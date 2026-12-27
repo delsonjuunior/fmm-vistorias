@@ -1,4 +1,5 @@
 // Telas da gestão: serviços, agenda e financeiro, e o que as outras telas usam delas. O painel fica em telapainel.js. As regras estão em gestao.js; o novo serviço, em telapedido.js; a ficha do serviço, em telaservico.js.
+import { LS } from './espaco.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -24,7 +25,7 @@ import * as Gg from './gagenda.js';
 import * as Lg from './ligagoogle.js';
 import { linhaSituacao, avisosGoogle, ligarAvisos, janelaGoogle } from './telagagenda.js';
 import { visoes } from './telames.js';
-import { veValores } from './acesso.js';
+import { pode, veValores } from './acesso.js';
 import { foraDaqui } from './laudofora.js';
 export { eventos, notaPadrao };
 
@@ -33,16 +34,16 @@ let C = null, D = null;
 export async function lerGestao(ctx) { C = ctx; const E = cfg.ler(), [d, s] = await Promise.all([G.lerTudo(E), Lg.situacao()]); D = d; D.vistorias = D.vistorias.map(C.normalizar); D.fora = foraDaqui().filter(x => !D.vistorias.some(v => v.id === x.id)); D.gsit = s; D.google = Gg.ligado(E) ? Gg.paraAgenda(s.fora, E) : []; return D; }   // google: compromissos lidos da conta da empresa
 export const cli = id => D.clientes.find(c => c.id === id), serv = id => D.servicos.find(s => s.id === id);
 // valores escondidos: para abrir a gestão na frente de outra pessoa. Quem não vê a parte financeira (conta online) nem tem o botão de mostrar
-export const oculto = () => !veValores() || localStorage.getItem('fmm-oculta') === '1';
+export const oculto = () => !veValores() || LS.getItem('fmm-oculta') === '1';
 export const rs = n => (oculto() ? 'R$ •••' : G.brl(n)), rs0 = n => (oculto() ? 'R$ •••' : G.brl0(n));
 export const olho = () => !veValores() ? '' : `<button type="button" class="olho" data-olho aria-pressed="${oculto()}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>${oculto() ? '<path d="M4 20 20 4"/>' : ''}</svg>${oculto() ? 'Mostrar' : 'Esconder'} valores</button>`;
-export const ligarOlho = f => { const b = C.$('[data-olho]'); if (b) b.onclick = () => { localStorage.setItem('fmm-oculta', oculto() ? '0' : '1'); f(); }; };
+export const ligarOlho = f => { const b = C.$('[data-olho]'); if (b) b.onclick = () => { LS.setItem('fmm-oculta', oculto() ? '0' : '1'); f(); }; };
 export const quando = n => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : n < 0 ? `há ${-n} dias` : `em ${n} dias`);
 export const tile = (t, v, s = '', al = '', h = '') => `<${h ? `a href="${h}"` : 'div'} class="tile"><span>${t}</span><b>${v}</b>${s ? `<small class="${al}">${s}</small>` : ''}</${h ? 'a' : 'div'}>`;
 
 // caixa de hoje e em 90 dias, para o Meu dia. Só aparece com o saldo informado
 export function cartaoCaixa() {
-  if (!D.saldo) return '';
+  if (!D.saldo || !pode('caixa')) return '';
   const P = G.precos(cfg.ler()), pv = Cx.previsao(D, P), f = Cx.frase(pv, Cx.minimo(D, P)), v = pv.partes.at(-1).v, al = f.tom === 'ok' ? '' : 'al';
   return `<a class="cx caixa-l" href="#/gestao/situacao"><span><small>Caixa hoje</small><b>${rs0(pv.ini)}</b></span><span><small>Em 90 dias, sem vender mais</small><b class="${al}">${al ? '⚠ ' : ''}${rs0(v)}</b></span><i aria-hidden="true">›</i></a>`;
 }

@@ -1,6 +1,7 @@
 // Apoio de inteligência artificial sem servidor e sem chave: o app monta o pedido, a pessoa leva à ferramenta que já usa e cola a resposta.
 // Aqui ficam as regras, sem tela: tirar dados pessoais, montar o pedido, ler a resposta, conferir o que ela traz e registrar o que foi usado.
 // Três princípios: nada entra no laudo sem aprovação campo a campo; nome, endereço, documento e contato não vão no pedido; o que veio da IA fica registrado para o responsável técnico conferir.
+import { LS } from './espaco.js';
 import { nomeAmb, palavra, naPalavra } from './laudo.js';
 import { manif, minuscula } from './catalogo.js';
 import { terapia } from './terapias.js';
@@ -35,8 +36,8 @@ export const IAS = [
 ];
 // com a conta da empresa, mostrar os botões e pôr a frase no laudo valem para todos; a ferramenta é escolha de cada aparelho
 const CH = 'fmm-ia';
-const minha = () => { if (!online()) return {}; try { return JSON.parse(localStorage.getItem(CH)) || {}; } catch { return {}; } };
-export function minhaIA(x) { if (!online()) return false; try { localStorage.setItem(CH, JSON.stringify({ ...minha(), ...x })); } catch { /* sem espaço: fica a da empresa */ } return true; }
+const minha = () => { if (!online()) return {}; try { return JSON.parse(LS.getItem(CH)) || {}; } catch { return {}; } };
+export function minhaIA(x) { if (!online()) return false; try { LS.setItem(CH, JSON.stringify({ ...minha(), ...x })); } catch { /* sem espaço: fica a da empresa */ } return true; }
 export const cfgIA = E => ({ uso: true, qual: '', nome: '', nota: true, ...(E?.ia || {}), ...minha() });
 export const nomeIA = E => { const c = cfgIA(E), x = IAS.find(i => i[0] === c.qual); return !x ? '' : x[0] === 'outra' ? c.nome.trim() : x[1]; };
 export const linkIA = E => IAS.find(i => i[0] === cfgIA(E).qual)?.[2] || '';

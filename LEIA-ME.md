@@ -1,6 +1,6 @@
-# FMM Vistorias — versão 4.5
+# FMM Vistorias — versão 5.0
 
-App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB). Se a empresa quiser, os cadastros, a agenda e a gestão também ficam em uma conta online dela, sem custo (item 38).
+App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB). Se a empresa quiser, cada pessoa entra com a própria senha, e os cadastros, a agenda e a gestão também ficam em uma conta online dela, sem custo (item 41).
 
 ## Como abrir no computador
 Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegador abre em http://localhost:8765. Para desligar, feche a janela preta.
@@ -307,13 +307,12 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **tutorial**: quem já conhecia uma tela vê só o que é novo nela.
 38. Agenda do mês, Google Agenda, reunião pelo Meet e conta da empresa (4.5):
    - **agenda do mês**: além da semana e da lista, o mês inteiro em uma tela, com vistorias, prazos, reuniões e tarefas. Tocar em um dia abre os compromissos dele;
-   - **Google Agenda**, em **Gestão › Agenda**: o que está marcado no app vai para uma agenda própria no Google da pessoa, e as agendas que ela escolher aparecem no app, só para leitura. Se a data ou a hora mudar em um lado, muda no outro. Laudos, fotos e valores não vão. São dois caminhos, os dois sem custo: um toque, para quem entra na conta da empresa, ou um texto pronto, colado uma vez no Google;
+   - **Google Agenda**, em **Gestão › Agenda**: o que está marcado no app vai para uma agenda própria no Google da pessoa, e as agendas que ela escolher aparecem no app, só para leitura. Se a data ou a hora mudar em um lado, muda no outro. Laudos, fotos e valores não vão. São dois caminhos, os dois sem custo: um toque, para quem entra com o login, ou um texto pronto, colado uma vez no Google;
    - **reunião com o cliente**: pelo Google Meet, presencial ou por telefone, a partir de Meu dia, da ficha do cliente ou do serviço. O convite sai pronto para o WhatsApp ou o e-mail, com a data, a hora e o link. Com a agenda ligada, o app cria a sala; sem ela, abre a tela do Google já preenchida, e a pessoa cola o link;
-   - **conta da empresa**, opcional: cada pessoa entra com o próprio e-mail do Google e vê os mesmos clientes, serviços, tarefas, agenda e financeiro em todos os aparelhos. Sem internet, o app funciona igual e envia depois;
-   - **quem vê o quê**: a gestora inclui as pessoas e escolhe, para cada uma, só o próprio trabalho ou o de todos, com ou sem os valores. Quem não vê os valores também não os recebe no aparelho;
+   - **conta da empresa**, opcional: as pessoas veem os mesmos clientes, serviços, tarefas, agenda e financeiro em todos os aparelhos. Sem internet, o app funciona igual e envia depois. Desde a 5.0, cada pessoa entra com a própria senha e só recebe o que pode ver (item 41);
    - **duas pessoas no mesmo registro**: o app junta o que cada uma mudou. Se foi o mesmo campo, fica o mais novo, e **Para conferir** mostra o outro, com a opção de trocar;
    - **o que continua no aparelho**: laudos, fotos, comprovantes e assinaturas. O laudo de outra pessoa aparece na lista, com o nome de quem está com ele. A conta não substitui a cópia de segurança;
-   - **como preparar**: em **Empresa › Conta da empresa › Ver os passos**. Uma pessoa faz uma vez, no computador, com contas gratuitas no nome da empresa (Supabase e Google). Nenhuma chave fica no código do app;
+
    - correções: a ficha **Acompanhamento da abertura** compara as leituras pela data, também quando são de meses diferentes; a foto salva sai com a terminação .jpg; **Adicionar locais** funciona na compra que ainda não tem nenhum; a proposta resumida cabe em duas folhas, sem título sozinho no fim da folha; e a ficha só cita o ponto do croqui quando ele está marcado em uma planta do laudo.
 39. Acertos de tela (4.5.1):
    - valores acima de R$ 100 mil encostavam um no outro no quadro **Caixa** do painel, e na seta da lista **Decisões**, em celulares estreitos;
@@ -322,15 +321,24 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - no croqui, na anotação e no enquadramento da foto, os botões do topo cabem inteiros em celulares estreitos;
    - em **Arrumar as fotos**, o aviso com "Desfazer" não cobre mais a lista de **Passar para…**;
    - o painel e o tutorial do Financeiro passam a chamar a aba pelo nome certo, **Caixa**.
-40. Primeira entrada na conta da empresa (4.5.2):
-   - na primeira entrada, o Google sempre mostra a lista de contas. Antes, em um computador com um Google só aberto, ele podia seguir direto com a conta de outra pessoa;
-   - os seis passos da preparação usam os nomes que o Supabase e o Google mostram hoje. No passo 5, o botão **Conferir a entrada** diz o que ainda falta ligar;
-   - quem parou a preparação no meio encontra, em **Conta da empresa**, o botão **Continuar os passos**;
-   - se a entrada não der certo, o motivo fica escrito na tela da conta, com o que fazer;
-   - quem já entrou manda o link para o próprio celular ou tablet em **Entrar em outro aparelho seu**.
+40. Primeira entrada na conta da empresa (4.5.2). A entrada com o Google, dessa versão, deu lugar ao login com senha (item 41).
+41. Login, usuários e empresas clientes (5.0):
+   - **entrada com senha**: com a conta ligada, o app abre na tela de entrada. A pessoa usa o e-mail, o CPF ou o CNPJ e a senha dela. No primeiro acesso, ela abre o link do convite, confirma quem é e cria a senha. O código do convite vale uma vez, por 7 dias;
+   - **Usuários**, no menu de quem é da gestão: incluir uma pessoa, escolher o prazo do acesso (sem prazo, 1 semana, 1, 3 ou 6 meses, 1 ano ou outra data) e ligar, uma a uma, as partes do app que ela vai usar. Antes de liberar, o app mostra o que a pessoa vai poder usar e o que não vai ver. Depois, dá para renovar, mudar, bloquear, mandar um código para senha nova e ver o histórico;
+   - **três tipos de acesso**: usuário, com as funções escolhidas; gestão da conta, que vê tudo da empresa e cuida dos usuários; e gestão geral do aplicativo, que também cuida das empresas clientes. A gestão geral não tem prazo, e o app não deixa a última pessoa sair dela;
+   - **só chega ao aparelho o que a pessoa pode ver**: quem não tem uma função não recebe os dados dela. Com "Vê o trabalho de todos" desligado, a pessoa recebe só o que criou e o que está no nome dela;
+   - **cada pessoa tem o seu espaço no aparelho**: quem entra no mesmo tablet não encontra os laudos de quem saiu;
+   - **prazo**: o app avisa a partir de 7 dias antes. Vencido, a tela diz com quem falar, e nada é apagado;
+   - **sem internet**: quem já entrou continua usando o app por até 30 dias desde a última conversa com a conta;
+   - **Empresas clientes**, para a gestão geral: liberar outra empresa, com o gestor dela, as funções do plano, o número de pessoas e o prazo; renovar, suspender e anotar os pagamentos. A gestão geral vê as quantidades de uso, e não os dados do cliente. Nos PDFs da empresa cliente, sai a marca dela;
+   - **agenda do Google**, opcional: cada pessoa liga a própria depois de entrar, e pode ser de outro e-mail;
+   - **como preparar**: em **Empresa › Login e conta online**, em quatro passos, uma vez só, com uma conta gratuita do Supabase no nome da empresa. Os documentos das pessoas são digitados ali e vão direto para o banco da empresa: nada disso fica no código do app;
+   - quem tinha guardado a conta na 4.5.2 continua com o app aberto, e o endereço já vem preenchido nos passos novos.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
+- Recuperação da senha por e-mail. Hoje, quem cuida dos usuários manda um código para a pessoa criar outra.
+- Cobrança automática das empresas clientes do app. Os pagamentos são anotados à mão.
 - Confirmação automática do pagamento pelo cartão ou pelo link.
 - Página para o condomínio acompanhar a assessoria pela internet.
 - Ligação direta com a IA, sem copiar e colar.
@@ -401,12 +409,16 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
   - `js/depois.js` e `js/teladepois.js`: lembretes e mensagens de depois da entrega;
   - `js/telames.js`: agenda do mês;
   - `js/gagenda.js`, `js/ligagoogle.js` e `js/telagagenda.js`: o que vai para o Google Agenda e o que vem de lá, a conversa com ele e a tela da ligação;
-  - `js/gcalrest.js` e `js/roteirogoogle.js`: os dois caminhos da ligação, pela conta da empresa ou pelo texto colado no Google (Apps Script);
+  - `js/gcalrest.js` e `js/roteirogoogle.js`: os dois caminhos da ligação, pelo login ou pelo texto colado no Google (Apps Script);
   - `js/reuniao.js` e `js/telareuniao.js`: reunião com o cliente, sala do Meet e convite;
-  - `js/acesso.js`: o que cada pessoa vê e pode mudar;
-  - `js/nuvem.js` e `js/sqlonline.js`: entrada com o Google, conversa com o servidor e o texto que prepara o banco, com as regras de acesso;
+  - `js/acesso.js` e `js/funcoes.js`: o que cada pessoa vê e pode mudar, e a lista das funções do app;
+  - `js/porteiro.js` e `js/telaentrar.js`: quem pode abrir o app neste aparelho e as telas de entrada;
+  - `js/espaco.js`: o espaço de cada pessoa no mesmo aparelho;
+  - `js/casa.js`: o endereço da conta da empresa dona do app. Vazio, o app abre sem login;
+  - `js/telausuarios.js`, `js/telaempresas.js` e `js/telapreparar.js`: usuários, empresas clientes e os passos para pôr a conta no ar;
+  - `js/nuvem.js` e `js/sqlonline.js`: entrada com senha, conversa com o servidor e o texto que prepara o banco, com as regras de acesso;
   - `js/juncao.js` e `js/sinc.js`: junção do que cada aparelho mudou e a hora de enviar e receber;
-  - `js/telaonline.js` e `js/laudofora.js`: telas da conta e o laudo que está em outro aparelho;
+  - `js/telaonline.js` e `js/laudofora.js`: Minha conta e o laudo que está em outro aparelho;
   - `js/intimacao.js` e `js/telaintimacao.js`: prazos do processo e da Prefeitura;
   - `js/visitatecnica.js`, `js/telavisitatec.js` e `js/pdfvisita.js`: registro da visita de levantamento ou de orientação;
   - `js/guiacliente.js`, `js/telaguia.js` e `js/pdfguia.js`: guia da visita para o cliente;
@@ -464,7 +476,8 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v43.js`: confere as contas fixas, a previsão do caixa, o mínimo do mês, o Fator R, as decisões, a agenda da semana, o prazo possível e os lembretes de depois da entrega (`regras()`), as contas fixas no banco do navegador (`fixaNoBanco()`) e a cópia de segurança de tudo isso (`copia()`, com o navegador vazio). `semear()` cria uma empresa fictícia com um ano de lançamentos e `limpar()` apaga tudo.
 - `dev/teste_v44.js`: confere o painel, a locação, a autovistoria, os prazos, as visitas, as medições, as fotos, o guia, o roteiro e a lista de materiais, em regras (`…Regras()`), telas (`…Telas()`) e PDFs (`…PDF()`), e a cópia de segurança (`copia()`). `comparar(endereço)` gera os mesmos laudos na versão publicada e na nova e aponta qualquer diferença.
 - `dev/teste_v45.js`: confere a agenda do mês, a ligação com o Google Agenda e a reunião pelo Meet, em regras (`agendaRegras()`, `reuniaoRegras()`), conversas (`agendaConversa()`, `agendaDois()`, `reuniaoSala()`) e telas (`agendaTelas()`, `reuniaoTelas()`). O Google é de mentira: nada sai para a internet.
-- `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), as telas e a agenda ligada pela conta. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
+- `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), todas as telas com cada combinação de funções (`contaFuncoes()`), os tutoriais (`contaTutoriais()`) e a agenda ligada pelo login. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
+- `dev/teste_entrada.js`: faz o caminho inteiro, com o app recarregando de verdade: preparar a conta, criar a senha, entrar, cuidar dos usuários e das empresas clientes, vencer, bloquear e trocar de pessoa no aparelho (`comecar('tudo')`, `nota()`, `terminar()`). Não roda na porta 8765, onde pode haver dados de verdade: ligue outra com `servidor.ps1 -Porta 8770`. `dev/antes_nuvem.js` põe o servidor de mentira antes de o app abrir.
 - `dev/mesa.js`: junta os testes e os atalhos em uma linha, sem abrir janelas nem baixar arquivos.
 - `dev/passo.js`: percorre as telas como uma pessoa faria, pelo nome dos botões (`ligar()`).
 - `dev/teste_tour.js`: abre cada tela e confere se todo passo do tutorial encontra o item, sem cobrir o destaque (`preparar()`, `passar()`, `ler()`).

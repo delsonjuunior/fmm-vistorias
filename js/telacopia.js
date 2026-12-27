@@ -31,11 +31,52 @@ export function lembrete(lista) {
   if (!l.length || (u ? dias(u.em) < lim : !velho || dias(velho) < lim)) return '';
   return `<div class="aviso acao"><span>${auto ? `A cópia automática está em dia, mas fica neste aparelho. ${u ? `A última guardada fora dele foi há ${dias(u.em)} dias.` : 'Guarde também uma fora dele.'}` : `${u ? `Última cópia de segurança há ${dias(u.em)} dias` : 'Ainda não há cópia de segurança'}. ${plural(l.length, 'trabalho está só neste aparelho', 'trabalhos estão só neste aparelho')}.`}</span><a class="btn sec" href="#/copia">Fazer a cópia</a></div>`;
 }
-let C0 = null; export const ligar = C => { C0 = C; Pasta.ligarRelogio(); };
+let C0 = null; export const ligar = C => { C0 = C; }, ligarAutomatica = Pasta.ligarRelogio;
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('[data-pasta-ok]'); if (!b) return; b.disabled = true;
   try { if (await Pasta.continuar()) { b.closest('.aviso')?.remove(); C0?.toast('A cópia automática continua.'); Pasta.gravar().catch(x => console.error(x)); } else b.disabled = false; } catch (x) { console.error(x); b.disabled = false; location.hash = '#/copia'; }
 });
+
+// uma parte por vez: a seguinte só é preparada depois que esta foi guardada, para não encher a memória. anda(texto): o aviso de andamento. depois(): refaz a tela
+async function fazerCopia(C, modo, anda, depois = () => {}) {
+  const { esc, modal, toast } = C, h = new Date(), rot = { tudo: 'cópia completa', mudou: 'o que mudou', empresa: 'dados da empresa' }[modo]; let total = 0;
+  try {
+    anda('Preparando a cópia…');
+    for await (const x of Cp.partes(modo, { aviso: (i, n) => anda(`Lendo as fotos: ${i} de ${n}`) })) {
+      anda(''); const varias = x.parte > 1 || !x.ultima, nome = nomeArq(`${rot}${varias ? ` parte ${x.parte}${x.ultima ? ' (última)' : ''}` : ''}`, h);
+      // o arquivo é entregue em um toque: no iPhone, a janela de compartilhar só abre logo depois do toque. Quem desiste dela pode tentar de novo
+      let ok = null; while (ok === null) ok = await new Promise(r => { const m = modal(`<h2>${varias ? `Parte ${x.parte} pronta` : 'Cópia pronta'}</h2><p>${esc(nome)}<br><span class="mini">${mb(x.blob.size)}</span></p>${x.ultima ? '' : '<p class="mini">São fotos demais para um arquivo só. Guarde esta parte, e o app prepara a próxima.</p>'}`, [{ t: varias ? 'Parar aqui' : 'Fechar', f: () => r(false) }, { t: x.ultima ? 'Guardar o arquivo' : 'Guardar e continuar', prim: true, f: async () => r(await C.entregar(x.blob, nome) || null) }]); m.onclick = null; });
+      if (!ok) { if (varias) toast(x.parte > 1 ? 'A cópia ficou incompleta. Use "Copiar só o que mudou" para levar o resto.' : 'A cópia não foi guardada.', 6000); break; }
+      total += x.blob.size; if (modo !== 'empresa') await Cp.anotarCopia(modo, x, total); if (!x.ultima) anda('Preparando a próxima parte…');
+    }
+    anda(''); depois();
+  } catch (e) { console.error(e); anda(''); toast(`Não foi possível fazer a cópia: ${e.message}.`, 6000); }
+}
+export const copiaRapida = C => fazerCopia(C, 'tudo', progresso(C.app));   // na tela de entrada, com o app fechado
+
+// ---------- abrir ----------
+// anda: o aviso de andamento. re(): refaz a tela depois de juntar
+function abrirCopia(C, anda, re) {
+  const { esc, modal, toast } = C, erro = e => { console.error(e); anda(''); modal(`<p>${esc(e.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); };
+  const trazer = async (r, emp) => {
+    try { anda('Trazendo os dados…'); await pausar(true); const novos = db.CADASTROS.flatMap(g => r.plano[g].novos.map(o => [g, o])), antes = online() ? (await Promise.all(db.CADASTROS.map(async g => { const s = new Set(r.plano[g].trocar.map(o => o.id)); return s.size ? (await db.listar(g)).filter(o => s.has(o.id)).map(o => [g, o]) : []; }))).flat() : []; const f = await Cp.aplicar(r, emp, (i, n) => anda(`Trazendo as fotos: ${i} de ${n}`)); await daCopia(novos, antes); anda(''); await re(); if (f.n) modal(`<h2>Falta outro arquivo</h2><p>Os dados foram juntados, mas ${f.n > 1 ? `${f.n} fotos ou arquivos` : '1 foto ou arquivo'} de ${plural(f.em, 'registro', 'registros')} não ${f.n > 1 ? 'estavam' : 'estava'} nesta cópia. ${online() ? `${f.n > 1 ? 'Podem estar' : 'Pode estar'} em outro aparelho da equipe, porque a conta não guarda fotos nem arquivos, ou em outro arquivo da cópia.` : 'Abra também a completa, as outras partes ou as do que mudou.'}</p>`, [{ t: 'Entendi', prim: true, f: () => {} }]); else toast('Cópia juntada aos dados deste aparelho.', 4000); return true; }
+    catch (er) { console.error(er); anda(''); toast(/quota/i.test(er.name + er.message) ? 'Falta espaço neste aparelho para as fotos da cópia.' : `Não foi possível juntar: ${er.message}`, 6000); return false; }
+    finally { pausar(false); }
+  };
+  const perguntar = (r, depois = () => {}, titulo = 'Juntar esta cópia?', porque = '', arq = true) => {   // arq: veio de um arquivo, com data
+    if (r.igualEmpresa && !r.fotos && !Cp.GAVETAS.some(g => r.plano[g].novos.length || r.plano[g].trocar.length)) { modal(arq ? '<h2>Nada novo nesta cópia</h2><p>Tudo o que está nela já está neste aparelho, na mesma versão ou mais recente.</p>' : '<h2>Nada a juntar</h2><p>Tudo o que havia antes do login já está no seu acesso.</p>', [{ t: 'Fechar', prim: true, f: () => {} }]); return depois(); }
+    const lin = Cp.GAVETAS.map(g => { const q = r.plano[g], x = [q.novos.length && plural(q.novos.length, 'novo', 'novos'), q.trocar.length && `${q.trocar.length} mais ${q.trocar.length > 1 ? 'recentes' : 'recente'} na cópia`, q.velhos && `${q.velhos} mais ${q.velhos > 1 ? 'recentes' : 'recente'} aqui`, q.iguais && plural(q.iguais, 'igual', 'iguais')].filter(Boolean); return x.length ? `<li><b>${NOMES[g][1][0].toUpperCase()}${NOMES[g][1].slice(1)}</b>: ${x.join(', ')}</li>` : ''; }).join('') + (r.fotos && !r.d.soEmpresa ? `<li><b>Fotos e arquivos</b>: ${plural(r.fotos, 'novo', 'novos')}</li>` : '') + (r.arqs ? `<li>${plural(r.arqs, 'foto', 'fotos')} de laudos arquivados não ${r.arqs > 1 ? 'voltam' : 'volta'} por aqui. Para trazer, abra o laudo.</li>` : '');
+    const conta = online(), emp = r.igualEmpresa ? '' : !daGestao() ? '<p class="mini">Os dados da empresa não mudam: só quem é da gestão troca esses dados.</p>' : `<label class="chk"><input type="checkbox" id="cemp" ${!conta && (r.d.soEmpresa || !cfg.bruto()) ? 'checked' : ''}> <span>Trocar os dados da empresa ${conta ? 'de toda a equipe' : 'deste aparelho'} ${arq ? 'pelos da cópia' : 'pelos de antes do login'}<small class="mini"> (logo, equipe, layouts e modelos)</small></span></label>`;   // com a conta, a troca vale para todos: nunca vem marcada
+    const m = modal(`<h2>${titulo}</h2>${porque}${arq ? `<p class="mini">Feita em ${dataH(r.d.em)}</p>` : ''}${lin ? `<ul class="lista-s">${arq ? lin : lin.replace(/ na cópia/g, ' lá').replace(/ aqui/g, ' no seu acesso')}</ul>` : `<p>${arq ? 'Esta cópia traz' : 'Há'} só os dados da empresa.</p>`}${conta && lin ? '<p class="mini">Os clientes, os serviços e a agenda que entrarem aqui vão também para a conta da empresa.</p>' : ''}${emp}`,
+      [{ t: 'Cancelar', f: () => {} }, { t: 'Juntar', prim: true, f: async () => { if (await trazer(r, !!m.querySelector('#cemp')?.checked)) depois(); } }]);
+  };
+  return { erro, perguntar };
+}
+// os dados que já estavam no aparelho antes do login entram como se fossem uma cópia de segurança. Os antigos continuam guardados à parte
+export async function juntarAntes(C, re) {
+  const anda = progresso(C.app.querySelector('main')), { erro, perguntar } = abrirCopia(C, anda, re);
+  try { anda('Lendo os dados…'); const r = await Cp.planejar(await Cp.deOutro('')); anda(''); perguntar(r, () => {}, 'Juntar ao seu acesso?', '<p>O que já estava neste aparelho antes do login passa a abrir com o seu usuário.</p>', false); } catch (e) { erro(e); }
+}
 
 export async function telaCopia(C) {
   const vale = nesta(), { app, $, esc, topo, modal, toast } = C, T = await Cp.lerTudo(), ids = await Cp.idsDaCopia(), novos = await Cp.idsNovos(), falta = await Cp.faltando(), est = await navigator.storage?.estimate?.().catch(() => null), fixo = await navigator.storage?.persisted?.().catch(() => null), u = Cp.ultima(), ch = Cp.completa(u), p = Pasta.resumo(); if (!vale()) return;
@@ -67,38 +108,10 @@ export async function telaCopia(C) {
   </main>`;
   const anda = progresso(app.querySelector('main')), naqui = () => /^#\/copia$/.test(location.hash), re = (y = scrollY) => { if (naqui()) return telaCopia(C).then(() => scrollTo(0, y)); };
 
-  // uma parte por vez: a seguinte só é preparada depois que esta foi guardada, para não encher a memória
-  const guardar = async modo => {
-    let total = 0; const h = new Date(), rot = { tudo: 'cópia completa', mudou: 'o que mudou', empresa: 'dados da empresa' }[modo];
-    try {
-      anda('Preparando a cópia…');
-      for await (const x of Cp.partes(modo, { aviso: (i, n) => anda(`Lendo as fotos: ${i} de ${n}`) })) {
-        anda(''); const varias = x.parte > 1 || !x.ultima, nome = nomeArq(`${rot}${varias ? ` parte ${x.parte}${x.ultima ? ' (última)' : ''}` : ''}`, h);
-        // o arquivo é entregue em um toque: no iPhone, a janela de compartilhar só abre logo depois do toque. Quem desiste dela pode tentar de novo
-        let ok = null; while (ok === null) ok = await new Promise(r => { const m = modal(`<h2>${varias ? `Parte ${x.parte} pronta` : 'Cópia pronta'}</h2><p>${esc(nome)}<br><span class="mini">${mb(x.blob.size)}</span></p>${x.ultima ? '' : '<p class="mini">São fotos demais para um arquivo só. Guarde esta parte, e o app prepara a próxima.</p>'}`, [{ t: varias ? 'Parar aqui' : 'Fechar', f: () => r(false) }, { t: x.ultima ? 'Guardar o arquivo' : 'Guardar e continuar', prim: true, f: async () => r(await C.entregar(x.blob, nome) || null) }]); m.onclick = null; });
-        if (!ok) { if (varias) toast(x.parte > 1 ? 'A cópia ficou incompleta. Use "Copiar só o que mudou" para levar o resto.' : 'A cópia não foi guardada.', 6000); break; }
-        total += x.blob.size; if (modo !== 'empresa') await Cp.anotarCopia(modo, x, total); if (!x.ultima) anda('Preparando a próxima parte…');
-      }
-      anda(''); re(0);
-    } catch (e) { console.error(e); anda(''); toast(`Não foi possível fazer a cópia: ${e.message}.`, 6000); }
-  };
-  app.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => guardar(b.dataset.cp); });
+  app.querySelectorAll('[data-cp]').forEach(b => { b.onclick = () => fazerCopia(C, b.dataset.cp, anda, () => re(0)); });
   if ($('#fixar')) $('#fixar').onclick = async () => { const ok = await navigator.storage.persist(); toast(ok ? 'Pronto: o navegador não vai apagar os dados sozinho.' : 'O navegador não aceitou agora. Instale o app na tela inicial e tente de novo.', 5000); if (ok) re(); };
 
-  // ---------- abrir ----------
-  const erro = e => { console.error(e); anda(''); modal(`<p>${esc(e.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); };
-  const trazer = async (r, emp) => {
-    try { anda('Trazendo os dados…'); await pausar(true); const novos = db.CADASTROS.flatMap(g => r.plano[g].novos.map(o => [g, o])), antes = online() ? (await Promise.all(db.CADASTROS.map(async g => { const s = new Set(r.plano[g].trocar.map(o => o.id)); return s.size ? (await db.listar(g)).filter(o => s.has(o.id)).map(o => [g, o]) : []; }))).flat() : []; const f = await Cp.aplicar(r, emp, (i, n) => anda(`Trazendo as fotos: ${i} de ${n}`)); await daCopia(novos, antes); anda(''); await re(); if (f.n) modal(`<h2>Falta outro arquivo</h2><p>Os dados foram juntados, mas ${f.n > 1 ? `${f.n} fotos ou arquivos` : '1 foto ou arquivo'} de ${plural(f.em, 'registro', 'registros')} não ${f.n > 1 ? 'estavam' : 'estava'} nesta cópia. ${online() ? `${f.n > 1 ? 'Podem estar' : 'Pode estar'} em outro aparelho da equipe, porque a conta não guarda fotos nem arquivos, ou em outro arquivo da cópia.` : 'Abra também a completa, as outras partes ou as do que mudou.'}</p>`, [{ t: 'Entendi', prim: true, f: () => {} }]); else toast('Cópia juntada aos dados deste aparelho.', 4000); return true; }
-    catch (er) { console.error(er); anda(''); toast(/quota/i.test(er.name + er.message) ? 'Falta espaço neste aparelho para as fotos da cópia.' : `Não foi possível juntar: ${er.message}`, 6000); return false; }
-    finally { pausar(false); }
-  };
-  const perguntar = (r, depois = () => {}, titulo = 'Juntar esta cópia?', porque = '') => {
-    if (r.igualEmpresa && !r.fotos && !Cp.GAVETAS.some(g => r.plano[g].novos.length || r.plano[g].trocar.length)) { modal('<h2>Nada novo nesta cópia</h2><p>Tudo o que está nela já está neste aparelho, na mesma versão ou mais recente.</p>', [{ t: 'Fechar', prim: true, f: () => {} }]); return depois(); }
-    const lin = Cp.GAVETAS.map(g => { const q = r.plano[g], x = [q.novos.length && plural(q.novos.length, 'novo', 'novos'), q.trocar.length && `${q.trocar.length} mais ${q.trocar.length > 1 ? 'recentes' : 'recente'} na cópia`, q.velhos && `${q.velhos} mais ${q.velhos > 1 ? 'recentes' : 'recente'} aqui`, q.iguais && plural(q.iguais, 'igual', 'iguais')].filter(Boolean); return x.length ? `<li><b>${NOMES[g][1][0].toUpperCase()}${NOMES[g][1].slice(1)}</b>: ${x.join(', ')}</li>` : ''; }).join('') + (r.fotos && !r.d.soEmpresa ? `<li><b>Fotos e arquivos</b>: ${plural(r.fotos, 'novo', 'novos')}</li>` : '') + (r.arqs ? `<li>${plural(r.arqs, 'foto', 'fotos')} de laudos arquivados não ${r.arqs > 1 ? 'voltam' : 'volta'} por aqui. Para trazer, abra o laudo.</li>` : '');
-    const conta = online(), emp = r.igualEmpresa ? '' : !daGestao() ? '<p class="mini">Os dados da empresa não mudam: só quem é da gestão troca esses dados.</p>' : `<label class="chk"><input type="checkbox" id="cemp" ${!conta && (r.d.soEmpresa || !cfg.bruto()) ? 'checked' : ''}> <span>Trocar os dados da empresa ${conta ? 'de toda a equipe' : 'deste aparelho'} pelos da cópia<small class="mini"> (logo, equipe, layouts e modelos)</small></span></label>`;   // com a conta, a troca vale para todos: nunca vem marcada
-    const m = modal(`<h2>${titulo}</h2>${porque}<p class="mini">Feita em ${dataH(r.d.em)}</p>${lin ? `<ul class="lista-s">${lin}</ul>` : '<p>Esta cópia traz só os dados da empresa.</p>'}${conta && lin ? '<p class="mini">Os clientes, os serviços e a agenda que entrarem aqui vão também para a conta da empresa.</p>' : ''}${emp}`,
-      [{ t: 'Cancelar', f: () => {} }, { t: 'Juntar', prim: true, f: async () => { if (await trazer(r, !!m.querySelector('#cemp')?.checked)) depois(); } }]);
-  };
+  const { erro, perguntar } = abrirCopia(C, anda, re);
   $('#abrir').onchange = async e => {
     const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
     try { anda('Lendo o arquivo…'); const r = await Cp.abrir(fs); anda(''); if (r.umLaudo) { toast('Trabalho importado.'); location.hash = `#/v/${r.umLaudo.id}`; return; } perguntar(r); } catch (er) { erro(er); }

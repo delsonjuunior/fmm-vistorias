@@ -1,4 +1,5 @@
 // Telas de Clientes: lista e ficha (dados, imóveis, documentos, laudos, contatos). As regras estão em clientes.js.
+import { LS } from './espaco.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as R from './clientes.js';
@@ -17,7 +18,7 @@ import { linkTudo } from './menu.js';
 import { prazos, levarNotificacao } from './intimacao.js';
 import { janelaReuniao, novaReuniao } from './telareuniao.js';
 import { ico as icone } from './icones.js';
-import { veValores, veTudo, online } from './acesso.js';
+import { pode, podeTipo, veValores, veTudo, online } from './acesso.js';
 import { foraDaqui, cartaoFora } from './laudofora.js';
 
 const { cheio } = R, hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -62,7 +63,7 @@ export async function telaClientes(ctx) {
   const uso = x => [x.atualizadoEm || '', ...dele.get(x.id).map(v => v.atualizadoEm || v.em || '')].sort().at(-1);
   // de A a Z vale o nome sem "Condomínio", "Edifício": é a mesma letra que aparece no círculo
   const usos = new Map(lista.map(x => [x.id, uso(x)])), letra = new Map(lista.map(x => [x.id, R.simples(R.nomeCli(x).replace(PREFIXO, '')) || R.simples(R.nomeCli(x))])), ORD = { uso: (a, b) => usos.get(b.id).localeCompare(usos.get(a.id)), az: (a, b) => letra.get(a.id).localeCompare(letra.get(b.id)) };
-  let ordem = localStorage.getItem('fmm-ordem-cli') === 'az' ? 'az' : 'uso'; lista.sort(ORD[ordem]);
+  let ordem = LS.getItem('fmm-ordem-cli') === 'az' ? 'az' : 'uso'; lista.sort(ORD[ordem]);
   const arq = lista.filter(x => x.arquivado).length, GR = [['todos', 'Todos', lista.length - arq], ...R.PERFIS.map(([k, t]) => [k, { cond: 'Condomínios', pessoa: 'Pessoas', empresa: 'Empresas' }[k] || t, lista.filter(x => x.perfil === k && !x.arquivado).length]), ['arq', 'Arquivados', arq]].filter(g => g[2]);
   let filtro = sessionStorage.getItem('fmm-filtro-cli') || 'todos', busca = ''; if (!GR.some(g => g[0] === filtro)) filtro = 'todos';
   const cartao = (x, i) => { const l = dele.get(x.id), and = l.filter(v => !v.emitidoEm).length, av = x.arquivado ? [] : R.vencimentos(x, l.filter(v => !v.fora), hoje);
@@ -82,7 +83,7 @@ export async function telaClientes(ctx) {
     $('#nadaf').hidden = !!n; $('#tudo').hidden = !ps.length; $('#nadaf').textContent = lista.length ? 'Nenhum cliente encontrado.' : soltos.length ? 'Nenhum cliente ainda. Cadastre o primeiro ou crie as fichas a partir dos laudos.' : 'Nenhum cliente ainda. A ficha guarda imóveis, documentos, contatos e laudos, e preenche o próximo laudo do cliente.'; };
   app.querySelectorAll('[data-gr]').forEach(b => { b.onclick = () => { filtro = b.dataset.gr; sessionStorage.setItem('fmm-filtro-cli', filtro); app.querySelectorAll('[data-gr]').forEach(x => x.classList.toggle('on', x === b)); filtrar(); }; });
   if ($('#busca')) $('#busca').oninput = e => { busca = e.target.value; filtrar(); };
-  app.querySelectorAll('[data-or]').forEach(b => { b.onclick = () => { ordem = b.dataset.or; localStorage.setItem('fmm-ordem-cli', ordem); if ($('#orn')) $('#orn').hidden = ordem !== 'az'; app.querySelectorAll('[data-or]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); const el = [...app.querySelectorAll('#clis [data-i]')]; $('#clis').append(...el.sort((a, b2) => ORD[ordem](lista[+a.dataset.i], lista[+b2.dataset.i]))); }; });
+  app.querySelectorAll('[data-or]').forEach(b => { b.onclick = () => { ordem = b.dataset.or; LS.setItem('fmm-ordem-cli', ordem); if ($('#orn')) $('#orn').hidden = ordem !== 'az'; app.querySelectorAll('[data-or]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); const el = [...app.querySelectorAll('#clis [data-i]')]; $('#clis').append(...el.sort((a, b2) => ORD[ordem](lista[+a.dataset.i], lista[+b2.dataset.i]))); }; });
   filtrar(); fotos();
   $('#cnovo').onclick = () => novoCliente(lista);
   if ($('#ctodos')) $('#ctodos').onclick = async () => { const r = await cadastrarTodos(soltos, lista); C.toast(`${plural(r.novos, 'ficha criada', 'fichas criadas')} · ${plural(r.n, 'laudo ligado', 'laudos ligados')} ao cadastro.`, 4500); telaClientes(C); };
@@ -149,7 +150,7 @@ function abaDados() {
     ${sit.html}
     ${servs.filter(assessAtiva).map(s => { const e = c.edifs.find(x => x.id === s.edId); return `<a class="cartao fino" href="#/a/${s.id}"><b>Assessoria condominial</b><span>${e && c.edifs.length > 1 ? `${esc(R.nomeEd(e))}: demandas` : 'Demandas'}, visitas do mês e relatório · abrir o painel do prédio</span></a>`; }).join('')}
     ${av.length ? `<div class="aviso">${av.slice(0, 4).map(a => `<div><b class="t">${esc(textoAviso(a))}</b>${c.edifs.length > 1 ? ` · ${esc(R.nomeEd(a.ed))}` : ''}</div>`).join('')}${av.length > 4 ? `<div>e mais ${av.length - 4}</div>` : ''}</div>` : ''}
-    <button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>
+    ${btNovo('prim grande', '+ Novo laudo para este cliente')}
     <div id="fcli" class="form"><h2>Dados do cliente</h2>
       ${chips(c, 'perfil', 'Tipo', R.PERFIS, true)}
       ${c.perfil === 'pessoa' ? chips(c, 'trat', `Tratamento ${sai}`, [['Sr.', 'Sr.'], ['Sra.', 'Sra.']]) + (c.trat ? '' : '<p class="mini"><b class="t">Escolha o tratamento.</b> O laudo usa para escrever "o Sr." ou "a Sra.". Enquanto faltar, sai só o nome.</p>') : ''}
@@ -170,7 +171,7 @@ function abaDados() {
   cx.querySelectorAll('[data-fc="perfil"]').forEach(b => { b.onclick = () => { const p = b.dataset.v; if (p === c.perfil) return; const n = R.clienteNovo(p); c.perfil = p; c.trat = n.trat; c.condicao = n.condicao; if (p === 'cond' && !c.edifs.length) c.edifs.push(R.edNova({ tipo: 'edificio', nome: c.nome, endereco: c.endereco, cidade: c.cidade, cep: c.cep })); guardar(); re(); }; });
   cx.querySelectorAll('[data-fc="trat"],[data-fc="condicao"]').forEach(b => { b.onclick = () => { c[b.dataset.fc] = b.dataset.v; guardar(); re(); }; });   // aqui não fica sem escolha
   $('#cfoto').onchange = async e => { const fl = e.target.files[0], volta = naTela(re); if (!fl) return; const id = await guardarFoto(fl, 1600); if (!id) return; const dono = !c.fotoId && cond && c.edifs[0] ? c.edifs[0] : c, ant = dono.fotoId; dono.fotoId = id; guardar(); if (ant) await db.excluirFoto(ant); volta(); };
-  $('#novol').onclick = () => novoLaudo(c);
+  ligarNovo(() => novoLaudo(c));
   $('#creu').onclick = async () => { const n = nesta(); await db.gravarAdiados(); const D = await TG.lerGestao(C), ab = D.servicos.filter(s => s.clienteId === c.id && G.aberto(s)); if (n()) janelaReuniao(C, D, novaReuniao(D, { clienteId: c.id, ...(ab.length === 1 ? { servicoId: ab[0].id, quem: ab[0].resp || '' } : {}) }), re, true); };
   $('#carq').onclick = async () => { c.arquivado = !c.arquivado; await db.gravar('clientes', c); C.toast(c.arquivado ? 'Cliente arquivado.' : 'Cliente de volta à lista.'); location.hash = '#/clientes'; };
   $('#cdel').onclick = () => { const nl = vs.length + vf.length; if (!nl && !servs.length && !veTudo()) return C.modal('<h2>Peça à gestão</h2><p>Pode haver serviços deste cliente que não aparecem para você. Quem vê o trabalho de todos consegue excluir a ficha.</p>', [{ t: 'Entendi', prim: true, f: () => {} }]);
@@ -194,7 +195,7 @@ function abaImovel(edId) {
   const tec = ['ocup', 'habite', 'uso', 'nPav', 'nUn', 'nElev', 'vagas', 'expo'], nt = tec.filter(k => cheio(e[k])).length;
   pagina('imoveis', `
     <div class="cli-cab"><label class="av-l" title="Trocar a foto"><span class="av g">${e.fotoId ? imgDe(e.fotoId, iniciais(R.nomeEd(e))) : esc(iniciais(R.nomeEd(e)))}</span><input type="file" accept="image/*" id="efoto" hidden><small>${e.fotoId ? 'trocar' : '+ foto'}</small></label><div><b>${esc(R.nomeEd(e))}</b><span>${esc(R.nomeCli(c))}</span>${rapidos({}, e)}</div></div>
-    <div class="linha2 bts"><button class="btn prim" id="novol">+ Novo laudo</button><a class="btn sec" href="#/c/${c.id}/docs/${e.id}">Documentos${D.tem ? ` <small>${D.tem}</small>` : ''}</a></div>
+    <div class="linha2 bts">${btNovo('prim', '+ Novo laudo')}<a class="btn sec" href="#/c/${c.id}/docs/${e.id}">Documentos${D.tem ? ` <small>${D.tem}</small>` : ''}</a></div>
     <div id="fed" class="form"><h2>Identificação</h2>
       ${chips(e, 'tipo', 'Tipo', R.TIPOS_ED, true)}
       ${campo(e, 'nome', `${obra ? 'O que será executado (ex.: edifício de 12 pavimentos, com subsolo)' : pred ? 'Nome do edifício ou condomínio' : 'Empreendimento ou condomínio (se houver)'} ${sai}`)}
@@ -224,7 +225,7 @@ function abaImovel(edId) {
   C.app.querySelectorAll('[data-fc="tipo"]').forEach(b => { b.onclick = () => { e.tipo = b.dataset.v; guardar(); re(); }; });
   C.app.querySelectorAll('[data-tp]').forEach(b => { b.onclick = () => { const x = e.tip[b.dataset.tp] ||= [], i = x.indexOf(b.dataset.v); if (i < 0) x.push(b.dataset.v); else x.splice(i, 1); guardar(); b.classList.toggle('on', i < 0); }; });
   ['ocup', 'habite', 'nPav', 'nTipo', 'area', 'cidade'].forEach(k => C.app.querySelector(`#fed [data-f="${k}"]`)?.addEventListener('change', re));   // refaz a idade e o prazo da lei
-  $('#novol').onclick = () => novoLaudo(c, e);
+  ligarNovo(() => novoLaudo(c, e));
   $('#efoto').onchange = async x => { const fl = x.target.files[0], volta = naTela(re); if (!fl) return; const id = await guardarFoto(fl, 1600); if (!id) return; const ant = e.fotoId; e.fotoId = id; guardar(); if (ant) await db.excluirFoto(ant); volta(); };
   $('#edel').onclick = () => { const ns = servs.filter(s => s.edId === e.id).length, nl = l.length + lf.length; if (!nl && !ns && !veTudo()) return C.toast('Pode haver serviços deste imóvel que não aparecem para você. Peça a quem vê o trabalho de todos.', 5000); if (nl || ns) return C.toast(`Este imóvel tem ${[nl && plural(nl, 'laudo', 'laudos'), ns && plural(ns, 'serviço', 'serviços')].filter(Boolean).join(' e ')} e precisa continuar no cadastro.`, 4500);
     C.confirmar(`Excluir "${R.nomeEd(e)}" do cadastro, com os documentos anexados?`, 'Excluir', async () => { for (const x of arquivosDe({ edifs: [e] })) await db.excluirFoto(x); c.edifs = c.edifs.filter(x => x !== e); await db.gravar('clientes', c); location.hash = `#/c/${c.id}/imoveis`; }); };
@@ -284,8 +285,8 @@ async function verArquivo(a) { const b = await db.lerFoto(a.id); if (!b) return 
 function abaLaudos() {
   const lt = [...vs, ...vf], g = c.edifs.map(e => [R.nomeEd(e), [...laudosDoEd(e), ...foraDoEd(e)]]), outros = lt.filter(v => !c.edifs.some(e => e.id === v.edId)); if (outros.length) g.push([g.some(x => x[1].length) ? 'Sem imóvel ligado' : '', outros]);
   const gs = g.filter(x => x[1].length);
-  pagina('laudos', `<button class="btn prim grande" id="novol">+ Novo laudo para este cliente</button>${gs.map(([t, l]) => `${gs.length > 1 && t ? `<h2>${esc(t)} <small>${l.length}</small></h2>` : ''}<div class="lista grade">${l.map(v => (v.fora ? cartaoFora(v) : C.cartaoTrab(v))).join('')}</div>`).join('') || '<p class="vazio">Nenhum laudo ainda.</p>'}`);
-  C.$('#novol').onclick = () => novoLaudo(c);
+  pagina('laudos', `${btNovo('prim grande', '+ Novo laudo para este cliente')}${gs.map(([t, l]) => `${gs.length > 1 && t ? `<h2>${esc(t)} <small>${l.length}</small></h2>` : ''}<div class="lista grade">${l.map(v => (v.fora ? cartaoFora(v) : C.cartaoTrab(v))).join('')}</div>`).join('') || '<p class="vazio">Nenhum laudo ainda.</p>'}`);
+  ligarNovo(() => novoLaudo(c));
 }
 
 // ---------- serviços: propostas, pagamentos e o que já foi feito para o cliente ----------
@@ -308,7 +309,7 @@ function abaContatos(id = '') {   // id: o contato que abre já aberto
       ${campo(x, 'obs', 'Observação', 'placeholder="ex.: atende só à tarde"')}<button class="btn link" data-cx="${x.id}">Remover este contato</button></div></details>`).join('') || `<p class="vazio">Nenhum contato. ${pp ? 'Inclua quem abre o imóvel ou responde no lugar do cliente.' : 'Inclua o síndico, o zelador e a administradora.'}</p>`}</div>
     <button class="btn sec" id="ctadd">+ Adicionar contato</button>
     <h2>Quem vê esta ficha</h2>
-    <p class="mini">${online() ? 'Quem é da equipe vê esta ficha conforme o que a gestão liberou na <a class="t" href="#/conta">Conta da empresa</a>.' : 'Quem usa este aparelho vê todos os clientes e laudos: proteja o aparelho com senha. Para cada pessoa da equipe ter o próprio usuário, ligue a <a class="t" href="#/conta">Conta da empresa</a>.'} Os contatos do cliente não entram no app: o que está marcado aqui serve para o app sugerir a quem enviar cada mensagem.</p>`);
+    <p class="mini">${online() ? 'Quem é da equipe vê esta ficha conforme o que a gestão liberou em <a class="t" href="#/usuarios">Usuários</a>.' : 'Quem usa este aparelho vê todos os clientes e laudos: proteja o aparelho com senha. Para cada pessoa da equipe entrar com a própria senha, prepare o <a class="t" href="#/conta">login da empresa</a>.'} Os contatos do cliente não entram no app: o que está marcado aqui serve para o app sugerir a quem enviar cada mensagem.</p>`);
   app.querySelectorAll('[data-ct]').forEach(cx => { const x = c.contatos.find(k => k.id === cx.dataset.ct); ligar(cx, x, re);
     cx.ontoggle = () => { if (cx.open) aberto = x.id; else if (aberto === x.id) aberto = ''; };
     cx.querySelectorAll('[data-fz]').forEach(i => { i.onchange = () => { x.faz = R.FUNCOES.map(f => f[0]).filter(k => cx.querySelector(`[data-fz="${k}"]`).checked); guardar(); }; });
@@ -317,6 +318,9 @@ function abaContatos(id = '') {   // id: o contato que abre já aberto
 }
 
 // ---------- novo laudo com os dados do cadastro ----------
+// quem não faz laudos não vê o botão
+const btNovo = (cl, t) => (pode('laudos') ? `<button class="btn ${cl}" id="novol">${t}</button>` : ''), ligarNovo = f => { const b = C.$('#novol'); if (b) b.onclick = f; };
+const SEM_TIPO = 'Este tipo de laudo não foi liberado para o seu usuário. Quem é da gestão libera em Usuários.';
 let doServ = null, feitos = [];   // serviço da gestão que pediu o laudo: o laudo nasce ligado a ele. feitos: os que ele já tem
 export async function novoLaudoDoServico(ctx, cli, ed, tipo, serv, ja = [], doc = '') {
   C = ctx; c = cli; vs = (await db.listarVistorias()).filter(v => v.clienteId === cli.id).map(C.normalizar); doServ = serv; feitos = ja; if (!ed && cli.edifs.length === 1) ed = cli.edifs[0];
@@ -329,11 +333,13 @@ function novoLaudo(cli, ed) {
   escolherTipo(cli, ed || null);
 }
 function escolherTipo(cli, ed) {
-  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'locacao', 'patologia', 'parecer', 'inspecao'], ts = OPCOES_LAUDO.filter(t => t.ativo && t.id !== 'croqui').sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
+  const ordem = !ed ? [] : ed.tipo === 'obra' ? ['cautelar'] : R.ehPredio(ed) ? ['inspecao', 'areas', 'patologia', 'parecer'] : ['recebimento', 'compra', 'locacao', 'patologia', 'parecer', 'inspecao'], ts = OPCOES_LAUDO.filter(t => t.ativo && t.id !== 'croqui' && podeTipo(t.id, t.o)).sort((a, b) => (ordem.indexOf(a.id) + 99) % 99 - (ordem.indexOf(b.id) + 99) % 99);
+  if (!ts.length) return C.toast('Nenhum tipo de laudo foi liberado para o seu usuário.', 4500);
   const m = C.modal(`<h2>Qual laudo?</h2><p class="mini">${esc([...new Set([R.nomeCli(cli), ed && R.nomeEd(ed)].filter(Boolean))].join(' · '))}</p><div class="opcoes esq">${ts.map(t => `<button class="btn sec" data-t="${t.id}" data-to="${t.o || ''}">${esc(t.nome)}</button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
   m.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { m.remove(); comTipo(cli, ed, b.dataset.t, b.dataset.to); }; });
 }
 async function comTipo(cli, ed, t, o = '') {
+  if (!podeTipo(t, t === 'inspecao' && doServ?.tipo === 'auto' ? 'auto' : o)) return C.toast(SEM_TIPO, 5000);
   if (t === 'inspecao' && (o || doServ?.tipo === 'auto')) return comBase(cli, ed, t, 'auto');   // o serviço de autovistoria já abre o laudo com essa finalidade
   if (t === 'parecer') {   // o serviço já diz qual é o documento; quando pode ter mais de um, o que ainda não foi feito vem primeiro
     const sv = doServ && G.tipoServ(doServ.tipo), l = sv?.docs || [], tem = new Set(feitos.map(v => v.parecer?.doc)), abre = d => comBase(cli, ed, t, d);

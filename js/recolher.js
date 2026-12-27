@@ -1,10 +1,11 @@
 // Painel dos editores (marcação da foto e croqui) que recolhe nas telas pequenas e deixa o espaço para a foto ou o desenho.
 // No celular ele começa recolhido. No tablet em pé começa aberto, e o app lembra quando a pessoa prefere recolher.
 // Quem mostra ou esconde a barra é o app.css: em telas largas, o painel fica sempre aberto ao lado.
+import { LS } from './espaco.js';
 
 const CHAVE = 'fmm-painel';
 export const celular = () => Math.min(innerWidth, innerHeight) < 600;
-const lembrado = () => { try { return localStorage.getItem(CHAVE); } catch { return null; } };
+const lembrado = () => { try { return LS.getItem(CHAVE); } catch { return null; } };
 const frase = t => t.match(/^.*?\.(?=\s+[A-ZÀ-Ú])/)?.[0] || t;   // só a primeira frase da dica cabe na barra
 
 // mudar(f): quem chama f() para trocar o painel e acerta a foto ou o desenho no espaço novo. excluir(): apaga o que está selecionado
@@ -17,7 +18,7 @@ export function recolher(lado, { mudar = f => f(), excluir }) {
   const por = f => { lado.classList.toggle('rec', f); b.setAttribute('aria-expanded', String(!f)); lado.scrollTop = 0; };
   const trocar = f => { if (fechado() !== f) mudar(() => por(f)); };
   por(cel || lembrado() === '0');
-  b.onclick = () => { const f = !fechado(); trocar(f); if (!cel) try { localStorage.setItem(CHAVE, f ? '0' : '1'); } catch { /* sem armazenamento: vale só para esta vez */ } };
+  b.onclick = () => { const f = !fechado(); trocar(f); if (!cel) try { LS.setItem(CHAVE, f ? '0' : '1'); } catch { /* sem armazenamento: vale só para esta vez */ } };
   x.setAttribute('aria-label', 'Excluir o que está selecionado'); x.onclick = () => excluir();
   return {
     // o que está em uso agora: título, dica curta, cor e se há algo selecionado (mostra o Excluir)

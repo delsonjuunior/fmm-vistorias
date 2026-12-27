@@ -1,6 +1,8 @@
 // Memória pequena, só deste aparelho e fora da cópia de segurança: que fotos já foram copiadas e a pasta da cópia automática.
 // Fica em um banco à parte para não mexer no banco dos trabalhos.
-const abrir = () => new Promise((ok, erro) => { const r = indexedDB.open('fmm-local', 1); r.onupgradeneeded = () => r.result.createObjectStore('guarda', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); });
+import { doEspaco } from './espaco.js';
+
+const abrir = () => new Promise((ok, erro) => { const r = indexedDB.open(doEspaco('fmm-local'), 1); r.onupgradeneeded = () => r.result.createObjectStore('guarda', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); });
 async function tx(modo, f) {
   const b = await abrir();
   try { return await new Promise((ok, erro) => { const t = b.transaction('guarda', modo), s = f(t.objectStore('guarda')); t.oncomplete = () => ok(s.result); t.onerror = t.onabort = () => erro(t.error || new Error('a gravação foi interrompida')); }); } finally { b.close(); }

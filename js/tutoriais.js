@@ -2,8 +2,9 @@
 // Passo: [item da tela, título, texto, extra]. Item: seletor, ou [seletor, texto do item]; " || " separa alternativas. extra: { em: destaca o bloco em volta, mais: junta os próximos n irmãos }.
 // Passo cujo item não está na tela é pulado: assim, o mesmo tutorial serve para tela vazia e cheia. Frases curtas, com os mesmos nomes que aparecem na tela.
 // Passo acrescentado depois, em uma tela que já tinha tutorial: extra { novo: 1 }. Quem já viu o tutorial dessa tela vê só os passos novos.
+import { LS } from './espaco.js';
 
-export const GRUPOS_TUT = [['dia', 'Início e dia a dia'], ['cli', 'Clientes'], ['ges', 'Serviços, propostas e cobrança'], ['ass', 'Assessoria condominial'], ['lau', 'Laudo: etapas comuns'], ['esp', 'Laudo: telas de cada tipo'], ['edi', 'Desenho, fotos e assinatura'], ['emp', 'Empresa'], ['apa', 'Cópia e aparelho']];
+export const GRUPOS_TUT = [['dia', 'Início e dia a dia'], ['cli', 'Clientes'], ['ges', 'Serviços, propostas e cobrança'], ['ass', 'Assessoria condominial'], ['lau', 'Laudo: etapas comuns'], ['esp', 'Laudo: telas de cada tipo'], ['edi', 'Desenho, fotos e assinatura'], ['emp', 'Empresa'], ['con', 'Login, usuários e clientes do app'], ['apa', 'Cópia e aparelho']];
 
 const rot = e => e?.innerText?.trim().split('\n')[0] || '';
 const temOp = (e, k) => rot([...(e?.querySelectorAll('.st') || [])].find(b => b.classList.contains(`st-${k}`)));
@@ -199,7 +200,7 @@ export const TUT = {
     ['main [data-nr]', 'Agendar reunião', 'Marca a conversa com o cliente no dia escolhido e cria a sala do Google Meet.'],
   ] },
   'agenda-google': { g: 'ges', t: 'Google Agenda', h: '#/gestao/agenda/google', p: [
-    ['#ggconta', 'Ligar com um toque', 'Com a conta da empresa, o app usa o e-mail com que você entrou. A agenda se liga em todos os seus aparelhos.'],
+    ['#ggconta', 'Ligar com um toque', 'Escolha a sua conta do Google e autorize. A agenda se liga em todos os aparelhos em que você entrar.'],
     ['.gg-p', 'Quatro passos, uma vez só', 'Copie o texto do app, cole no Google, publique e traga o endereço. É mais fácil no computador.'],
     ['.gg-s', 'Como está a ligação', 'Mostra a conta e a última conversa com o Google. "Atualizar agora" busca as novidades na hora.'],
     ['#ggmanda', 'O que vai para o Google', 'Escolha entre vistorias, prazos, reuniões e tarefas. Laudos, fotos e valores nunca vão.'],
@@ -736,26 +737,10 @@ export const TUT = {
     [['main a.cartao', /equipe/], 'Equipe', 'Quem assina, com o registro profissional e a assinatura guardada.'],
     [['main a.cartao', /Layout/], 'Layout do laudo', 'A aparência do PDF. Escolha um modelo pronto ou copie e ajuste.'],
     [['main a.cartao', /Normas/], 'Normas citadas', 'O ano e o título de cada norma, para atualizar quando sair uma edição nova.'],
-    [['main a.cartao', /Conta da empresa/], 'Conta da empresa', 'Opcional e sem custo. Cada pessoa entra com o próprio e-mail, e os aparelhos ficam com os mesmos dados.', { novo: 1 }],
+    [['main a.cartao', /^Usuários/], 'Usuários', 'Quem entra no app, o que cada pessoa abre e até quando.', { novo: 1 }],
+    [['main a.cartao', /Login e conta online|Minha conta/], 'Login e conta online', 'Cada pessoa entra com a própria senha, e os aparelhos ficam com os mesmos dados.', { novo: 1 }],
   ] },
-  conta: { g: 'emp', t: 'Conta da empresa', h: '#/conta', p: [
-    ['#ctcv', 'Recebi um convite', 'Se alguém da empresa já preparou a conta, abra o link do convite neste aparelho, ou cole aqui.', { em: '.cx' }],
-    ['main a[href="#/conta/preparar"]', 'Vou preparar a conta', 'Uma pessoa faz isto uma vez, de preferência no computador. O app mostra cada passo.', { em: '.cx' }],
-    ['#ctgo', 'Entrar com o Google', 'Use o e-mail que a gestora cadastrou. O app não vê a sua senha.'],
-    [['main label.chave', /minha agenda/], 'A sua agenda também', 'Deixe ligado para os compromissos do app aparecerem no seu Google Agenda.'],
-    ['.gg-s', 'Como está a conta', 'Quem está neste aparelho, o que essa pessoa vê e quando foi a última conversa. O app se atualiza sozinho.'],
-    ['#ctconf', 'Para conferir', 'Quando duas pessoas mudam o mesmo dado, o app fica com o mais novo e mostra aqui. Dá para trocar.'],
-    ['#ctpes', 'Pessoas', 'Inclua cada uma com o e-mail do Google. Toque no nome para escolher o que ela vê: só o próprio trabalho, o de todos ou também os valores.'],
-    ['#ctgg', 'Chaves do Google', 'Com elas guardadas, a agenda de cada pessoa fica ligada sem precisar autorizar de novo.'],
-    ['#ctma', 'A sua agenda do Google', 'Mostra se está ligada e abre a escolha do que vai e do que aparece.'],
-    ['#ctoutro', 'No celular e no tablet', 'Mande o link para você e entre com o mesmo e-mail em cada aparelho.'],
-  ] },
-  'conta-preparar': { g: 'emp', t: 'Preparar a conta', h: '#/conta/preparar', p: [
-    ['main details.prep', 'Um passo por vez', 'Toque no passo para abrir. O que já foi feito ganha a marca, e você pode parar e continuar depois.'],
-    ['main [data-passo="3"]', 'O texto do banco', 'O app escreve o texto que cria a conta. Você só copia e cola.'],
-    ['main [data-passo="5"]', 'Confira antes de entrar', 'O botão "Conferir a entrada" mostra o que ainda falta ligar no Supabase.'],
-    ['main [data-passo="6"]', 'No fim, a equipe', 'A gestora entra primeiro e inclui as outras pessoas. Cada uma recebe um convite.'],
-  ] },
+
   'emp-dados': { g: 'emp', t: 'Dados, logo e apresentação', h: '#/empresa/dados', p: [
     ['main .fld', 'Nome da empresa', 'Do jeito que deve aparecer no laudo.'],
     [['main h2', /Para receber/], 'Para receber', 'Chave PIX e conta. Entram nas cobranças, no QR Code e na proposta. Confira com atenção.', { mais: 1 }],
@@ -766,7 +751,7 @@ export const TUT = {
   ] },
   'emp-equipe': { g: 'emp', t: 'Equipe e assinaturas', h: '#/empresa/equipe', p: [
     ['main details || main .cx', 'Responsável técnico', 'O nome, o cargo e o registro no conselho. Saem em todos os laudos.'],
-    ['main [data-g][open] [data-f="email"] || main [data-g]', 'E-mail da pessoa', e => `${e?.matches?.('[data-g]') ? 'Fica dentro do cartão da pessoa. ' : ''}É o da conta do Google dela. Serve para entrar na conta da empresa e ligar a própria agenda.`, { em: '.fld', novo: 1 }],
+    ['main [data-g][open] [data-f="email"] || main [data-g]', 'E-mail da pessoa', e => `${e?.matches?.('[data-g]') ? 'Fica dentro do cartão da pessoa. ' : ''}Vai junto quando você cria o acesso dela em Usuários e quando marca uma reunião.`, { em: '.fld', novo: 1 }],
     ['main [data-assina] || main [data-g]', 'Assinatura', e => `${e?.matches?.('[data-g]') ? 'Também fica dentro do cartão. ' : ''}Desenhe uma vez e use nos próximos documentos.`],
     ['#enadd', 'Adicionar profissional', 'Quem faz a vistoria, se for outra pessoa. O nome aparece no laudo ao lado do responsável.'],
   ] },
@@ -780,7 +765,7 @@ export const TUT = {
     ['[data-pad]', 'Usar como padrão', 'Passa a valer para todos os laudos novos. Em um laudo só, a escolha fica em "Para emitir".'],
     ['#gnova', 'Grade de fotos', 'Desenhe um arranjo de fotos do seu jeito e use nas fichas.'],
   ] },
-  'emp-layout-ed': { g: 'emp', t: 'Ajustar o layout', h: '', ate: '.fl', p: [
+  'emp-layout-ed': { g: 'emp', t: 'Ajustar o layout', h: '', de: '#/empresa/layout', ate: '.fl', p: [
     ['main select', 'Prévia', 'Escolha um laudo de verdade para ver como fica.', { em: 'label, div' }],
     ['.fl', 'Folhas', 'Mudam na hora, a cada ajuste. Toque para ver de perto.'],
     ['main details', 'O que ajustar', 'Capa, folhas, cabeçalho, partes do laudo e fotos.'],
@@ -801,6 +786,74 @@ export const TUT = {
     ['main .chave || main .chk', 'Ligar ou desligar', 'Mostra ou esconde os botões de IA no app inteiro.'],
     ['[data-qual]', 'Ferramenta', 'A que você usa. O app copia o pedido, e quem cola e envia é você.', { em: '.chips' }],
     [['main h2', /O que vai/], 'O que vai e o que não vai', 'Nome, endereço, CPF, telefone e e-mail do cliente são trocados por marcas antes de copiar.', { mais: 1 }],
+  ] },
+
+  // ---------- login, usuários e empresas clientes ----------
+  conta: { g: 'con', t: 'Minha conta', h: '#/conta', p: [
+    ['main a[href="#/entrar/primeiro"]', 'Recebi um convite', 'O link do convite já abre na tela certa. No iPhone, instale o app antes e cole o link aqui.', { em: '.cx' }],
+    [['main .cx a[href="#/conta/preparar"]', /os passos/], 'Vou preparar a conta', 'Uma pessoa faz isto uma vez, de preferência no computador. O app mostra cada passo.', { em: '.cx' }],
+    ['#cteu', 'O seu acesso', 'Com que você entra e até quando vale. Aqui você troca a senha e acrescenta o e-mail ou o CPF.'],
+    ['#cteq', 'Quem é você na equipe', 'Escolha o seu nome para o app saber quais serviços e tarefas são seus.'],
+    ['#ctpode', 'O que você pode usar', 'São as partes que a gestão liberou para você. As outras não aparecem no app.'],
+    ['main a.cartao[href="#/usuarios"]', 'Usuários', 'Quem entra no app, até quando e o que cada pessoa vê. Só a gestão abre esta parte.'],
+    ['main a.cartao[href="#/conta/preparar"]', 'Conta online', 'O banco da conta, a tela de entrada para todos e as chaves da agenda do Google.'],
+    ['#ctsit', 'Como estão os dados', 'Mostra a última conversa com a conta. O app se atualiza sozinho, sempre que há internet.'],
+    ['#ctconf', 'Para conferir', 'Quando duas pessoas mudam o mesmo dado, o app fica com o mais novo e mostra aqui. Dá para trocar.'],
+    ['#ctantes', 'Dados de antes do login', 'O que foi feito aqui sem login fica guardado à parte. Se for seu, junte ao seu acesso.'],
+    ['#ctma', 'A sua agenda do Google', 'Cada pessoa liga a própria agenda e escolhe o que vai e o que aparece.'],
+    ['#ctoutro', 'No celular e no tablet', 'Entre com o mesmo login e a mesma senha em cada aparelho.'],
+    ['#ctfim', 'Sair', 'Use quando outra pessoa for entrar neste aparelho. Os seus dados voltam a abrir quando você entrar de novo.'],
+  ] },
+  usuarios: { g: 'con', t: 'Usuários', h: '#/usuarios', p: [
+    ['main a[href$="/novo"]', 'Novo usuário', 'Inclua pelo e-mail ou pelo CPF. Você escolhe o prazo e cada parte do app que a pessoa vai usar.'],
+    ['main .us-l', 'Quem tem acesso', 'Toque no nome para renovar o prazo, mudar o que a pessoa usa, mandar o convite ou bloquear.'],
+    ['#usb', 'Procurar', 'Pelo nome ou pelo e-mail. Os botões embaixo separam quem está em dia e quem pede atenção.'],
+    ['main a[href$="/historico"]', 'Histórico', 'Quem liberou, mudou ou tirou cada acesso, e quando.'],
+  ] },
+  'usuario-novo': { g: 'con', t: 'Liberar um acesso', h: '#/usuarios/novo', p: [
+    ['#usd', 'Quem é', 'O e-mail ou o CPF é com o que a pessoa entra. Basta um dos dois.'],
+    ['main [data-tp]', 'Tipo de acesso', 'O usuário vê só o que você liberar. Quem é da gestão vê tudo e também cuida dos usuários.', { em: '.cx' }],
+    ['main [data-s="prz"]', 'Até quando', 'Uma semana, um mês ou a data que você quiser. Dá para renovar depois.'],
+    ['main [data-mo]', 'Comece por um modelo', 'Cada modelo já liga um grupo de funções. Depois, ajuste uma por uma.', { em: '.chips' }],
+    ['main [data-s="fn"] label.chave', 'Cada função', 'Ligue o que a pessoa vai usar. O que ficar desligado some do app dela.'],
+    [['main [data-s="fn"] label.chave', /trabalho de todos/], 'O trabalho de quem', 'Desligada, a pessoa vê só o que criou e o que está no nome dela.'],
+    ['#usok', 'Confira antes', 'O app mostra tudo o que a pessoa vai ver e o que não vai. O acesso só é liberado depois disso.'],
+  ] },
+  usuario: { g: 'con', t: 'Um usuário', h: '#/usuarios/{u}', p: [
+    ['main a[href$="/acesso"]', 'O que pode usar', 'Ligue ou desligue funções. Antes de gravar, o app mostra o que muda para a pessoa.', { em: '.cx' }],
+    ['main [data-fz="renovar"]', 'Prazo', 'Renove, mude a data ou deixe sem prazo. A pessoa é avisada 7 dias antes de vencer.'],
+    ['main [data-fz="convite"]', 'Convite', 'Cria um código novo para a primeira entrada. Vale uma vez, por 7 dias.'],
+    ['main [data-fz="senha"]', 'Esqueceu a senha', 'Cria um código para a pessoa fazer uma senha nova. Nenhum dado se perde.'],
+    ['main [data-fz="bloquear"]', 'Bloquear', 'Fecha o acesso na próxima vez que o aparelho dela falar com a conta. Dá para liberar de novo.'],
+    ['#ushi', 'Histórico deste usuário', 'Quem mudou o acesso dele, e quando.'],
+  ] },
+  empresas: { g: 'con', t: 'Empresas clientes', h: '#/empresas', p: [
+    ['main a[href="#/empresas/nova"]', 'Nova empresa', 'Cadastre o cliente, o prazo e o que o plano tem. Ela começa vazia e separada da sua.'],
+    ['main .emp-l:not(.us-casa)', 'As empresas', 'Quem pede atenção vem primeiro: acesso perto de vencer, vencido ou suspenso.'],
+    ['main .us-casa', 'A sua empresa', 'O nome, o telefone e o e-mail dela aparecem para o cliente quando o acesso dele vence.'],
+  ] },
+  'empresa-nova': { g: 'con', t: 'Liberar uma empresa', h: '#/empresas/nova', p: [
+    ['#emd', 'Os dados do cliente', 'O nome aparece no app dele. O CNPJ e o e-mail também servem para o gestor entrar.'],
+    ['main [data-prz]', 'Prazo do acesso', 'Uma semana para experimentar, ou o tempo do plano contratado. Dá para renovar depois.', { em: '.cx' }],
+    ['#emp', 'O que o plano tem', 'Tudo, ou só as funções que você escolher. O gestor dela não libera o que está fora do plano.'],
+    ['#emg', 'Quem cuida da conta dela', 'Essa pessoa recebe o convite, cria a senha e inclui os outros usuários.'],
+    ['#emok', 'Confira a empresa', 'O app mostra o resumo do acesso. Só depois você libera e manda o convite.'],
+  ] },
+  'empresa-uma': { g: 'con', t: 'Uma empresa cliente', h: '', de: '#/empresas', p: [
+    ['main [data-fz="renovar"]', 'Renovar', 'O prazo novo conta a partir do vencimento atual. Dá para anotar o pagamento junto.'],
+    ['main a[href$="/u"]', 'Usuários da empresa', 'Para ajudar o cliente: mandar o convite, criar um código de senha nova ou tirar alguém.'],
+    ['main a[href$="/plano"]', 'Mudar o plano', 'As funções e o limite de pessoas. O app mostra o resumo antes de gravar.'],
+    ['main [data-fz="suspender"]', 'Suspender', 'O app deixa de abrir para todos dessa empresa. Nada é apagado, e dá para reativar.'],
+    ['main [data-fz="pagar"]', 'Pagamentos', 'O app não cobra nem recebe: aqui você anota o que a empresa pagou.', { em: '.cx' }],
+    [['main h2', /^Uso/], 'Uso do app', 'Quantos entraram, quando usaram e quanto espaço ocupam. Os dados do cliente não aparecem para você.', { em: '.cx' }],
+  ] },
+  'conta-preparar': { g: 'con', t: 'Preparar a conta', h: '#/conta/preparar', p: [
+    ['main [data-passo="1"]', 'O projeto no Supabase', 'É onde ficam os dados e as senhas da empresa. O plano gratuito serve para começar.'],
+    ['main [data-passo="2"]', 'O endereço e a chave', 'Copie os dois do Supabase e cole aqui. O app confere se está tudo ligado.'],
+    ['main [data-passo="3"]', 'O texto do banco', 'Escreva a empresa e as duas pessoas da gestão geral. O app monta o texto, e você só copia e cola.'],
+    ['main [data-passo="4"]', 'Cada pessoa com a sua senha', 'Crie a sua aqui e mande o convite para a outra pessoa. Depois, inclua a equipe em Usuários.'],
+    ['#prcasa', 'A entrada para todos', 'Com este arquivo publicado, o app pede a senha em qualquer aparelho, antes de abrir.'],
+    ['main [data-passo="+"]', 'Agenda do Google', 'Opcional. Com as chaves guardadas, cada pessoa liga a própria agenda com um toque.'],
   ] },
 
   // ---------- cópia e aparelho ----------
@@ -830,7 +883,7 @@ export const TUT = {
 const PAINEL = { recebimento: 'v-rec', obra: 'v-rec', areas: 'v-rec', cautelar: 'v-caut', inspecao: 'v-insp', patologia: 'v-inv', compra: 'v-compra', locacao: 'v-loc', parecer: 'v-par', croqui: 'v-croqui' };
 const CONC = { inspecao: 't-conc-insp', patologia: 't-conc-inv', compra: 't-conc-compra', locacao: 't-conc-loc', parecer: 't-conc-par' };
 // a agenda abre como a pessoa deixou da última vez (telasemana.js)
-const daAgenda = c => { const q = c || (() => { try { return localStorage.getItem('fmm-agenda') || ''; } catch { return ''; } })(); return ['lista', 'mes', 'google'].includes(q) ? `agenda-${q}` : /^\d{4}-\d{2}$/.test(q) ? 'agenda-mes' : 'agenda'; };
+const daAgenda = c => { const q = c || (() => { try { return LS.getItem('fmm-agenda') || ''; } catch { return ''; } })(); return ['lista', 'mes', 'google'].includes(q) ? `agenda-${q}` : /^\d{4}-\d{2}$/.test(q) ? 'agenda-mes' : 'agenda'; };
 export function telaDe(p, v = null) {
   const [a, b, c, d, e] = p, k = (() => {
     if (!a) return 'inicio';
@@ -841,6 +894,8 @@ export function telaDe(p, v = null) {
     if (a === 'a') return !c ? 'predio' : c === 'd' ? 'pr-demanda' : c === 'visitas' && d ? 'pr-visita' : `pr-${c}`;
     if (a === 'empresa') return !b ? 'empresa' : b === 'layout' && c ? 'emp-layout-ed' : b === 'equipamentos' ? 'emp-equip' : `emp-${b}`;
     if (a === 'copia') return b === 'arquivar' ? 'arquivar' : 'copia'; if (a === 'conta') return b ? `conta-${b}` : 'conta';
+    if (a === 'empresas' && c !== 'u') return !b ? 'empresas' : b === 'nova' || c === 'plano' ? 'empresa-nova' : c ? '' : 'empresa-uma';
+    if (a === 'usuarios' || a === 'empresas') { const [x, y] = a === 'usuarios' ? [b, c] : [d, e]; return !x ? 'usuarios' : x === 'novo' || y === 'acesso' ? 'usuario-novo' : x === 'historico' || y ? '' : 'usuario'; }
     if (a !== 'v') return a;
     if (!v) return ''; if (v.arq) return 'v-arq'; const t = v.tipoLaudo; if (t === 'croqui' || !c) return PAINEL[t];
     if (c === 'dados') return t === 'parecer' ? 'v-dados-par' : 'v-dados';
@@ -868,6 +923,7 @@ export function endereco(k, D) {
   }
   if (usa('a')) { const s = D.servicos.find(x => x.tipo === 'assess' && (!usa('d') || D.demandas.some(y => y.servicoId === x.id)) && (!usa('i') || D.visitas.some(y => y.servicoId === x.id))) || null; return s && troca({ a: s.id, d: D.demandas.find(y => y.servicoId === s.id)?.id, i: D.visitas.find(y => y.servicoId === s.id)?.id }) ? h : ''; }
   const melhor = (l, f) => l.find(f) || l[0];
+  if (usa('u')) return troca({ u: melhor(D.usuarios || [], p => p.ativo && p.tem && !p.geral)?.id }) ? h : '';
   if (usa('s')) return troca({ s: melhor(D.servicos.filter(x => x.tipo !== 'assess' && (!DO_SERV[k] || DO_SERV[k](x))), x => (k === 'serv-val' ? D.lancamentos.some(y => y.servicoId === x.id && !y.pago && !y.naEntrega) : k === 'serv-prop' ? x.valor && x.etapa === 'proposta' : x.etapa === 'fechado'))?.id }) ? h : '';
   const c = melhor(D.clientes.filter(x => !x.arquivado && (!usa('e') || x.edifs?.length)), x => (k === 'cli-laudos' ? D.trabs.some(v => v.clienteId === x.id) : k === 'cli-servicos' ? D.servicos.some(s => s.clienteId === x.id) : k !== 'cli-contatos' || x.contatos?.length));
   return c && troca({ c: c.id, e: c.edifs?.[0]?.id }) ? h : '';

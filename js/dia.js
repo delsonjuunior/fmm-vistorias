@@ -1,5 +1,6 @@
 // Meu dia: separa os avisos da gestão no que é para agora, no que vem depois e no que foi adiado. Regras sem tela.
 // O Início, o painel da Gestão e a tela Meu dia usam estas mesmas listas.
+import { LS } from './espaco.js';
 import * as G from './gestao.js';
 import { doDia } from './agenda.js';
 import { avisosCaixa } from './caixa.js';
@@ -7,14 +8,14 @@ import { avisosHoras } from './horas.js';
 import { avisosDepois } from './depois.js';
 import { nomeCli } from './clientes.js';
 import { plural, listaTxt } from './analise.js';
-import { veValores } from './acesso.js';
+import { pode } from './acesso.js';
 
 // ---------- adiar ----------
 // um aviso adiado some até a data escolhida. Fica só neste aparelho: não muda o serviço nem o lançamento
 const CH = 'fmm-adiados';
 export const chaveDe = a => [a.a, a.id || a.lid || a.vid || a.eid || a.sid || '', a.a === 'abrir' ? a.h : ''].filter(Boolean).join('|');
-export function adiados(h = G.hojeISO()) { let o = {}; try { o = JSON.parse(localStorage.getItem(CH)) || {}; } catch { o = {}; } return Object.fromEntries(Object.entries(o).filter(([, d]) => d > h)); }
-export function adiar(a, ate = '') { const o = adiados(); if (ate) o[chaveDe(a)] = ate; else delete o[chaveDe(a)]; try { localStorage.setItem(CH, JSON.stringify(o)); } catch { /* sem espaço */ } }
+export function adiados(h = G.hojeISO()) { let o = {}; try { o = JSON.parse(LS.getItem(CH)) || {}; } catch { o = {}; } return Object.fromEntries(Object.entries(o).filter(([, d]) => d > h)); }
+export function adiar(a, ate = '') { const o = adiados(); if (ate) o[chaveDe(a)] = ate; else delete o[chaveDe(a)]; try { LS.setItem(CH, JSON.stringify(o)); } catch { /* sem espaço */ } }
 
 // ---------- listas ----------
 const hora = a => `${a.t} ${a.s}`.match(/\b\d\d:\d\d\b/)?.[0] || '99';
@@ -23,7 +24,7 @@ export const emOrdem = l => { const c = l.filter(a => a.g === 'agenda').sort((a,
 // pedido, proposta e prazo de processo apertado (al) pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
 const paraAgora = a => a.a === 'concluir' || a.al || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
 export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
-  const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...(veValores() ? avisosCaixa(D, h) : []), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
+  const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...(pode('caixa') ? avisosCaixa(D, h) : []), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
   // laudo preparado antes, sem serviço, com a vistoria para hoje ou amanhã: também é compromisso
   const dia = doDia(D, nomeTrab, h); for (const x of [...dia.hoje, ...dia.amanha]) if (x.id.startsWith('l-')) l.push({ k: 'vistoria', g: 'agenda', u: x.d === h ? 1 : 5, t: x.t, s: x.s, h: x.h, d: x.d, n: G.entre(h, x.d), vid: x.id.slice(2), a: 'laudo', local: x.local, tel: x.tel });
   l.sort((a, b) => a.u - b.u || a.d.localeCompare(b.d)); const v = l.filter(a => !ad[chaveDe(a)]);

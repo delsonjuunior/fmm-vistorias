@@ -1,5 +1,6 @@
 // O que sai do laudo (ambiente, ficha, pavimento ou pacote) pode voltar por alguns segundos: o aviso traz "Desfazer".
 // As fotos só são apagadas depois desse tempo. Se o app fechar antes, elas são apagadas na próxima abertura.
+import { LS } from './espaco.js';
 import * as db from './db.js';
 import { todasFotos, idsPlanta, idsFoto } from './laudo.js';
 import { noTrabalho } from './guarda.js';
@@ -8,8 +9,8 @@ import { fotosGerais } from './fotosgerais.js';
 export const TEMPO = 10000;
 const CH = 'fmm-saiu', FOLGA = 3000;
 let C = null;
-const lista = () => { try { return JSON.parse(localStorage.getItem(CH)) || []; } catch { return []; } };
-const guardar = l => { try { if (l.length) localStorage.setItem(CH, JSON.stringify(l)); else localStorage.removeItem(CH); } catch { /* sem espaço: as fotos continuam guardadas */ } };
+const lista = () => { try { return JSON.parse(LS.getItem(CH)) || []; } catch { return []; } };
+const guardar = l => { try { if (l.length) LS.setItem(CH, JSON.stringify(l)); else LS.removeItem(CH); } catch { /* sem espaço: as fotos continuam guardadas */ } };
 export const ligarDesfazer = ctx => { C = ctx; setTimeout(limpar, FOLGA); };
 
 // fotos que saíram do trabalho "trab". Devolve o código para desistir de apagar

@@ -49,7 +49,7 @@ export async function telaPredios(ctx) {
     <button class="btn ${at.length ? 'sec' : 'prim'} grande" id="anovo">+ Novo contrato de assessoria</button>
     ${pro.length ? `<h2>Ainda sem contrato fechado <small>${pro.length}</small></h2><div class="lista grade">${pro.map(simples).join('')}</div>` : ''}
     ${fim.length ? `<details class="mais"><summary>Contratos encerrados <small>${fim.length}</small></summary><div class="lista grade">${fim.map(simples).join('')}</div></details>` : ''}
-    ${online() ? '' : '<p class="mini">As demandas e as visitas ficam neste aparelho. Para a equipe ver no aparelho dela, use a <a class="t" href="#/conta">Conta da empresa</a> ou a cópia de segurança.</p>'}</main>`;
+    ${online() ? '' : '<p class="mini">As demandas e as visitas ficam neste aparelho. Para a equipe ver no aparelho dela, prepare o <a class="t" href="#/conta">login da empresa</a> ou use a cópia de segurança.</p>'}</main>`;
   C.$('#anovo').onclick = () => { sessionStorage.setItem('fmm-tipo-novo', 'assess'); location.hash = '#/gestao/novo'; };
 }
 

@@ -1,12 +1,13 @@
 // Tutorial de cada tela: escurece a página, destaca um item por vez e explica o que fazer nele.
 // Abre sozinho na primeira vez em cada tela e volta quando a pessoa quiser, no "?" do topo ou em Tutoriais (telatutoriais.js). Os textos ficam em tutoriais.js.
+import { LS } from './espaco.js';
 import { guardarVoltar } from './seguro.js';
 import { TUT, telaDe } from './tutoriais.js';
 
 // ---------- o que a pessoa já viu, só neste aparelho ----------
 const K = 'fmm-tutoriais', PEDIDO = 'fmm-tutorial-pedido';
-const ler = () => { try { const o = JSON.parse(localStorage.getItem(K) || '{}'); return { off: !!o.off, v: o.v && typeof o.v === 'object' ? o.v : {} }; } catch { return { off: false, v: {} }; } };
-const gravar = o => { try { localStorage.setItem(K, JSON.stringify(o)); } catch { /* sem espaço: o tutorial só aparece de novo */ } };
+const ler = () => { try { const o = JSON.parse(LS.getItem(K) || '{}'); return { off: !!o.off, v: o.v && typeof o.v === 'object' ? o.v : {} }; } catch { return { off: false, v: {} }; } };
+const gravar = o => { try { LS.setItem(K, JSON.stringify(o)); } catch { /* sem espaço: o tutorial só aparece de novo */ } };
 export const ligado = () => !ler().off;
 export const ligar = s => gravar({ ...ler(), off: !s });
 // v[tela]: lista com os títulos dos passos já vistos (ou pulados). O que aparece depois na tela, como o primeiro recebimento, é explicado quando surge. 1, das versões até a 4.2: tudo o que havia na época, ou seja, menos os passos marcados como novos

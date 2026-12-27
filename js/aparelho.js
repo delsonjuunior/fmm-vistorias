@@ -23,9 +23,9 @@ const PASSOS = {
 };
 export async function instalar() {
   if (convite) { const c = convite; c.prompt(); const r = await c.userChoice.catch(() => null); if (r?.outcome === 'accepted') { convite = null; porConvite(); } return; }
-  const k = ehIOS() ? 'ios' : /Android/.test(UA()) ? 'android' : 'pc';
-  C.modal(`<h2>Instalar o app</h2><ol class="passos">${PASSOS[k].map(p => `<li>${p}</li>`).join('')}</ol>${k === 'ios' ? '<p class="mini">O app instalado começa vazio: os trabalhos feitos no navegador não passam sozinhos. Se já houver algum, faça antes uma cópia de segurança e abra essa cópia no app instalado.</p>' : ''}`,
-    [...(k === 'ios' ? [{ t: 'Fazer a cópia', f: () => { location.hash = '#/copia'; } }] : []), { t: 'Entendi', prim: true, f: () => {} }]);
+  const k = ehIOS() ? 'ios' : /Android/.test(UA()) ? 'android' : 'pc', porta = document.body.classList.contains('na-porta');   // porta: ainda na tela de entrada
+  C.modal(`<h2>Instalar o app</h2><ol class="passos">${PASSOS[k].map(p => `<li>${p}</li>`).join('')}</ol>${k === 'ios' && porta ? '<p class="mini">O app instalado começa vazio, e a senha se cria nele. Se você recebeu um convite, copie o link antes: no app instalado, toque em <b>Primeiro acesso</b> e cole o link.</p>' : k === 'ios' ? '<p class="mini">O app instalado começa vazio: os trabalhos feitos no navegador não passam sozinhos. Se já houver algum, faça antes uma cópia de segurança e abra essa cópia no app instalado.</p>' : ''}`,
+    [...(k === 'ios' && !porta ? [{ t: 'Fazer a cópia', f: () => { location.hash = '#/copia'; } }] : []), { t: 'Entendi', prim: true, f: () => {} }]);
 }
 
 // ---------- versão nova: é baixada inteira por trás e só entra quando a pessoa aceita, para não trocar arquivos no meio de uma vistoria ----------

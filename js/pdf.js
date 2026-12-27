@@ -99,7 +99,15 @@ const PERFIS = {
 
 // ---------- carregamento (uma vez por sessão) ----------
 let base = null;
-function carregar() {
+// empresa cliente sem logo: no lugar do logo da FMM vai o nome dela, em até três linhas, e a folha sai sem marca no fundo
+const soNome = nome => {
+  const W1 = 1185, H1 = 642, ps = String(nome || '').trim().split(/\s+/).filter(Boolean), mede = (t, c) => { regua.font = `700 ${c}px MontPDF`; return regua.measureText(t).width; };
+  const quebra = c => ps.reduce((l, p) => { const j = l.length ? `${l.at(-1)} ${p}` : p; if (l.length && mede(j, c) <= W1) l[l.length - 1] = j; else l.push(p); return l; }, []); let c = 210; while (c > 60 && (quebra(c).length > 3 || quebra(c).some(l => mede(l, c) > W1) || quebra(c).length * c * 1.15 > H1)) c -= 6;
+  const l = quebra(c), y = (H1 - l.length * c * 1.15) / 2 + c * 0.86; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W1} ${H1}" width="${W1}" height="${H1}">${l.map((t, i) => `<text x="0" y="${Math.round(y + i * c * 1.15)}" font-family="Mont" font-weight="bold" font-size="${c}" fill="#B15C34">${t.replace(/[&<>"]/g, k => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[k]))}</text>`).join('')}</svg>`;
+};
+const SEM_MARCA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 788 530" width="788" height="530"><rect x="0" y="0" width="1" height="1" fill="none"/></svg>';
+async function carregar() { const r = await recursos(); return cfg.ehCliente() ? { ...r, logo: soNome(cfg.ler().nome), simbolo: SEM_MARCA } : r; }
+function recursos() {
   if (base) return base;
   base = (async () => {
     if (!window.pdfMake) await new Promise((ok, erro) => {
@@ -418,9 +426,9 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const c = v.cliente, im = v.imovel, vi = v.vistoria, r = v.responsavel, op = v.opcionais || {};
   const ti = TIPOS_IMOVEL.find(t => t.id === im.tipo) || TIPOS_IMOVEL[0];
   const fem = /engenheira|arquiteta|tecnóloga|técnica/i.test(r.titulo || '');
-  const respTxt = `${r.titulo} ${r.nome}`;
+  const com = (sep, ...l) => l.filter(t => String(t ?? '').trim()).join(sep), respTxt = com(' ', r.titulo, r.nome);   // o que não foi preenchido não deixa sinal sobrando
   // Responsável técnico da empresa (fixo, tela Empresa) × quem fez a vistoria e o laudo (r), que pode ser outro profissional da equipe
-  const rt = E.resp, femRT = /engenheira|arquiteta|tecnóloga|técnica/i.test(rt.titulo || ''), rtTxt = `${rt.titulo} ${rt.nome}`;
+  const rt = E.resp, femRT = /engenheira|arquiteta|tecnóloga|técnica/i.test(rt.titulo || ''), rtTxt = com(' ', rt.titulo, rt.nome);
   const difRT = !!(r.nome && rt.nome && r.nome.trim() !== rt.nome.trim());
   const autorEng = cfg.pessoaDo(r, E);
   const soAut = difRT && !!autorEng?.assinaSozinho;   // assina sozinho(a): sai só a assinatura de quem elaborou
@@ -567,7 +575,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       return { ...k, corpo: k.corpo || (k.nome.length > 44 ? 15 : 19), linhas: mostra('cli') ? k.linhas : k.linhas.filter(l => !/^Contratante: /.test(l || '')) };
     };
     const KC = { L, C, MM, W, H, doc: Doc, logoNo, onda: ondaCapa, medir: medirMont, sobre: P.sobre || 'LAUDO TÉCNICO DE VISTORIA DE', titulo: P.capa, sub: P.sub(ti, v), num: v.numero, rev: v.revisao, foto: fotoCapa, alvo: alvoCapa(), respLarg: cidade.length > 8 ? 99 : 111,
-      resp: [[femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', `${rtTxt}\n${rt.crea}`], ...(difRT ? [['ELABORADO POR', `${respTxt}\n${r.crea}`]] : [])],
+      resp: [[femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', com('\n', rtTxt, rt.crea)], ...(difRT ? [['ELABORADO POR', com('\n', respTxt, r.crea)]] : [])],
       emissao: ['EMISSÃO', `${cidade || '________'}, ${extenso(hoje()).replace(/ de (\d{4})$/, '\u00a0de\u00a0$1')}`], site: E.site || '', contatos: [E.email, E.telefone].filter(Boolean).join(' · ') };
     ct.push(...CAPA.capa(KC), { text: '', pageBreak: 'after' });
     const iMiolo = ct.length, novaFolha = () => (L.partes === 'livre' ? [] : [{ text: '', pageBreak: 'after' }]), quebra = () => (L.partes === 'livre' ? [] : [{ text: '', pageBreak: 'before' }]);
@@ -630,8 +638,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     if (lRev.length && RV.acompanhantes && !quemRep) { lRev[0][1] += `, acompanhada ${porQuem(RV.acompanhantes)}`; acomp.length = 0; }
     ct.push(h2('Folha de controle', 'controle'),
       kv([[Doc, `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'], ...(caut && textoNivel(v) ? [['Nível da vistoria', textoNivel(v).replace(/^Nível (\d): /, 'Nível $1 – ')]] : []),
-        [femRT ? 'Responsável técnica' : 'Responsável técnico', `${rt.nome} · ${rt.titulo} · ${rt.crea}`],
-        ...(difRT ? [['Vistoria e elaboração', `${r.nome} · ${r.titulo} · ${r.crea}`]] : []),
+        [femRT ? 'Responsável técnica' : 'Responsável técnico', com(' · ', rt.nome, rt.titulo, rt.crea)],
+        ...(difRT ? [['Vistoria e elaboração', com(' · ', r.nome, r.titulo, r.crea)]] : []),
         ...(temA ? [['ART', `nº ${r.art || '—'} (anexo ${LET.get('art')})`]] : []), ...(semVist ? [] : [lVist, ...(sai ? [] : equipe)]), ...lRev, ...(sai ? equipe : []),
         ...(acomp.some(Boolean) ? [['Acompanhantes', acomp.filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase())]] : []), ...(dEles ? [['Fotos recebidas', dEles]] : [])]),
       ...(qIdas ? [h3('Visitas ao local'), tabela(qIdas.col.map((c, i) => (i === qIdas.col.length - 1 ? '*' : [22, 36, 44][c] * MM)), [qIdas.cab.map(t => th(t)), ...qIdas.linhas.map(l => l.map(NH))])] : []),
@@ -1079,12 +1087,12 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
         p(frase), ...(extra ? [p(extra)] : []),
         p(`${cidade || '__________'}, ${extenso(hoje())}.`, { margin: [0, 4, 0, 0] }),
         difRT && !soAut
-          ? { columns: [bloco(assin, mAss, r.nome, `${r.titulo} · ${r.crea}`, 'ELABORADO POR', LA2), bloco(assRT, mRT, rt.nome, `${rt.titulo} · ${rt.crea}`, femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', LA2)], columnGap: (LARG - 2 * LA2) , margin: [0, assin || assRT ? 7 * MM : 6 * MM, 0, 0] }
+          ? { columns: [bloco(assin, mAss, r.nome, com(' · ', r.titulo, r.crea), 'ELABORADO POR', LA2), bloco(assRT, mRT, rt.nome, com(' · ', rt.titulo, rt.crea), femRT ? 'RESPONSÁVEL TÉCNICA' : 'RESPONSÁVEL TÉCNICO', LA2)], columnGap: (LARG - 2 * LA2) , margin: [0, assin || assRT ? 7 * MM : 6 * MM, 0, 0] }
           : { stack: [
           assin ? imgAss(assin, mAss, LA) : brancoAss(),
           { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.8, lineColor: C.graf }], margin: [0, 0, 0, 5] },
           { text: r.nome, font: 'Mont', bold: true, fontSize: 10, alignment: 'center' },
-          { text: `${r.titulo} · ${r.crea}`, alignment: 'center', fontSize: 10, margin: [0, 2, 0, 0] },
+          { text: com(' · ', r.titulo, r.crea), alignment: 'center', fontSize: 10, margin: [0, 2, 0, 0] },
           { text: E.nome, alignment: 'center', fontSize: 10, color: C.cinza, margin: [0, 1, 0, 0] }], margin: [(LARG - LA) / 2, assin ? 7 * MM : 6 * MM, (LARG - LA) / 2, 0] },
       ], unbreakable: true };
       return n0 ? { stack: [...secFim.flatMap((s, i) => [h2(`${n0 + i}. ${s.tit.trim()}`, `px${i}`), ...corpoSecao(s)]), bl] } : bl;

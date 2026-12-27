@@ -24,7 +24,7 @@ import { blocoRegistro, blocoVeioDe, telaRegistro } from './telavisitatec.js';
 import { temGuia, cabeGuia, rotuloEnvio } from './guiacliente.js';
 import { linhaGuia, telaGuia } from './telaguia.js';
 import { janelaReuniao, novaReuniao } from './telareuniao.js';
-import { veValores, online } from './acesso.js';
+import { pode, veValores, online } from './acesso.js';
 import { cartaoFora } from './laudofora.js';
 
 const { cheio } = R;
@@ -32,6 +32,7 @@ let C = null, D = null, s = null, aba = '', onde = '', depois = null;   // onde:
 const guardar = () => db.adiar('servicos', s), grava = () => db.gravar('servicos', s), cliente = () => cli(s.clienteId), imovel = () => cliente()?.edifs.find(e => e.id === s.edId) || null;
 const laudos = () => D.vistorias.filter(v => v.servicoId === s.id).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
 const re = async () => { if (depois) return depois(); if (location.hash !== onde) return; const y = scrollY; await telaServico(C, s.id, aba); if (location.hash === onde) scrollTo(0, y); };   // quem já trocou de tela não é puxado de volta
+const comLaudo = () => pode('laudos') && G.tipoServ(s.tipo).laudo;   // o tipo de laudo deste serviço, para quem pode fazer laudos
 const outroNome = () => { const n = G.nomeDoc(s.tipo); return n === 'documento' && !G.tipoServ(s.tipo).docs ? 'laudo' : n; };   // serviço sem documento próprio: o botão continua "Novo laudo"
 
 // uma ação da ficha, feita a partir de outra tela. fim(): refaz a tela de quem chamou
@@ -42,7 +43,7 @@ export async function telaServico(ctx, id, a = '') {
   if (pz) requestAnimationFrame(() => C.app.querySelector('#sprazos')?.scrollIntoView({ block: 'center' }));   // vindo de um aviso: já para no prazo
 }
 function pagina(corpo) {
-  const c = cliente(), tar = D.atividades.filter(x => x.servicoId === s.id && !x.feitoEm), r = G.resumoServ(s, D.lancamentos), din = veValores(), A = [['', 'Resumo'], ...(G.ehVisita(s.tipo) ? [['visita', 'Visita']] : []), ...(din ? [['proposta', 'Proposta'], ['valores', 'Valores', r.D.length + r.R.length]] : []), ['tarefas', 'Tarefas e horas', tar.length]], i = s.etapa === 'perdido' ? -1 : G.ETAPAS.findIndex(e => e[0] === s.etapa);
+  const c = cliente(), tar = D.atividades.filter(x => x.servicoId === s.id && !x.feitoEm), r = G.resumoServ(s, D.lancamentos), din = veValores(), A = [['', 'Resumo'], ...(G.ehVisita(s.tipo) ? [['visita', 'Visita']] : []), ...(pode('precos') ? [['proposta', 'Proposta']] : []), ...(din ? [['valores', 'Valores', r.D.length + r.R.length]] : []), ['tarefas', 'Tarefas e horas', tar.length]], i = s.etapa === 'perdido' ? -1 : G.ETAPAS.findIndex(e => e[0] === s.etapa);
   C.app.innerHTML = `${C.topo(c ? R.nomeCli(c) : 'Serviço', aba === 'guia' ? `#/s/${s.id}` : C.volta(`#/s/${s.id}`, '#/gestao/servicos'))}<nav class="abas" aria-label="Partes do serviço">${A.map(([k, t, n]) => `<a href="#/s/${s.id}${k ? `/${k}` : ''}" class="${k === aba ? 'on' : ''}" ${k === aba ? 'aria-current="page"' : ''}>${t}${n ? ` <small>${n}</small>` : ''}</a>`).join('')}</nav>
     <main class="pad form ficha gest"><div class="srv-cab"><span class="mini t">${esc(G.tipoServ(s.tipo).t)}${s.numero ? ` · proposta ${esc(s.numero)}${s.rev ? ` rev. ${String(s.rev).padStart(2, '0')}` : ''}` : ''}</span><b>${esc(s.titulo || (imovel() ? R.nomeEd(imovel()) : c ? R.nomeCli(c) : 'Serviço'))}</b>${din ? `<span>${s.valor ? rs(s.valor) : 'sem valor definido'}${G.tipoServ(s.tipo).mensal && s.valor ? ' por mês' : ''}</span>` : ''}</div>
     <ol class="et-s" aria-label="Etapas do serviço">${G.ETAPAS.map(([k, t], j) => `<li class="${j < i ? 'f' : j === i ? 'on' : ''}"><button type="button" data-et="${k}" ${j === i ? 'aria-current="step"' : ''}><i>${j < i ? '✓' : j + 1}</i>${t}</button></li>`).join('')}</ol>${corpo}</main>`;
@@ -81,17 +82,17 @@ function proximoVisita(e, r) {
   if (lig) return [...feita, `O serviço proposto depois dela está em "${G.nomeEtapa(lig.etapa)}".`, [...passo, fecha(0)]];
   return passo.length ? [...feita, `${ori ? 'Se o cliente quiser seguir, monte a proposta do serviço indicado.' : 'Agora monte a proposta do serviço.'} O valor desta visita pode ser abatido.`, [...passo, fecha(0)]] : [...feita, ori ? 'A orientação bastou: não há serviço a propor.' : 'Não há serviço a propor.', [fecha(1)]];
 }
-// os passos de quem não vê a parte financeira: a proposta, o aceite e o pagamento não aparecem como tarefa dela
+// os passos de quem não cuida das propostas ou não vê a parte financeira: a proposta, o aceite e o pagamento não aparecem como tarefa dela
 function proximoSem(e, vis) {
-  if (e === 'contato') return ['Visite o local ou fale com o cliente', 'A proposta e o preço ficam com quem vê a parte financeira.', [['Marcar visita', 'visita', 1], ['Agendar reunião', 'reuniao']]];
-  if (e === 'proposta') return ['Esperando a resposta do cliente', s.propEm ? `A proposta foi enviada em ${G.dataBR(s.propEm)}.` : 'A proposta ainda não foi enviada.', [['Marcar retorno', 'retorno', 1], ['Agendar reunião', 'reuniao']]];
+  if (e === 'contato') return ['Visite o local ou fale com o cliente', 'A proposta e o preço ficam com quem tem a função "Preços e propostas".', [['Marcar visita', 'visita', 1], ['Agendar reunião', 'reuniao']]];
+  if (e === 'proposta') return ['Esperando a resposta do cliente', s.propEm ? `A proposta foi enviada em ${G.dataBR(s.propEm)}.` : 'A proposta ainda não foi enviada.', [...(veValores() ? [['Cliente aceitou', 'aceitou']] : []), ['Marcar retorno', 'retorno', 1], ['Agendar reunião', 'reuniao']]];
   if (e === 'entregue') return [vis ? 'Visita feita' : 'Entregue', 'O pagamento e o encerramento ficam com quem vê a parte financeira.', []];
   if (e === 'fim' || e === 'perdido') return [e === 'fim' ? 'Serviço concluído' : 'Não fechou', [s.entregueEm && `Entregue em ${G.dataBR(s.entregueEm)}`, e === 'perdido' && s.motivo].filter(Boolean).join('\u00A0· '), []];
   return null;
 }
 function proximo() {
-  const sem = !veValores() && proximoSem(s.etapa, G.ehVisita(s.tipo)); if (sem) return sem;
-  const r = G.resumoServ(s, D.lancamentos), l = laudos(), e = s.etapa, vis = G.ehVisita(s.tipo), daVis = vis && proximoVisita(e, r), sit = l.find(v => !v.emitidoEm), mud = l.find(v => v.mudou), modelo = G.tipoServ(s.tipo).laudo, tl = modelo && (l.length ? `Abrir o ${palavra(l[0])}` : `Começar o ${G.nomeDoc(s.tipo)}`);
+  const sem = (!veValores() || (!pode('precos') && ['contato', 'proposta'].includes(s.etapa))) && proximoSem(s.etapa, G.ehVisita(s.tipo)); if (sem) return sem;
+  const r = G.resumoServ(s, D.lancamentos), l = laudos(), e = s.etapa, vis = G.ehVisita(s.tipo), daVis = vis && proximoVisita(e, r), sit = l.find(v => !v.emitidoEm), mud = l.find(v => v.mudou), modelo = comLaudo(), tl = modelo && (l.length ? `Abrir o ${palavra(l[0])}` : `Começar o ${G.nomeDoc(s.tipo)}`);
   if (daVis) return daVis;
   if (e === 'contato') return ['Visite o local ou monte a proposta', 'Com a área e o tipo de imóvel, o preço sai na tela Preços.', [['Montar a proposta', 'proposta', 1], ['Marcar visita', 'visita'], ['Agendar reunião', 'reuniao']]];
   if (e === 'proposta' && s.rev && !s.propEm) return [`Envie a revisão ${String(s.rev).padStart(2, '0')}`, 'A proposta mudou, e o cliente ainda não recebeu esta versão.', [['Abrir a proposta', 'proposta', 1], ['Cliente aceitou', 'aceitou'], ['Não fechou', 'perdeu']]];
@@ -115,8 +116,8 @@ function abaResumo() {
   pagina(`<section class="prox"><h2>${esc(tit)}</h2>${txt ? `<p>${esc(semValor(txt))}</p>` : ''}${bts.length ? `<div class="prox-b">${bts.map(([t, a, p]) => `<button type="button" class="btn ${p ? 'prim' : 'sec'}" data-ac="${a}">${t}</button>`).join('')}</div>` : ''}</section>
     ${falta.length ? `<details class="mais" ${s.etapa === 'fim' ? '' : 'open'}><summary>${s.etapa === 'fim' ? 'Ficou pendente' : 'O que falta para concluir'} <small class="n">${falta.length}</small></summary>${listaFaltas(falta)}</details>` : ''}${blocoPrazos(D, s)}${blocoDepois(D, s)}
     ${c ? `<a class="cartao fino" href="#/c/${c.id}"><b>${esc(R.nomeCli(c))}</b><span>${esc([R.nomePerfil(c.perfil), (R.responsavel(c)?.nome && c.perfil === 'cond') ? R.responsavel(c).nome : c.telefone].filter(cheio).join('\u00A0· '))} · abrir a ficha</span></a>` : '<div class="aviso">Este serviço está sem cliente.</div>'}${blocoVeioDe(D, s)}${cabeGuia(s) || (s.guia?.em && !['entregue', 'fim', 'perdido'].includes(s.etapa)) ? linhaGuia(D, s) : ''}
-    ${vis ? blocoRegistro(s) : ''}${vis && !l.length && !lf.length ? '' : `<h2>${G.tipoServ(s.tipo).docs ? 'Documentos' : 'Laudos'} <small>${l.length + lf.length || ''}</small></h2>${l.length || lf.length ? `<div class="lista">${l.map(v => `${C.cartaoTrab(v)}<button class="btn link solta" data-sl="${v.id}">Tirar deste serviço</button>`).join('')}${lf.map(cartaoFora).join('')}</div>` : `<p class="mini">O ${tl ? G.nomeDoc(s.tipo) : 'laudo, parecer ou relatório'} aberto por aqui já nasce com os dados do cliente e do imóvel.</p>`}
-    <div class="linha2 bts"><button class="btn sec" data-ac="laudo2">+ Novo ${outroNome()}</button><button class="btn sec" data-ac="ligar" ${soltos.length ? '' : 'disabled'}>Ligar um já feito</button></div>`}
+    ${vis ? blocoRegistro(s) : ''}${vis && !l.length && !lf.length ? '' : `<h2>${G.tipoServ(s.tipo).docs ? 'Documentos' : 'Laudos'} <small>${l.length + lf.length || ''}</small></h2>${l.length || lf.length ? `<div class="lista">${l.map(v => `${C.cartaoTrab(v)}<button class="btn link solta" data-sl="${v.id}">Tirar deste serviço</button>`).join('')}${lf.map(cartaoFora).join('')}</div>` : `<p class="mini">${pode('laudos') ? `O ${tl ? G.nomeDoc(s.tipo) : 'laudo, parecer ou relatório'} aberto por aqui já nasce com os dados do cliente e do imóvel.` : 'Nenhum ainda. O que a equipe fizer para este serviço aparece aqui.'}</p>`}
+    ${pode('laudos') ? `<div class="linha2 bts"><button class="btn sec" data-ac="laudo2">+ Novo ${outroNome()}</button><button class="btn sec" data-ac="ligar" ${soltos.length ? '' : 'disabled'}>Ligar um já feito</button></div>` : ''}`}
     ${din ? blocoAceite(s) : ''}
     <h2>Dados do serviço</h2><div id="sdados" class="form">
       ${escolha(s, 'tipo', 'Tipo', G.SERVICOS.map(x => [x.id, x.t]), preso ? 'disabled' : '')}${preso ? '<p class="mini">O tipo não muda porque este serviço já tem demandas ou visitas no painel do prédio.</p>' : ''}
@@ -144,7 +145,7 @@ const ACOES = {
   // ja: { vistoria, hora } já escolhidos na agenda
   vistoria: ja => { const x = { vistoria: s.vistoria, hora: s.hora || '09:00', dur: duraServ(s), ...(ja || {}) }, chq = () => { const k = x.vistoria ? avisoChoque(D, { data: x.vistoria, hora: x.hora, id: `v-${s.id}`, quem: s.resp, min: +x.dur }) : { bate: 0, html: '' }; m.querySelector('[data-chq]').innerHTML = k.html; m.querySelector('.mbot .prim').textContent = k.bate ? 'Marcar assim mesmo' : 'Marcar'; }, m = janela(C, G.ehVisita(s.tipo) ? 'Marcar a visita' : 'Marcar a vistoria', `<div class="linha2">${campo(x, 'vistoria', 'Data', '', 'date')}${campo(x, 'hora', 'Hora', '', 'time')}</div>${escolha(x, 'dur', 'Duração, com o deslocamento', duras(x.dur))}<div data-chq role="status"></div><p class="mini">Aparece na agenda.${G.ehVisita(s.tipo) ? ' A parte combinada para o dia da visita passa a vencer nesta data.' : ' O laudo aberto por este serviço já nasce com esta data.'}</p>`, async () => { if (!x.vistoria) { C.toast('Escolha a data.'); return false; } Object.assign(s, x, { dur: +x.dur }); if (G.ehVisita(s.tipo)) await vencerNaEntrega(s.vistoria); else if (cfg.ler().prazoDe !== 'aceite' && Number(s.prazo)) { s.entrega = G.maisUteis(s.vistoria, Number(s.prazo)); await vencerNaEntrega(s.entrega); C.toast(`Entrega até ${G.dataBR(s.entrega)}, já sem os feriados nacionais.`, 3500); } await grava(); re(); }, { t: 'Marcar' }); ligarCampos(m, x, chq); chq(); },
   abrir: () => { const l = laudos(), v = l.find(x => !x.emitidoEm) || l.find(x => x.mudou) || l[0]; if (v) C.abrirTrab(v, situacao(v).tela || ''); },
-  laudo: async () => { if (!G.tipoServ(s.tipo).laudo) { G.mudarEtapa(s, 'execucao'); await grava(); return re(); } const l = laudos(); if (l.length) return ACOES.abrir(); ACOES.laudo2(); },
+  laudo: async () => { if (!G.tipoServ(s.tipo).laudo || (!pode('laudos') && s.etapa === 'fechado')) { G.mudarEtapa(s, 'execucao'); await grava(); return re(); } if (!pode('laudos')) return C.toast('Os laudos ficam com quem tem a função "Vistorias e laudos".', 4500); const l = laudos(); if (l.length) return ACOES.abrir(); ACOES.laudo2(); },
   laudo2: async () => { const c = cliente(); if (!c) return C.toast('Ligue o serviço a um cliente primeiro.'); (await import('./telaclientes.js')).novoLaudoDoServico(C, c, imovel(), G.tipoServ(s.tipo).laudo, s, laudos()); },
   // um documento certo, pedido pelo prazo do processo: os quesitos, o parecer ou o laudo
   documento: async doc => { const c = cliente(); if (!c) return C.toast('Ligue o serviço a um cliente primeiro.'); return (await import('./telaclientes.js')).novoLaudoDoServico(C, c, imovel(), 'parecer', s, laudos(), doc); },

@@ -1,4 +1,5 @@
 // Gravação segura: fotos que chegam aos poucos, tela trocada no meio do caminho, aparelho sem espaço e erros inesperados.
+import { LS } from './espaco.js';
 import * as db from './db.js';
 import { dadosDaFoto, pedirLocal } from './fotodados.js';
 import { acharPares, juntar } from './parfoto.js';
@@ -49,12 +50,12 @@ export function escolherVersao(e, { outra, esta }) {
 const RESG = 'fmm-resgate'; let haResgate = false;
 export function resgatar(l) {
   if (!l.length) return; const em = new Date().toISOString();
-  try { localStorage.setItem(RESG, JSON.stringify(l.map(([g, o]) => [g, { ...o, atualizadoEm: em }, db.JANELA]))); haResgate = true; } catch { /* não coube: fica só a gravação normal */ }
+  try { LS.setItem(RESG, JSON.stringify(l.map(([g, o]) => [g, { ...o, atualizadoEm: em }, db.JANELA]))); haResgate = true; } catch { /* não coube: fica só a gravação normal */ }
 }
-export function soltarResgate() { if (haResgate) { localStorage.removeItem(RESG); haResgate = false; } }
+export function soltarResgate() { if (haResgate) { LS.removeItem(RESG); haResgate = false; } }
 const semVez = o => JSON.stringify({ ...o, atualizadoEm: '', vez: 0, por: '' });
 export async function voltarResgate() {
-  let l = null, n = 0, fora = 0; try { l = JSON.parse(localStorage.getItem(RESG)); } catch { /* cópia incompleta */ }
+  let l = null, n = 0, fora = 0; try { l = JSON.parse(LS.getItem(RESG)); } catch { /* cópia incompleta */ }
   for (const [g, o, jan] of l || []) {
     const a = await db.ler(g, o.id); if (a && ((a.atualizadoEm || '') >= o.atualizadoEm || semVez(a) === semVez(o))) continue;   // há algo mais novo, ou a gravação terminou a tempo
     if (g !== 'vistorias') { await db.gravar(g, o, true); n++; continue; }
@@ -62,7 +63,7 @@ export async function voltarResgate() {
     try { await db.salvarVistoria(o, true, daqui); n++; } catch (e) { if (!db.ehConflito(e)) throw e; fora++; }   // outra janela gravou o mesmo laudo: vale o que está gravado
   }
   if (fora) setTimeout(() => C?.toast('A última mudança desta janela não voltou, porque o trabalho já tinha mudado em outra.', 7000), 900);
-  localStorage.removeItem(RESG); return n;
+  LS.removeItem(RESG); return n;
 }
 
 // prepara e guarda uma foto ou imagem. Devolve o código dela, ou null se não deu (a pessoa já foi avisada)
@@ -100,13 +101,13 @@ export function juntarPares(pega, refaz, quais = null) {
 
 // ---------- erros inesperados: a tela nunca fica em branco, e o registro ajuda a descobrir o motivo ----------
 const LOG = 'fmm-erros';
-export const errosGuardados = () => { try { return JSON.parse(localStorage.getItem(LOG)) || []; } catch { return []; } };
-export const limparErros = () => localStorage.removeItem(LOG);
+export const errosGuardados = () => { try { return JSON.parse(LS.getItem(LOG)) || []; } catch { return []; } };
+export const limparErros = () => LS.removeItem(LOG);
 export function anotarErro(e, onde = '') {
   const m = String(e?.message || e || '').slice(0, 200); if (!m || /ResizeObserver loop/.test(m)) return;
   const l = errosGuardados(), tela = location.hash.replace(/\/[a-z0-9]{8,}(?=\/|$)/gi, '/…'), pilha = String(e?.stack || '').split('\n').find(x => /\/js\//.test(x))?.replace(/^.*\/js\//, '').replace(/\)$/, '') || '';   // só o nome do arquivo e a linha, sem dados do trabalho
   if (l[0]?.m === m && l[0].tela === tela) { l[0].n = (l[0].n || 1) + 1; l[0].em = new Date().toISOString(); } else l.unshift({ em: new Date().toISOString(), m, tela, pilha: [onde, pilha].filter(Boolean).join(' · ') });
-  try { localStorage.setItem(LOG, JSON.stringify(l.slice(0, 20))); } catch { /* sem espaço */ }
+  try { LS.setItem(LOG, JSON.stringify(l.slice(0, 20))); } catch { /* sem espaço */ }
 }
 addEventListener('error', e => anotarErro(e.error || e.message));
 addEventListener('unhandledrejection', e => { anotarErro(e.reason, 'promessa'); if (e.reason?.gravacao) naoGravou(e.reason); });   // gravação que falhou sem ninguém tratar: a pessoa precisa saber

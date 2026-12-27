@@ -5,6 +5,7 @@ import * as db from '../js/db.js';
 import * as cfg from '../js/config.js';
 import * as Tour from '../js/tour.js';
 import { TUT, endereco } from '../js/tutoriais.js';
+import { abreTela } from '../js/acesso.js';
 
 const recente = (a, b) => String(b.atualizadoEm || b.criadoEm || '').localeCompare(String(a.atualizadoEm || a.criadoEm || ''));
 export async function dados() {
@@ -76,7 +77,9 @@ export async function regras() {
     grava({ v: { serv: TUT.serv.p.slice(0, 2).map(p => p[1]) } }); ve('lista de títulos', Tour.viu('serv') && Tour.quantosViu() === 1); grava({ off: true, v: { serv: 1 } }); ve('desligado continua desligado', !Tour.ligado());
   } finally { if (antes === null) localStorage.removeItem(K); else localStorage.setItem(K, antes); }
   const L = { tipoLaudo: 'locacao' }, de = (h, v = null) => T.telaDe(h.split('/'), v);
-  for (const [h, v, k] of [['v/x', L, 'v-loc'], ['v/x/a/y', L, 'v-amb-loc'], ['v/x/a/y/gerais', L, 'v-gerais'], ['v/x/nc/y', L, 'v-nc-loc'], ['v/x/entrega', L, 't-entrega'], ['v/x/mudou', L, 't-mudou'], ['v/x/conc', L, 't-conc-loc'], ['v/x/materiais', { tipoLaudo: 'inspecao' }, 'v-materiais'], ['v/x/a/y', { tipoLaudo: 'recebimento' }, 'v-amb'], ['v/x/nc/y', { tipoLaudo: 'cautelar' }, 'v-nc'], ['v/x/nc/y', { tipoLaudo: 'compra' }, 'v-nc-tec'], ['s/x/guia', null, 'serv-guia'], ['s/x/visita', null, 'serv-vis'], ['s/x/prazos', null, 'serv'], ['s/x', null, 'serv'], ['gestao/agenda/mes', null, 'agenda-mes'], ['gestao/agenda/2027-01', null, 'agenda-mes'], ['gestao/agenda/2027-01-05', null, 'agenda'], ['gestao/agenda/semana', null, 'agenda'], ['gestao/agenda/lista', null, 'agenda-lista'], ['gestao/agenda/google', null, 'agenda-google'], ['conta', null, 'conta'], ['conta/preparar', null, 'conta-preparar'], ['conta/ligar/abc', null, ''], ['empresa/equipe', null, 'emp-equipe']]) ve(`tutorial de ${h}`, de(h, v) === k, de(h, v));
+  for (const [h, v, k] of [['v/x', L, 'v-loc'], ['v/x/a/y', L, 'v-amb-loc'], ['v/x/a/y/gerais', L, 'v-gerais'], ['v/x/nc/y', L, 'v-nc-loc'], ['v/x/entrega', L, 't-entrega'], ['v/x/mudou', L, 't-mudou'], ['v/x/conc', L, 't-conc-loc'], ['v/x/materiais', { tipoLaudo: 'inspecao' }, 'v-materiais'], ['v/x/a/y', { tipoLaudo: 'recebimento' }, 'v-amb'], ['v/x/nc/y', { tipoLaudo: 'cautelar' }, 'v-nc'], ['v/x/nc/y', { tipoLaudo: 'compra' }, 'v-nc-tec'], ['s/x/guia', null, 'serv-guia'], ['s/x/visita', null, 'serv-vis'], ['s/x/prazos', null, 'serv'], ['s/x', null, 'serv'], ['gestao/agenda/mes', null, 'agenda-mes'], ['gestao/agenda/2027-01', null, 'agenda-mes'], ['gestao/agenda/2027-01-05', null, 'agenda'], ['gestao/agenda/semana', null, 'agenda'], ['gestao/agenda/lista', null, 'agenda-lista'], ['gestao/agenda/google', null, 'agenda-google'], ['conta', null, 'conta'], ['conta/preparar', null, 'conta-preparar'], ['conta/ligar/abc', null, ''], ['empresa/equipe', null, 'emp-equipe'],
+    ['usuarios', null, 'usuarios'], ['usuarios/novo', null, 'usuario-novo'], ['usuarios/x', null, 'usuario'], ['usuarios/x/acesso', null, 'usuario-novo'], ['usuarios/x/dados', null, ''], ['usuarios/historico', null, ''], ['empresas', null, 'empresas'], ['empresas/nova', null, 'empresa-nova'], ['empresas/x', null, 'empresa-uma'], ['empresas/x/plano', null, 'empresa-nova'], ['empresas/x/dados', null, ''],
+    ['empresas/x/u', null, 'usuarios'], ['empresas/x/u/novo', null, 'usuario-novo'], ['empresas/x/u/y', null, 'usuario'], ['empresas/x/u/y/acesso', null, 'usuario-novo'], ['empresas/x/u/historico', null, ''], ['entrar', null, ''], ['entrar/primeiro', null, '']]) ve(`tutorial de ${h}`, de(h, v) === k, de(h, v));
   // endereço: cada um acha um exemplo que serve, e nada quando não há
   const S = { id: 's1', tipo: 'receb', etapa: 'fechado' }, V = (id, t, x = {}) => ({ id, tipoLaudo: t, ambientes: [{ id: `${id}a`, tipo: 'Q' }], ncs: [{ id: `${id}n` }], ...x }), D = (trabs = [], servicos = []) => ({ trabs, servicos, clientes: [], lancamentos: [], demandas: [], visitas: [] });
   const sai = V('ls', 'locacao', { loc: { fase: 'sai', ent: { id: 'le' } }, ncs: [{ id: 'lsn1' }, { id: 'lsn2', mud: { k: 'dano' } }] }), ent = V('le', 'locacao', { loc: { fase: 'ent' } });
@@ -86,7 +89,7 @@ export async function regras() {
 export async function passar({ so = null, espera = 260, tela = 350 } = {}) {
   const D = await dados(), r = {}, st = document.createElement('style'); st.textContent = '.tour *{transition:none!important}'; document.head.append(st); Tour.pausar();   // sem a animação, a medida é a da posição final
   for (const k of Object.keys(TUT)) {
-    if (so && !so.includes(k)) continue; const h = await onde(k, D); if (!h) { r[k] = 'sem endereço'; continue; }
+    if (so && !so.includes(k)) continue; if (TUT[k].h && !abreTela(TUT[k].h)) continue; const h = await onde(k, D); if (!h) { r[k] = 'sem endereço'; continue; }   // Usuários e Empresas clientes só abrem com a conta: contaTutoriais() passa por elas
     const { tela: certo, n, faltam, out } = await umaTela(k, h, { espera, tela }); if (certo !== k || faltam.length || out.length) r[k] = { h, ...(certo !== k ? { tela: certo } : {}), n, ...(faltam.length ? { faltam } : {}), ...(out.length ? { out } : {}) };
   }
   return r;

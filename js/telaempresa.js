@@ -13,6 +13,8 @@ import { lerChave } from './pix.js';
 import { lerTag } from './link.js';
 import { telaModelos } from './telamodelos.js';
 import { linhaConta } from './telaonline.js';
+import { estadoDe, novoDe } from './telausuarios.js';
+import { situacao } from './sinc.js';
 import { online, ondeFica, veValores, daGestao, soLer } from './acesso.js';
 
 const cheio = s => String(s ?? '').trim() !== '', pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -37,7 +39,8 @@ function telaResumo(E) {
     ${linha('dados', 'Dados, logo e apresentação', [E.site, E.email].filter(cheio).join(' · ') || 'nome, contato, logo, cores e o texto de apresentação', falta.length ? `Falta: ${falta.join(', ')}` : '')}
     ${linha('equipe', 'Responsável técnico e equipe', E.engenheiros.length > 1 ? `${rt.nome || 'Sem nome'} e mais ${E.engenheiros.length - 1}` : rt.nome || 'Cadastre quem assina', semAss ? (E.engenheiros.length > 1 ? `${semAss} sem assinatura salva` : 'Sem assinatura salva') : '')}
     ${linha('equipamentos', 'Equipamentos', pl(eq.length, 'cadastrado', 'cadastrados'), venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
-    ${linha('', 'Conta da empresa', 'Cada pessoa com o seu e-mail, e os mesmos dados em todos os aparelhos', '', 'conta')}
+    ${online() && daGestao() ? linha('', 'Usuários', 'Quem entra no app, o que cada pessoa pode usar e até quando', '', 'usuarios') : ''}
+    ${linha('', online() ? 'Minha conta' : 'Login e conta online', 'Cada pessoa com a sua senha, e os mesmos dados em todos os aparelhos', '', 'conta')}
     <h2>Laudo</h2>
     ${linha('layout', 'Layout do laudo', padraoDaEmpresa(E).nome)}
     ${linha('modelos', 'Modelos de ficha', E.modelos?.length ? pl(E.modelos.length, 'texto guardado', 'textos guardados') : 'Nenhum ainda: guarde a partir de uma ficha')}
@@ -45,7 +48,8 @@ function telaResumo(E) {
     ${linha('ia', 'Inteligência artificial', c.uso === false ? 'Desligada' : nomeIA(E) || 'Rascunho e conferência de textos, sem dados do cliente')}</main>`;
   logo(E); linhaConta().then(({ cl, t }) => { const cx = C.app.querySelector('[data-l="conta"] > span'); if (!cx) return; if (cl === 'at') cx.insertAdjacentHTML('beforeend', `<em>${esc(t)}</em>`); else cx.querySelector('span').textContent = t; });
 }
-async function logo(E) { const i = document.querySelector('#logoimg'); if (i) i.src = E.logoId ? await C.urlFoto(E.logoId) : 'assets/fmm-logo-completo-terracota.svg'; }
+// a empresa cliente sem logo mostra só o aviso: o logo da FMM é da FMM
+async function logo(E) { const i = document.querySelector('#logoimg'); if (!i) return; if (!E.logoId && cfg.ehCliente()) { const s = document.createElement('span'); s.className = 'mini'; s.textContent = 'Sem logo'; return i.replaceWith(s); } i.src = E.logoId ? await C.urlFoto(E.logoId) : 'assets/fmm-logo-completo-terracota.svg'; }
 
 // ---------- dados, logo e apresentação ----------
 function telaDados(E) {
@@ -73,9 +77,9 @@ function telaDados(E) {
     <h2>Logo e cores</h2>
     <div class="idv"><div class="logo-prev"><img id="logoimg" alt="Logo"></div><div class="form">
       <label class="btn sec">Trocar o logo<input type="file" accept="image/*" id="logoin" hidden></label>
-      ${E.logoId ? '<button class="btn link" id="logorem">Voltar ao logo FMM</button>' : '<p class="mini">PNG ou JPG. Prefira PNG com fundo transparente.</p>'}</div></div>
+      ${E.logoId ? `<button class="btn link" id="logorem">${cfg.ehCliente() ? 'Tirar o logo' : 'Voltar ao logo FMM'}</button>` : '<p class="mini">PNG ou JPG. Prefira PNG com fundo transparente.</p>'}</div></div>
     <div class="linha2">${campo(E, 'cor', 'Cor principal (títulos, tabelas)', '', 'color')}${campo(E, 'cor2', 'Cor secundária (onda, destaques)', '', 'color')}</div>
-    <button class="btn link" id="coresPad">Voltar às cores FMM</button>
+    <button class="btn link" id="coresPad">${cfg.ehCliente() ? 'Voltar às cores do começo' : 'Voltar às cores FMM'}</button>
     <h2>Apresentação</h2>
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
     <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
@@ -96,9 +100,9 @@ function telaEquipe(E, aberto = '') {
   const refaz = (a = '') => { const y = scrollY; telaEquipe(E, a); scrollTo(0, y); }, rt = rtDe(E), um = E.engenheiros.length === 1, meu = cfg.eu(E);
   C.app.innerHTML = `${C.topo('Responsável técnico e equipe', '#/empresa')}<main class="pad form">
     <p class="mini">O responsável técnico aparece em todos os laudos: apresentação, folha de controle e assinatura. Quem fez a vistoria, se for outra pessoa, aparece e assina ao lado.</p>
-    ${online() ? `<p class="mini">A assinatura não vai para a conta: cada pessoa cria a sua no aparelho em que emite.${daGestao() ? ' O que cada um vê se define em <a class="t" href="#/conta">Conta da empresa</a>.' : ''}</p>` : ''}<datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    ${online() ? `<p class="mini">A assinatura não vai para a conta: cada pessoa cria a sua no aparelho em que emite.${daGestao() ? ' Quem entra no app, e o que cada um vê, fica em <a class="t" href="#/usuarios">Usuários</a>.' : ''}</p>` : ''}<datalist id="cargos">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     ${E.engenheiros.map((g, i) => { const eRt = rt === g; return `<details class="cartao ctt" data-g="${g.id}" ${um || aberto === g.id ? 'open' : ''}><summary><span class="av p">${esc((g.nome || '?').trim().split(/\s+/).filter((x, j, l) => !j || j === l.length - 1).map(x => x[0]).join('').toUpperCase())}</span><span class="cli-t"><b>${esc(g.nome || 'Sem nome')}</b><span>${esc([g.titulo, eRt ? (/engenheira|arquiteta|tecnóloga|técnica/i.test(g.titulo) ? 'responsável técnica' : 'responsável técnico') : '', meu?.id === g.id && !um ? 'usa este aparelho' : !i && !um && !meu ? 'padrão dos laudos novos' : ''].filter(cheio).join(' · ') || 'toque para preencher')}</span></span></summary>
-      <div class="form">${campo(g, 'nome', 'Nome completo')}${campo(g, 'titulo', 'Cargo', 'list="cargos" placeholder="ex.: Engenheira Civil"')}${campo(g, 'crea', 'Registro profissional', 'placeholder="ex.: CREA-SP nº …, CAU nº …"')}${campo(g, 'email', 'E-mail', 'placeholder="o da conta do Google da pessoa" autocapitalize="off" spellcheck="false"', 'email')}
+      <div class="form">${campo(g, 'nome', 'Nome completo')}${campo(g, 'titulo', 'Cargo', 'list="cargos" placeholder="ex.: Engenheira Civil"')}${campo(g, 'crea', 'Registro profissional', 'placeholder="ex.: CREA-SP nº …, CAU nº …"')}${campo(g, 'email', 'E-mail', 'placeholder="o que a pessoa usa" autocapitalize="off" spellcheck="false"', 'email')}<p class="mini" data-ace="${g.id}" hidden></p>
         <div class="fld"><span class="rot">Assinatura ${C.btnI('assinatura')}</span><div class="ass-prev">${g.assinaturaId ? `<img data-ass="${g.assinaturaId}" alt="Assinatura de ${esc(g.nome)}">` : '<span class="mini">Sem assinatura salva</span>'}</div></div>
         <button class="btn sec" data-assina>${g.assinaturaId ? 'Assinar de novo' : 'Criar a assinatura'}</button>
         ${um ? '' : `<div class="chaves">${chave({ eu: meu?.id === g.id }, 'eu', 'Usa este aparelho', 'os laudos novos daqui já começam com esta pessoa')}</div><div class="chaves">${chave({ rt: eRt }, 'rt', 'Responsável técnico da empresa', eRt ? 'para trocar, ligue em outra pessoa' : '')}${eRt ? '' : chave(g, 'assinaSozinho', 'Pode assinar o laudo sem o responsável técnico', 'use só com a autorização de quem responde pela empresa')}</div>
@@ -112,6 +116,9 @@ function telaEquipe(E, aberto = '') {
     if (q('[data-rem]')) q('[data-rem]').onclick = () => C.confirmar(`Remover ${g.nome || 'esta pessoa'} da lista? Os laudos já feitos não mudam.`, 'Remover', () => { E.engenheiros.splice(i, 1); if (g.assinaturaId) db.excluirFoto(g.assinaturaId); gravar(E); refaz(); });
   });
   C.app.querySelectorAll('[data-ass]').forEach(m => C.urlFoto(m.dataset.ass).then(u => { m.src = u; }));
+  if (online() && daGestao()) situacao().then(S => { const l = (S.equipe || []).filter(p => !p.saiu); C.app.querySelectorAll('[data-ace]').forEach(x => {   // para a gestão: quem da equipe já entra no app
+    const g = E.engenheiros.find(y => y.id === x.dataset.ace), p = l.find(y => y.eng === x.dataset.ace), [c, t] = p ? estadoDe(p) : ['', '']; if (!g || (!p && !cheio(g.nome))) return;
+    x.innerHTML = p ? `${esc(c === 'ok' ? `Entra no app, ${t.toLowerCase()}` : t)}. <a class="t" href="#/usuarios/${p.id}">Ver o acesso</a>` : 'Ainda não entra no app. <a class="t" href="#/usuarios/novo">Incluir em Usuários</a>'; x.hidden = false; if (!p) x.querySelector('a').onclick = () => novoDe(g); }); });
   C.$('#enadd').onclick = () => { const g = { id: db.uid(), nome: '', titulo: '', crea: '', assinaturaId: null }; E.engenheiros.push(g); gravar(E); refaz(g.id); foco(`[data-g="${g.id}"]`); };
   soLer(C.app.querySelector('main'), 'engenheiros', '[data-assina],[data-f="eu"]', 'Só quem é da gestão muda os dados da equipe. A sua assinatura e a escolha "Usa este aparelho" são suas.');
 }

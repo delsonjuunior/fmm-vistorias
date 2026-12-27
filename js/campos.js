@@ -37,8 +37,8 @@ export function ligarCampos(cx, o, grava, refaz = () => {}) {
   cx.querySelectorAll('[data-fc]').forEach(b => { b.onclick = () => { const k = b.dataset.fc, ja = o[k] === b.dataset.v; if (ja && 'so' in b.dataset) return; o[k] = ja ? '' : b.dataset.v; grava(k); refaz(k); }; });
 }
 // janela com campos: não fecha ao tocar fora, e só fecha no botão principal se ok() não devolver false
-export function janela(C, titulo, html, ok, { t = 'Salvar', outro = null } = {}) {
-  const m = C.modal(`<h2>${esc(titulo)}</h2><div class="form">${html}</div>`, [{ t: 'Cancelar', f: () => {} }, { t, prim: true, f: () => {} }, ...(outro ? [{ t: outro.t, perigo: true, f: outro.f }] : [])]);
+export function janela(C, titulo, html, ok, { t = 'Salvar', nao = 'Cancelar', outro = null } = {}) {
+  const m = C.modal(`<h2>${esc(titulo)}</h2><div class="form">${html}</div>`, [{ t: nao, f: () => {} }, { t, prim: true, f: () => {} }, ...(outro ? [{ t: outro.t, perigo: true, f: outro.f }] : [])]);
   m.onclick = null; const b = m.querySelector('.mbot .prim');
   b.onclick = async () => { b.disabled = true; try { if (await ok(m) !== false) m.remove(); } finally { b.disabled = false; } }; return m;
 }

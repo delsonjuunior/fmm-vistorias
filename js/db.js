@@ -1,5 +1,6 @@
 // Armazenamento local (IndexedDB): funciona sem internet. Camada trocável: depois, sincroniza com Supabase/Drive.
-const DB_NAME = 'fmm-vistorias', DB_V = 3;
+import { LS, doEspaco } from './espaco.js';
+const DB_NAME = doEspaco('fmm-vistorias'), DB_V = 3;   // cada pessoa que entra no aparelho tem o seu (espaco.js)
 // gavetas do banco. As do cadastro e da gestão entraram na versão 2 e as da assessoria condominial, na 3: quem já usava o app só ganha as que faltam, sem mexer no resto
 export const CADASTROS = ['clientes', 'servicos', 'lancamentos', 'atividades', 'demandas', 'visitas'];
 const GAVETAS = ['vistorias', 'fotos', ...CADASTROS];
@@ -22,7 +23,7 @@ function abrir() {
 
 // marca de que algo mudou neste aparelho: a cópia automática (pasta.js) olha para ela antes de gravar
 export const MUDOU = 'fmm-mudou';
-const anotar = () => { try { if (!localStorage.getItem(MUDOU)) localStorage.setItem(MUDOU, '1'); } catch { /* sem espaço */ } };
+const anotar = () => { try { if (!LS.getItem(MUDOU)) LS.setItem(MUDOU, '1'); } catch { /* sem espaço */ } };
 // quem precisa saber que algo foi gravado nesta janela (Google Agenda, vários aparelhos). Recebe o nome da gaveta
 const curiosos = new Set(); export const aoMudar = f => { curiosos.add(f); return () => curiosos.delete(f); };
 
@@ -57,7 +58,7 @@ export const lerVistoria = id => tx('vistorias', 'readonly', s => s.get(id));
 // nada é gravado por cima: quem chamou recebe o erro MudouNoutraJanela, com o que está gravado. É também a base para a nuvem.
 export const JANELA = uid();
 export const ehConflito = e => e?.name === 'MudouNoutraJanela';
-const canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fmm-vistorias') : null;
+const canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel(doEspaco('fmm-vistorias')) : null;
 export const avisarJanelas = m => { try { canal?.postMessage({ ...m, de: JANELA }); } catch { /* canal fechado */ } };
 export const ouvirJanelas = f => { if (canal) canal.onmessage = e => { if (e.data?.de !== JANELA) f(e.data); }; };
 // mesmaData: grava sem contar como mudança no trabalho (ex.: ligar um laudo antigo ao cadastro do cliente)

@@ -7,6 +7,7 @@ import * as G from './gestao.js';
 import * as Gg from './gagenda.js';
 import * as Gr from './gcalrest.js';
 import * as N from './nuvem.js';
+import { doEspaco } from './espaco.js';
 import { semSala } from './reuniao.js';
 import { online } from './acesso.js';
 
@@ -58,14 +59,12 @@ export async function pedir(o, corpo, tempo = 100000) {
 // quem está ligado e que agendas existem na conta. Na primeira vez, cria a agenda do app
 export const conferir = o => pedir(o, { faz: 'oi' }, 60000);
 export const pelaConta = (E = cfg.ler()) => Gr.daConta(Gg.ler(E).url);
-// quem entrou na conta da empresa com o Google já autorizou a agenda: liga com as escolhas que a pessoa fez em outro aparelho. Devolve o e-mail ligado, ou vazio
-// sozinho: logo depois de entrar. Não troca uma ligação que já funciona pelo texto
-export async function ligarPelaConta(minha, sozinho = false) {
-  const e = await N.entrada(), E = cfg.ler(), aqui = Gg.ler(E); if (!e || !(await N.temAgenda()) || (sozinho && Gg.ligado(E) && !pelaConta())) return '';
-  const { url, senha, conta, ...escolhas } = pelaConta() && aqui.conta === e.email ? aqui : { ...Gg.PADRAO, ...(Gg.ligado(E) && !pelaConta() ? aqui : {}), ...(minha?.agenda || {}) }; cfg.salvarGoogle({ ...escolhas, url: `conta:${e.email}`, senha: 'conta', conta: e.email });
-  try { const j = await conferir(Gg.ler(cfg.ler())); guardarAgenda(j.agenda.id); await guardar(s => { Object.assign(s, { outras: j.outras, agenda: j.agenda.id, nome: j.agenda.nome, versao: j.versao, sala: j.sala, conta: e.email, erro: null }); }); logo(200); }
-  catch (x) { await guardar(s => { s.conta = e.email; s.erro = { k: x.k || 'falha', m: x.message, em: new Date().toISOString() }; }); if (!x.k) console.error(x); logo(60000); }   // fica ligada e mostra o que falta: a próxima conversa tenta de novo
-  return e.email;
+// a pessoa acabou de autorizar a agenda dela no Google: liga, com as escolhas que ela já fez em outro aparelho. Devolve o e-mail da agenda, que pode não ser o do login
+export async function ligarPelaConta(minha) {
+  const E = cfg.ler(), aqui = Gg.ler(E); if (!online() || !(await N.temAgenda())) return '';
+  const { url, senha, conta, ...escolhas } = pelaConta() ? aqui : { ...Gg.PADRAO, ...(Gg.ligado(E) ? aqui : {}), ...(minha?.agenda || {}) }, pos = e => cfg.salvarGoogle({ ...escolhas, url: `conta:${e}`, senha: 'conta', conta: e });
+  try { const j = await conferir({ ...escolhas, url: 'conta:', senha: 'conta' }), e = j.conta || conta || ''; pos(e); guardarAgenda(j.agenda.id); await guardar(s => { Object.assign(s, { outras: j.outras, agenda: j.agenda.id, nome: j.agenda.nome, versao: j.versao, sala: j.sala, conta: e, erro: null }); }); logo(200); return e || 'a sua conta'; }
+  catch (x) { pos(conta || ''); await guardar(s => { s.erro = { k: x.k || 'falha', m: x.message, em: new Date().toISOString() }; }); if (!x.k) console.error(x); logo(60000); return ''; }   // fica ligada e mostra o que falta: a próxima conversa tenta de novo
 }
 const guardarAgenda = id => { const o = Gg.ler(cfg.ler()); if (Gr.daConta(o.url) && id && o.ag !== id) cfg.salvarGoogle({ ...o, ag: id, em: new Date().toISOString() }); };
 // saiu da conta da empresa: a agenda que dependia dela desliga. O que já está no Google continua lá
@@ -113,7 +112,7 @@ async function rodar() {
 // uma vez por vez, mesmo com o app aberto em duas janelas
 export function sincronizar() {
   if (indo) return indo; if (!C || pausa || !Gg.ligado(cfg.ler())) return Promise.resolve(null); clearTimeout(relogio);
-  indo = (async () => { try { return await (navigator.locks ? navigator.locks.request('fmm-google', { ifAvailable: true }, t => (t ? rodar() : null)) : rodar()); } catch (e) { console.error(e); return null; } finally { indo = null; } })();
+  indo = (async () => { try { return await (navigator.locks ? navigator.locks.request(doEspaco('fmm-google'), { ifAvailable: true }, t => (t ? rodar() : null)) : rodar()); } catch (e) { console.error(e); return null; } finally { indo = null; } })();
   avisa({ comeca: true }); return indo.then(r => { avisa({ fim: true, s: r?.s, novo: !r || r.novo || r.mudou }); const q = outraVez; outraVez = 0; if (q) { clearTimeout(relogio); relogio = setTimeout(q > 1 || r?.s?.erro ? sincronizar : conferirAqui, 15000); } return r; });
 }
 export function logo(ms = 6000) { if (!C || !Gg.ligado(cfg.ler())) return; clearTimeout(relogio); relogio = setTimeout(sincronizar, ms); }

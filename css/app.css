@@ -295,7 +295,7 @@ input[type=color]{height:48px;padding:4px}
 #nalvo{grid-template-columns:2fr 3fr}#nalvo[hidden]{display:none}
 .tr-ic{width:64px;height:64px;border-radius:50%;background:var(--terra2);color:var(--terra-t);display:flex;align-items:center;justify-content:center;font-size:30px;margin:4px auto 12px}.tr-ic.ok{background:#DDEEE6;color:var(--verde);font-weight:700}
 .tr-tela h2{justify-content:center;text-align:center;font-size:18px}.tr-tela .mbot:empty{display:none}
-.como-marcar{display:flex;align-items:center;gap:8px;margin:14px 0 0}ul.passos{list-style:disc}
+.como-marcar{display:flex;align-items:center;gap:8px;margin:14px 0 0}.cx>.como-marcar:first-child{margin:0 0 8px}.cx>.como-marcar:first-child h2{margin:0}ul.passos{list-style:disc}
 
 /* ---- 2.2: medidas para conferir, perguntas antes de sair, campo da vez na trena ---- */
 .nota-op p{margin:0 0 8px}.confere{margin:0 0 4px;padding-left:18px}.confere li{margin:4px 0}
@@ -937,7 +937,7 @@ details.mais>summary small.n{display:inline;margin-left:4px}.caixa .form>h2:not(
 @container (max-width:54px){.sev-c b,.sev-c small{display:none}.sev-c>i{display:grid;place-items:center;margin:0 calc(-1*var(--pl))}}   /* só o ícone, no meio do bloco */
 @media (min-width:700px){.visoes{max-width:420px}.sem-t{margin-left:62px;font-size:12px}.sem-d{grid-template-columns:52px 1fr;column-gap:10px}.sem-r{min-height:56px}.sem-h{min-height:calc(56px*var(--n))}.sev{top:calc(56px*var(--f) + 4px);height:48px}.sev-c{--pl:10px}.sev-c b{font-size:13.5px}.sev-c small{font-size:12px}.sem-s button{font-size:13.5px}.cx.semana{padding:14px 16px 10px}}
 /* compromissos lidos do Google Agenda: tom neutro, para não se confundir com o que é do app */
-.sev.sev-google{background:#EEF0F1;color:#3f4a50;border-color:#C9D0D4}.gg-l{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 6px;margin:4px 0 6px;font-size:14px;color:#6b5e57;text-decoration:none}.gg-l i{flex:none;display:grid;place-items:center;color:var(--terra)}.gg-l i svg{width:20px;height:20px}.gg-l span{flex:1;min-width:0}.gg-l em{font-style:normal;font-size:20px;color:var(--terra)}.gg-l.ok i{color:#256B4C}.gg-l.at,.gg-l.at i{color:#A32A1E;font-weight:500}
+.sev.sev-google{background:#EEF0F1;color:#3f4a50;border-color:#C9D0D4}.gg-l{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 6px;margin:4px 0 6px;font-size:14px;color:#6b5e57;text-decoration:none}.gg-l i{flex:none;display:grid;place-items:center;color:var(--terra)}.gg-l i svg{width:20px;height:20px}.gg-l span{flex:1;min-width:0}.gg-l em{font-style:normal;font-size:20px;color:var(--terra-t)}.gg-l.ok i{color:#256B4C}.gg-l.at,.gg-l.at i{color:#A32A1E;font-weight:500}
 .tar-c.gg-i{border:0;color:#5b6a72}.gg-p{margin:0;padding:0;list-style:none;counter-reset:gg}.gg-p>li{position:relative;counter-increment:gg;padding:0 0 18px 42px}.gg-p>li::before{content:counter(gg);position:absolute;left:0;top:0;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--terra2);color:var(--terra-t);font-size:14px;font-weight:600}.gg-p>li:not(:last-child)::after{content:"";position:absolute;left:13.5px;top:32px;bottom:4px;width:1px;background:var(--linha)}.gg-p>li>b{display:block;padding:3px 0 4px;font-size:15.5px;font-weight:600}.gg-p p{margin:0 0 10px}.gg-p .passos{margin:0 0 4px}.gg-url{font-size:14px;word-break:break-all}
 .gg-ag{display:flex;align-items:stretch;gap:8px;margin-top:8px}.gg-ag .chk{flex:1;min-width:0;margin:0}.gg-ag .chk span{min-width:0;overflow-wrap:anywhere}.gg-ag select{flex:0 1 116px;min-width:0;min-height:46px;font:15px Mont,sans-serif;color:var(--graf);border:1.5px solid var(--linha);border-radius:10px;background:#fff;padding:0 4px 0 10px;text-overflow:ellipsis}.gg .como-marcar{margin:0 0 4px;justify-content:space-between}.gg .como-marcar h2,.gg .como-marcar p{margin:0}.gg-c{flex:none;width:12px;height:12px;border-radius:4px;background:var(--cor)}.gg .bts{margin-top:12px}
 .gg details.mais>p,.gg-sem>p{font-size:14px;margin:8px 0}.gg-sem .gg-p p{font-size:14px}.gg details.mais>.mini,.gg-sem>.mini{font-size:12.5px}.gg-sem:last-child{padding-bottom:6px}
@@ -1014,4 +1014,29 @@ details.prep>div{display:grid;gap:10px;padding:2px 0 16px}details.prep>div>*{mar
 .cartao.lf{border-style:dashed;background:var(--off)}
 /* página só para leitura: o campo desligado não parece um campo para preencher. O iPhone apaga a letra do que está desligado */
 .lendo .fld input:disabled,.lendo .fld textarea:disabled,.lendo .fld select:disabled{background:transparent;color:var(--graf);-webkit-text-fill-color:var(--graf);opacity:1}
-.sem-valores #menu a[href^="#/gestao/financeiro"],.sem-valores #menu a[href^="#/gestao/situacao"],.sem-valores #menu a[href^="#/gestao/precos"]{display:none}
+/* 5.0: telas que o usuário não abre. O link inteiro some; no meio de uma frase fica só a palavra */
+.fechada{display:none!important}.so-texto{color:inherit!important;font-weight:inherit!important;text-decoration:none!important;cursor:default}
+/* a entrada: aparece antes do app, sem menu */
+body.na-porta{padding-left:var(--sl)}body.na-porta,.ent{background:#fff}.na-porta #menu,.na-porta .menu-f{display:none}
+.ent{display:flex;box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:max(28px,calc(16px + var(--st))) 20px max(28px,calc(16px + var(--sb)))}.ent-c{width:100%;max-width:400px;margin:auto}
+.ent-l{display:block;width:164px;height:auto;margin:0 auto 28px}.ent h1{margin:0 0 6px;font-size:23px;line-height:1.25;font-weight:700;color:var(--graf);overflow-wrap:anywhere}.ent p{margin:0 0 12px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.ent p.mini{font-size:13.5px}
+.ent form{padding:0;margin:14px 0 0}.ent .btn.grande{margin:10px 0 0}.ent .btn+.mini{margin:10px 0 0}.ent .btn.link{display:flex;margin:8px auto 0}.ent [data-er]:empty{display:none}.ent [data-er] .aviso{margin:0}
+.ent-s{position:relative;display:block}.ent-s input{padding-right:92px!important}.ent-s button{position:absolute;right:1px;top:1px;height:44px;padding:0 13px;border:0;border-radius:10px;background:none;font:600 13px Mont,sans-serif;color:var(--terra-t);cursor:pointer}
+.ent-u{position:absolute;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+.ent-r,.ent-m{margin:14px 0;padding:14px 16px;border-radius:14px;background:var(--off);border:1px solid var(--linha)}.ent-r>:last-child,.ent-m>:last-child{margin-bottom:0}.ent-m{margin-top:22px}.ent-m p{font-size:13.5px}.ent .cx{margin:18px 0 0}
+.ent-r dl{margin:0;font-size:14px}.ent-r dl div{padding:6px 0;border-top:1px solid var(--linha)}.ent-r dt{font-weight:600}.ent-r dd{margin:1px 0 0;color:#6b5e57}
+/* usuários e empresas clientes */
+.us h3,.us-conf h3,.prep h3{margin:16px 0 6px;font-size:14.5px;font-weight:600;color:var(--graf)}.prep .form h3{margin:4px 0 0}
+.us-t{display:flex;align-items:center;gap:12px;margin:0 0 10px}.us-t>div{flex:1;min-width:0}.us-t h2,.us-t b{display:block;margin:0;overflow-wrap:anywhere}.us-t small{display:block;font-size:13px;color:#6b5e57}.us-t .mini{margin:2px 0 0}
+.us-a{display:grid;gap:8px;margin-top:10px}.us-a .btn,.cx .us-a .btn+.btn{width:100%;margin:0;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}.us-a small{font:400 12.5px/1.35 Mont,sans-serif;opacity:.92}
+.us-b{margin:4px 0 10px}.us-l em{max-width:38%;text-align:right}
+.us-p{margin:4px 0 12px;font-size:14px}.us-p div{padding:8px 0;border-top:1px solid var(--linha)}.us-p div:first-child{border-top:0}.us-p dt{font-weight:600;color:var(--graf)}.us-p dd{margin:1px 0 0;color:#6b5e57;line-height:1.45;overflow-wrap:anywhere}
+.us-tp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px;margin-top:10px}.us-tp[hidden]{display:none}.us-tp .chk{margin:0}
+.us-m{margin:4px 0 10px;padding-left:20px;font-size:14px;line-height:1.45}.us-m li{margin:0 0 4px}
+.us-h{margin:0;padding:0;list-style:none;font-size:14px}.us-h li{padding:10px 0;border-top:1px solid var(--linha);overflow-wrap:anywhere}.us-h li:first-child{border-top:0}.us-h small{display:block;margin-top:2px;font-size:12.5px;color:#6b5e57}
+.us-cod{display:flex;flex-direction:column;align-items:center;gap:2px;margin:10px 0 8px;padding:12px;border:1.5px dashed var(--terra);border-radius:14px;background:var(--off)}.us-cod span{font-size:12.5px;color:#6b5e57}.us-cod b{font:700 27px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.06em;color:var(--graf);user-select:all}
+.pr-p{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--linha)}.pr-p .btn+.btn{margin:0}
+@media (min-width:640px){.us-p div,.ent-r dl div{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);gap:4px 14px}.us-p dd,.ent-r dd{margin:0}.ent-r dl div{grid-template-columns:120px minmax(0,1fr)}}
+#menu a.menu-c.on{background:var(--terra2)}
+/* no iPhone, tocar em um campo com letra menor que 16 aproxima a página inteira */
+@supports (-webkit-touch-callout:none){.fotos .leg,.lay-barra select{font-size:16px}}

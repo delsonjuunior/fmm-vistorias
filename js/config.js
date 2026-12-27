@@ -1,15 +1,21 @@
 // Dados da empresa, identidade visual e equipamentos (tela "Empresa"). Fica neste aparelho.
 // Imagens (logo, fotos dos equipamentos, assinatura padrão) ficam no banco de fotos; aqui só os ids.
+import { LS } from './espaco.js';
 import { EQUIPAMENTOS, ordenarEq } from './roteiro.js';
+import { acesso } from './acesso.js';
 
 const CHAVE = 'fmm-empresa', MINHA = 'fmm-minha-agenda', EU = 'fmm-eu';
 
 export const APRESENTACAO_PADRAO = 'A {empresa} atua em inspeção predial, vistorias e laudos técnicos de engenharia, sob a responsabilidade técnica {do(a)} {responsável} ({registro}).';
 
+// Quem usa o app pela conta de uma empresa cliente começa com os dados dela, sem o nome, o logo e as cores da FMM. O documento só vem quando é um CNPJ: do CPF, a conta guarda só o pedaço do meio
+const cliente = () => { const a = acesso(), x = a?.empresa; return x && !x.casa ? { ...x, quem: a.gestao ? a.nome : '' } : null; };
+export const ehCliente = () => !!cliente();
 export function padrao() {
+  const x = cliente();
   return {
-    nome: 'FMM Engenharia', razao: '', cnpj: '', site: 'fmmengenharia.com.br', email: 'contato@fmmengenharia.com.br', telefone: '(13) 99620-1996',
-    endereco: '', cidade: 'Santos/SP',
+    ...(x ? { nome: x.nome, razao: '', cnpj: /^[\dA-Z.]{10}\/[\dA-Z]{4}-\d\d$/.test(x.docv) ? x.docv : '', site: '', email: x.email, telefone: x.telefone, endereco: '', cidade: '' }
+      : { nome: 'FMM Engenharia', razao: '', cnpj: '', site: 'fmmengenharia.com.br', email: 'contato@fmmengenharia.com.br', telefone: '(13) 99620-1996', endereco: '', cidade: 'Santos/SP' }),
     pix: '', pixNome: '', nota: false,   // para cobrar (cobrar.js): chave, titular da conta e se todo recebimento leva nota fiscal
     banco: '', agencia: '', conta: '',   // saem na proposta completa, junto da chave
     linkTag: '',   // nome da empresa no link de pagamento do cartão (link.js)
@@ -17,10 +23,10 @@ export function padrao() {
     horasDia: 4,   // horas de laudo por dia útil, para calcular a data possível de entrega (prazo.js)
     linkAval: '', posApr: true, posArt: true, posAval: true, posVolta: true,   // depois da entrega (depois.js): endereço para o cliente avaliar a empresa e o que o app lembra
     apresentacao: APRESENTACAO_PADRAO,
-    resp: { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655' },
+    resp: x ? { nome: x.quem, titulo: '', crea: '' } : { nome: 'Fabíola Monteiro Martins', titulo: 'Engenheira Civil', crea: 'CREA-SP nº 5070445655' },
     cadPref: {},   // número do cadastro do profissional em cada Prefeitura, pedido na autovistoria (autovistoria.js)
-    cor: '#B15C34', cor2: '#E3D5C1',
-    logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor.
+    ...(x ? { cor: '#3F5364', cor2: '#D9E0E6' } : { cor: '#B15C34', cor2: '#E3D5C1' }),
+    logoId: null,       // logo completo enviado (imagem). Sem ele, usa o logo FMM em vetor; na empresa cliente, o nome dela escrito (pdf.js)
     assinaturaId: null, // assinatura padrão (PNG transparente)
     layouts: [], layoutPadrao: 'fmm', grades: [], // modelos de layout e grades de fotos da empresa (layout.js); o padrão vale para todo laudo que não tiver outro escolhido
     engenheiros: [],    // equipe: { id, nome, titulo (cargo), crea (registro), email, assinaturaId }. O primeiro é o padrão de quem vistoria, se o aparelho não tiver dono (eu).
@@ -31,19 +37,19 @@ export function padrao() {
 
 // A ligação com o Google Agenda é de quem usa este aparelho, não da empresa. Fica guardada à parte: não entra na cópia de segurança nem no que vai para os outros aparelhos.
 // Por isso E.google é uma propriedade que não aparece ao copiar ou gravar os dados da empresa. Para mudar, salvarGoogle()
-const minha = () => { try { return JSON.parse(localStorage.getItem(MINHA)) || undefined; } catch { return undefined; } };
+const minha = () => { try { return JSON.parse(LS.getItem(MINHA)) || undefined; } catch { return undefined; } };
 const comGoogle = c => { delete c.google; return Object.defineProperty(c, 'google', { value: minha(), writable: true, configurable: true, enumerable: false }); };
-export function salvarGoogle(o) { if (o) localStorage.setItem(MINHA, JSON.stringify(o)); else localStorage.removeItem(MINHA); comGoogle(ler()); }
+export function salvarGoogle(o) { if (o) LS.setItem(MINHA, JSON.stringify(o)); else LS.removeItem(MINHA); comGoogle(ler()); }
 // quem usa este aparelho: uma pessoa da equipe. Sem escolha, vale a primeira da lista
-export const eu = (c = ler()) => { let id = ''; try { id = localStorage.getItem(EU) || ''; } catch { /* sem acesso */ } return c.engenheiros.find(e => e.id === id) || null; };
-export const sou = id => { if (id) localStorage.setItem(EU, id); else localStorage.removeItem(EU); };
+export const eu = (c = ler()) => { let id = ''; try { id = LS.getItem(EU) || ''; } catch { /* sem acesso */ } return c.engenheiros.find(e => e.id === id) || null; };
+export const sou = id => { if (id) LS.setItem(EU, id); else LS.removeItem(EU); };
 export const quemUsa = (c = ler()) => eu(c) || c.engenheiros[0];
 
 let cache = null;
 export function ler() {
   if (cache) return cache;
   let s = null;
-  try { s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch { s = null; }
+  try { s = JSON.parse(LS.getItem(CHAVE) || 'null'); } catch { s = null; }
   const p = padrao();
   cache = s ? { ...p, ...s, resp: { ...p.resp, ...(s.resp || {}) }, equipamentos: s.equipamentos?.length ? s.equipamentos : p.equipamentos } : p;
   // até a versão 2.6, a onda, a marca d'água e o rodapé eram três chaves soltas: o que estava desligado vira um modelo de layout da empresa
@@ -56,12 +62,12 @@ export function ler() {
   sincronizar(cache);
   return comGoogle(cache);
 }
-export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = comGoogle(c); localStorage.setItem(CHAVE, JSON.stringify(c)); localStorage.setItem('fmm-mudou', '1'); curiosos.forEach(f => f()); }
+export function salvar(c) { sincronizar(c); c.atualizadoEm = new Date().toISOString(); cache = comGoogle(c); LS.setItem(CHAVE, JSON.stringify(c)); LS.setItem('fmm-mudou', '1'); curiosos.forEach(f => f()); }
 const curiosos = new Set(); export const aoSalvar = f => { curiosos.add(f); return () => curiosos.delete(f); };   // quem leva os dados da empresa para os outros aparelhos (sinc.js)
 export const reler = () => { cache = null; return ler(); };   // outra janela gravou
 // cópia de segurança: o texto guardado e a troca dos dados da empresa pelos da cópia
-export const bruto = () => JSON.parse(localStorage.getItem(CHAVE) || 'null');
-export function trocar(c) { cache = null; localStorage.setItem(CHAVE, JSON.stringify(c && { ...c, google: undefined })); return ler(); }   // sem nada: volta ao de fábrica
+export const bruto = () => JSON.parse(LS.getItem(CHAVE) || 'null');
+export function trocar(c) { cache = null; LS.setItem(CHAVE, JSON.stringify(c && { ...c, google: undefined })); return ler(); }   // sem nada: volta ao de fábrica
 // imagens da empresa: logo, assinaturas, fotos dos equipamentos e dos recursos da proposta
 export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
 
@@ -80,7 +86,7 @@ export function textoApresentacao(c = ler(), r = c.resp) {
     .replace(/\{empresa\}/g, c.nome || '')
     .replace(/\{do\(a\)\}/g, fem ? 'da' : 'do')
     .replace(/\{responsável\}/g, `${r.titulo} ${r.nome}`.trim())
-    .replace(/\{registro\}/g, r.crea || '');
+    .replace(/ ?\(\{registro\}\)/g, r.crea ? ` (${r.crea})` : '').replace(/\{registro\}/g, r.crea || '');
 }
 
 // A empresa tem UM responsável técnico (rtId): ele aparece na apresentação, na capa, na folha de controle e na assinatura.

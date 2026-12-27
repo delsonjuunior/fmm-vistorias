@@ -1,6 +1,7 @@
 // Cópia de segurança: laudos, fotos, clientes, gestão e dados da empresa em arquivos .zip. Aqui ficam os dados; as telas estão em telacopia.js.
 // Dentro de cada arquivo: dados.json (tudo o que é texto) e arquivos/ (fotos e PDFs). Serve para guardar e para passar tudo a outro aparelho.
 // Todo arquivo é uma cópia válida: a cópia grande sai em partes, e a do que mudou leva só as fotos ainda não copiadas. Os textos vão inteiros em todos.
+import { LS, lerOutro } from './espaco.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as loc from './local.js';
@@ -13,7 +14,7 @@ export const LIMITE = db.WEBKIT ? 3e8 : 15e8;   // tamanho de cada parte. No iPh
 const ULTIMA = 'fmm-copia';
 export const lerTudo = async () => Object.fromEntries(await Promise.all(GAVETAS.map(async g => [g, await (g === 'vistorias' ? db.listarVistorias() : db.listar(g))])));
 // a última cópia feita (em, tam) e a última completa. Até a versão 3.6, todas eram completas
-export const ultima = () => { try { return JSON.parse(localStorage.getItem(ULTIMA) || 'null'); } catch { return null; } };
+export const ultima = () => { try { return JSON.parse(LS.getItem(ULTIMA) || 'null'); } catch { return null; } };
 export const completa = (u = ultima()) => (!u ? null : u.parcial ? u.cheia || null : u);
 
 // no laudo arquivado (arquivar.js), só as fotos saem do aparelho. Os PDFs e os croquis ficam: são leves, e o croqui ainda serve para copiar em outra unidade
@@ -48,7 +49,7 @@ export async function* partes(modo, { aviso = () => {}, limite = LIMITE, so = nu
 export async function anotarCopia(modo, p, total) {
   // a completa só substitui a lista quando termina: parada no meio, as cópias de antes continuam valendo
   const ids = modo === 'tudo' && p.ultima ? p.todos : [...new Set([...(await loc.ler('copiadas'))?.ids || [], ...p.ids])]; await loc.gravar({ id: 'copiadas', ids });
-  if (p.ultima) localStorage.setItem(ULTIMA, JSON.stringify(modo === 'tudo' ? { em: p.em, tam: total, partes: p.parte } : { em: p.em, tam: total, parcial: true, cheia: completa() || { em: p.em, tam: total } }));   // sem uma completa antes, é a que parou no meio: com esta, os arquivos guardados têm tudo
+  if (p.ultima) LS.setItem(ULTIMA, JSON.stringify(modo === 'tudo' ? { em: p.em, tam: total, partes: p.parte } : { em: p.em, tam: total, parcial: true, cheia: completa() || { em: p.em, tam: total } }));   // sem uma completa antes, é a que parou no meio: com esta, os arquivos guardados têm tudo
 }
 
 // ---------- abrir ----------
@@ -63,6 +64,12 @@ export async function lerArquivos(arqs) {
   const zs = [];
   for (const a of [arqs].flat()) { const z = await lerZip(a), t = z.get('dados.json'), d = t && JSON.parse(await t.texto()); if (d?.formato !== FORMATO) throw new Error(`O arquivo "${a.name}" não é uma cópia de segurança do app.`); zs.push({ z, d }); }
   return juntar(zs);
+}
+// os dados de um espaço fechado deste aparelho (os de antes do login), no formato de uma cópia aberta
+export async function deOutro(id) {
+  const o = await lerOutro(id, GAVETAS), z = new Map(), d = { em: new Date().toISOString(), empresa: o.empresa, arquivo: false, soEmpresa: false, tipos: {}, ...o.d }, fora = new Set(d.vistorias.filter(v => v.lixo).flatMap(todasFotos)); d.vistorias = d.vistorias.filter(v => !v.lixo);
+  for (const k of o.ids) if (!/^(rasc|teste)-/.test(k) && !fora.has(k)) z.set(`arquivos/${k}`, { tam: 1, blob: async () => { const f = await o.foto(k), b = f && (f.bytes ? new Blob([f.bytes], { type: f.tipo }) : f.blob); d.tipos[k] = b?.type || ''; return b || null; } });
+  return { z, d };
 }
 // compara a cópia com o que há no aparelho
 export async function planejar(r) {

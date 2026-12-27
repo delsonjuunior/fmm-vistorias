@@ -1,6 +1,7 @@
 // Varredura das telas do app: o que passa da largura, texto cortado, toque pequeno, letra pequena, contraste baixo, campo ou botão sem nome.
 // Uso, no console do app aberto: const { varrer } = await import('/dev/auditoria.js'); await varrer(['#/empresa', '#/clientes'])
-const vis = e => { if (e.closest('details:not([open])') && !e.closest('summary')) return null; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > .05 ? r : null; };
+const fechado = e => { for (let d = e.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) if (!d.querySelector(':scope>summary')?.contains(e)) return true; return false; };   // dentro de uma parte recolhida, mesmo que ela esteja dentro de outra
+const vis = e => { if (fechado(e)) return null; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > .05 ? r : null; };
 const nomeEl = e => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${typeof e.className === 'string' && e.className ? `.${e.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`;
 const txt = e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 32);
 const cor = s => { const m = String(s).match(/[\d.]+/g)?.map(Number); return m ? { r: m[0], g: m[1], b: m[2], a: m[3] ?? 1 } : { r: 0, g: 0, b: 0, a: 0 }; };

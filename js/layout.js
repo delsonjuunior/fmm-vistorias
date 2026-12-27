@@ -17,7 +17,7 @@ export const PADRAO = {
 };
 
 export const PRONTOS = [
-  { id: 'fmm', nome: 'Padrão FMM', d: 'Capa com título grande, onda no pé e símbolo claro no fundo' },
+  { id: 'fmm', get nome() { return cfg.ehCliente() ? 'Padrão do app' : 'Padrão FMM'; }, d: 'Capa com título grande, onda no pé e símbolo claro no fundo' },
   { id: 'compacto', nome: 'Compacto', d: 'Menos folhas: letra, margens e fotos menores', letra: 'p', linhas: 'p', margem: 'p', partes: 'livre', fiTam: 'p', fundo: 'linha', marca: 'nao', capaTit: 'p' },
   { id: 'fotos', nome: 'Fotos em destaque', d: 'Foto na capa e fotos grandes nas fichas', capa: 'foto', fiLado: 'baixo', fiTam: 'g' },
   { id: 'classico', nome: 'Clássico', d: 'Capa centralizada, folhas brancas e tabelas claras', capa: 'centro', fundo: 'linha', marca: 'nao', tabela: 'clara', cabLinha: true, numForma: 'total' },

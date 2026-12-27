@@ -1,5 +1,6 @@
 // Agenda da semana: cada dia em uma linha, das 8 h às 18 h, com o que está marcado, o que bate no mesmo horário e onde há vaga.
 // A agenda do mês usa o desenho de telames.js; a visão em lista fica em telagestao.js; a ligação com o Google, em telagagenda.js.
+import { LS } from './espaco.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -25,7 +26,7 @@ const { cheio } = R, maiu = t => t.replace(/^./, x => x.toUpperCase()), DIAS = [
 const ICO = { vis: 'vistoria', laudo: 'escreve', apr: 'apresenta', entrega: 'entrega', demanda: 'demanda', prazo: 'prazo', google: 'agenda' }, icone = e => (e.meio ? icoTarefa(e.tt, e.meio) : ICO[e.k] || icoTarefa(e.tt));
 let C = null, D = null, quem = '', mudou = null, voltar = () => {}, diaSel = '';   // diaSel: o dia escolhido no mês. quem: a pessoa escolhida no filtro. mudou: o compromisso que acabou de trocar de horário, para avisar o cliente ou desfazer
 
-const CH = 'fmm-agenda', prefere = v => { try { if (v) localStorage.setItem(CH, v); return localStorage.getItem(CH) || 'semana'; } catch { return v || 'semana'; } };
+const CH = 'fmm-agenda', prefere = v => { try { if (v) LS.setItem(CH, v); return LS.getItem(CH) || 'semana'; } catch { return v || 'semana'; } };
 export function telaAgenda(ctx, a = '') {
   mudou = null; if (a === 'google') return telaGoogle(ctx); if (['lista', 'semana', 'mes'].includes(a)) prefere(a); Lg.seVelho();
   const m = /^\d{4}-\d\d$/.test(a), v = m ? 'mes' : ['lista', 'mes'].includes(a) ? a : a ? 'semana' : prefere();

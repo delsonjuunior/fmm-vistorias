@@ -1,5 +1,6 @@
 // Cópia automática: grava sozinha, em uma pasta do aparelho, os dados e as fotos que ainda não estão nela. Nunca apaga foto da pasta.
 // Precisa de um navegador que deixe o app gravar em uma pasta: Chrome e Edge no computador e, no Android, o Chrome 132 ou mais novo.
+import { LS, doEspaco } from './espaco.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as loc from './local.js';
@@ -9,8 +10,8 @@ export const NOME = 'FMM Vistorias';
 const CH = 'fmm-pasta', ESPERA = 6e5, DADOS = ['dados.json', 'dados-novo.json', 'dados-anterior.json'];
 export const existe = () => typeof window.showDirectoryPicker === 'function';
 // o que as telas mostram: { nome, em, n, erro, pede, nuvem }. A ligação com a pasta fica na memória pequena (local.js)
-export const resumo = () => { try { return JSON.parse(localStorage.getItem(CH)); } catch { return null; } };
-export const anotar = x => localStorage.setItem(CH, JSON.stringify({ ...resumo(), ...x }));
+export const resumo = () => { try { return JSON.parse(LS.getItem(CH)); } catch { return null; } };
+export const anotar = x => LS.setItem(CH, JSON.stringify({ ...resumo(), ...x }));
 export const emDia = (r = resumo()) => !!r && !!r.em && !r.erro && !r.pede;
 
 // no Android, uma pasta com problema pode não responder nunca: depois do prazo, o app desiste
@@ -45,8 +46,8 @@ async function daPasta(dir, d) {
 }
 export async function abrirPasta(dir0) { const a = await achar(dir0); if (!a.d) throw new Error('Esta pasta não tem uma cópia do app.'); return planejar(await daPasta(a.dir, a.d)); }
 // velhos: o que já estava na pasta antes de ligar. Pode ter fotos que saíram daqui, como as dos laudos arquivados: continuam na lista da cópia
-export async function ligar({ dir, nome, la }) { await loc.gravar({ id: 'pasta', dir, tem: {}, velhos: la?.d.tipos || {}, ver: !!la, dia: '' }); localStorage.setItem(CH, JSON.stringify({ nome, desde: new Date().toISOString(), em: '', n: 0 })); }
-export async function desligar() { await loc.apagar('pasta'); localStorage.removeItem(CH); }
+export async function ligar({ dir, nome, la }) { await loc.gravar({ id: 'pasta', dir, tem: {}, velhos: la?.d.tipos || {}, ver: !!la, dia: '' }); LS.setItem(CH, JSON.stringify({ nome, desde: new Date().toISOString(), em: '', n: 0 })); }
+export async function desligar() { await loc.apagar('pasta'); LS.removeItem(CH); }
 export async function continuar() { const p = await loc.ler('pasta'); if (!p) return false; const ok = !p.dir.requestPermission || await p.dir.requestPermission({ mode: 'readwrite' }) === 'granted'; if (ok) anotar({ pede: false, erro: '' }); return ok; }
 
 let andando = null, ouvinte = () => {};
@@ -57,7 +58,7 @@ export async function gravar() {
   if (andando) return 'andando'; const p = await loc.ler('pasta'); if (!p) return 'sem';
   if (p.dir.queryPermission && await p.dir.queryPermission({ mode: 'readwrite' }) !== 'granted') { anotar({ pede: true }); return 'pede'; }
   const f = async trava => {
-    if (!trava) return 'andando'; andando = { i: 0, n: 0 }; ouvinte(); const em = new Date().toISOString(); localStorage.removeItem(db.MUDOU);
+    if (!trava) return 'andando'; andando = { i: 0, n: 0 }; ouvinte(); const em = new Date().toISOString(); LS.removeItem(db.MUDOU);
     try {
       const arqs = await prazo(p.dir.getDirectoryHandle('arquivos', { create: true })), novos = (await idsDaCopia()).filter(id => !(id in p.tem)); andando.n = novos.length;
       for (const id of novos) {
@@ -71,12 +72,12 @@ export async function gravar() {
       if (p.dia !== dia) { const v = await arquivo(p.dir, 'dados.json'); if (v?.size) await escrever(p.dir, 'dados-anterior.json', new Blob([await v.arrayBuffer()])); p.dia = dia; }   // guarda como estava no último dia de uso
       await escrever(p.dir, 'dados.json', txt); await apagar(p.dir, 'dados-novo.json');
       p.ver = false; await loc.gravar(p); anotar({ em, n: Object.keys(p.tem).length, erro: '', pede: false }); return 'ok';
-    } catch (e) { localStorage.setItem(db.MUDOU, '1'); await loc.gravar(p).catch(() => {}); anotar({ erro: motivo(e) }); throw Object.assign(new Error(motivo(e)), { causa: e }); }
+    } catch (e) { LS.setItem(db.MUDOU, '1'); await loc.gravar(p).catch(() => {}); anotar({ erro: motivo(e) }); throw Object.assign(new Error(motivo(e)), { causa: e }); }
     finally { andando = null; ouvinte(); }
   };
-  return navigator.locks ? navigator.locks.request('fmm-pasta', { ifAvailable: true }, f) : f(true);   // duas janelas do app não gravam ao mesmo tempo
+  return navigator.locks ? navigator.locks.request(doEspaco('fmm-pasta'), { ifAvailable: true }, f) : f(true);   // duas janelas do app não gravam ao mesmo tempo
 }
 // sozinha: ao abrir o app e, durante o uso, no máximo a cada 10 minutos, só quando algo mudou. Depois de um erro, espera uma hora
 let ini = 0;
-async function rodar() { const r = resumo(); if (!r || document.hidden || andando || !localStorage.getItem(db.MUDOU) || Date.now() - ini < (r.erro ? 36e5 : ESPERA)) return; ini = Date.now(); await gravar().catch(e => console.error(e)); }
+async function rodar() { const r = resumo(); if (!r || document.hidden || andando || !LS.getItem(db.MUDOU) || Date.now() - ini < (r.erro ? 36e5 : ESPERA)) return; ini = Date.now(); await gravar().catch(e => console.error(e)); }
 export function ligarRelogio() { if (!existe()) return; setTimeout(rodar, 8000); setInterval(rodar, 60000); }

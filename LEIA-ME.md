@@ -334,7 +334,7 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **agenda do Google**, opcional: cada pessoa liga a própria depois de entrar, e pode ser de outro e-mail;
    - **como preparar**: em **Empresa › Login e conta online**, em quatro passos, uma vez só, com uma conta gratuita do Supabase no nome da empresa. Os documentos das pessoas são digitados ali e vão direto para o banco da empresa: nada disso fica no código do app;
    - quem tinha guardado a conta na 4.5.2 continua com o app aberto, e o endereço já vem preenchido nos passos novos.
-42. Painel completo, endereço em partes e várias visitas (5.0.0.1):
+42. Painel completo, endereço em partes e várias visitas (5.0.0.1):
    - **Painel da empresa**: aparece inteiro também no aparelho em que ainda não há serviço nem lançamento, com a explicação do começo em cima;
    - **endereço**: rua, número, complemento, bairro e cidade em campos separados, no cliente, no imóvel e no serviço novo. Depois da busca pelo CEP, o cursor vai para o número. No laudo e na proposta, o endereço continua saindo em uma linha;
    - **Visitas ao imóvel**, na ficha do serviço: quantas forem precisas, uma por uma ou em série. Todas aparecem na agenda e no Meu dia.

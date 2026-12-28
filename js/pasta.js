@@ -6,7 +6,8 @@ import * as cfg from './config.js';
 import * as loc from './local.js';
 import { FORMATO, lerTudo, idsDaCopia, juntar, planejar } from './copia.js';
 
-export const NOME = 'FMM Vistorias';
+export const NOME = 'FMM Engenharia - cópia do app';   // não pode ser só o nome da empresa: ela costuma ter uma pasta de trabalho com esse nome
+const NOMES = [NOME, 'FMM Vistorias'];   // o segundo é o nome usado até a 5.0: a pasta que já existe continua valendo
 const CH = 'fmm-pasta', ESPERA = 6e5, DADOS = ['dados.json', 'dados-novo.json', 'dados-anterior.json'];
 export const existe = () => typeof window.showDirectoryPicker === 'function';
 // o que as telas mostram: { nome, em, n, erro, pede, nuvem }. A ligação com a pasta fica na memória pequena (local.js)
@@ -30,15 +31,16 @@ async function conteudo(dir) {
   return null;
 }
 async function achar(dir0) {
-  const d = await conteudo(dir0); if (d || dir0.name === NOME) return { dir: dir0, d };
-  const sub = await prazo(dir0.getDirectoryHandle(NOME)).catch(() => null); return { dir: sub, d: sub && await conteudo(sub), sub: true };
+  const d = await conteudo(dir0); if (d || NOMES.includes(dir0.name)) return { dir: dir0, d }; let vazia = null;
+  for (const n of NOMES) { const sub = await prazo(dir0.getDirectoryHandle(n)).catch(() => null), x = sub && await conteudo(sub); if (x) return { dir: sub, d: x, sub: true }; vazia ||= sub; }
+  return { dir: vazia, d: null, sub: true };
 }
 
 // confere a pasta escolhida e grava um arquivo de teste. la: a cópia que já estava nela, comparada com este aparelho
 export async function provar(dir0) {
   const a = await achar(dir0), dir = a.dir || await prazo(dir0.getDirectoryHandle(NOME, { create: true })), t = `teste ${Date.now()}`;
   await escrever(dir, 'teste.txt', new Blob([t])); const lido = await (await arquivo(dir, 'teste.txt'))?.text(); await apagar(dir, 'teste.txt'); if (lido !== t) throw new Error('a pasta não guardou o arquivo de teste');
-  return { dir, nome: dir === dir0 ? dir0.name : `${dir0.name} › ${NOME}`, la: a.d ? await planejar(await daPasta(dir, a.d)) : null };
+  return { dir, nome: dir === dir0 ? dir0.name : `${dir0.name} › ${dir.name}`, la: a.d ? await planejar(await daPasta(dir, a.d)) : null };
 }
 async function daPasta(dir, d) {
   const arqs = await prazo(dir.getDirectoryHandle('arquivos')).catch(() => null), z = new Map(arqs ? Object.keys(d.tipos || {}).map(id => [`arquivos/${id}`, { tam: 1, blob: async () => (await prazo(arqs.getFileHandle(id))).getFile() }]) : []);

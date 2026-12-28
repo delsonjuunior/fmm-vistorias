@@ -17,7 +17,7 @@ const DOC = '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$';   // CPF, ou CNPJ (os novos po
 
 // empresa: { nome, doc, email, telefone } da dona do app. pessoas: [{ nome, doc, email, cod }] da gestão geral. cod: o código do convite, já cifrado no aparelho
 // sem pessoas: o texto que só atualiza as funções de uma conta que já existe
-export const textoSQL = ({ empresa = {}, pessoas = [] } = {}) => String.raw`-- FMM Vistorias: conta online (texto ${VERSAO_SQL})
+export const textoSQL = ({ empresa = {}, pessoas = [] } = {}) => String.raw`-- FMM Engenharia: conta online (texto ${VERSAO_SQL})
 -- Cole tudo no SQL Editor do Supabase e toque em Run. Pode rodar de novo: nada é apagado e nenhuma senha muda.
 ${pessoas.length ? '-- Este texto tem dados pessoais de quem cuida do aplicativo: não mande para ninguém.' : '-- Atualiza as funções. O cadastro das empresas e das pessoas continua como está.'}
 

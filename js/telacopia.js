@@ -17,7 +17,7 @@ export const mb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${
 // o que há no aparelho, em uma linha: serve para conferir com outro. Contas fixas, saldo e meses fechados vão junto na cópia, sem entrar na contagem de lançamentos
 const so = (g, l) => (g === 'lancamentos' ? (l || []).filter(x => x.tipo === 'rec' || x.tipo === 'desp') : l || []);
 export const contagem = t => Cp.GAVETAS.filter(g => so(g, t[g]).length).map(g => plural(so(g, t[g]).length, ...NOMES[g]).replace(' ', '\u00a0')).join(' · ');
-export const nomeArq = (t, d = new Date()) => `FMM Vistorias - ${t} ${d.getFullYear()}-${n2(d.getMonth() + 1)}-${n2(d.getDate())} ${n2(d.getHours())}h${n2(d.getMinutes())}.zip`;
+export const nomeArq = (t, d = new Date()) => `FMM Engenharia - ${t} ${d.getFullYear()}-${n2(d.getMonth() + 1)}-${n2(d.getDate())} ${n2(d.getHours())}h${n2(d.getMinutes())}.zip`;
 
 // aviso de andamento, com os botões da tela parados até terminar. Texto vazio: terminou
 export function progresso(tela) {

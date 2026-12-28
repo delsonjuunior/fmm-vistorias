@@ -38,7 +38,7 @@ export function pintarAreas() {
 }
 export function montarMenu(rodape) {
   nav = document.createElement('nav'); nav.id = 'menu'; nav.setAttribute('aria-label', 'Menu principal');
-  nav.innerHTML = `<div class="menu-t"><img src="assets/fmm-logo-simbolo-terracota.svg" alt=""><b>FMM Vistorias</b><button type="button" data-menux aria-label="Fechar o menu">×</button></div>
+  nav.innerHTML = `<div class="menu-t"><img src="assets/fmm-logo-simbolo-terracota.svg" alt=""><b>FMM Engenharia</b><button type="button" data-menux aria-label="Fechar o menu">×</button></div>
     <ul></ul><a class="menu-c" href="#/conta" hidden></a><p>${rodape}</p>`;
   const fundo = document.createElement('div'); fundo.className = 'menu-f'; document.body.append(fundo, nav); pintarAreas();
   fundo.onclick = fecharMenu; nav.querySelector('[data-menux]').onclick = fecharMenu;

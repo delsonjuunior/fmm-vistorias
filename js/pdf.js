@@ -1145,7 +1145,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     return {
       pageSize: 'A4', pageMargins: [ML, MT, ML, MB],
       ...(previa ? { watermark: { text: 'PRÉVIA', font: 'Mont', bold: true, color: C.terra, opacity: 0.16, fontSize: 130, angle: -52 } } : {}),
-      info: { title: `${Doc} ${v.numero} ${v.revisao} – ${P.curto.replace('Vistoria de ', '')}`, author: E.nome, subject: P.nome, creator: 'FMM Vistorias' },
+      info: { title: `${Doc} ${v.numero} ${v.revisao} – ${P.curto.replace('Vistoria de ', '')}`, author: E.nome, subject: P.nome, creator: 'FMM Engenharia' },
       defaultStyle: { font: 'Carlito', fontSize: 10.5 * ESC, lineHeight: ALT, color: C.graf },
       styles: ESTILOS(),
       header: pg => (pg === 1 || ehArt(pg) ? null : { margin: [ML, cab[0] * MM, ML, 0], columns: L.cabLogo === 'esq' ? [...cabLogo(), cabTxt] : [cabTxt, ...cabLogo()] }),
@@ -1278,6 +1278,6 @@ async function montarFolhaCroqui(folhas, d, { lerFoto }) {
     if (d.obs) ct.push(em(M, y, { table: { widths: [u - 11.6], heights: [p.hObs - 3.6], body: [[cel(['Observações', d.obs])]] }, layout: bordas }));
     if (L.rodape) ct.push(em(M, h - 7.5 * MM, { text: contato, font: 'Mont', italics: true, fontSize: 7.3, color: C.terra }));
   }
-  const dd = { pageSize: d.papel === 'A3' ? 'A3' : 'A4', pageOrientation: orient1, pageMargins: [M, 5, M, 5], info: { title: d.titulo || 'Croqui', author: E.nome, creator: 'FMM Vistorias' }, defaultStyle: { font: 'Carlito', fontSize: 10, color: C.graf }, content: ct };
+  const dd = { pageSize: d.papel === 'A3' ? 'A3' : 'A4', pageOrientation: orient1, pageMargins: [M, 5, M, 5], info: { title: d.titulo || 'Croqui', author: E.nome, creator: 'FMM Engenharia' }, defaultStyle: { font: 'Carlito', fontSize: 10, color: C.graf }, content: ct };
   return arquivo(window.pdfMake.createPdf(dd, LAYOUTS, FONTES, rec.vfs));
 }

@@ -277,10 +277,11 @@ export async function pastas() {
   const pode = FileSystemHandle.prototype.queryPermission, pede = FileSystemHandle.prototype.requestPermission, cria = FileSystemFileHandle.prototype.createWritable, põe = async (d, n, t) => { const w = await cria.call(await d.getFileHandle(n, { create: true })); await w.write(t); await w.close(); };
   try {
     await laudoComFotos('recebimento', 't37-pa0', 4); const ids = await Cp.idsDaCopia();
-    let a = await Pasta.provar(casa); ve('pasta vazia', a.la === null && a.nome === `${nome} › FMM Vistorias` && (await nomes(casa)).join() === 'FMM Vistorias', [a.nome, await nomes(casa)]); ve('arquivo de teste some', !(await nomes(a.dir)).length, await nomes(a.dir));
+    let a = await Pasta.provar(casa); ve('pasta vazia', a.la === null && a.nome === `${nome} › ${Pasta.NOME}` && (await nomes(casa)).join() === Pasta.NOME, [a.nome, await nomes(casa)]); ve('arquivo de teste some', !(await nomes(a.dir)).length, await nomes(a.dir));
     await Pasta.ligar(a); ve('ligada, ainda sem gravar', Pasta.resumo().em === '' && !Pasta.emDia());
-    ve('primeira gravação', await Pasta.gravar() === 'ok'); const sub = await casa.getDirectoryHandle('FMM Vistorias'), arqs = await sub.getDirectoryHandle('arquivos');
+    ve('primeira gravação', await Pasta.gravar() === 'ok'); const sub = await casa.getDirectoryHandle(Pasta.NOME), arqs = await sub.getDirectoryHandle('arquivos');
     ve('tudo na pasta', (await nomes(sub)).join() === 'arquivos,dados.json' && (await nomes(arqs)).length === ids.length, [await nomes(sub), (await nomes(arqs)).length, ids.length]); ve('em dia', Pasta.emDia() && Pasta.resumo().n === ids.length && !localStorage.getItem('fmm-mudou'), Pasta.resumo());
+    const velha = await casa.getDirectoryHandle('casa-velha', { create: true }), va = await velha.getDirectoryHandle('FMM Vistorias', { create: true }); await põe(va, 'dados.json', await (await ler(sub, 'dados.json')).text()); const pv = await Pasta.provar(velha); ve('a pasta com o nome antigo continua valendo', pv.dir.name === 'FMM Vistorias' && !!pv.la && (await nomes(velha)).join() === 'FMM Vistorias', await nomes(velha)); await casa.removeEntry('casa-velha', { recursive: true });
     // só o que é novo
     const g0 = (await ler(arqs, ids[0])).lastModified; await pausa(30); await laudoComFotos('obra', 't37-pa1', 2); ve('marca que mudou', localStorage.getItem('fmm-mudou') === '1'); let abertos = 0; FileSystemFileHandle.prototype.createWritable = function (...x) { abertos++; return cria.apply(this, x); };
     await Pasta.gravar(); ve('grava só as novas', abertos === 4 && (await nomes(arqs)).length === ids.length + 2 && (await ler(arqs, ids[0])).lastModified === g0, abertos);   // 2 fotos, dados-novo e dados

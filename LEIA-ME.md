@@ -1,4 +1,4 @@
-# FMM Vistorias — versão 5.0.1
+# FMM Engenharia — versão 5.0.1
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB). Se a empresa quiser, cada pessoa entra com a própria senha, e os cadastros, a agenda e a gestão também ficam em uma conta online dela, sem custo (item 41).
 
@@ -338,7 +338,8 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - **Painel da empresa**: aparece inteiro também no aparelho em que ainda não há serviço nem lançamento, com a explicação do começo em cima;
    - **endereço**: rua, número, complemento, bairro e cidade em campos separados, no cliente, no imóvel e no serviço novo. Depois da busca pelo CEP, o cursor vai para o número. No laudo e na proposta, o endereço continua saindo em uma linha;
    - **Visitas ao imóvel**, na ficha do serviço: quantas forem precisas, uma por uma ou em série. Todas aparecem na agenda e no Meu dia.
-43. Mudança para o endereço próprio (5.0.1). Os dados ficam no aparelho e pertencem ao endereço, então cada aparelho leva os seus por uma cópia de segurança:
+43. O app passa a se chamar **FMM Engenharia** (5.0.1). A pasta da cópia automática criada antes, com o nome FMM Vistorias, continua valendo.
+44. Mudança para o endereço próprio (5.0.1). Os dados ficam no aparelho e pertencem ao endereço, então cada aparelho leva os seus por uma cópia de segurança:
    - quando **app.fmmengenharia.com.br** entra no ar, o app no endereço antigo percebe sozinho e mostra o aviso no início;
    - **Mudança de endereço**: quatro passos, com o texto certo para Android, iPhone e computador. Guardar a cópia, abrir e instalar o app novo, trazer a cópia e conferir;
    - se algo mudar depois da cópia, o primeiro passo volta a ficar pendente;

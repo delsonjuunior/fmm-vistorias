@@ -1,4 +1,4 @@
-# FMM Engenharia — versão 5.0.1
+# FMM Engenharia — versão 5.0.2
 
 App de vistoria, laudo e gestão da FMM Engenharia. Roda no navegador e funciona sem internet. Os dados ficam no aparelho (IndexedDB). Se a empresa quiser, cada pessoa entra com a própria senha, e os cadastros, a agenda e a gestão também ficam em uma conta online dela, sem custo (item 41).
 
@@ -346,6 +346,10 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - no endereço novo, o início oferece **Trazer a cópia** enquanto o app está vazio;
    - **Já está tudo no novo** encerra o app antigo naquele aparelho, sem apagar nada. Dá para abrir o antigo mesmo assim;
    - as páginas de teste da pasta `dev` só funcionam no computador, no endereço local.
+45. Entrada com senha em todos os aparelhos (5.0.2). O app já vem com o endereço da conta da empresa, e toda abertura começa pela tela de entrada:
+   - quem já entrou continua dentro;
+   - num aparelho com dados feitos sem login, a primeira entrada pergunta de quem eles são. Nada é apagado;
+   - no computador de testes, o app continua sem login.
 
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
@@ -478,7 +482,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `assets/Carlito-*.ttf` e Montserrat: fontes (licença OFL).
 - `assets/icone-*.png`: ícones do app instalado (Android, iPhone e iPad).
 - `sw.js`: guarda o app para abrir sem internet. Aumente a versão ao mudar arquivos.
-- `servidor.ps1`: servidor local de teste. No endereço local, o modo sem internet só liga com `?sw` no endereço.
+- `servidor.ps1`: servidor local de teste. Ele entrega `js/casa.js` sempre vazio, para as provas nunca falarem com a conta de verdade; com `-CasaProva`, entrega a conta de mentira. No endereço local, o modo sem internet só liga com `?sw` no endereço.
 - `dev/teste_pdf.html`: gera um PDF com dados fictícios (`?tipo=obra` ou `?tipo=areas` para os outros modelos).
 - `dev/teste_v25.html`: cria uma inspeção e uma investigação com dados fictícios e confere o catálogo (`semear()`, `catalogo()`, `limpar()`).
 - `dev/teste_v26.html`: cria revisões a partir de laudos fictícios e confere os PDFs (`revisar()`, `ver()`, `limpar()`).
@@ -497,6 +501,7 @@ Depois de aberto uma vez com internet, o app funciona sem ela. Quando sai uma ve
 - `dev/teste_v45.js`: confere a agenda do mês, a ligação com o Google Agenda e a reunião pelo Meet, em regras (`agendaRegras()`, `reuniaoRegras()`), conversas (`agendaConversa()`, `agendaDois()`, `reuniaoSala()`) e telas (`agendaTelas()`, `reuniaoTelas()`). O Google é de mentira: nada sai para a internet.
 - `dev/teste_conta.js`, `dev/teste_conta_telas.js` e `dev/teste_agenda_conta.js`: conferem a conta da empresa com vários aparelhos ao mesmo tempo, as permissões, o que acontece quando duas pessoas mudam o mesmo dado, uma sequência ao acaso (`contaAcaso()`), todas as telas com cada combinação de funções (`contaFuncoes()`), os tutoriais (`contaTutoriais()`) e a agenda ligada pelo login. O servidor é de mentira (`dev/nuvem_falsa.js`), e o Google também (`dev/google_rest.js`).
 - `dev/teste_entrada.js`: faz o caminho inteiro, com o app recarregando de verdade: preparar a conta, criar a senha, entrar, cuidar dos usuários e das empresas clientes, vencer, bloquear e trocar de pessoa no aparelho (`comecar('tudo')`, `nota()`, `terminar()`). Não roda na porta 8765, onde pode haver dados de verdade: ligue outra com `servidor.ps1 -Porta 8770`. `dev/antes_nuvem.js` põe o servidor de mentira antes de o app abrir.
+- `dev/teste_casa.js`: o app com a conta já publicada, no servidor com `-CasaProva`: quem já entrou, sair e voltar, aparelho novo e aparelho com dados sem login.
 - `dev/teste_mudanca.html`: faz a mudança de endereço inteira entre duas portas, do aviso ao app antigo encerrado, e compara os dados dos dois lados (`M.tudo()`, `M.nota()`). Ligue `servidor.ps1 -Porta 8770` e `servidor.ps1 -Porta 8771 -Cors`. Apaga o que houver nessas duas portas.
 - `dev/so_aqui.js`: impede que as páginas de teste funcionem fora do endereço local.
 - `dev/teste_ajustes.js`: confere o endereço em partes, o painel sem dados e as visitas do serviço (`regras()`, `telas()`). A busca do CEP é de mentira.

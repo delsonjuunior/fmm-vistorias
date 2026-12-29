@@ -1232,7 +1232,13 @@ async function telaPlanta(pavId = null) {
     const desenho = { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes }, rv = proximaRevisao(pl, desenho);
     if (!rv) { soltarFoto(pl.idMed); if (pl.id !== fundoId) soltarFoto(pl.id); }
     const mudou = pl && !d && V.ncs.some(n => n.croqui && daPlanta(n));
-    r.ambientes.forEach(x => { const a = V.ambientes.find(y => y.id === x.id); if (a) a.med = x.med; });
+    // o nome corrigido no croqui vale para o laudo inteiro, e o ambiente criado lá entra na lista
+    r.ambientes.forEach(x => {
+      const a = V.ambientes.find(y => y.id === x.id);
+      if (a) { a.med = x.med; if (x.renomeado) Object.assign(a, { nome: x.nome, sigla: x.sigla }); return; }
+      if (!x.novo) return; const sug = AMBIENTES_SUGERIDOS.find(s => s.nome.toLowerCase() === x.nome.toLowerCase()), g = V.ambientes.findIndex(y => y.tipo === 'G');
+      V.ambientes.splice(g < 0 ? V.ambientes.length : g, 0, { id: x.id, nome: x.nome, sigla: sug?.sigla || x.sigla, tipo: Tec.ehTec(V) ? Tec.perfil(V).unidade : sug?.tipo || 'S', ...(pav ? { pavId: pav.id } : {}), itens: {}, extras: [], med: x.med });
+    });
     // papel ampliado: as marcações das NCs mudam de fração para continuarem no mesmo ponto do desenho
     if (r.mapa && d && (r.mapa.q || r.mapa.w1 !== r.mapa.w0 || r.mapa.h1 !== r.mapa.h0 || r.mapa.ox || r.mapa.oy)) V.ncs.forEach(n => {
       if (!n.croqui || !daPlanta(n)) return; let x = n.croqui.x * r.mapa.w0, y = n.croqui.y * r.mapa.h0; for (let i = 0; i < (r.mapa.q || 0); i++) [x, y] = [-y, x];

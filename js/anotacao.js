@@ -43,6 +43,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
           <div class="an-rot">Espessura <span id="nesv"></span></div>
           <input type="range" id="nesp" min="1" max="12" step="1">
           <div class="an-seg" id="ntrac"><button data-tr="0">— contínua</button><button data-tr="1">- - tracejada</button></div>
+          <div id="nhal"><div class="an-rot">Contorno em volta</div><div class="an-seg" id="nh"><button data-hl="1">Com</button><button data-hl="0">Sem</button></div></div>
           <div id="nprew"><div class="an-rot">Preenchimento</div>
           <div class="an-seg tres" id="npre"><button data-pr="sem">Sem</button><button data-pr="sol">Sólido</button><button data-pr="tra">Transparente</button></div>
           <div id="nopw"><div class="an-rot">Opacidade <span id="nopv"></span></div><input type="range" id="nop" min="5" max="90" step="1"></div></div>
@@ -62,7 +63,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     let ferr = 'seta', sel = -1, acao = null, longo = null, penHover = false, dono = null, donoT = ''; const mao = filtroMao();
     const pilha = JSON.parse(JSON.stringify(itens || []));
     const hist = [JSON.stringify(pilha)], refazer = [];
-    const padrao = { cor: '#D9342B', e: 5, trac: false, pre: 'sem', op: 0.22 };   // vermelho com contorno branco: aparece em tijolo, cerâmica, reboco e concreto
+    const padrao = { cor: '#D9342B', e: 5, trac: false, pre: 'sem', op: 0.22, h: 1 };   // vermelho com contorno branco: aparece em tijolo, cerâmica, reboco e concreto
     const padBloco = { cor: '#ffffff', cf: '#F27C1F', e: 3, trac: false, pre: 'sol', op: 0.5 };   // seta cheia: contorno branco e miolo laranja
     const padDe = t => (t === 'bloco' ? padBloco : padrao);
     const semMiolo = t => t === 'seta' || t === 'linha' || t === 'livre' || t === 'tarja';
@@ -131,7 +132,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
         if (it.pre !== 'sem') { c.fillStyle = it.pre === 'sol' ? cf : corA(cf, it.op); c.fillRect(it.a[0] * k - pad, it.a[1] * k - pad, w + 2 * pad, fs * 1.15 + 2 * pad); }
         c.fillStyle = it.pre === 'sol' && !it.cf ? (it.cor === '#ffffff' ? '#1d1a19' : '#ffffff') : it.cor;
         c.lineWidth = Math.max(1, fs * 0.08); c.strokeStyle = it.cor === '#ffffff' ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.85)';
-        if (it.pre === 'sem') c.strokeText(it.s, it.a[0] * k, it.a[1] * k);
+        if (it.pre === 'sem' && it.h !== 0) c.strokeText(it.s, it.a[0] * k, it.a[1] * k);
         c.fillText(it.s, it.a[0] * k, it.a[1] * k);
       }
       c.restore();
@@ -223,6 +224,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
       $('#ncor').value = atualCor; $('#nesp').value = p.e; $('#nesv').textContent = p.e;
       m.querySelectorAll('[data-tr]').forEach(b => b.classList.toggle('on', +b.dataset.tr === (p.trac ? 1 : 0)));
       m.querySelectorAll('[data-pr]').forEach(b => b.classList.toggle('on', b.dataset.pr === p.pre));
+      $('#nhal').hidden = t === 'bloco' || t === 'tarja'; const comH = t === 'texto' ? p.h !== 0 : !!p.h; m.querySelectorAll('[data-hl]').forEach(b => b.classList.toggle('on', +b.dataset.hl === (comH ? 1 : 0)));
       $('#nopw').hidden = p.pre !== 'tra'; $('#nop').value = Math.round(p.op * 100); $('#nopv').textContent = `${Math.round(p.op * 100)}%`;
       const it = pilha[sel], oculta = t === 'tarja';
       rec.dizer(it ? (oculta ? 'Área oculta' : `Editando: ${FERR.find(f => f[0] === t)[2].toLowerCase()}`) : oculta ? 'Ocultar parte da foto' : 'Cor e espessura',
@@ -271,11 +273,11 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
         const i = acerta(x, y);
         if (i >= 0) { selecionar(i); return; }
         const s = await pedirTexto('Texto na foto'); if (!s) return;
-        pilha.push({ t: 'texto', a: [x, y], s, cor: padrao.cor, ...(padrao.cf ? { cf: padrao.cf } : {}), e: padrao.e, trac: false, pre: padrao.pre, op: padrao.op }); grava(); selecionar(pilha.length - 1); return;
+        pilha.push({ t: 'texto', a: [x, y], s, cor: padrao.cor, ...(padrao.cf ? { cf: padrao.cf } : {}), e: padrao.e, trac: false, pre: padrao.pre, op: padrao.op, h: padrao.h }); grava(); selecionar(pilha.length - 1); return;
       }
       cv.setPointerCapture(e.pointerId);
       const nova = ferr === 'livre' ? { t: 'livre', p: [x, y] } : { t: ferr, a: [x, y, x, y] };
-      const pd = padDe(ferr); Object.assign(nova, { cor: pd.cor, ...(pd.cf && !semMiolo(ferr) ? { cf: pd.cf } : {}), e: pd.e, trac: pd.trac, pre: semMiolo(ferr) ? 'sem' : pd.pre, op: pd.op, ...(ferr === 'bloco' || ferr === 'tarja' ? {} : { h: 1 }) });
+      const pd = padDe(ferr); Object.assign(nova, { cor: pd.cor, ...(pd.cf && !semMiolo(ferr) ? { cf: pd.cf } : {}), e: pd.e, trac: pd.trac, pre: semMiolo(ferr) ? 'sem' : pd.pre, op: pd.op, ...(ferr === 'bloco' || ferr === 'tarja' ? {} : { h: pd.h }) });
       acao = { tipo: 'nova', nova, x0: x, y0: y };
       selecionar(-1);
       // toque longo sobre uma forma existente: abre a edição dela
@@ -347,6 +349,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     $('#nesp').oninput = e => ajusta('e', +e.target.value);
     m.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => ajusta('trac', b.dataset.tr === '1'));
     m.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => ajusta('pre', b.dataset.pr));
+    m.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => ajusta('h', +b.dataset.hl));
     $('#nop').oninput = e => ajusta('op', +e.target.value / 100);
     $('#ndel').onclick = () => { if (sel < 0) return; pilha.splice(sel, 1); grava(); selecionar(-1); };
     $('#ndup').onclick = () => {

@@ -15,6 +15,7 @@ export const TIPOS_AMBIENTE = {
   L: 'Lavabo (sem chuveiro)',
   C: 'Cozinha / área de serviço',
   V: 'Varanda / terraço',
+  R: 'Garagem / vaga',
   G: 'Geral do imóvel (verificado uma vez)',
 };
 
@@ -32,7 +33,7 @@ export const AMBIENTES_SUGERIDOS = [
   { nome: 'Área de serviço', sigla: 'A.S.', tipo: 'C' },
   { nome: 'Varanda', sigla: 'VAR.', tipo: 'V' },
   { nome: 'Escritório', sigla: 'ESCR.', tipo: 'S' },
-  { nome: 'Garagem', sigla: 'GAR.', tipo: 'S' },
+  { nome: 'Garagem', sigla: 'GAR.', tipo: 'R' },
   { nome: 'Quintal / área externa', sigla: 'EXT.', tipo: 'V' },
 ];
 
@@ -106,6 +107,17 @@ export const GRUPOS = [
     { id: 'gas-vent', o: 'Ventilação permanente', c: 'Visual', nc: 'Ausência de ventilação permanente', d: 'seg', antes: { o: 'Abrigo / ventilação permanente', nc: 'Ausência de ventilação permanente' } },
     { id: 'gas-abrigo', o: 'Abrigo de gás (porta, ventilação, identificação)', c: 'Visual', nc: 'Abrigo de gás sem ventilação ou identificação', d: 'seg', l2: true },
   ]},
+  { id: 'vaga', nome: 'Vaga de garagem', tipos: 'R', itens: [
+    { id: 'vaga-medidas', o: 'Medidas da vaga (largura, comprimento e altura livre)', c: 'Trena laser; comparar com o projeto, a matrícula e o código de obras do município', nc: 'Vaga com medidas menores que as previstas', medida: 'm', mlabel: 'Medida encontrada', instr: 'trena laser', ins: 'trena' },
+    { id: 'vaga-sinal', o: 'Demarcação e sinalização da vaga (faixas, número, uso reservado)', c: 'Visual; conferir o número com o documento', nc: 'Demarcação ou sinalização da vaga ausente ou divergente' },
+    { id: 'vaga-acesso', o: 'Acesso e manobra (pilares, rampas, portão, obstáculos)', c: 'Visual + trena; simular a entrada e a saída do carro', nc: 'Vaga com acesso ou manobra prejudicados' },
+    { id: 'vaga-tomada', o: 'Tomada na vaga ou na garagem', c: 'Testador de tomadas + multímetro', nc: 'Tomada da garagem ausente ou sem funcionamento', d: 'seg', ref: 'ABNT NBR 5410' },
+    { id: 'vaga-agua', o: 'Ponto de água (torneira, registro, ralo)', c: 'Abrir a torneira e conferir o escoamento', nc: 'Ponto de água da garagem ausente ou sem funcionamento' },
+    { id: 'vaga-recarga', o: 'Ponto de recarga para carro elétrico (se previsto)', c: 'Conferir circuito exclusivo, proteção e identificação; não testar sem o carregador', nc: 'Ponto de recarga ausente ou em desacordo com o projeto', d: 'seg', ref: 'ABNT NBR 17019 e ABNT NBR 5410' },
+    { id: 'vaga-piso', o: 'Piso (fissuras, desgaste, caimento, poças)', c: 'Visual com lanterna rasante; nível', nc: 'Piso da vaga com fissuras, desgaste ou empoçamento' },
+    { id: 'vaga-umidade', o: 'Infiltração no teto ou nas paredes', c: 'Visual + medidor de umidade', nc: 'Sinais de infiltração na garagem' },
+    { id: 'vaga-luz', o: 'Iluminação e sensor de presença', c: 'Acionar', nc: 'Iluminação da garagem insuficiente ou sem funcionamento' },
+  ]},
   { id: 'geral', nome: 'Geral do imóvel', tipos: 'G', itens: [
     { id: 'ger-quadro-id', o: 'Quadro de distribuição: identificação dos circuitos', c: 'Visual', nc: 'Circuitos do quadro sem identificação' },
     { id: 'ger-dr', o: 'Quadro: dispositivo DR presente', c: 'Visual (sem abrir o barramento)', nc: 'Ausência de DR no quadro', d: 'seg', ref: 'DR ≤ 30 mA obrigatório em banheiros, cozinha, área de serviço e áreas externas (ABNT NBR 5410, 5.1.3.2.2)', antes: { o: 'Quadro: DR e DPS presentes; disjuntores conforme o projeto', nc: 'Ausência de DR / DPS no quadro' } },
@@ -140,7 +152,7 @@ export function modelosAmb(v, lista) {
 }
 // Lavabo: a lista do banheiro, sem o que depende do chuveiro e sem as tomadas e os pontos que ele não tem
 const FORA_LAVABO = new Set(['piso-caimento', 'ele-especif', 'ele-chuv', 'ele-ar', 'hid-chuveiro', 'hid-imper', 'hid-box']);
-export const COM_MEDIDA = 'SMLCV';   // tipos de ambiente que têm largura, comprimento e pé-direito
+export const COM_MEDIDA = 'SMLCVR';   // tipos de ambiente que têm largura, comprimento e pé-direito
 // Itens que valem para um tipo de ambiente
 export function itensDoTipo(tipo) {
   const out = [], lav = tipo === 'L', t = lav ? 'M' : tipo;

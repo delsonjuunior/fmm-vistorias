@@ -198,7 +198,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       <div class="tc-topo"><b>Croqui</b><div class="tc-bt">
         <button class="btn sec ico" id="du" title="Desfazer">↶</button><button class="btn sec ico" id="dr" title="Refazer">↷</button>
         <button class="btn sec" id="dx">Cancelar</button><button class="btn prim" id="dok">Salvar</button></div></div>
-      <div class="ferr" role="toolbar">${FERR.map(([k, t]) => `<button data-f="${k}" class="${k === 'linha' ? 'on' : ''}">${t}</button>`).join('')}<button id="dlimpa">Limpar</button></div>
+      <div class="ferr" role="toolbar">${FERR.map(([k, t]) => `<button data-f="${k}" class="${k === 'sel' ? 'on' : ''}">${t}</button>`).join('')}<button id="dlimpa">Limpar</button></div>
       <div class="an-corpo">
         <div class="an-tw"><div class="pap an-tela"><canvas id="dcv"></canvas></div>
           <div class="zoom-flut"><button id="zmenos" title="Afastar">－</button><span id="zpct">100%</span><button id="zmais" title="Aproximar">＋</button><button id="zfit" title="Ver o desenho inteiro; toque de novo para ver o papel todo">⤢</button></div>
@@ -242,7 +242,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
             <p class="mini" id="pmsg" role="status"></p>
           </div>
           <div id="aba-amb" hidden></div>
-          <p class="mini dica" id="ddica">${DICAS.linha}</p>
+          <p class="mini dica" id="ddica">${DICAS.sel}</p>
         </div>
       </div>`;
     document.body.appendChild(m);
@@ -257,8 +257,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       tamanho(); const it = unico(); if (it) { const b = bbox(it), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; if (Math.abs(x - lx) * kTela > tela.clientWidth * 0.45 || Math.abs(y - ly) * kTela > tela.clientHeight * 0.45) [lx, ly] = [x, y]; }
       centrar(lx, ly);
     } });
-    let vista = '', dicaAgora = [DICAS.linha, false];   // vista: 'desenho' (ajustada ao que foi desenhado), 'papel' (folha inteira) ou '' (zoom escolhido pela pessoa)
-    let ferr = 'linha', atual = null, ids = [], acao = null, kTela = 1, recebe = null, marq = null;
+    let vista = '', dicaAgora = [DICAS.sel, false];   // vista: 'desenho' (ajustada ao que foi desenhado), 'papel' (folha inteira) ou '' (zoom escolhido pela pessoa)
+    let ferr = 'sel', atual = null, ids = [], acao = null, kTela = 1, recebe = null, marq = null;
     let LW = papel?.w || LW0, LH = papel?.h || LH0;   // papel quadriculado (pode ser ampliado)
     const LW_ini = LW, LH_ini = LH;
     let giros = 0, desl = [0, 0];                                 // quanto o desenho andou por ampliar para a esquerda/cima
@@ -853,7 +853,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const tol = Math.max(22, 16 / kTela);
       let mi = -1, md = tol;
       // elementos, portas e textos têm prioridade sobre as paredes; em empate, vale o desenhado por último
-      pilha.forEach((it, i) => { const d = perto(it, x, y) - (it.t === 'el' || it.t === 'texto' || it.t === 'porta' ? tol * 0.6 : 0); if (d <= md) { md = d; mi = i; } });
+      pilha.forEach((it, i) => { const d = it.t === 'area' ? 1e9 : perto(it, x, y) - (it.t === 'el' || it.t === 'texto' || it.t === 'porta' ? tol * 0.6 : 0); if (d <= md) { md = d; mi = i; } });
       return mi;
     }
 
@@ -1070,8 +1070,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     async function escolherAmb(area) {
       if (!ambs.length) { const t = await pedirTexto('Nome da área', '', 'ex.: Sala', 'text', { nota: `Área calculada: ${fmt(area)} m².` }); return t ? { nome: t } : null; }
       const op = await pedirOpcao('Qual é este ambiente?', `Área calculada: ${fmt(area)} m². Escolha o ambiente para preencher a aba Ambientes (se o ambiente tiver mais de um trecho, pinte cada um e as áreas se somam).`,
-        [...ambs.map((a, i) => [String(i), a.nome + (a.sigla && a.sigla !== a.nome ? ` (${a.sigla})` : ''), a.med?.ar ? `já tem ${a.med.ar} m² pelo croqui` : '']), ['txt', 'Outro nome (só pintar, sem preencher)', '']]);
+        [...ambs.map((a, i) => [String(i), a.nome + (a.sigla && a.sigla !== a.nome ? ` (${a.sigla})` : ''), a.med?.ar ? `já tem ${a.med.ar} m² pelo croqui` : '']), ...(avulso ? [] : [['novo', 'Ambiente que ainda não está na lista', 'entra no laudo com o mesmo nome']]), ['txt', 'Só um nome no desenho (não é ambiente vistoriado)', '']]);
       if (op === null) return null;
+      if (op === 'novo') { const t = await pedirTexto('Nome do ambiente', '', 'ex.: Varanda gourmet'); if (!t) return null; const id = `cq${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`; ambs.push({ id, nome: t, sigla: t.toUpperCase().slice(0, 8).trim(), med: {}, novo: true }); return { amb: id }; }
       if (op === 'txt') { const t = await pedirTexto('Nome da área', '', 'ex.: Varanda'); return t ? { nome: t } : null; }
       return { amb: ambs[+op].id };
     }
@@ -1182,10 +1183,11 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           ${it.t === 'linha' ? '<button data-s="troca">⇄ Trocar ponta</button>' : ''}
           ${it.t === 'cota' && it.b ? `<button data-s="oc">${it.oc ? '◉ Mostrar no croqui' : '◌ Ocultar do croqui'}</button>` : ''}
           ${it.t === 'cota' && esc && !it.b ? `<button data-s="cesc">↔ Ajustar a escala por esta cota</button>${sobra ? '<button data-s="cpar">▁ Corrigir a parede sob a cota</button>' : ''}` : ''}
-          ${el || it.t === 'porta' || it.t === 'texto' ? `<button data-s="esq">⟲ 90°</button><button data-s="dir">⟳ 90°</button>` : ''}
+          ${el || it.t === 'texto' ? `<button data-s="esq">⟲ 90°</button><button data-s="dir">⟳ 90°</button>` : ''}${it.t === 'porta' ? '<button data-s="esq">⟲ Girar</button><button data-s="dir">⟳ Girar</button>' : ''}
           ${el || it.t === 'porta' ? `<button data-s="esp">${it.t === 'porta' ? '⇅ Lado da abertura' : '⇋ Espelhar'}</button>` : ''}
           ${it.t === 'texto' ? '<button data-s="txt">✎ Renomear</button><button data-s="tf-m">A− Letra menor</button><button data-s="tf-p">A＋ Letra maior</button>' : ''}
           ${/^shaft/.test(it.k) ? '<button data-s="rot">✎ Identificação</button>' : ''}
+          ${it.t === 'area' && ambs.length ? `<button data-s="amb">⇄ Trocar o ambiente</button>${it.amb ? '<button data-s="ren">✎ Corrigir o nome</button>' : ''}` : ''}${it.t === 'area' && !it.amb ? '<button data-s="ren">✎ Corrigir o nome</button>' : ''}
           <button data-s="dup">⧉ Duplicar</button><button data-s="del" class="perigo">✕ Excluir</button>
         </div>
         ${/^shaft/.test(it.k) ? `<div class="an-rot">Formato do shaft</div><div class="sel-bar">${[['quad', '◻ Quadrado'], ['ret', '▭ Retangular'], ['tri', '◺ Triangular']].map(([k, t]) => `<button data-s="fm-${k}" class="${fmShaft(it) === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
@@ -1604,8 +1606,14 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         else if (s === 'troca') it.a = [it.a[2], it.a[3], it.a[0], it.a[1]];
         else if (s === 'cesc') { const v = it.v || comprimento(it) / esc.upm, L = comprimento(it); if (L > 0) { esc = { ...esc, upm: L / v }; delete it.v; pilha.forEach(x => { if (x.t === 'el') encaixar(x); }); } }
         else if (s === 'cpar') { const alvo = paredeSobCota(it); if (alvo) { await aplicarMedida(it, it.v || comprimento(it) / esc.upm); ids = [pilha.indexOf(it)]; } }
+        else if (s === 'amb') { const r = await escolherAmb(regiaoDe(it)?.area || 0); if (r) { delete it.amb; delete it.nome; Object.assign(it, r); areaCache.delete(it); } }
+        else if (s === 'ren') {
+          const a = it.amb && ambs.find(x => x.id === it.amb), t = await pedirTexto('Nome do ambiente', a ? a.nome : it.nome || '', 'ex.: Sala', 'text', a && !avulso ? { nota: 'O nome muda também na lista de ambientes e no laudo.' } : {});
+          if (t && a) { const igual = !a.sigla || a.sigla === a.nome || a.sigla === a.nome.toUpperCase().slice(0, 8); a.nome = t; if (igual) a.sigla = t.toUpperCase().slice(0, 8).trim(); a.renomeado = true; } else if (t) it.nome = t;
+          areaCache.delete(it);
+        }
         else if (s === 'txt') { const t = await pedirTexto('Nome do ambiente', it.s); if (t) it.s = t; }
-        else if (it.t === 'porta') { const [x1, y1, x2, y2] = it.a; it.a = [x2, y2, x1, y1]; if (s === 'esq') it.m = !it.m; }
+        else if (it.t === 'porta') girarPorta(it, s === 'dir' ? 1 : -1);
         else { it.r = (it.r || 0) + (s === 'dir' ? 1 : -1) * Math.PI / 2; if (it.t === 'el') { if (semGiro(it)) encaixar(it, true); else { it.enc = false; it.ok = false; marcaLado(it, 0, 0); } } }
       }
       grava(); painelSel(); desenhar();
@@ -1681,6 +1689,15 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     $('#cnc').onchange = () => { opc.cotasNC = $('#cnc').checked; }; $('#cmed').onchange = () => { opc.medicao = $('#cmed').checked; };
 
     // gira o desenho inteiro 90° (com a planta de fundo). junto = textos e cotas giram com o desenho; senão ficam em pé para leitura
+    // Porta presa numa parede: cada toque passa para a próxima das quatro posições da abertura (dobradiça numa ponta ou na outra, abrindo para um lado ou para o outro).
+    // Porta solta: gira de verdade, 90° em volta do meio do vão.
+    function girarPorta(it, passo) {
+      const [x1, y1, x2, y2] = it.a, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      if (!paredes().some(a => dSegPt(mx, my, ...a) < 8)) { const dx = (x2 - x1) / 2 * passo, dy = (y2 - y1) / 2 * passo; it.a = [mx + dy, my - dx, mx - dy, my + dx].map(Math.round); return; }
+      const h = x1 < x2 || (x1 === x2 && y1 < y2), p = (h ? 1 : -1) * (it.m ? 1 : -1), giro = [[true, 1], [false, 1], [false, -1], [true, -1]], i = giro.findIndex(([a, b]) => a === h && b === p), [nh, np] = giro[(i + passo + 4) % 4];
+      if (nh !== h) it.a = [x2, y2, x1, y1];
+      it.m = np * (nh ? 1 : -1) > 0;
+    }
     function girar90() {
       const H = LH, pt = (x, y) => [H - y, x], par = a => [...pt(a[0], a[1]), ...pt(a[2], a[3])], junto = $('#gjunto').checked;
       if (!fr && fundoImg) fr = [0, 0, LW, LH];
@@ -1828,7 +1845,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     }
     tela.addEventListener('pointerdown', async e => {
       mao.ver(e); if (mao.mao(e)) return;   // mão apoiada enquanto a caneta está em uso
-      if (!noPapel(e.clientX, e.clientY) && ferr !== 'mao') return;
+      if (!noPapel(e.clientX, e.clientY) && ferr !== 'mao' && ferr !== 'area') return;
       if (e.pointerType === 'touch') {
         toques.set(e.pointerId, [e.clientX, e.clientY]);
         if (toques.size === 2) { cancelarAcao(); const [cx, cy, d] = centroToques(); gest = { d0: d, z0: zoom, cx, cy }; return; }
@@ -1869,7 +1886,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         acao = { tipo: 'mover', x0: x, y0: y, moveu: false, toque: i, ja, pr: ids.some(k => pilha[k].t === 'linha') ? presas().filter(q => !ids.includes(pilha.indexOf(q[0]))) : [], origs: [...ids, ...junto].map(k => [k, JSON.parse(JSON.stringify(pilha[k]))]) };
         return;
       }
-      if (ferr === 'area') { await tocarArea(x, y); return; }
+      // Área: só pinta quando o toque termina sem arrastar; arrastando, move a folha (e dois dedos ainda dão zoom)
+      if (ferr === 'area') { const t = $('.an-tela'); cv.setPointerCapture(e.pointerId); acao = { tipo: 'area', x, y, sx: e.clientX, sy: e.clientY, l: t.scrollLeft, tp: t.scrollTop, no: noPapel(e.clientX, e.clientY) }; return; }
       if (ferr === 'texto') { const s = await pedirTexto('Nome do ambiente', '', 'ex.: DORM. 1'); if (s) { pilha.push({ t: 'texto', x: snap(x), y: snap(y), s, r: 0 }); grava(); desenhar(); } return; }
       if (ferr === 'apagar') { cv.setPointerCapture(e.pointerId); atual = null; acao = { tipo: 'borracha', ferr: true, ult: [x, y] }; apagarEm(x, y); return; }
       cv.setPointerCapture(e.pointerId);
@@ -1885,7 +1903,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         return;
       }
       if (!acao || e.pointerId !== dono) return;
-      if (acao.tipo === 'pan') { vista = ''; const t = $('.an-tela'); t.scrollLeft = acao.l - (e.clientX - acao.sx); t.scrollTop = acao.tp - (e.clientY - acao.sy); return; }
+      if (acao.tipo === 'area' && !acao.moveu && Math.hypot(e.clientX - acao.sx, e.clientY - acao.sy) > 9) acao.moveu = true;
+      if (acao.tipo === 'pan' || (acao.tipo === 'area' && acao.moveu)) { vista = ''; const t = $('.an-tela'); t.scrollLeft = acao.l - (e.clientX - acao.sx); t.scrollTop = acao.tp - (e.clientY - acao.sy); return; }
+      if (acao.tipo === 'area') return;
       const [x, y] = ponto(e);
       // o botão da caneta foi apertado no meio de um traço: vira borracha
       if (acao.tipo !== 'borracha' && borracha(e)) { cancelarAcao(); atual = null; marq = null; acao = { tipo: 'borracha' }; }
@@ -1954,13 +1974,18 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       if (!acao) return;
       const a = acao; acao = null;
       if (a.tipo === 'pan') return;
+      if (a.tipo === 'area') { if (!a.moveu && a.no) await tocarArea(a.x, a.y); return; }
       if (a.tipo === 'borracha') { if (a.apagou) grava(); painelSel(); desenhar(); return; }
       if (a.tipo === 'marq') {
         if (a.moveu && marq) {
           const [x0, y0, x1, y1] = marq, rx0 = Math.min(x0, x1), ry0 = Math.min(y0, y1), rx1 = Math.max(x0, x1), ry1 = Math.max(y0, y1);
           const dentro = pilha.map((it, i) => [it, i]).filter(([it]) => { const [bx0, by0, bx1, by1] = bbox(it); return bx0 >= rx0 && bx1 <= rx1 && by0 >= ry0 && by1 <= ry1; }).map(([, i]) => i);
           marq = null; selecionar([...a.base, ...dentro]);
-        } else { marq = null; desenhar(); }
+        } else {
+          marq = null; desenhar();
+          // toque (sem arrastar) no meio de um cômodo pintado: escolhe a área, para trocar o ambiente ou corrigir o nome
+          if (ferr === 'sel') { const i = pilha.findIndex(o => o.t === 'area' && naRegiao(o, a.x0, a.y0)); if (i >= 0) selecionar([i]); }
+        }
         return;
       }
       if (a.tipo === 'mover') {

@@ -30,6 +30,11 @@ import { cartaoFora } from './laudofora.js';
 
 const { cheio } = R;
 let C = null, D = null, s = null, aba = '', onde = '', depois = null;   // onde: o endereço da ficha aberta. depois: quem abriu uma janela do serviço de outra tela (Meu dia) e quer a tela dele de volta
+// quem mais fala pelo cliente (casal, síndico e zelador…): ligar e WhatsApp direto da ficha do serviço
+const contatosDe = c => {
+  const l = (c.contatos || []).filter(k => cheio(k.telefone) || cheio(k.email));
+  return `${l.length ? `<div class="lista">${l.map(k => `<div class="cartao fino"><b>${esc(k.nome || 'Contato')}</b><span>${esc([R.papelTxt(k), k.telefone, k.email].filter(cheio).join('\u00A0· '))}</span>${cheio(k.telefone) ? `<span class="linha-c"><a class="btn link" href="tel:${k.telefone.replace(/\D/g, '')}">Ligar</a>${R.linkZap(k.telefone) ? `<a class="btn link" href="${R.linkZap(k.telefone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</span>` : ''}</div>`).join('')}</div>` : ''}<a class="btn link solta" href="#/c/${c.id}/contatos">+ Outro contato deste cliente</a>`;
+};
 const guardar = () => db.adiar('servicos', s), grava = () => db.gravar('servicos', s), cliente = () => cli(s.clienteId), imovel = () => cliente()?.edifs.find(e => e.id === s.edId) || null;
 const laudos = () => D.vistorias.filter(v => v.servicoId === s.id).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
 const re = async () => { if (depois) return depois(); if (location.hash !== onde) return; const y = scrollY; await telaServico(C, s.id, aba); if (location.hash === onde) scrollTo(0, y); };   // quem já trocou de tela não é puxado de volta
@@ -117,6 +122,7 @@ function abaResumo() {
   pagina(`<section class="prox"><h2>${esc(tit)}</h2>${txt ? `<p>${esc(semValor(txt))}</p>` : ''}${bts.length ? `<div class="prox-b">${bts.map(([t, a, p]) => `<button type="button" class="btn ${p ? 'prim' : 'sec'}" data-ac="${a}">${t}</button>`).join('')}</div>` : ''}</section>
     ${falta.length ? `<details class="mais" ${s.etapa === 'fim' ? '' : 'open'}><summary>${s.etapa === 'fim' ? 'Ficou pendente' : 'O que falta para concluir'} <small class="n">${falta.length}</small></summary>${listaFaltas(falta)}</details>` : ''}${blocoPrazos(D, s)}${blocoDepois(D, s)}
     ${c ? `<a class="cartao fino" href="#/c/${c.id}"><b>${esc(R.nomeCli(c))}</b><span>${esc([R.nomePerfil(c.perfil), (R.responsavel(c)?.nome && c.perfil === 'cond') ? R.responsavel(c).nome : c.telefone].filter(cheio).join('\u00A0· '))} · abrir a ficha</span></a>` : '<div class="aviso">Este serviço está sem cliente.</div>'}${blocoVeioDe(D, s)}${cabeGuia(s) || (s.guia?.em && !['entregue', 'fim', 'perdido'].includes(s.etapa)) ? linhaGuia(D, s) : ''}
+    ${c ? contatosDe(c) : ''}
     ${Ass.ehAssess(s) ? '' : blocoVisitas(D, s, vis ? 'Visita' : 'Vistoria')}${vis ? blocoRegistro(s) : ''}${vis && !l.length && !lf.length ? '' : `<h2>${G.tipoServ(s.tipo).docs ? 'Documentos' : 'Laudos'} <small>${l.length + lf.length || ''}</small></h2>${l.length || lf.length ? `<div class="lista">${l.map(v => `${C.cartaoTrab(v)}<button class="btn link solta" data-sl="${v.id}">Tirar deste serviço</button>`).join('')}${lf.map(cartaoFora).join('')}</div>` : `<p class="mini">${pode('laudos') ? `O ${tl ? G.nomeDoc(s.tipo) : 'laudo, parecer ou relatório'} aberto por aqui já nasce com os dados do cliente e do imóvel.` : 'Nenhum ainda. O que a equipe fizer para este serviço aparece aqui.'}</p>`}
     ${pode('laudos') ? `<div class="linha2 bts"><button class="btn sec" data-ac="laudo2">+ Novo ${outroNome()}</button><button class="btn sec" data-ac="ligar" ${soltos.length ? '' : 'disabled'}>Ligar um já feito</button></div>` : ''}`}
     ${din ? blocoAceite(s) : ''}

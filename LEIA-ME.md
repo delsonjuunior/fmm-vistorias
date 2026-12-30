@@ -351,6 +351,14 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
    - num aparelho com dados feitos sem login, a primeira entrada pergunta de quem eles são. Nada é apagado;
    - no computador de testes, o app continua sem login.
 
+46. Ajustes pedidos depois do uso em campo (5.1):
+    - Abertura do app só com o logo; vários contatos por cliente; endereço do cliente no novo serviço; número da próxima proposta já preenchido.
+    - Contorno da caneta nas fotos pode ser tirado. Ambiente "Garagem / vaga", com itens próprios. Ambientes reordenados arrastando. Equipe na vistoria; horas com observações e edição.
+    - Croqui: começa em "Selecionar", portas giram certo, área arrasta sem erro e o nome do ambiente é o mesmo no laudo; Aparar (TR), Estender (EX), Unir (J), linha de comando em português e escadas com detalhe em planta e corte.
+    - Gestão: investimentos; equipamento com compra, valor, condição e certificado de calibração (aviso com 60 dias, anexo no laudo).
+    - Propostas: revistoria inclusa ou por fora, proposta assinada digitalmente e proposta feita fora do app.
+    - Cores do app e do laudo, lembretes no aparelho e arquivos em Word (liberados por função de usuário).
+
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
 - Recuperação da senha por e-mail. Hoje, quem cuida dos usuários manda um código para a pessoa criar outra.

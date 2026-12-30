@@ -10,6 +10,9 @@ import { perguntar, podeFechar, guardarVoltar, saidaSegura } from './seguro.js';
 import { lerNum } from './numero.js';
 import { recolher, celular } from './recolher.js';
 import { pedirComodo, encaixe, dentroDe } from './comodo.js';
+import { ESCADAS, ehEscada, desenharEscada, degraus, janelaDetalhe } from './escada.js';
+import { aparar, estender, unir } from './cortar.js';
+import { entregar } from './aparelho.js';
 
 const LW0 = 1600, LH0 = 1240;   // papel inicial (proporção do Anexo B); pode ser ampliado
 const GRADE = 20;
@@ -39,6 +42,7 @@ const LIB = {
   shaftA: { n: 'Shaft de água pressurizada', s: 'Shaft água', w: 0.5, d: 0.5, enc: true, g: 'e' },
   shaftC: { n: 'Shaft de ar-condicionado', s: 'Shaft ar-cond.', w: 0.4, d: 0.4, enc: true, g: 'e' },
   shaftO: { n: 'Shaft (outro uso)', s: 'Shaft outro', w: 0.5, d: 0.5, enc: true, g: 'e' },
+  ...ESCADAS,
   fogao: { n: 'Fogão', s: 'Fogão', w: 0.55, d: 0.6, enc: true, h: true, ed: 'prop' },
   geladeira: { n: 'Geladeira', s: 'Geladeira', w: 0.7, d: 0.7, enc: true, h: true, ed: 'prop' },
   tv: { n: 'TV / painel', s: 'TV', w: 1.0, d: 0.1, enc: true, h: true, ed: 'w' },
@@ -76,6 +80,7 @@ function simbolo(c, tipo, w, d, u, it = {}) {
   // rótulo do elemento: fica em pé mesmo com o elemento girado (it.tr = giro próprio do rótulo, quando o desenho é girado com os textos)
   const gt = (it.tr || 0) - (it.r || 0), deLado = Math.abs(Math.sin(gt)) > 0.7;
   const T = (s, size, x = 0, y = 0) => { c.save(); c.translate(x, y); if (it.m) c.scale(-1, 1); c.rotate(gt); c.font = `700 ${size}px Mont, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, 0, 0); c.restore(); };
+  if (ehEscada(tipo)) return desenharEscada(c, tipo, w, d, u, it);
   switch (tipo) {
     case 'bacia': R(x0, y0, w, d * 0.26); E(0, y0 + d * 0.26 + d * 0.37, w * 0.46, d * 0.36); break;
     case 'lavatorio': { R(x0, y0, w, d); const rx = Math.min(0.17 * u, w * 0.4), ry = Math.min(0.13 * u, d * 0.38); E(0, 0, rx, ry); E(0, -(d / 2 + ry) / 2, Math.min(w, d) * 0.04, Math.min(w, d) * 0.04, true); break; }
@@ -171,7 +176,7 @@ const fmt = (v, c = 2) => v.toFixed(c).replace('.', ',');
 const fmtCm = v => fmt(v * 100, 1).replace(',0', '');   // metros → texto em cm
 const escHtml = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
-const FERR = [['sel', '⤢ Selecionar'], ['multi', '☑ Múltipla'], ['mao', '✋ Mover tela'], ['linha', '▁ Parede'], ['ret', '▭ Cômodo'], ['med', '▭ Por medidas'], ['livre', '✎ Livre'], ['texto', 'T Texto'], ['cota', '↔ Cota'], ['area', '▦ Área'], ['div', '┄ Dividir área'], ['apagar', '⌫ Apagar']];
+const FERR = [['sel', '⤢ Selecionar'], ['multi', '☑ Múltipla'], ['mao', '✋ Mover tela'], ['linha', '▁ Parede'], ['ret', '▭ Cômodo'], ['med', '▭ Por medidas'], ['livre', '✎ Livre'], ['texto', 'T Texto'], ['cota', '↔ Cota'], ['area', '▦ Área'], ['div', '┄ Dividir área'], ['aparar', '✂ Aparar'], ['estender', '⇥ Estender'], ['unir', '⌐ Unir'], ['apagar', '⌫ Apagar']];
 const DICAS = {
   mao: 'Mover tela: arraste para deslocar o desenho quando estiver ampliado. Com dois dedos também dá para aproximar (pinça) e deslocar.',
   sel: 'Toque para selecionar (não move). Arraste o elemento para mover. Arraste no vazio para circular vários itens. A bolinha azul gira; os quadradinhos ajustam o tamanho.',
@@ -184,11 +189,20 @@ const DICAS = {
   area: 'Área: toque dentro de um cômodo fechado pelas paredes. O app pinta o cômodo, calcula a área (mesmo fora de esquadro) e preenche a aba Ambientes. Toque numa área já pintada para trocar o ambiente ou remover.',
   div: 'Dividir área: arraste uma linha onde um ambiente termina e o outro começa (ex.: entre a sala e a cozinha sem parede). Leve as duas pontas até uma parede ou até outra linha de divisão. Ela não é parede: serve só para separar as áreas.',
   livre: 'Livre: desenhe à mão (detalhes).',
+  aparar: 'Aparar (comando TR): toque no pedaço de parede que sobra. Sai o trecho entre os cruzamentos com outras paredes.',
+  estender: 'Estender (comando EX): toque perto da ponta da parede. Ela cresce até a primeira parede que estiver à frente.',
+  unir: 'Unir (comando J): toque em uma parede e depois na outra. Na mesma reta, viram uma só; em ângulo, fecham o canto.',
   texto: 'Texto: toque onde vai o nome do ambiente.',
   cota: 'Cota: arraste entre dois pontos e informe a medida real (digitada ou da trena Bluetooth). A primeira cota define a escala do croqui; as seguintes podem corrigir a parede em que estão.',
   apagar: 'Apagar: toque ou passe sobre um traço. Paredes e linhas apagam só um trecho (meio quadrado por vez); elementos, portas e textos saem inteiros. Se a caneta do aparelho tiver botão, ele também apaga.',
 };
 
+// apelidos como no AutoCAD e os nomes em português
+const COMANDOS = {
+  sel: ['M', 'MOVER', 'SELECIONAR'], mao: ['P', 'PAN'], linha: ['L', 'PL', 'LINHA', 'PAREDE'], ret: ['REC', 'RETANGULO', 'COMODO'], livre: ['SK', 'LIVRE'], texto: ['T', 'DT', 'TEXTO'], cota: ['DIM', 'DLI', 'COTA'], area: ['H', 'AA', 'AREA'],
+  aparar: ['TR', 'APARAR'], estender: ['EX', 'ESTENDER'], unir: ['J', 'F', 'UNIR'], div: ['DIV', 'DIVIDIR'], apagar: ['E', 'APAGAR'], porta: ['PORTA'],
+  copiar: ['CO', 'CP', 'COPIAR'], girar: ['RO', 'ROTACIONAR', 'GIRAR'], espelhar: ['MI', 'ESPELHAR'], excluir: ['DEL', 'EXCLUIR'], desfazer: ['U', 'DESFAZER'], refazer: ['REDO', 'REFAZER'], ver: ['Z', 'ZOOM'],
+};
 const ROT_SHAFT = { shaftE: 'ESG', shaftP: 'PLUV', shaftA: 'ÁGUA', shaftC: 'AR', shaftO: 'SHAFT' };
 export function editarCroqui({ itens = [], fundo = null, escala = null, ambientes = [], areaMemorial = '', trena = null, papel = null, opcoes = {}, avulso = false, rascunho = null, pinos = [] } = {}) {
   return new Promise(resolver => {
@@ -198,7 +212,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       <div class="tc-topo"><b>Croqui</b><div class="tc-bt">
         <button class="btn sec ico" id="du" title="Desfazer">↶</button><button class="btn sec ico" id="dr" title="Refazer">↷</button>
         <button class="btn sec" id="dx">Cancelar</button><button class="btn prim" id="dok">Salvar</button></div></div>
-      <div class="ferr" role="toolbar">${FERR.map(([k, t]) => `<button data-f="${k}" class="${k === 'sel' ? 'on' : ''}">${t}</button>`).join('')}<button id="dlimpa">Limpar</button></div>
+      <div class="ferr" role="toolbar">${FERR.map(([k, t]) => `<button data-f="${k}" class="${k === 'sel' ? 'on' : ''}" title="${t.replace(/^\S+ /, '')}${COMANDOS[k] ? ` (comando ${COMANDOS[k][0]})` : ''}">${t}</button>`).join('')}<button id="dlimpa">Limpar</button><input id="dcmd" class="cmd" placeholder="Comando: L, TR, EX…" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Linha de comando"></div>
       <div class="an-corpo">
         <div class="an-tw"><div class="pap an-tela"><canvas id="dcv"></canvas></div>
           <div class="zoom-flut"><button id="zmenos" title="Afastar">－</button><span id="zpct">100%</span><button id="zmais" title="Aproximar">＋</button><button id="zfit" title="Ver o desenho inteiro; toque de novo para ver o papel todo">⤢</button></div>
@@ -1191,6 +1205,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
           <button data-s="dup">⧉ Duplicar</button><button data-s="del" class="perigo">✕ Excluir</button>
         </div>
         ${/^shaft/.test(it.k) ? `<div class="an-rot">Formato do shaft</div><div class="sel-bar">${[['quad', '◻ Quadrado'], ['ret', '▭ Retangular'], ['tri', '◺ Triangular']].map(([k, t]) => `<button data-s="fm-${k}" class="${fmShaft(it) === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+        ${el && ehEscada(it.k) ? `<div class="an-rot">Degraus</div><div class="dim-grid"><label class="fld dim"><span>Número de degraus</span><input id="dn" inputmode="numeric" value="${degraus(it)}"></label>${it.k === 'escCaracol' ? '' : dimInput('dlg', 'Largura do lance (cm)', Math.round((it.lg || (it.k === 'escU' ? 1 : 0.9)) * 100), 'cm')}</div><div class="sel-bar"><button data-s="det">▤ Detalhe: planta e corte</button></div><p class="mini">A seta mostra o sentido de subida. Use Espelhar e Girar para acertar o lado.</p>` : ''}
         ${it.k === 'pia' ? `<div class="an-rot">Formato da pia</div><div class="sel-bar">${[['', '▬ Reta'], ['L', 'Em L'], ['U', 'Em U']].map(([k, t]) => `<button data-s="pf-${k}" class="${(it.fm || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="an-rot">Cuba</div><div class="sel-bar">${it.fm ? [['f', 'No fundo'], ['e', it.fm === 'U' ? 'Braço maior' : 'No braço'], ...(it.fm === 'U' ? [['d', 'Outro braço']] : [])].map(([k, t]) => `<button data-s="pl-${k}" class="${(it.cl || 'f') === k ? 'on' : ''}">${t}</button>`).join('') : ''}</div><div class="sel-bar duas"><button data-s="pq--">◀ Mover</button><button data-s="pq-+">Mover ▶</button>${[1, 2].map(n => `<button data-s="pn-${n}" class="${(it.nc || 1) === n ? 'on' : ''}">${n} cuba${n > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}
         ${/^mesa/.test(it.k) ? `<div class="an-rot">Cadeiras</div><div class="sel-bar cad-bar">${Array.from({ length: MAX_CAD + 1 }, (_, n) => `<button data-s="q-${n}" class="${(it.q || 0) === n ? 'on' : ''}">${n || 'sem'}</button>`).join('')}</div>` : ''}
@@ -1201,6 +1216,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const lim = v => Math.min(Math.max(v / 100, 0.05), 20);
       // medidas que mexem nas paredes podem abrir perguntas: só grava depois da resposta
       const medir = fn => { const i = $('#dl'); if (i) i.onchange = async () => { const v = num(i.value); if (v && v > 0) { await fn(v); ids = [pilha.indexOf(it)].filter(k => k >= 0); grava(); } painelSel(); desenhar(); }; };
+      if (el && ehEscada(it.k)) { mudou('#dn', v => { it.q = Math.max(3, Math.min(40, Math.round(v))); }); mudou('#dlg', v => { it.lg = Math.max(0.5, Math.min(3, v / 100)); }); }
       if (el) {
         if (ed === 'prop') mudou('#dw', v => { const l = LIB[it.k], w = lim(v), f = w / (it.w ?? l.w); tamanhoEl(it, w, (it.d ?? l.d) * f); });
         else {
@@ -1558,6 +1574,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     }
     async function acaoPainel(s) {
       if (s === 'nada') return selecionar([]);
+      if (s === 'det') {
+        const it = unico(), l = LIB[it.k]; janelaDetalhe(null, it, { larg: it.w ?? l.w, comp: it.d ?? l.d }, b => entregar(new File([b], 'escada - planta e corte.png', { type: 'image/png' })), x => { Object.assign(it, x); grava(); painelSel(); desenhar(); }); return;
+      }
       if (s === 'del') { semMudarCotas(() => ids.slice().sort((a, b) => b - a).forEach(i => pilha.splice(i, 1))); ids = []; }
       else if (s === 'dup') {
         const novos = [];
@@ -1632,7 +1651,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const ver = $('#dhum').checked || temHum;
       if (temHum) $('#dhum').checked = true;
       const gr = f => `<div class="el-grade">${Object.entries(LIB).filter(([, l]) => f(l)).map(([k, l]) => `<button data-el="${k}" title="Inserir ${l.n}"><canvas width="88" height="60" data-ico="${k}"></canvas>${l.s}<span class="cnt" data-cnt="${k}"></span></button>`).join('')}</div>`;
-      $('#egrade').innerHTML = `${gr(l => !l.h && !l.g)}<div class="an-rot">Estrutura e shafts</div>${gr(l => l.g === 'e')}${ver ? `<div class="an-rot">Móveis e eletrodomésticos</div>${gr(l => l.h)}` : ''}`;
+      $('#egrade').innerHTML = `${gr(l => !l.h && !l.g)}<div class="an-rot">Escadas</div>${gr(l => l.g === 'v')}<div class="an-rot">Estrutura e shafts</div>${gr(l => l.g === 'e')}${ver ? `<div class="an-rot">Móveis e eletrodomésticos</div>${gr(l => l.h)}` : ''}`;
       m.querySelectorAll('[data-ico]').forEach(cvs => {
         const c = cvs.getContext('2d'), l = LIB[cvs.dataset.ico], s = Math.min(70 / l.w, 44 / l.d, 160);
         c.translate(44, 30); c.strokeStyle = '#3A2E29'; c.fillStyle = '#3A2E29'; c.lineWidth = 2; simbolo(c, cvs.dataset.ico, l.w * s, l.d * s, s);
@@ -1784,6 +1803,23 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       cv.style.cursor = f === 'mao' ? 'grab' : '';
       if (f !== 'sel' && f !== 'multi') selecionar([]);
     }
+    // aparar, estender e unir: trabalham sobre as paredes (o cômodo vira quatro paredes quando é tocado)
+    let unindo = null;
+    function cortar(x, y) {
+      const tol = Math.max(22, 16 / kTela);
+      const achar = () => { let i = -1, d = tol; pilha.forEach((o, k) => { if (o.t !== 'linha' && o.t !== 'ret') return; const q = perto(o, x, y); if (q <= d) { d = q; i = k; } }); return i; };
+      let i = achar(); if (i < 0) return dica('Toque em cima de uma parede.', true);
+      if (pilha[i].t === 'ret') { semMudarCotas(() => retParaLinhas(i)); i = achar(); if (i < 0) { grava(); desenhar(); return; } }
+      const it = pilha[i], outros = paredes().filter(a => a !== it.a), igual = o => (it.e != null ? { e: it.e, ...o } : o);
+      if (ferr === 'aparar') { const novas = aparar(it.a, outros, x, y); semMudarCotas(() => pilha.splice(i, 1, ...novas.map(a => igual({ t: 'linha', a })))); }
+      else if (ferr === 'estender') { const a = estender(it.a, outros, x, y); if (!a) return dica('Não há parede à frente dessa ponta.', true); semMudarCotas(() => { it.a = a; }); }
+      else {
+        if (!unindo || !pilha.includes(unindo) || unindo === it) { unindo = it; ids = [i]; desenhar(); return dica('Agora toque na outra parede.'); }
+        const r = unir(unindo.a, it.a); if (!r) return dica('Essas duas paredes são paralelas e estão afastadas: não dá para unir.', true);
+        const um = unindo; unindo = null; semMudarCotas(() => { um.a = r[0]; if (r.length > 1) it.a = r[1]; else pilha.splice(pilha.indexOf(it), 1); });
+      }
+      ids = []; dica(DICAS[ferr]); grava(); desenhar();
+    }
     // botão da S Pen (ou ponta de borracha, ou botão direito do mouse) = borracha.
     // Na S Pen do Samsung, ao apertar o botão a caneta em contato deixa de informar o botão principal: "buttons" passa de 1 (só toque) para 0.
     const botaoCaneta = e => !!((e.buttons & 2) || (e.buttons & 32) || e.button === 2 || e.button === 5);
@@ -1888,6 +1924,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       }
       // Área: só pinta quando o toque termina sem arrastar; arrastando, move a folha (e dois dedos ainda dão zoom)
       if (ferr === 'area') { const t = $('.an-tela'); cv.setPointerCapture(e.pointerId); acao = { tipo: 'area', x, y, sx: e.clientX, sy: e.clientY, l: t.scrollLeft, tp: t.scrollTop, no: noPapel(e.clientX, e.clientY) }; return; }
+      if (ferr === 'aparar' || ferr === 'estender' || ferr === 'unir') { cortar(x, y); return; }
       if (ferr === 'texto') { const s = await pedirTexto('Nome do ambiente', '', 'ex.: DORM. 1'); if (s) { pilha.push({ t: 'texto', x: snap(x), y: snap(y), s, r: 0 }); grava(); desenhar(); } return; }
       if (ferr === 'apagar') { cv.setPointerCapture(e.pointerId); atual = null; acao = { tipo: 'borracha', ferr: true, ult: [x, y] }; apagarEm(x, y); return; }
       cv.setPointerCapture(e.pointerId);
@@ -2035,6 +2072,25 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     m.querySelectorAll('[data-amp]').forEach(b => b.onclick = () => ampliar(b.dataset.amp)); m.querySelectorAll('[data-red]').forEach(b => b.onclick = () => reduzir(b.dataset.red)); $('#pajusta').onclick = ajustarPapel;
 
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { usar(b.dataset.f); if (b.closest('.an-lado')) rec.fechar(); });
+    // linha de comando, como no CAD: o apelido (ou o nome em português) e Enter
+    const comando = txt => {
+      const t = txt.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!t) return;
+      const f = Object.entries(COMANDOS).find(([, a]) => a.includes(t))?.[0];
+      if (f) { if (FERR.some(([k]) => k === f) || f === 'porta') return usar(f); if (f === 'desfazer') return $('#du').click(); if (f === 'refazer') return $('#dr').click(); if (f === 'ver') return $('#zfit').click(); if (!ids.length) return dica('Selecione um item antes de usar este comando.', true); return acaoPainel({ copiar: 'dup', girar: 'dir', espelhar: 'esp', excluir: 'del' }[f]); }
+      dica(`Comando "${txt.trim()}" não encontrado. Exemplos: L, REC, TR, EX, J, DIM, CO, RO, MI, U.`, true);
+    };
+    const cmd = $('#dcmd');
+    cmd.onkeydown = e => { if (e.key === 'Enter' || (e.key === ' ' && cmd.value.trim())) { e.preventDefault(); const t = cmd.value; cmd.value = ''; cmd.blur(); comando(t); } else if (e.key === 'Escape') { cmd.value = ''; cmd.blur(); } };
+    const teclas = e => {
+      if (!m.isConnected) return document.removeEventListener('keydown', teclas);
+      if (e.target.matches?.('input,textarea,select') || document.querySelector('.modal')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return $('#du').click(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); return $('#dr').click(); }
+      if (e.key === 'Escape') return usar('sel');
+      if (e.key === 'Delete' && ids.length) return void acaoPainel('del');
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) cmd.focus();   // a letra já cai no campo
+    };
+    document.addEventListener('keydown', teclas);
     const volta = s => {
       const o = JSON.parse(s); proximo = ultCom = null; pilha.length = 0; pilha.push(...o.pilha); esc = o.esc; ids = [];
       if (o.op) { [opc.esp, opc.verEsp, opc.ft, opc.fc] = o.op; painelOpc(); }

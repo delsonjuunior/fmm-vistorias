@@ -1,4 +1,5 @@
 // Empresa: página de entrada com o resumo de cada parte e as telas de dados, equipe e equipamentos. Cada campo grava na hora.
+import { PALETAS } from './tema.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -79,6 +80,7 @@ function telaDados(E) {
       <label class="btn sec">Trocar o logo<input type="file" accept="image/*" id="logoin" hidden></label>
       ${E.logoId ? `<button class="btn link" id="logorem">${cfg.ehCliente() ? 'Tirar o logo' : 'Voltar ao logo FMM'}</button>` : '<p class="mini">PNG ou JPG. Prefira PNG com fundo transparente.</p>'}</div></div>
     <div class="linha2">${campo(E, 'cor', 'Cor principal (títulos, tabelas)', '', 'color')}${campo(E, 'cor2', 'Cor secundária (onda, destaques)', '', 'color')}</div>
+    <div class="chips">${PALETAS.map(([n, c], i) => `<button type="button" class="chip" data-pal="${i}"><i class="bola" style="background:${c}"></i>${n}</button>`).join('')}</div>
     <button class="btn link" id="coresPad">${cfg.ehCliente() ? 'Voltar às cores do começo' : 'Voltar às cores FMM'}</button>
     <h2>Apresentação</h2>
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
@@ -92,6 +94,7 @@ function telaDados(E) {
     if (!id) return; const ant = E.logoId; E.logoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta();
   };
   if (C.$('#logorem')) C.$('#logorem').onclick = async () => { await db.excluirFoto(E.logoId); E.logoId = null; gravar(E); refaz(); };
+  cx.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { const p = PALETAS[b.dataset.pal]; E.cor = p[1]; E.cor2 = p[2]; gravar(E); refaz(); });
   C.$('#coresPad').onclick = () => { const p = cfg.padrao(); E.cor = p.cor; E.cor2 = p.cor2; gravar(E); refaz(); }; soLer(cx, 'nome');
 }
 

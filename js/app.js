@@ -4,6 +4,9 @@ import { LS } from './espaco.js';
 import * as db from './db.js';
 import * as trena from './trena.js';
 import * as cfg from './config.js';
+import { aplicarTema } from './tema.js';
+import * as Lembretes from './lembretes.js';
+aplicarTema();
 import { assinar } from './desenho.js';
 import { editarCroqui } from './croqui.js';
 import { anotarFoto } from './anotacao.js';
@@ -466,6 +469,7 @@ async function telaDaRota(p) {
   return telaInicio();
 }
 window.addEventListener('hashchange', rota);
+Lembretes.iniciar();
 // quem veio de uma lista ('pend' ou 'sair'): a tela abre no campo certo, e um botão leva de volta à lista
 let dePend = '';
 const campoDados = alvo => app.querySelector(alvo === 'numero' ? '[data-raiz="numero"]' : `[data-c="${CSS.escape(alvo)}"],[data-alvo="${CSS.escape(alvo)}"]`) || document.getElementById(alvo);

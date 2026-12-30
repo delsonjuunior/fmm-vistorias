@@ -6,6 +6,8 @@ import { camadaCaneta } from './caneta.js';
 import { errosGuardados, limparErros, nesta } from './guarda.js';
 import { exemplo } from './telalayout.js';
 import { telaArquivo } from './campos.js';
+import * as Tema from './tema.js';
+import * as Lembretes from './lembretes.js';
 import * as Pasta from './pasta.js';
 
 const MEM = 'fmm-aparelho';   // as respostas ficam guardadas: um dos testes pede para fechar o app
@@ -83,6 +85,12 @@ export async function telaAparelho(ctx) {
   <main class="pad form ficha tst">
     ${Ap.avisoVersao()}${Ap.avisoInstalar()}
     <div class="cartao"><b>${esc(q.nome)}</b><span>${esc(q.nav)}</span><span class="mini">Versão ${C.versao} do app, em ${esc(location.host)}</span></div>${Ap.linkInstalar()}
+    <h2>Cores do aplicativo</h2>
+    <div class="cartao"><span>Vale só neste aparelho. As cores do laudo são escolhidas em Gestão, na tela da empresa.</span><div class="chips">${Tema.PALETAS.map(([n, c], i) => `<button type="button" class="chip ${(Tema.temaAtual() || Tema.PALETAS[0][1]).toLowerCase() === c.toLowerCase() ? 'on' : ''}" data-tema="${i ? c : ''}"><i class="bola" style="background:${c}"></i>${n}</button>`).join('')}</div>
+      <label class="fld"><span>Outra cor</span><input type="color" id="tcor" value="${Tema.temaAtual() || Tema.PALETAS[0][1]}"></label></div>
+    <h2>Lembretes</h2>
+    <div class="cartao"><span>Notificação do que é de hoje e, um dia antes, das visitas, reuniões e prazos. Ela sai quando o app está aberto ou em segundo plano. Para ser avisado com o app fechado, ligue o Google Agenda ou leve a agenda para o celular (em Agenda).</span>
+      <button class="btn sec" id="tlemb">${Lembretes.ligados() ? 'Desligar os lembretes' : 'Ligar os lembretes'}</button></div>
     <h2>O que o app confere sozinho</h2>
     <ul class="tst-l">${TESTES.map(([k, t]) => `<li data-t="${k}"><i aria-hidden="true">…</i><div><b>${t}</b><span>Aguardando a vez</span></div></li>`).join('')}</ul>
     <button class="btn sec" id="tdn">Conferir de novo</button>
@@ -97,6 +105,15 @@ export async function telaAparelho(ctx) {
     ${err.length ? `<details class="mais"><summary>Erros registrados: ${err.length}</summary><ul class="tst-e">${err.map(e => `<li><b>${quando(e.em)}</b>${e.n > 1 ? ` (${e.n} vezes)` : ''} ${esc(e.m)} <span class="mini">${esc([e.tela, e.pilha].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul><button class="btn link" id="terr">Apagar o registro</button></details>` : '<p class="mini">Nenhum erro registrado neste aparelho.</p>'}
   </main>`;
   const raiz = app.querySelector('.tst');
+  const pintar = cor => { Tema.guardarTema(cor); const atual = (cor || Tema.PALETAS[0][1]).toLowerCase(); raiz.querySelectorAll('[data-tema]').forEach(b => b.classList.toggle('on', (b.dataset.tema || Tema.PALETAS[0][1]).toLowerCase() === atual)); $('#tcor').value = atual; };
+  raiz.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => pintar(b.dataset.tema));
+  $('#tcor').onchange = e => pintar(e.target.value);
+  $('#tlemb').onclick = async () => {
+    if (Lembretes.ligados()) { Lembretes.desligar(); $('#tlemb').textContent = 'Ligar os lembretes'; return; }
+    const r = await Lembretes.ligar();
+    if (r === 'ok') { $('#tlemb').textContent = 'Desligar os lembretes'; toast('Lembretes ligados neste aparelho'); }
+    else toast(r === 'sem' ? 'Este navegador não mostra notificações. No iPhone, instale o app na tela de início.' : 'As notificações estão bloqueadas. Libere nas configurações do navegador para este app.');
+  };
 
   const mostra = (k, s, t) => { const li = raiz.querySelector(`[data-t="${k}"]`); li.className = s && `t-${s}`; li.querySelector('i').textContent = SINAL[s]?.[0] || '…'; li.querySelector('span').innerHTML = `${SINAL[s] ? `<span class="so-leitor">${SINAL[s][1]}: </span>` : ''}${esc(t)}`; };
   let vez = 0;

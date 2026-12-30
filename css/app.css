@@ -33,6 +33,7 @@ h2 small{font-weight:400;color:var(--cinza);font-size:12px}
 .vazio,.nota{color:var(--cinza);font-size:13px;text-align:center;margin:18px 0}
 .amb-row{display:flex;gap:8px;align-items:stretch}
 .amb-row .cartao{flex:1}
+.bola{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px}
 .ferr .cmd{width:170px;flex:none;border:1px solid var(--linha);border-radius:10px;padding:6px 10px;font:inherit;text-transform:uppercase}.ferr .cmd::placeholder{text-transform:none}
 .ordem{display:flex;flex-direction:column;gap:4px}
 .puxa{width:44px;flex:none;border:1px solid var(--linha);background:#fff;border-radius:10px;color:var(--terra-t);font-size:22px;cursor:grab;touch-action:none;user-select:none}.amb-row.puxando{opacity:.75;outline:2px dashed var(--terra-t);outline-offset:2px;border-radius:12px}.amb-row.puxando .puxa{cursor:grabbing}
@@ -178,7 +179,7 @@ input[type=color]{height:48px;padding:4px}
 .eqrod .chk{border:0;padding:4px 0;font-size:13px}
 .fotos.paginas img{aspect-ratio:210/297;object-fit:contain;background:#fff}
 .dica-doc{min-height:14px}
-.ass-usar { display: block; margin: 10px auto 0; padding: 12px 18px; border-radius: 12px; border: 0; background: var(--terra, #B15C34); color: #fff; font: inherit; font-weight: 600; }
+.ass-usar { display: block; margin: 10px auto 0; padding: 12px 18px; border-radius: 12px; border: 0; background: var(--terra); color: #fff; font: inherit; font-weight: 600; }
 /* v1.3 — anotação nas fotos e editor do croqui */
 .btn.ico{min-width:40px;padding:8px 10px;font-size:17px}
 .an-corpo{flex:1;display:flex;min-height:0}
@@ -388,7 +389,7 @@ i.p-v{background:var(--verde)!important;border-color:var(--verde)!important}
 .crit.on{border-color:var(--terra);background:var(--terra2)}
 .prio{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;padding:3px 10px;font:700 12px Mont,sans-serif;color:#fff;background:#6E5F56;white-space:nowrap}
 .crit .prio{min-width:24px;height:24px;padding:0;flex:none}
-.prio.p1{background:#A32A1E}.prio.p2{background:#B15C34}.prio.p3{background:#6E5F56}.prio.p0{background:#fff;color:var(--graf);border:1.5px solid var(--linha)}.prio.ok{background:#e6f1ea;color:#23664a}
+.prio.p1{background:#A32A1E}.prio.p2{background:var(--terra)}.prio.p3{background:#6E5F56}.prio.p0{background:#fff;color:var(--graf);border:1.5px solid var(--linha)}.prio.ok{background:#e6f1ea;color:#23664a}
 /* situação de cada sistema (vistoria para compra) */
 .sis-c{display:flex;flex-direction:column;background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
 .sis-c>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;min-height:44px}.sis-c>div+div{border-top:1px solid var(--linha)}

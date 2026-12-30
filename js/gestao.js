@@ -122,7 +122,7 @@ export function parcelas(valor, cond, x = {}) {
 }
 export const arredonda = (v, ar) => r2(Math.ceil(v / (ar || 0.01) - 1e-9) * (ar || 0.01));   // sempre para cima
 // arquivos guardados que são só deste serviço: a prova do aceite e a foto da capa da proposta
-export const arquivosDoServico = s => [...new Set([s.aceite?.arq?.id, s.prop?.capa, s.enviado?.capa, ...(s.reg?.fotos || []).map(f => f.id)].filter(Boolean))];
+export const arquivosDoServico = s => [...new Set([s.aceite?.arq?.id, s.propAssinada?.id, s.propExt?.id, s.prop?.capa, s.enviado?.capa, ...(s.reg?.fotos || []).map(f => f.id)].filter(Boolean))];
 export const estado = (l, h = hojeISO()) => (l.pago || l.semData ? 'pago' : l.venc && l.venc < h ? 'atraso' : 'aberto');
 export const horasDe = s => (s.horas || []).reduce((n, x) => n + (Number(x.h) || 0), 0);
 export function resumoServ(s, lancs, imposto = 0) {

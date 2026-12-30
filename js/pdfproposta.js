@@ -1,4 +1,5 @@
 // Proposta de serviço e recibo em PDF, com as cores, o logo e o layout-padrão da empresa. O cabeçalho e o rodapé servem também ao relatório da assessoria.
+import { revistoriaTexto } from './propextra.js';
 import { KIT as K, formatarDoc } from './pdf.js';
 import * as cfg from './config.js';
 import * as LAY from './layout.js';
@@ -59,7 +60,7 @@ async function montarProposta(s, c, ed, { previa = false } = {}) {
     { stack: [{ ...sec(prazo ? 'Investimento e prazo' : 'Investimento'), headlineLevel: undefined },
       { table: { widths: prazo ? ['*', '*'] : ['*'], body: [[destaque(t.mensal ? 'Valor mensal' : 'Valor total', brl(v), `${extenso(v)}${t.mensal ? ' por mês' : ''}`), ...(prazo ? [destaque('Prazo de entrega', plural(+prazo || prazo, 'dia útil', 'dias úteis'), `contados ${dePrazo}`)] : [])]] }, layout: { hLineWidth: () => 0, vLineWidth: i => (i ? 0 : 3), vLineColor: () => C.terra, paddingLeft: () => 12, paddingRight: () => 10, paddingTop: () => 8, paddingBottom: () => 7 }, margin: [0, 0, 0, 8] },
       ...(ops.length ? [K.tabela([46 * MM, '*', 40 * MM], [[K.th('Forma de pagamento'), K.th('Condição'), K.th('Valor')], ...ops.map(o => [{ text: o[0], bold: true }, o[1], { text: o[2], bold: true }])])] : []),
-      ...(cheio(pr.obsPag) ? [par(pr.obsPag)] : [])], unbreakable: true },
+      ...(cheio(pr.obsPag) ? [par(pr.obsPag)] : []), ...(revistoriaTexto(s) ? [par(revistoriaTexto(s))] : [])], unbreakable: true },
     ...(prec.length ? comLista(sec('O que precisamos do contratante'), prec) : []),
     ...(gerais.length ? comLista(sec('Condições gerais'), [...(s.validade ? [`Esta proposta vale até ${dataBR(s.validade)}.`] : []), ...gerais]) : []),
     ...(nrm.length ? comLista(sec('Referências técnicas'), nrm) : []),

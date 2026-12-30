@@ -1,5 +1,6 @@
 // Proposta técnica e comercial completa em PDF: capa e capítulos, do objetivo do trabalho ao aceite.
 // Usa as cores, o logo e as margens da empresa. Os textos vêm de propostas.js, e os recursos com fotos, de recursos.js.
+import { revistoriaTexto } from './propextra.js';
 import { KIT as K, formatarDoc } from './pdf.js';
 import * as cfg from './config.js';
 import * as db from './db.js';
@@ -60,7 +61,7 @@ async function montar(s, c, ed, { previa = false } = {}) {
     ...(met.length || recursos.length ? [...(met.length ? [comTit(sec('Metodologia'), par(`O trabalho segue ${{ 2: 'duas', 3: 'três', 4: 'quatro', 5: 'cinco', 6: 'seis' }[met.length] || met.length} ${met.length === 1 ? 'etapa' : 'etapas'}.`), met.some(x => x[0]) ? K.tabela([15 * MM, 38 * MM, '*'], [[K.th('Etapa'), K.th('Fase'), K.th('O que acontece')], ...met.map(([a, b], i) => [{ text: String(i + 1), font: 'Mont', bold: true, color: C.terra, alignment: 'center' }, { text: a, bold: true }, b])]) : { ol: met.map(x => x[1]), markerColor: C.terra, margin: [5, 0, 0, 6] })] : [sec('Metodologia')]),
       ...(recursos.length ? [comTit(sub('Recursos técnicos'), par(tx('recI')), recursos[0]), ...recursos.slice(1)] : [])] : []),
     ...(cheio(tx('prz')) ? [comTit(sec('Prazo'), ...li('prz').map(x => par(x)))] : []),
-    comTit(sec('Investimento'), ...noPar, par([`${t.mensal ? 'O valor mensal é de ' : abate ? 'O valor a pagar é de ' : 'O valor total é de '}`, { text: brl(v), bold: true }, ` (${extenso(v)}).`]), ...(pr.unV > 0 ? [par([`${cheio(pr.unT) ? pr.unT.trim().replace(/^./, x => x.toUpperCase()) : 'Unidade adicional'}: `, { text: brl(pr.unV), bold: true }, ' cada, nas mesmas condições.'])] : []), ...(cheio(pr.obsPag) ? [par(pr.obsPag)] : [])),
+    comTit(sec('Investimento'), ...noPar, par([`${t.mensal ? 'O valor mensal é de ' : abate ? 'O valor a pagar é de ' : 'O valor total é de '}`, { text: brl(v), bold: true }, ` (${extenso(v)}).`]), ...(pr.unV > 0 ? [par([`${cheio(pr.unT) ? pr.unT.trim().replace(/^./, x => x.toUpperCase()) : 'Unidade adicional'}: `, { text: brl(pr.unV), bold: true }, ' cada, nas mesmas condições.'])] : []), ...(cheio(pr.obsPag) ? [par(pr.obsPag)] : []), ...(revistoriaTexto(s) ? [par(revistoriaTexto(s))] : [])),
     ...(ops.length ? [comTit(sub('Formas de pagamento'), K.tabela([40 * MM, '*', 42 * MM], [[K.th('Forma'), K.th('Condição'), K.th('Valor')], ...ops.map(o => [{ text: o.f, bold: true }, o.c, { text: o.v, bold: true }])]))] : []),
     ...(comBanco ? [comTit({ text: 'Dados para pagamento por PIX', style: 'lbl', fontSize: 9 * ESC, margin: [0, 2, 0, 4] }, K.kv(banco))] : []),
     ...(cond.length ? [comTit(sec('Condições gerais'), ...num(cond.slice(0, 1), 1)), ...num(cond.slice(1), 2)] : []),

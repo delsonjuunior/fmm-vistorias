@@ -16,6 +16,7 @@ import { janelaNegociar } from './negociar.js';
 import { dica } from './prazo.js';
 import { guardarFoto, naTela } from './guarda.js';
 import { usados } from './sinc.js';
+import * as X from './propextra.js';
 
 const { cheio } = R;
 let aberta = '';   // a parte aberta continua aberta quando a tela é refeita
@@ -47,10 +48,12 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
       ${s.valor > 0 && formas.length ? `<ul class="formas">${formas.map(o => `<li><b>${esc(o.f)}</b><em>${esc(o.v)}</em><small>${esc(o.c)}</small></li>`).join('')}</ul>` : ''}
       ${pag.duas ? `<div id="pent" class="form">${dinheiro(pag, 'ent', 'Valor da primeira parcela do PIX (vazio: metade)')}</div>` : ''}
       ${s.valor > 0 ? '<button type="button" class="btn sec" data-neg>Negociar o pagamento</button><p class="mini">Para quando o cliente pedir outra condição: desconto ou cartão em até 12 vezes.</p>' : ''}`}
+    ${X.blocoRevistoria(D, s)}
     <div id="pmodo" class="topo0">${chips({ modo }, 'modo', 'Formato', [['c', 'Completa: capa e capítulos'], ['r', 'Resumida: duas folhas']], true)}</div>
     ${falta.length ? `<div class="aviso"><b>Antes de enviar</b><ul class="lista-s">${falta.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
     <div class="acoes topo0"><button class="btn prim grande" id="pver">Ver a proposta em PDF</button><button class="btn sec" id="penv">${env ? 'Enviar de novo' : 'Enviar a proposta'}</button></div>
     ${env ? `<p class="mini">Enviada em ${G.dataBR(s.propEm)}${s.rev ? `, revisão ${rv(s.rev)}` : ''}.${mudou ? ' <b class="t">O valor mudou depois do envio.</b>' : ''} Para mandar outra versão, <button class="btn link junto" id="prev">crie a revisão ${rv((s.rev || 0) + 1)}</button>.</p>` : ''}
+    <div id="parqs">${X.blocoArquivos(s)}</div>
     <h2>Conteúdo</h2><p class="mini">${s.enviado?.tx ? 'Os textos são os da última versão enviada.' : `Os textos vêm do modelo da empresa para "${esc(t.t)}".`} O que você mudar aqui vale só para esta proposta. Para mudar o modelo, vá em <a class="t" href="#/gestao/precos/textos/${s.tipo}">Textos da proposta</a>.</p>${env ? '' : botaoIA(s)}
     <div class="partes">${cheia ? det('capa', 'Capa', pr.capa ? 'com foto' : 'sem foto', `${campo({ sub: T.textoDe(E, s, 'sub') }, 'sub', 'Linha abaixo do título')}<div class="capa-f">${pr.capa ? '<img data-capa alt="Foto da capa">' : ''}</div><div class="linha2 bts"><label class="btn sec">${pr.capa ? 'Trocar a foto' : '+ Foto do imóvel'}<input type="file" accept="image/*" data-cft hidden></label>${pr.capa ? '<button type="button" class="btn sec" data-cfx>Tirar a foto</button>' : ''}</div>${pr.capa ? campo(pr, 'capaLeg', 'Legenda da foto (opcional)') : ''}`) : ''}
       ${T.partesDe(s).filter(p => !['sub', 'comp'].includes(p[0])).map(texto).join('')}
@@ -64,6 +67,7 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
   ligarCampos($('#pval'), s, guardar, k => { if (k === 'valor' || k === 'numero' || k === 'prazo') re(); }); ligarCampos($('#pmais'), pr, guardar); ligarCampos($('#pass'), pr, guardar);
   const mudaPag = x => { pr.pag = { ...(pr.pag || {}), ...x }; guardar(); re(); }; qs('[data-pag]').forEach(b => { b.onclick = () => mudaPag({ [b.dataset.pag]: !pag[b.dataset.pag] }); });
   if ($('#pent')) { const x = { ent: pag.ent || 0 }; ligarCampos($('#pent'), x, () => {}, () => mudaPag({ ent: x.ent || 0 })); } if (q('[data-neg]')) q('[data-neg]').onclick = () => janelaNegociar(C, D, s, re);
+  X.ligarRevistoria($('#previ'), D, s, pr, guardar, re); X.ligarArquivos({ C, s, grava, guardar, re });
   const m = { modo }; ligarCampos($('#pmodo'), m, () => { pr.modo = m.modo; guardar(); re(); });
   if (q('[data-emb]')) q('[data-emb]').onclick = () => { const tb = K.taxaBase(P), novo = G.arredonda(s.valor / (1 - tb), P.arred), era = s.valor; C.modal(`<h2>Embutir a taxa no preço?</h2><p>O preço passa de ${G.brl(era)} para <b>${G.brl(novo)}</b>. Assim, mesmo no cartão ${ate > 1 ? `em ${ate} vezes` : 'à vista'}, a empresa recebe perto de ${G.brl(era)}.</p><p class="mini">O preço no PIX também sobe, porque é o mesmo valor de partida.</p>`, [{ t: 'Cancelar' }, { t: 'Embutir', prim: true, f: async () => { T.reajustarComp(s, novo); s.valor = novo; s.txEmb = tb; s.txEmbV = novo; await grava(); re(); } }]); };
   qs('[data-abv]').forEach(b => { b.onclick = async () => { const x = vis.find(y => y.s.id === b.dataset.abv), l = comp.map(y => ({ ...y })), emb = T.jaNoPreco(s); if (!(s.valor > x.v)) return C.toast('Informe antes o valor da proposta.'); if (T.somaComp(l) === null) l.push({ t: s.titulo || t.t, k: 'val', v: s.valor }); l.push({ t: `Abatimento da visita técnica${x.s.numero ? `, proposta ${x.s.numero}` : ''}`, k: 'abat', v: x.v, de: x.s.id }); pr.comp = l; s.valor = G.r2(s.valor - x.v); if (emb) s.txEmbV = s.valor; await grava(); C.toast(cheia ? 'Abatido. Aparece no quadro do valor.' : 'Abatido do valor.', 3500); re(); }; });
@@ -100,6 +104,7 @@ export function textoEnvio(s, { quem, c, ed, E, P }) {
   const t = G.tipoServ(s.tipo), nome = quem && (quem.id !== 'cli' || c?.perfil === 'pessoa') && cheio(quem.nome) ? `, ${quem.nome.trim().split(/\s+/)[0]}` : '', fs = t.mensal ? [] : T.formasDe(s, P);
   return [`Olá${nome}! Segue a proposta ${s.numero}${s.rev ? `, revisão ${String(s.rev).padStart(2, '0')},` : ''} para ${(cheio(s.titulo) ? s.titulo : t.t.replace(/^./, x => x.toLowerCase()))}${ed && R.nomeEd(ed) !== R.nomeCli(c) ? `, ${R.nomeEd(ed)}` : ''}.`,
     [`Valor: ${G.brl(s.valor)}${t.mensal ? ' por mês' : ''}`, cheio(s.prazo) && `Prazo: ${/^\d+$/.test(String(s.prazo).trim()) ? plural(+s.prazo, 'dia útil', 'dias úteis') : s.prazo}`, s.validade && `Vale até ${G.dataBR(s.validade)}`].filter(Boolean).join('\n'),
+    X.revistoriaTexto(s),
     fs.length > 1 ? `Formas de pagamento:\n${fs.map(o => `• ${o.f}: ${o.v}`).join('\n')}` : '', 'Para contratar, responda ACEITO, com o nome completo e o CPF. Qualquer dúvida, estou à disposição.', E.nome].filter(Boolean).join('\n\n').replace(/\u00A0/g, ' ');
 }
 function enviar({ C, s, c, ed, grava, re }, blob, nome) {

@@ -1,6 +1,7 @@
 // Gera o PDF do laudo direto no aparelho (pdfmake). O padrão é o layout do Modelo v0.8; as variações vêm de layout.js.
 // Tipos: recebimento de imóvel, de obra e de áreas comuns. Fontes embutidas: Carlito (texto) e Montserrat (títulos).
 // Gera em duas passadas: a primeira descobre o total de folhas e as páginas da ART; a segunda sai com os números certos.
+import { paraWord } from './word.js';
 import { TIPOS_IMOVEL, condDe, acharItem, gruposDoAmbiente, grupoDoItem, docsDe, pacote, ordenarEq, instrumento, temFissurometro, COM_MEDIDA } from './roteiro.js';
 import { numerarNCs, porNum, ambientesOrdenados, nomeAmb, pavNome, plantas, plantaDoAmb, fotoLaudo, letrasAnexos, contarItens, situacaoAmb, motivoNA, docsRespondidos, listaClara, palavra, Palavra, fotosEntrega } from './laudo.js';
 import { comVisita, proxRev, resolvida, resultado, fraseResultado, revisaoBase, dataRef } from './revisao.js';
@@ -403,7 +404,7 @@ const naFila = f => (...a) => { const r = fila.then(() => f(...a)); fila = r.cat
 export const gerarPDF = naFila(montarPDF), gerarFolhaCroqui = naFila(montarFolhaCroqui);
 // peças do laudo usadas também na proposta, no recibo (pdfproposta.js) e no relatório da assessoria (pdfassessoria.js)
 export const KIT = { colar, carregar, aplicarCores, aplicarLayout, jpeg, sobreBranco, png, arquivo, naFila, onda, card, tag, blocoFotos: (...a) => { RASC = false; return blocoFotos(...a); }, FONTES, C, MM, W, H, get LAYOUTS() { return LAYOUTS; }, estilos: () => ESTILOS(), h2: (...a) => h2(...a), ul: (...a) => ul(...a), kv: (...a) => kv(...a), tabela: (...a) => tabela(...a), th: (...a) => th(...a), medidas: () => ({ L, ML, MT, MB, LARG, ESC, ALT }) };
-async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = false, layout = null, saida = null }) {
+async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = false, layout = null, saida = null, word = false }) {
   v = { pacotes: [], pavs: [], historico: [], ...v }; // vistorias de versões anteriores
   const par = ehPar(v); if (par) { v.parecer = structuredClone(v.parecer); v.cit = structuredClone(v.cit || {}); sincronizar(v); }   // citações com o número atual de cada foto e ficha
   if (previa) { v.assinatura = null; if (v.artAss) v.artAss = { ...v.artAss, on: false }; }   // prévia: sem nenhuma assinatura de quem responde pelo laudo
@@ -1216,6 +1217,9 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const paginas = (n, pag) => { if (Array.isArray(n)) n.forEach(x => paginas(x, pag)); else if (n && typeof n === 'object') { if (typeof n.id === 'string' && n.positions?.length) pag[n.id] ??= n.positions[0].pageNumber; paginas(n.stack || n.columns || n.table?.body, pag); } return pag; };
   etapa('Montando as páginas…');
   let info = { total: 0, pag: {} }, dd = montar(info);
+  if (word) {   // o sumário leva as folhas da medição do PDF (no Word, F9 atualiza). A medição mexe na descrição: o Word usa outra, limpa
+    etapa('Gerando o Word…'); const m = await medir(montar({ total: 0, pag: {} })), d = montar({ total: 0, pag: {} }); d.content = colar(d.content); return paraWord(d, LAYOUTS, paginas(m.content, {}));
+  }
   if (so) return gerar(dd);
   await medir(dd);
   const juntos = medirFichas(dd.content);

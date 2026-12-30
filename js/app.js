@@ -1988,6 +1988,7 @@ async function telaLaudo(previa = false, denovo = false) {
       <button class="btn prim grande" id="compartilhar">Abrir em aplicativo padrão / Compartilhar</button>
       <button class="btn sec grande" id="baixar">${Ap.nomeGuardar()}</button>
       <button class="btn sec" id="ver">Ver o PDF</button>
+      ${pode('word') ? '<button class="btn link" id="word">Baixar em Word, para editar</button><p class="mini">O Word sai sem assinatura e não substitui o PDF emitido.</p>' : ''}
       <div id="digcx"></div>
       ${pronto ? `${outraCara ? '<p class="mini">Os dados da empresa ou o layout mudaram depois deste PDF. Se quiser as mudanças, gere de novo: este continua guardado.</p>' : ''}<button class="btn link" id="denovo">Gerar outro PDF</button>` : ''}
       <button class="btn link" id="reass">${V.assinatura ? 'Refazer a assinatura e gerar de novo' : 'Assinar e gerar de novo'}</button>
@@ -2015,6 +2016,11 @@ async function telaLaudo(previa = false, denovo = false) {
     const sai = async enviar => { if (await entregar(arq.b, arq.nome, enviar)) { await pdfSaiu(v.id, reg?.id, arq.dig); if (aqui()) dizer(); } };
     $('#compartilhar').onclick = () => sai(true); $('#baixar').onclick = () => sai(false);
     $('#ver').onclick = () => verArquivo(arq.b, arq.nome, reg?.id, arq.dig);
+    if ($('#word')) $('#word').onclick = async e => {
+      const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Montando o Word…';
+      try { const { gerarPDF } = await import('./pdf.js'), x = await gerarPDF({ ...v, assinatura: null, artAss: null }, { lerFoto: id => db.lerFoto(id), word: true }); await entregar(x, arq.nome.replace(/(\.pdf)?$/i, '.docx'), false); }
+      catch (x) { console.error(x); toast(`Não foi possível gerar o Word: ${x.message}`); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } }
+    };
     // os outros PDFs deste laudo, que já saíram do app
     const guardados = () => { const l = v.emitidos.filter(e => e.id !== reg?.id); $('#pdfs').innerHTML = l.length ? `<h2>Outros PDFs deste ${palavra(v)} <small>${l.length}</small> ${btnI('pdfs')}</h2><div class="pends">${Em.linhasPdf({ emitidos: l })}</div>` : ''; Em.ligarPdfs(CTX, v); };
     guardados();

@@ -16,7 +16,7 @@ const foto = async (id, max = 1100) => { const b = id && await db.lerFoto(id); r
 // "Assunto: texto" em duas partes. Sem os dois-pontos perto do começo, é só texto
 const emDuas = l => { const m = l.match(/^([^:.]{2,60}):\s+(.+)$/s); return m ? [m[1].trim(), m[2].trim().replace(/^./, x => x.toUpperCase())] : ['', l]; };
 
-async function montar(s, c, ed, { previa = false } = {}) {
+async function montar(s, c, ed, { previa = false, word = false } = {}) {
   const E = cfg.ler(), P = precos(E), rt = rtDe(E), { rec, logo, M } = await base(E), { LARG, ESC, ML, L } = M, t = tipoServ(s.tipo), pr = s.prop || {}, tx = k => T.textoDe(E, s, k), li = k => T.linhas(tx(k)), em = s.propEm || hojeISO();
   const nome = cheio(s.titulo) ? s.titulo : t.t, resp = (c?.contatos || []).find(k => k.faz?.includes('aprova') && cheio(k.nome)) || (c?.perfil === 'pessoa' ? null : (c?.contatos || []).find(k => cheio(k.nome))), pessoa = c?.perfil === 'pessoa', fem = /engenheira|arquiteta|tecnóloga|técnica/i.test(rt?.titulo || '');
   const ops = T.formasDe(s, P), comp = T.compDe(E, s).filter(x => cheio(x.t)), soma = T.somaComp(comp), abate = comp.some(x => x.k === 'abat'), recs = recursosDaProposta(E, s), doc = formatarDoc(c?.doc), ass = await assinado(E, pr.assina && !previa);
@@ -76,6 +76,6 @@ async function montar(s, c, ed, { previa = false } = {}) {
   return fazer({ ...f, pageMargins: [ML, 27 * MM, ML, 26 * MM], content: ct,
     header: pg => (pg === 1 ? null : { margin: [ML, 9 * MM, ML, 0], columns: [{ width: '*', text: '' }, { width: 'auto', stack: [lp] }] }),
     footer: (pg, tot) => (pg === 1 ? { margin: [ML, 5 * MM, ML, 0], stack: contato.map(x => ({ text: x, font: 'Mont', fontSize: 7.4, color: C.cinza, alignment: 'center', margin: [0, 0, 0, 2] })) } : f.footer(pg, tot)),
-    background: pg => [...(marca && pg > 1 ? [{ ...marca, absolutePosition: { x: (W - larg) / 2, y: (H - marca.h) / 2 } }] : []), ...(L.fundo === 'faixa' ? f.background() : [])] }, rec);
+    background: pg => [...(marca && pg > 1 ? [{ ...marca, absolutePosition: { x: (W - larg) / 2, y: (H - marca.h) / 2 } }] : []), ...(L.fundo === 'faixa' ? f.background() : [])] }, rec, word);
 }
 export const gerarPropostaCompleta = K.naFila(montar);

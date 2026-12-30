@@ -8,6 +8,7 @@ export const FUNCOES = [
   { k: 'laudos', g: 'laudo', t: 'Vistorias e laudos', s: 'criar, preencher e fotografar' },
   { k: 'emitir', g: 'laudo', t: 'Gerar o PDF do laudo', s: 'desligada: a pessoa preenche e vê a prévia', pede: ['laudos'] },
   { k: 'ia', g: 'laudo', t: 'Inteligência artificial', s: 'rascunho e conferência de textos', pede: ['laudos'] },
+  { k: 'word', g: 'laudo', t: 'Arquivos em Word', s: 'gerar laudo e proposta editáveis, para ajustar fora do app' },
   { k: 'clientes', g: 'atende', t: 'Clientes', s: 'cadastro, contatos e imóveis' },
   { k: 'servicos', g: 'atende', t: 'Serviços', s: 'pedidos, etapas e entregas', pede: ['clientes'] },
   { k: 'agenda', g: 'atende', t: 'Agenda e tarefas', s: 'compromissos, Google Agenda e reuniões pelo Meet' },

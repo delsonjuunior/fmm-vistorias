@@ -1,4 +1,5 @@
 // Proposta de serviço e recibo em PDF, com as cores, o logo e o layout-padrão da empresa. O cabeçalho e o rodapé servem também ao relatório da assessoria.
+import { paraWord } from './word.js';
 import { revistoriaTexto } from './propextra.js';
 import { KIT as K, formatarDoc } from './pdf.js';
 import * as cfg from './config.js';
@@ -18,7 +19,7 @@ export async function base(E) {
   if (b) { const l = await K.sobreBranco(b), s = Math.min(44 * MM / l.w, 20 * MM / l.h); logo = { image: l.url, width: l.w * s }; } else logo = { svg: rec.logo.replace(/#B15C34/gi, C.terra), width: 36 * MM };
   return { rec, logo, M: K.medidas() };
 }
-export const fazer = (dd, rec) => { dd.content = K.colar(dd.content); return K.arquivo(window.pdfMake.createPdf(dd, K.LAYOUTS, K.FONTES, rec.vfs)); };
+export const fazer = (dd, rec, word) => { dd.content = K.colar(dd.content); return word ? paraWord(dd, K.LAYOUTS) : K.arquivo(window.pdfMake.createPdf(dd, K.LAYOUTS, K.FONTES, rec.vfs)); };
 const contato = E => [E.nome, E.site, E.telefone].filter(cheio).join(' · ');
 // logo à esquerda; à direita, o tipo do documento, o destaque e a data
 export const cabecalho = (logo, tipo, destaque, data) => ({ table: { widths: ['*', 'auto'], body: [[{ stack: [logo] }, { alignment: 'right', stack: [{ text: tipo, font: 'Mont', fontSize: 7.4, characterSpacing: 1.2, color: C.cinza }, { text: destaque, font: 'Mont', bold: true, fontSize: 13, color: C.graf, margin: [0, 2, 0, 1] }, { text: data, fontSize: 9.5, color: C.cinza }] }]] }, layout: 'noBorders' });
@@ -36,7 +37,7 @@ export async function assinado(E, usar) { const rt = rtDe(E), b = usar && rt?.as
 export const linhaAss = (LA, ls, img) => ({ width: LA, stack: [img ? { image: img.image, width: img.width, alignment: 'center', margin: [0, Math.max(0, 18 * MM - img.h), 0, -2] } : { text: ' ', fontSize: 1, margin: [0, 16 * MM, 0, 0] }, { canvas: [{ type: 'line', x1: 0, y1: 0, x2: LA, y2: 0, lineWidth: 0.7, lineColor: C.graf }], margin: [0, 0, 0, 3] }, ...ls.filter(l => cheio(l.text)).map(l => ({ alignment: 'center', fontSize: 9, ...l }))] });
 
 // s: serviço; c: cliente; ed: imóvel (ou null)
-async function montarProposta(s, c, ed, { previa = false } = {}) {
+async function montarProposta(s, c, ed, { previa = false, word = false } = {}) {
   const E = cfg.ler(), P = precos(E), rt = rtDe(E), { rec, logo, M } = await base(E), { LARG, ESC } = M, t = tipoServ(s.tipo), pr = s.prop || {}, tx = k => textoDe(E, s, k), li = k => linhas(tx(k));
   const nome = cheio(s.titulo) ? s.titulo : t.t, resp = (c?.contatos || []).find(k => k.faz?.includes('aprova') && cheio(k.nome)) || (c?.perfil === 'pessoa' ? null : (c?.contatos || []).find(k => cheio(k.nome))), em = s.propEm || hojeISO();
   let n = 0; const sec = tit => K.h2(`${++n}. ${tit}`), par = (text, o = {}) => ({ text, style: 'p', ...o });
@@ -71,7 +72,7 @@ async function montarProposta(s, c, ed, { previa = false } = {}) {
   ]; };
   let folhas = 0; const gerar = junta => {
     const d = folha(E, M, `Proposta ${s.numero || ''} – ${nome}`, s.numero ? `Proposta ${s.numero} · ` : ''), pe = d.footer, e = d.defaultStyle;
-    return fazer({ ...d, ...(junta ? { pageMargins: [d.pageMargins[0], 13 * MM, d.pageMargins[2], d.pageMargins[3]], defaultStyle: { ...e, fontSize: e.fontSize * 0.965, lineHeight: Math.min(e.lineHeight, 1.05) } } : {}), footer: (pg, tot) => { folhas = tot; return pe(pg, tot); }, content: conteudo() }, rec);
+    return fazer({ ...d, ...(junta ? { pageMargins: [d.pageMargins[0], 13 * MM, d.pageMargins[2], d.pageMargins[3]], defaultStyle: { ...e, fontSize: e.fontSize * 0.965, lineHeight: Math.min(e.lineHeight, 1.05) } } : {}), footer: (pg, tot) => { folhas = tot; return pe(pg, tot); }, content: conteudo() }, rec, word);
   };
   // três folhas ou mais, quase sempre só com o aceite na última: letra, linhas e margem de cima um pouco menores, se com isso couber numa folha a menos
   const b = await gerar(false), n1f = folhas; if (n1f < 3) return b;

@@ -17,6 +17,7 @@ import { dica } from './prazo.js';
 import { guardarFoto, naTela } from './guarda.js';
 import { usados } from './sinc.js';
 import * as X from './propextra.js';
+import { pode } from './acesso.js';
 
 const { cheio } = R;
 let aberta = '';   // a parte aberta continua aberta quando a tela é refeita
@@ -51,7 +52,7 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
     ${X.blocoRevistoria(D, s)}
     <div id="pmodo" class="topo0">${chips({ modo }, 'modo', 'Formato', [['c', 'Completa: capa e capítulos'], ['r', 'Resumida: duas folhas']], true)}</div>
     ${falta.length ? `<div class="aviso"><b>Antes de enviar</b><ul class="lista-s">${falta.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
-    <div class="acoes topo0"><button class="btn prim grande" id="pver">Ver a proposta em PDF</button><button class="btn sec" id="penv">${env ? 'Enviar de novo' : 'Enviar a proposta'}</button></div>
+    <div class="acoes topo0"><button class="btn prim grande" id="pver">Ver a proposta em PDF</button><button class="btn sec" id="penv">${env ? 'Enviar de novo' : 'Enviar a proposta'}</button>${pode('word') ? '<button class="btn link" id="pword">Baixar em Word, para editar</button>' : ''}</div>
     ${env ? `<p class="mini">Enviada em ${G.dataBR(s.propEm)}${s.rev ? `, revisão ${rv(s.rev)}` : ''}.${mudou ? ' <b class="t">O valor mudou depois do envio.</b>' : ''} Para mandar outra versão, <button class="btn link junto" id="prev">crie a revisão ${rv((s.rev || 0) + 1)}</button>.</p>` : ''}
     <div id="parqs">${X.blocoArquivos(s)}</div>
     <h2>Conteúdo</h2><p class="mini">${s.enviado?.tx ? 'Os textos são os da última versão enviada.' : `Os textos vêm do modelo da empresa para "${esc(t.t)}".`} O que você mudar aqui vale só para esta proposta. Para mudar o modelo, vá em <a class="t" href="#/gestao/precos/textos/${s.tipo}">Textos da proposta</a>.</p>${env ? '' : botaoIA(s)}
@@ -88,12 +89,13 @@ export function telaProposta({ C, D, s, re, pagina, guardar, grava, c, ed }) {
   if (q('[data-cmais]')) q('[data-cmais]').onclick = () => { minha().push({ t: '', k: '', v: 0 }); guardar(); re().then(() => { const l = [...qs('[data-cl] [data-f="t"]')].at(-1); l?.focus(); }); };
   if (q('[data-csoma]')) q('[data-csoma]').onclick = async () => { s.valor = soma; await grava(); re(); }; const cq = q('[data-pt="comp"] .linha2'); if (cq) ligarCampos(cq, pr, guardar);
   // PDF e envio
-  const pdf = async (b, f) => {
+  const pdf = async (b, f, op) => {
     const x = b.textContent; if (!(s.valor > 0)) return C.toast('Informe o valor da proposta.'); b.disabled = true; b.textContent = 'Montando a proposta…';
-    try { if (!cheio(s.numero)) s.numero = prox(); if (!s.validade) s.validade = G.maisDias(s.propEm || G.hojeISO(), P.validade || 30); if (c && !pr.area && ed?.area) pr.area = G.num(ed.area); pr.modo ||= modo; await grava(); await f(await montar(s, c, ed), nomeArq(s, c)); }
+    try { if (!cheio(s.numero)) s.numero = prox(); if (!s.validade) s.validade = G.maisDias(s.propEm || G.hojeISO(), P.validade || 30); if (c && !pr.area && ed?.area) pr.area = G.num(ed.area); pr.modo ||= modo; await grava(); await f(await montar(s, c, ed, op), nomeArq(s, c)); }
     catch (e) { console.error(e); C.toast(`Não foi possível montar a proposta: ${e.message}`, 5000); } finally { if (b.isConnected) { b.disabled = false; b.textContent = x; } } };
   $('#pver').onclick = e => pdf(e.currentTarget, async (b, n) => { telaArquivo(C, b, n); });
   $('#penv').onclick = e => pdf(e.currentTarget, async (b, n) => enviar({ C, s, c, ed, grava, re }, b, n));
+  if ($('#pword')) $('#pword').onclick = e => pdf(e.currentTarget, async (b, n) => C.entregar(b, n.replace(/\.pdf$/, '.docx'), false), { word: true });
   if ($('#prev')) $('#prev').onclick = async () => { T.novaRevisao(s); await grava(); C.toast(`Revisão ${rv(s.rev)} criada. Ajuste o que mudou e envie.`, 4000); re(); };
 }
 export async function montar(s, c, ed, op = {}) { return T.modoDe(s) === 'c' ? (await import('./pdfcomercial.js')).gerarPropostaCompleta(s, c, ed, op) : (await import('./pdfproposta.js')).gerarProposta(s, c, ed, op); }

@@ -121,6 +121,7 @@ export function corpo(X) {
   if (rev) {
     const ac = RV.acompanhantes ? X.porQuem(RV.acompanhantes) : '';
     if (varias(v)) cond.push(...[fraseAcomp(v, X.porQuem)].filter(Boolean)); else if (vi.acompanhantes) cond.push(`A vistoria de ${dA} foi acompanhada ${X.porQuem(vi.acompanhantes)}.`);
+    if (vi.equipe?.trim()) cond.push(`Participaram da vistoria: ${vi.equipe.trim().replace(/[.;]+$/, '')}.`);
     if (oc || ac) cond.push(`A nova vistoria, em ${dN}, foi acompanhada ${oc}${oc && ac ? `${oc.includes(',') ? ',' : ''} e ` : ''}${ac}.`);
   } else {
     const comOc = oc && !['nao', 'aus'].includes(acessoDe(v));

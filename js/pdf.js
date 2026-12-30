@@ -634,7 +634,7 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     const prox = proxRev(v.revisao), quemRep = caut ? v.cautelar.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso) && `${v.cautelar.ocupante} (${(v.cautelar.ocupanteCond || 'ocupante').toLowerCase()})` : (x => x && `${x} (${P.execRot.toLowerCase()})`)((rev && !sai ? RV : vi).representante);
     const dEles = resumoOrigem(saem.filter(f => img[fid(f)]));
     const semVist = par && !temVistoria(v), qIdas = semVist ? null : IDA.quadroIdas(v), temp = !qIdas && IDA.tempoFrase(vi);
-    const acomp = semVist ? [] : [rev && !sai ? RV.acompanhantes : qIdas ? '' : vi.acompanhantes, quemRep], equipe = TEC && vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : [], [lVist, ...lRev] = REV.linhasVisita(v, `${TEC ? datasVist(X) : IDA.datasIdas(v)}${temp ? `, ${temp}` : ''}`);
+    const acomp = semVist ? [] : [rev && !sai ? RV.acompanhantes : qIdas ? '' : vi.acompanhantes, quemRep], equipe = vi.equipe ? [['Equipe da vistoria', semPonto(vi.equipe)]] : [], [lVist, ...lRev] = REV.linhasVisita(v, `${TEC ? datasVist(X) : IDA.datasIdas(v)}${temp ? `, ${temp}` : ''}`);
     if (lRev.length && RV.acompanhantes && !quemRep) { lRev[0][1] += `, acompanhada ${porQuem(RV.acompanhantes)}`; acomp.length = 0; }
     ct.push(h2('Folha de controle', 'controle'),
       kv([[Doc, `nº ${v.numero}`], ['Tipo', P.tipoCtrl || 'Vistoria de entrega e recebimento de obra (ABNT NBR 13752:2024, item 7.3.3.6)'], ...(caut && textoNivel(v) ? [['Nível da vistoria', textoNivel(v).replace(/^Nível (\d): /, 'Nível $1 – ')]] : []),

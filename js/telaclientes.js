@@ -366,7 +366,7 @@ async function criar(cli, ed, tipo, objeto, base) {
 }
 // o trabalho aberto a partir de um serviço da Gestão leva a data combinada e o relato, e o serviço passa para "em execução"
 async function ligarServico(v, cli, ed) {
-  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; levarNotificacao(v, s); if (cheio(s.obs)) v.relato = s.obs.trim(); if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
+  if (doServ) { const { mudarEtapa } = await import('./gestao.js'), s = doServ; doServ = null; v.servicoId = s.id; levarNotificacao(v, s); if (cheio(s.obs)) v.relato = s.obs.trim(); if (s.vistoria && v.vistoria && v.parecer?.vist !== 'nao') { v.vistoria.data = s.vistoria; if (v.parecer) v.parecer.vist = 'sim'; } if (v.compra && /parecer/i.test((await import('./propostas.js')).textoDe(cfg.ler(), s, 'ent'))) v.compra.doc = 'parecer'; if (s.edId === '' && ed) s.edId = ed.id; if (s.equipe?.length && v.vistoria) v.vistoria.equipe = cfg.ler().engenheiros.filter(e => s.equipe.includes(e.id) && cheio(e.nome)).map(e => [e.nome, e.titulo].filter(cheio).join(', ')).join('; '); if (s.etapa === 'fechado') mudarEtapa(s, 'execucao'); await db.gravar('servicos', s); }
 }
 
 // ---------- no laudo: escolher do cadastro, completar e comparar ----------

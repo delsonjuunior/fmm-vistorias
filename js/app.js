@@ -598,6 +598,19 @@ async function testarLocal(refaz) {
   if (g.erro === 2 || g.erro === 3) return toast(`O aparelho não achou um local preciso agora${g.longe ? ` (erro de ${g.longe} m)` : ''}. O app tenta de novo em cada foto.`, 6000);
   await noTrabalho(id, v => { v.opcionais.fotoLocal = false; }); volta(); toast(g.erro === 1 ? 'O local não foi autorizado. Libere a localização para este app nas configurações do aparelho e ligue de novo.' : 'Este aparelho não informa o local.', 7000);
 }
+// quem da empresa foi à vistoria: tocar no nome põe ou tira da linha da equipe
+const membro = e => [e.nome, e.titulo].filter(cheio).join(', ');
+function chipsEquipe() {
+  const l = cfg.ler().engenheiros.filter(e => cheio(e.nome)), atual = String(V.vistoria.equipe || '');
+  return l.length > 1 ? `<div class="chips" role="group" aria-label="Quem participou da vistoria">${l.map(e => `<button type="button" class="chip ${atual.includes(e.nome) ? 'on' : ''}" aria-pressed="${atual.includes(e.nome)}" data-eqp="${esc(e.id)}">${esc(e.nome)}</button>`).join('')}</div>` : '';
+}
+function ligarEquipe() {
+  app.querySelectorAll('[data-eqp]').forEach(b => { b.onclick = () => {
+    const e = cfg.ler().engenheiros.find(x => x.id === b.dataset.eqp), partes = String(V.vistoria.equipe || '').split(';').map(x => x.trim()).filter(Boolean), tinha = partes.some(x => x.includes(e.nome));
+    const novo = (tinha ? partes.filter(x => !x.includes(e.nome)) : [...partes, membro(e)]).join('; '), i = app.querySelector('[data-c="vistoria.equipe"]');
+    definir('vistoria.equipe', novo); salvar(); if (i) i.value = novo; b.classList.toggle('on', !tinha); b.setAttribute('aria-pressed', !tinha);
+  }; });
+}
 function telaDados() {
   if (abertas.id !== V.id) abertas = { id: V.id, s: new Set() };
   const caut = ehCaut(), via = ehVia(), K = V.cautelar, insp = Tec.ehInsp(V), inv = Tec.ehInv(V), compra = Tec.ehCompra(V), par = ehPar(V), foi = !par || temVistoria(V), tecn = insp || inv || compra, loc = ehLoc(V), doc = palavra(V);   // foi: houve ida ao local
@@ -634,7 +647,7 @@ function telaDados() {
     ${Ida.blocoTempo(CTX, V.vistoria, 'vistoria')}
     ${campo(caut ? 'Quem acompanhou (além do ocupante, se houver)' : `Quem acompanhou (ex.: Sr. João Silva, ${compra ? 'corretor' : loc ? 'locatário' : 'contratante'})`, 'vistoria.acompanhantes')}
     ${Ida.blocoFeito(CTX)}
-    ${tecn || par || loc ? campo('Equipe que participou (nome e função)', 'vistoria.equipe', 'text', 'placeholder="ex.: João Silva, estagiário de engenharia"') : ''}
+    ${campo('Equipe que participou (nome e função)', 'vistoria.equipe', 'text', 'placeholder="ex.: João Silva, estagiário de engenharia"')}${chipsEquipe()}
     ${caut || tecn || par || loc ? '' : campo(V.tipoLaudo === 'obra' ? 'Representante da empresa executora (se houver)' : 'Representante da construtora (se houver)', 'vistoria.representante')}
     ${!pedeForn(V) ? '' : `<div class="bloco forn" id="forn"><span class="rot">O que estava ligado no dia ${btnI('forn')}</span>${FORN.map(([k, t]) => `<div class="tst-q"><span>${t}</span><div class="chips" role="group" aria-label="${t}">${[[true, 'Sim'], [false, 'Não']].map(([x, r]) => `<button type="button" class="chip ${V.vistoria[k] === x ? 'on' : ''}" data-forn="${k}" data-fv="${x}" aria-pressed="${V.vistoria[k] === x}">${r}</button>`).join('')}</div></div>`).join('')}</div>`}
     ${campo(via ? 'Trechos não vistoriados e motivo (se houver)' : 'Locais não acessados e motivo (se houver)', 'vistoria.naoAcessados', 'area')}
@@ -686,6 +699,7 @@ function telaDados() {
   // o que chega um instante depois (botão de copiar, bloco do cliente e dica do número) já entra com o tamanho de antes: a tela não pula
   const redesenhar = () => { const y = scrollY, antes = ['copiard', 'clbloco', 'num-dica'].map(k => [k, $(`#${k}`)]); telaDados(); antes.forEach(([k, e]) => { const n = $(`#${k}`); if (e && n) { n.hidden = e.hidden; n.innerHTML = e.innerHTML; } }); scrollTo(0, y); };
   const ix = indice(partesDosTitulos());
+  ligarEquipe();
   if ($('#trocat')) $('#trocat').onclick = () => trocarTipo(CTX, () => { telaDados(); scrollTo(0, 0); });
   $('.voltar').addEventListener('click', e => { if (nuncaGravado(V)) { e.preventDefault(); location.hash = '#/nova'; } });   // tocou no tipo errado: volta para a escolha
   app.querySelectorAll('[data-parte]').forEach(d => { d.ontoggle = () => { if (d.isConnected) abertas.s[d.open ? 'add' : 'delete'](d.dataset.parte); }; });
@@ -807,7 +821,7 @@ function telaVistoria() {
       const i = V.ambientes.indexOf(a);
       const p = progressoAmbiente(a, V);
       const nNc = V.ncs.filter(n => n.ambId === a.id).length, nFt = fotosGerais(a).length;
-      return `${cab(a)}<div class="amb-row"><a class="cartao amb" href="#/v/${V.id}/a/${a.id}">
+      return `${cab(a)}<div class="amb-row" data-amb="${a.id}" data-grp="${a.tipo === 'G' || a.tipo === 'P' ? a.tipo : pavDe(V, a)?.id || '-'}">${organizando && a.tipo !== 'G' && a.tipo !== 'P' ? `<button type="button" class="puxa" data-puxa aria-label="Arrastar ${esc(a.nome)} para mudar a ordem" title="Arraste para mudar a ordem">⠿</button>` : ''}<a class="cartao amb" href="#/v/${V.id}/a/${a.id}">
         <b><span class="sigla">${esc(a.sigla)}</span> ${esc(a.nome)}</b>
         <span class="barra"><i style="width:${p.total ? Math.round(100 * p.feitos / p.total) : 0}%"></i></span>
         <span class="mini">${p.feitos} de ${p.total} itens${nNc ? ` · <b class="t">${nNc} ${pre}</b>` : ''}${nFt ? ` · ${nFt > 1 ? `${nFt} fotos` : 'com foto'}` : ''}</span></a>
@@ -857,8 +871,31 @@ function telaVistoria() {
     [V.ambientes[i], V.ambientes[j]] = [V.ambientes[j], V.ambientes[i]];
     salvar(); telaVistoria();
   };
-  app.querySelectorAll('[data-sobe]').forEach(b => b.onclick = () => mover(+b.dataset.sobe, -1));
-  app.querySelectorAll('[data-desce]').forEach(b => b.onclick = () => mover(+b.dataset.desce, 1));
+  // pelas setas: a tela anda junto, para a mesma seta continuar debaixo do dedo e dar para tocar várias vezes
+  const seta = (b, i, d, qual) => { const antes = b.getBoundingClientRect().top, id = V.ambientes[i].id; mover(i, d); const n = app.querySelector(`[data-amb="${id}"] [data-${qual}]`); if (n) { scrollBy(0, n.getBoundingClientRect().top - antes); n.focus({ preventScroll: true }); } };
+  app.querySelectorAll('[data-sobe]').forEach(b => b.onclick = () => seta(b, +b.dataset.sobe, -1, 'sobe'));
+  app.querySelectorAll('[data-desce]').forEach(b => b.onclick = () => seta(b, +b.dataset.desce, 1, 'desce'));
+  app.querySelectorAll('[data-puxa]').forEach(h => arrastarAmbiente(h));
+}
+// arrastar pelo punho: a linha acompanha o dedo entre as do mesmo pavimento; a ordem é gravada ao soltar
+function arrastarAmbiente(punho) {
+  punho.onpointerdown = e => {
+    if (e.button) return; e.preventDefault();
+    const linha = punho.closest('.amb-row'), grupo = linha.dataset.grp, lista = linha.parentElement; let y = e.clientY, rola = 0, mexeu = false;
+    punho.setPointerCapture(e.pointerId); linha.classList.add('puxando');
+    const coloca = x => {
+      const alvo = [...lista.querySelectorAll(`.amb-row[data-grp="${grupo}"]`)].find(r => { if (r === linha) return false; const q = r.getBoundingClientRect(); return y >= q.top && y <= q.bottom && x >= q.left && x <= q.right; });
+      if (!alvo) return; const depois = linha.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING; lista.insertBefore(linha, depois ? alvo.nextSibling : alvo); mexeu = true;
+    };
+    let px = e.clientX;
+    const anda = () => { const v = y < 90 ? -9 : y > innerHeight - 90 ? 9 : 0; if (v) { scrollBy(0, v); coloca(px); } rola = requestAnimationFrame(anda); }; rola = requestAnimationFrame(anda);
+    punho.onpointermove = m => { y = m.clientY; px = m.clientX; coloca(px); };
+    punho.onpointerup = punho.onpointercancel = () => {
+      cancelAnimationFrame(rola); punho.onpointermove = punho.onpointerup = punho.onpointercancel = null; linha.classList.remove('puxando'); if (!mexeu) return;
+      const ids = [...lista.querySelectorAll(`.amb-row[data-grp="${grupo}"]`)].map(r => r.dataset.amb), vagas = V.ambientes.map((a, i) => (ids.includes(a.id) ? i : -1)).filter(i => i >= 0), novos = ids.map(id => V.ambientes.find(a => a.id === id));
+      vagas.forEach((i, k) => { V.ambientes[i] = novos[k]; }); salvar(); const s = scrollY; telaVistoria(); scrollTo(0, s);
+    };
+  };
 }
 const tiposAmb = () => (Tec.perfil(V) ? Tec.perfil(V).locais : ehCaut() ? TIPOS_AMB_CAUTELAR[V.cautelar.objeto] : Object.fromEntries(Object.entries(TIPOS_AMBIENTE).filter(([k]) => k !== 'G')));
 const sugeridos = () => (Tec.perfil(V) ? Tec.locaisSugeridos(V) : ehCaut() ? AMBIENTES_CAUTELAR[V.cautelar.objeto].filter(a => a.tipo !== 'I' || nivelDe(V) !== '1') : V.tipoLaudo === 'areas' ? AMBIENTES_AREAS : AMBIENTES_SUGERIDOS);

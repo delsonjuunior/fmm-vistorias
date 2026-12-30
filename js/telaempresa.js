@@ -7,22 +7,22 @@ import { padraoDaEmpresa } from './layout.js';
 import { cfgIA, nomeIA } from './ia.js';
 import { CONFERIDO } from './normas.js';
 import { QUANDO, quandoDe, doApp } from './caso.js';
-import { esc, campo, area, chave, chips, ligarCampos } from './campos.js';
-import { naTela, guardarFoto, naoGravou } from './guarda.js';
+import { esc, campo, area, chave, chips, dinheiro, ligarCampos } from './campos.js';
+import { naTela, guardarFoto, andamento, naoGravou } from './guarda.js';
 import { lerChave } from './pix.js';
 import { lerTag } from './link.js';
 import { telaModelos } from './telamodelos.js';
 import { linhaConta } from './telaonline.js';
 import { estadoDe, novoDe } from './telausuarios.js';
 import { situacao } from './sinc.js';
-import { online, ondeFica, veValores, daGestao, soLer } from './acesso.js';
+import { online, ondeFica, veValores, daGestao, soLer, pode } from './acesso.js';
 
 const cheio = s => String(s ?? '').trim() !== '', pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const CARGOS = ['Engenheiro Civil', 'Engenheira Civil', 'Arquiteto e Urbanista', 'Arquiteta e Urbanista', 'Técnico em Edificações', 'Técnica em Edificações', 'Engenheiro de Segurança do Trabalho', 'Engenheira de Segurança do Trabalho', 'Tecnólogo em Construção Civil', 'Tecnóloga em Construção Civil'];
 const FALTA = [['cnpj', 'CNPJ'], ['endereco', 'endereço'], ['telefone', 'telefone'], ['email', 'e-mail'], ['cidade', 'cidade'], ['pix', 'chave PIX']];
 let C = null;
 const gravar = E => { cfg.salvar(E); const s = document.querySelector('#salvo'); if (s) s.textContent = 'salvo ✓'; };
-const calib = e => { if (!cheio(e.calVal)) return null; const d = G.entre(G.hojeISO(), e.calVal); return { d, t: d < 0 ? `calibração vencida em ${G.dataBR(e.calVal)}` : `calibração até ${G.dataBR(e.calVal)}`, al: d <= 45 }; };
+const calib = e => { if (!cheio(e.calVal)) return null; const d = G.entre(G.hojeISO(), e.calVal); return { d, t: d < 0 ? `calibração vencida em ${G.dataBR(e.calVal)}` : `calibração até ${G.dataBR(e.calVal)}`, al: d <= G.CALIBRA_AVISO }; };
 const rtDe = E => E.engenheiros.find(g => g.id === E.rtId) || E.engenheiros[0] || {};
 
 export function telaEmpresa(ctx, sub) { C = ctx; const E = cfg.ler(); return ({ dados: telaDados, equipe: telaEquipe, equipamentos: telaEquip, modelos: () => telaModelos(C) }[sub] || telaResumo)(E); }
@@ -125,6 +125,12 @@ function telaEquipe(E, aberto = '') {
 const foco = s => { const d = document.querySelector(s); d?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); d?.querySelector('input:not([type=file]),textarea')?.focus({ preventScroll: true }); };
 
 // ---------- equipamentos ----------
+// cada folha do certificado vira uma imagem: é o que o anexo do laudo usa
+async function paginasCert(f) {
+  const bs = [];
+  if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { const { abrirPdf } = await import('./artpdf.js'), pdf = await abrirPdf(f); try { for (let i = 1; i <= Math.min(pdf.n, 12); i++) { const cv = await pdf.pagina(i, 1654); bs.push(await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85))); cv.width = cv.height = 0; } } finally { pdf.fechar(); } } else bs.push(await db.prepararFoto(f, 2000));
+  const pags = []; for (const b of bs) { const id = db.uid(); await db.salvarFoto(id, b); pags.push({ id }); } return pags;
+}
 const resumoEq = e => esc([e.modelo, { sempre: 'sempre marcado', nunca: 'só quando você marcar' }[quandoDe(e)]].filter(cheio).join(' · ') || 'toque para preencher');
 function telaEquip(E, aberto = '') {
   const refaz = (a = '') => { const y = scrollY; telaEquip(E, a); scrollTo(0, y); }, L = E.equipamentos;
@@ -133,6 +139,11 @@ function telaEquip(E, aberto = '') {
     ${L.map(e => { const c = calib(e); return `<details class="cartao ctt eqp" data-q="${e.id}" ${aberto === e.id ? 'open' : ''}><summary><span class="av eq">${e.fotoId ? `<img data-im="${e.fotoId}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.400"/></svg>'}</span><span class="cli-t"><b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${resumoEq(e)}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}</span></summary>
       <div class="form">${campo(e, 'nome', 'Nome')}${campo(e, 'modelo', 'Marca e modelo')}${campo(e, 'uso', 'Para que serve na vistoria')}
         <div class="linha2">${campo(e, 'calibracao', 'Certificado ou nº de série', 'placeholder="opcional"')}${campo(e, 'calVal', 'Calibração válida até', '', 'date')}</div>
+        <div class="linha2">${campo(e, 'compra', 'Data da compra', '', 'date')}${dinheiro(e, 'valor', 'Valor investido')}</div>
+        <div data-cond>${chips({ cond: e.cond || '' }, 'cond', 'Comprado', [['novo', 'Novo'], ['semi', 'Seminovo']])}</div>
+        <p class="mini">${pode('financeiro') ? 'Com o valor preenchido, a compra entra sozinha em <a class="t" href="#/gestao/investimentos">Investimentos</a>.' : 'O lançamento em Investimentos é feito por quem tem a função Financeiro.'}</p>
+        <div class="linha2 bts"><label class="btn sec">${e.cert?.pags?.length ? 'Trocar o certificado' : '+ Certificado de calibração'}<input type="file" accept="image/*,application/pdf,.pdf" data-cert hidden></label>${e.cert?.pags?.length ? '<button type="button" class="btn sec perigo" data-certx>Tirar o certificado</button>' : ''}</div>
+        ${e.cert?.pags?.length ? `<p class="mini">Certificado guardado: ${e.cert.pags.length} ${e.cert.pags.length === 1 ? 'página' : 'páginas'}. Para anexar a um laudo, abra o laudo › Outros anexos › Certificado de equipamento.</p>` : ''}
         <div class="linha2 bts"><label class="btn sec">${e.fotoId ? 'Trocar a foto' : '+ Foto'}<input type="file" accept="image/*" data-ft hidden></label><button class="btn sec perigo" data-rem>Remover</button></div>
         <div data-qd>${chips({ q: quandoDe(e) }, 'q', 'Já vem marcado no laudo novo', QUANDO.filter(([k]) => k !== 'auto' || doApp(e.id)), true)}</div></div></details>`; }).join('')}
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button></main>`;
@@ -140,6 +151,12 @@ function telaEquip(E, aberto = '') {
     const e = L.find(x => x.id === d.dataset.q), q = s => d.querySelector(s); let era = JSON.stringify([e.nome, e.modelo, e.calVal, e.quando]);
     const w = { q: quandoDe(e) }; ligarCampos(d, e, () => gravar(E), () => ver()); ligarCampos(q('[data-qd]'), w, () => { e.quando = w.q; e.marcado = w.q === 'sempre' || (w.q === 'auto' && e.marcado); gravar(E); ver(); q('[data-qd]').querySelectorAll('.chip').forEach(b => { const on = b.dataset.v === w.q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
     const ver = () => { const a = JSON.stringify([e.nome, e.modelo, e.calVal, e.quando]); if (a === era) return; era = a; const c = calib(e), t = d.querySelector('.cli-t'); t.innerHTML = `<b>${esc(e.nome || 'Equipamento sem nome')}</b><span>${resumoEq(e)}</span>${c ? `<span class="${c.al ? 'al' : ''}">${esc(c.t)}</span>` : ''}`; };
+    // compra: o investimento acompanha o que está no equipamento
+    const investe = () => { if (pode('financeiro')) G.investimentoDoEq(e).catch(x => naoGravou(x, 'O investimento')); };
+    d.querySelectorAll('[data-f="compra"],[data-f="valor"],[data-f="nome"],[data-f="modelo"]').forEach(i => i.addEventListener('change', investe));
+    const c0 = { cond: e.cond || '' }; ligarCampos(q('[data-cond]'), c0, () => { e.cond = c0.cond; gravar(E); investe(); q('[data-cond]').querySelectorAll('.chip').forEach(b => { const on = b.dataset.v === c0.cond; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
+    q('[data-cert]').onchange = async x => { const f = x.target.files[0], volta = naTela(refaz); if (!f) return; const ant = e.cert?.pags || []; let pags; const av = andamento('Lendo o certificado…'); try { pags = await paginasCert(f); } catch (err) { console.error(err); return C.toast('O arquivo não abriu. Use um PDF ou uma foto.', 5000); } finally { av.fim(); } if (!pags.length) return; e.cert = { nome: f.name, pags }; gravar(E); for (const p of ant) await db.excluirFoto(p.id); volta(e.id); };
+    if (q('[data-certx]')) q('[data-certx]').onclick = () => C.confirmar('Tirar o certificado deste equipamento? Os laudos que já o anexaram continuam com ele.', 'Tirar', async () => { const ant = e.cert?.pags || []; delete e.cert; gravar(E); for (const p of ant) await db.excluirFoto(p.id); refaz(e.id); });
     q('[data-ft]').onchange = async x => { const f = x.target.files[0], volta = naTela(refaz); if (!f) return; const id = await guardarFoto(f, 900); if (!id) return; const ant = e.fotoId; e.fotoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta(e.id); };
     q('[data-rem]').onclick = () => C.confirmar(`Remover "${e.nome || 'equipamento'}" da lista? Os laudos já feitos continuam com ele.`, 'Remover', () => { E.equipamentos = E.equipamentos.filter(y => y !== e); (E.eqFora ||= []).push(e); gravar(E); refaz(); });   // L fica velha: ao gravar, a lista é posta em ordem e trocada por outra
   });

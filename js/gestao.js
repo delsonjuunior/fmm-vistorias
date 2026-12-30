@@ -86,7 +86,9 @@ export const COND_PAG = [['avista', 'À vista no PIX'], ['duas', 'PIX: 50% na co
 // a empresa não emite boleto: no recebimento, ele só aparece se o lançamento antigo já foi marcado assim. Para pagar uma conta, é uma forma comum
 const FORMAS = { rec: ['PIX', 'Cartão', 'Transferência', 'Dinheiro'], desp: ['PIX', 'Boleto', 'Cartão', 'Débito automático', 'Transferência', 'Dinheiro'] };
 export const formas = (atual, tipo = 'rec') => [...FORMAS[tipo], ...(atual && !FORMAS[tipo].includes(atual) ? [atual] : [])];
-export const CATS = { rec: ['Serviços', 'Reembolso', 'Outras receitas'], desp: ['ART e taxas', 'Taxa do cartão', 'Deslocamento', 'Alimentação', 'Ensaios e terceiros', 'Equipamentos', 'Calibração', 'Programas e assinaturas', 'Cursos e normas', 'Marketing', 'Contador', 'Impostos', 'Pró-labore', 'Salários e encargos', 'Aluguel, internet e telefone', 'Banco e seguros', 'Escritório e impressão', 'Outras despesas'] };
+export const CATS = { rec: ['Serviços', 'Reembolso', 'Outras receitas'], desp: ['ART e taxas', 'Taxa do cartão', 'Deslocamento', 'Alimentação', 'Ensaios e terceiros', 'Equipamentos', 'Ferramentas', 'EPIs e uniformes', 'Calibração', 'Programas e assinaturas', 'Cursos e normas', 'Marketing', 'Brindes para clientes', 'Contador', 'Impostos', 'Pró-labore', 'Salários e encargos', 'Aluguel, internet e telefone', 'Banco e seguros', 'Escritório e impressão', 'Outras despesas'] };
+export const INVESTIMENTOS = ['Equipamentos', 'Ferramentas', 'EPIs e uniformes', 'Marketing', 'Brindes para clientes', 'Programas e assinaturas', 'Cursos e normas'];
+export const CALIBRA_AVISO = 60;   // dias antes do fim da validade em que o app pede para programar a nova calibração
 export const TAREFAS = ['Ligar ou escrever', 'Reunião', 'Visita', 'Enviar proposta', 'Pedir documentos', 'Escrever o laudo', 'Entregar', 'Apresentar o laudo', 'Cobrar', 'Outra'];
 
 // reunião com o cliente: tem hora e diz como vai ser (meet, pres ou tel). A de apresentar o laudo, anotada antes de existir esse campo, conta como presencial
@@ -150,6 +152,12 @@ export async function gravarLanc(l) {
   if (t) await db.gravar('lancamentos', { ...(ja || lancNovo({ id: idTaxa(l) })), ...t }); else if (ja) await db.excluir('lancamentos', ja.id); return l;
 }
 // a despesa de uma conta fixa, excluída em um mês, deixa uma marca: sem ela, voltaria na próxima leitura
+// o valor de compra do equipamento vira um investimento: muda junto com o equipamento e sai quando o valor é apagado
+export async function investimentoDoEq(e) {
+  const id = `eq-${e.id}`, ja = await db.ler('lancamentos', id);
+  if (!(e.valor > 0)) { if (ja) await db.excluir('lancamentos', id); return; }
+  await gravarLanc({ ...(ja || lancNovo({ id, tipo: 'desp' })), tipo: 'desp', cat: 'Equipamentos', desc: [e.nome, e.modelo].filter(cheio).join(' ') || 'Equipamento', valor: e.valor, venc: e.compra || ja?.venc || hojeISO(), pago: e.compra || '', semData: !e.compra, obs: e.cond === 'semi' ? 'comprado seminovo' : e.cond === 'novo' ? 'comprado novo' : '' });
+}
 export async function excluirLanc(l) { if (l.fixa) await pular(l); else await db.excluir('lancamentos', l.id); if (l.prova) await db.excluirFoto(l.prova.id); if (l.tipo === 'rec' && await db.ler('lancamentos', idTaxa(l))) await db.excluir('lancamentos', idTaxa(l)); }
 // recebeu só uma parte: o lançamento fica com o valor que entrou, e o que falta vira outro, em aberto
 export function restante(l, recebido, venc) { const v = r2(l.valor - recebido); if (!(v > 0)) return null; const { pago, pgEm, forma, parc, meio, band, taxa, txv, liq, passou, nfNum, nfData, cobr, serie, prova, ...o } = l; return lancNovo({ ...o, id: db.uid(), valor: v, venc, desc: /^Restante: /.test(l.desc) ? l.desc : `Restante: ${l.desc || 'recebimento'}`, ...(l.nf === 'ok' ? { nf: 'emitir' } : {}) }); }
@@ -200,7 +208,7 @@ export function avisos(D, h = hojeISO()) {
     const insp = a.tipo === 'insp'; por('acomp', insp ? 8 : 9, insp ? 'renovar' : 'doc', insp ? a.t.replace('Próxima', 'Oferecer nova') : `${a.t}: ${a.dias < 0 ? 'vencido' : 'vence logo'}`, `${nomeCli(c)}${c.edifs.length > 1 ? ` · ${nomeEd(a.ed)}` : ''}`, insp ? `#/c/${c.id}/imoveis/${a.ed.id}` : `#/c/${c.id}/docs/${a.ed.id}`, a.data, { cid: c.id, eid: a.ed.id, a: insp ? 'renovar' : 'abrir' });
   }
   out.push(...avisosPrazo(D, h));   // os do processo e o da notificação da Prefeitura
-  for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= 45) por('acomp', 8, 'equip', `Calibração ${n(e.calVal) < 0 ? 'vencida' : 'perto de vencer'}`, [e.nome, e.modelo].filter(cheio).join(' · '), '#/empresa/equipamentos', e.calVal, { a: 'abrir' });
+  for (const e of D.E?.equipamentos || []) if (e.calVal && n(e.calVal) <= CALIBRA_AVISO) por('acomp', n(e.calVal) < 0 ? 3 : 8, 'equip', n(e.calVal) < 0 ? 'Calibração vencida: programar nova' : 'Programar nova calibração', [e.nome, e.modelo, `validade ${dataBR(e.calVal)}`].filter(cheio).join(' · '), '#/empresa/equipamentos', e.calVal, { a: 'abrir' });
   return out.sort((a, b) => a.u - b.u || a.d.localeCompare(b.d));
 }
 

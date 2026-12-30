@@ -22,7 +22,7 @@ const hora = a => `${a.t} ${a.s}`.match(/\b\d\d:\d\d\b/)?.[0] || '99';
 // os compromissos trocam de lugar só entre si, pelo dia e pela hora; sem hora, ficam no fim do dia deles
 export const emOrdem = l => { const c = l.filter(a => a.g === 'agenda').sort((a, b) => a.d.localeCompare(b.d) || hora(a).localeCompare(hora(b))); return l.map(a => (a.g === 'agenda' ? c.shift() : a)); };
 // pedido, proposta e prazo de processo apertado (al) pedem ação já; o resto, quando chega o dia. Renovações e documentos ficam em "Para acompanhar"
-const paraAgora = a => a.a === 'concluir' || a.al || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
+const paraAgora = a => a.a === 'concluir' || a.al || a.k === 'equip' || (a.g !== 'acomp' && (a.n <= 0 || a.g === 'pedido' || a.g === 'proposta'));
 export function separar(D, nomeTrab = v => v.numero, h = G.hojeISO()) {
   const nome = id => { const c = D.clientes.find(x => x.id === id); return c ? nomeCli(c) : ''; }, ad = adiados(h), l = [...G.avisos(D, h), ...(pode('caixa') ? avisosCaixa(D, h) : []), ...avisosHoras(D, nome, h), ...avisosDepois(D, nome, h)];
   // laudo preparado antes, sem serviço, com a vistoria para hoje ou amanhã: também é compromisso
@@ -37,6 +37,7 @@ export function frase({ k, l }) {
   const n = l.length, q = f => l.filter(f).length;
   if (k === 'pedido') return plural(n, 'pedido para responder', 'pedidos para responder'); if (k === 'agenda') return plural(n, 'compromisso hoje', 'compromissos hoje'); if (k === 'prazo') return plural(n, 'prazo ou entrega', 'prazos e entregas'); if (k === 'proposta') { const e = q(a => a.a === 'enviar'); return listaTxt([n - e && plural(n - e, 'proposta sem resposta', 'propostas sem resposta'), e && plural(e, 'revisão para enviar', 'revisões para enviar')].filter(Boolean)); } if (k === 'tarefa') return plural(n, 'tarefa', 'tarefas');
   if (k === 'dinheiro') { const r = q(a => a.k === 'receber'), p = q(a => a.k === 'pagar'), f = q(a => a.k === 'nota'); return listaTxt([r && plural(r, 'recebimento', 'recebimentos'), p && plural(p, 'conta a pagar', 'contas a pagar'), f && plural(f, 'nota a emitir', 'notas a emitir')].filter(Boolean)); }
-  return plural(n, 'serviço para concluir', 'serviços para concluir');
+  const e = q(a => a.k === 'equip');
+  return listaTxt([n - e && plural(n - e, 'serviço para concluir', 'serviços para concluir'), e && plural(e, 'calibração para programar', 'calibrações para programar')].filter(Boolean));
 }
 export const atrasados = l => l.filter(a => a.n < 0 && !['pedido', 'proposta', 'acomp'].includes(a.g)).length;

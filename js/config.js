@@ -69,7 +69,7 @@ export const reler = () => { cache = null; return ler(); };   // outra janela gr
 export const bruto = () => JSON.parse(LS.getItem(CHAVE) || 'null');
 export function trocar(c) { cache = null; LS.setItem(CHAVE, JSON.stringify(c && { ...c, google: undefined })); return ler(); }   // sem nada: volta ao de fábrica
 // imagens da empresa: logo, assinaturas, fotos dos equipamentos e dos recursos da proposta
-export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
+export const imagens = (c = ler()) => [c.logoId, c.assinaturaId, ...(c.engenheiros || []).map(e => e.assinaturaId), ...(c.equipamentos || []).map(e => e.fotoId), ...(c.equipamentos || []).flatMap(e => (e.cert?.pags || []).map(p => p.id)), ...(c.eqFora || []).map(e => e.fotoId), ...(c.recursos || []).flatMap(r => r.fotos || [])].filter(Boolean);
 
 // quem elaborou o laudo. O código pode mudar quando a conta online junta os cadastros de dois aparelhos: vale o nome escrito no laudo e, sem ele na lista, o código
 export function pessoaDo(r, c = ler()) { const l = c.engenheiros, n = String(r?.nome || '').trim(), igual = e => !!n && String(e.nome || '').trim() === n; return l.find(e => e.id === r?.engId && igual(e)) || l.find(igual) || l.find(e => e.id === r?.engId); }

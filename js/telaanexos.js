@@ -1,5 +1,6 @@
 // Outros anexos do laudo: certificados, projetos e documentos, em PDF ou foto. Entram no fim, uma página por folha.
 import * as db from './db.js';
+import * as cfg from './config.js';
 import { letrasDoLaudo, palavra } from './laudo.js';
 import { esc, campo, chave, ligarCampos } from './campos.js';
 import { naTela, noTrabalho, andamento, naoGravou } from './guarda.js';
@@ -53,6 +54,21 @@ async function docsDoCliente(v) {
   return ed ? docsDoEd(ed).flatMap(d => (ed.docs?.[d.k]?.arq || []).map(a => ({ t: d.t, a }))) : [];
 }
 
+// certificados guardados no cadastro dos equipamentos: entra no laudo só o que for escolhido, um por um
+const comCert = () => (cfg.ler().equipamentos || []).filter(e => e.cert?.pags?.length);
+const tituloCert = e => `Certificado de calibração: ${[e.nome, e.modelo].filter(Boolean).join(' ')}`.slice(0, 90);
+function escolherCert() {
+  const v = C.v(), ja = new Set((v.anexos || []).map(a => a.t));
+  const m = C.modal(`<h2>Certificado de qual equipamento?</h2><div class="opcoes esq rola">${comCert().map(e => `<button class="btn sec" data-eqc="${e.id}" ${ja.has(tituloCert(e)) ? 'disabled' : ''}>${esc(e.nome)}<small>${ja.has(tituloCert(e)) ? 'já está anexado' : esc([e.modelo, e.calVal && `validade ${e.calVal.split('-').reverse().join('/')}`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
+  m.querySelectorAll('[data-eqc]').forEach(b => { b.onclick = async () => {
+    m.remove(); const e = comCert().find(x => x.id === b.dataset.eqc), pags = [], volta = naTela(desenhar), id0 = v.id;
+    try { for (const p of e.cert.pags) { const blob = await db.lerFoto(p.id); if (!blob) continue; const id = db.uid(); await db.salvarFoto(id, blob); pags.push({ id }); } } catch (x) { return naoGravou(x, 'O certificado'); }
+    if (!pags.length) return C.toast('O arquivo do certificado não está neste aparelho.', 5000);
+    const foi = await noTrabalho(id0, w => { (w.anexos ??= []).push({ id: db.uid(), t: tituloCert(e), pags }); });
+    if (!foi) for (const p of pags) await db.excluirFoto(p.id); volta();
+  }; });
+}
+
 export function telaAnexos(ctx) { C = ctx; return desenhar(); }
 async function desenhar() {
   const v = C.v(), l = v.anexos, doc = await docsDoCliente(v), L = letrasDoLaudo(v); if (C.v() !== v || !location.hash.startsWith(`#/v/${v.id}/anexos`)) return;
@@ -65,11 +81,13 @@ async function desenhar() {
       <div class="linha2 bts"><label class="btn sec">+ Páginas<input type="file" accept="image/*,application/pdf,.pdf" multiple data-mais hidden></label><button class="btn sec perigo" data-rem>Remover anexo</button></div>
       <div class="chaves">${chave(a, 'cheia', 'Folha inteira, sem cabeçalho', 'para o documento sair no tamanho original, como a ART')}</div></div></section>`).join('')}
     <label class="btn ${l.length ? 'sec' : 'prim'} grande">${l.length ? '+ Outro anexo (PDF ou fotos)' : 'Anexar PDF ou fotos'}<input type="file" accept="image/*,application/pdf,.pdf" multiple id="anovo" hidden></label>
+    ${comCert().length ? '<button class="btn sec" id="acert">Certificado de calibração de um equipamento</button>' : ''}
     <div class="linha2 bts"><label class="btn sec">Fotografar<input type="file" accept="image/*" capture="environment" id="acam" hidden></label>${doc.length ? `<button class="btn sec" id="adoc">Da ficha do cliente</button>` : '<span></span>'}</div>
     <a class="btn ${l.length ? 'prim' : 'sec'} grande" href="#/v/${v.id}">Concluir ›</a></main>`;
   C.app.querySelectorAll('[data-im]').forEach(m => C.urlFoto(m.dataset.im).then(u => { m.src = u; }));
   const refaz = () => { const y = scrollY; desenhar().then(() => scrollTo(0, y)); }, arq = e => [...e.target.files].map(f => ({ f, t: '' }));
   C.$('#anovo').onchange = e => trazer(arq(e)); C.$('#acam').onchange = e => trazer(arq(e));
+  if (C.$('#acert')) C.$('#acert').onclick = () => escolherCert();
   C.app.querySelectorAll('[data-ax]').forEach(s => {
     const a = l.find(x => x.id === s.dataset.ax), i = l.indexOf(a), q = x => s.querySelector(x); ligarCampos(s, a, () => C.salvar());
     q('[data-mais]').onchange = e => trazer(arq(e), a.id);

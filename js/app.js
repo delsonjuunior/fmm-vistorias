@@ -53,6 +53,7 @@ import { INFO_REUNIAO } from './telareuniao.js';
 import * as Lg from './ligagoogle.js';
 import * as Ass from './telaassessoria.js';
 import { telaPrecos } from './telaprecos.js';
+import { telaInvestimentos } from './telainvest.js';
 import { telaFixas } from './telafixas.js';
 import { telaSituacao } from './telasituacao.js';
 import { telaPainel } from './telapainel.js';
@@ -437,7 +438,7 @@ async function telaDaRota(p) {
   if (p[0] === 'usuarios') { V = null; return telaUsuarios(CTX, ...p.slice(1)); }
   if (p[0] === 'empresas') { V = null; return telaEmpresas(CTX, ...p.slice(1)); }
   if (p[0] === 's' && p[1]) return p[2] === 'ia' ? Ia.telaIaProposta(CTX, p[1]) : Srv.telaServico(CTX, p[1], p[2]);
-  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? telaAgenda(CTX, p[2]) : p[1] === 'financeiro' ? (p[2] === 'fixas' ? telaFixas(CTX) : Ges.telaFinanceiro(CTX, p[2])) : p[1] === 'situacao' ? telaSituacao(CTX, p[2], p[3]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : telaPainel(CTX);
+  if (p[0] === 'gestao') return p[1] === 'servicos' ? Ges.telaServicos(CTX) : p[1] === 'assessoria' ? Ass.telaPredios(CTX) : p[1] === 'novo' ? telaNovoServico(CTX, p[2], p[3]) : p[1] === 'agenda' ? telaAgenda(CTX, p[2]) : p[1] === 'financeiro' ? (p[2] === 'fixas' ? telaFixas(CTX) : Ges.telaFinanceiro(CTX, p[2])) : p[1] === 'investimentos' ? telaInvestimentos(CTX) : p[1] === 'situacao' ? telaSituacao(CTX, p[2], p[3]) : p[1] === 'precos' ? telaPrecos(CTX, p[2], p[3]) : telaPainel(CTX);
   if (p[0] === 'empresa') { V = null; return p[1] === 'normas' ? telaNormas(CTX) : p[1] === 'layout' ? Lay.telaLayout(CTX, p[2]) : p[1] === 'ia' ? Ia.telaIaEmpresa(CTX) : telaEmpresa(CTX, p[1]); }
   if (p[0] === 'v' && p[1]) {
     const relida = velha && !pendente, vale = nesta(); if (relida) V = null; velha = false;

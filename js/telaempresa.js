@@ -1,5 +1,5 @@
 // Empresa: página de entrada com o resumo de cada parte e as telas de dados, equipe e equipamentos. Cada campo grava na hora.
-import { PALETAS } from './tema.js';
+import { PALETAS, temaAtual, guardarTema } from './tema.js';
 import * as db from './db.js';
 import * as cfg from './config.js';
 import * as G from './gestao.js';
@@ -37,7 +37,7 @@ function telaResumo(E) {
     <div class="emp-cab"><img id="logoimg" alt="Logo da empresa"><div><b>${esc(E.nome || 'Nome da empresa')}</b><span>${esc([E.cidade, E.telefone].filter(cheio).join(' · '))}</span></div></div>
     <p class="mini">O que está aqui entra em todos os laudos e propostas. Fica guardado ${ondeFica()}.</p>
     <h2>Cadastro</h2>
-    ${linha('dados', 'Dados, logo e apresentação', [E.site, E.email].filter(cheio).join(' · ') || 'nome, contato, logo, cores e o texto de apresentação', falta.length ? `Falta: ${falta.join(', ')}` : '')}
+    ${linha('dados', 'Dados, logo e cores', [E.site, E.email].filter(cheio).join(' · ') || 'nome, contato, logo, cores e o texto de apresentação', falta.length ? `Falta: ${falta.join(', ')}` : '')}
     ${linha('equipe', 'Responsável técnico e equipe', E.engenheiros.length > 1 ? `${rt.nome || 'Sem nome'} e mais ${E.engenheiros.length - 1}` : rt.nome || 'Cadastre quem assina', semAss ? (E.engenheiros.length > 1 ? `${semAss} sem assinatura salva` : 'Sem assinatura salva') : '')}
     ${linha('equipamentos', 'Equipamentos', pl(eq.length, 'cadastrado', 'cadastrados'), venc ? `${pl(venc, 'calibração vencida ou perto de vencer', 'calibrações vencidas ou perto de vencer')}` : '')}
     ${online() && daGestao() ? linha('', 'Usuários', 'Quem entra no app, o que cada pessoa pode usar e até quando', '', 'usuarios') : ''}
@@ -79,9 +79,10 @@ function telaDados(E) {
     <div class="idv"><div class="logo-prev"><img id="logoimg" alt="Logo"></div><div class="form">
       <label class="btn sec">Trocar o logo<input type="file" accept="image/*" id="logoin" hidden></label>
       ${E.logoId ? `<button class="btn link" id="logorem">${cfg.ehCliente() ? 'Tirar o logo' : 'Voltar ao logo FMM'}</button>` : '<p class="mini">PNG ou JPG. Prefira PNG com fundo transparente.</p>'}</div></div>
-    <div class="linha2">${campo(E, 'cor', 'Cor principal (títulos, tabelas)', '', 'color')}${campo(E, 'cor2', 'Cor secundária (onda, destaques)', '', 'color')}</div>
+    <p class="mini"><b>No laudo, na proposta e nos outros PDFs</b></p><div class="linha2">${campo(E, 'cor', 'Cor principal (títulos, tabelas)', '', 'color')}${campo(E, 'cor2', 'Cor secundária (onda, destaques)', '', 'color')}</div>
     <div class="chips">${PALETAS.map(([n, c], i) => `<button type="button" class="chip" data-pal="${i}"><i class="bola" style="background:${c}"></i>${n}</button>`).join('')}</div>
     <button class="btn link" id="coresPad">${cfg.ehCliente() ? 'Voltar às cores do começo' : 'Voltar às cores FMM'}</button>
+    <p class="mini"><b>Nas telas do app, neste aparelho</b></p><div class="chips">${PALETAS.map(([n, c], i) => { const on = (temaAtual() || PALETAS[0][1]).toLowerCase() === c.toLowerCase(); return `<button type="button" class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-tela="${i}"><i class="bola" style="background:${c}"></i>${n}</button>`; }).join('')}</div>
     <h2>Apresentação</h2>
     ${area(E, 'apresentacao', 'Primeiro parágrafo da página "Apresentação" do laudo', 'rows="5"').replace('rows="2"', '')}
     <p class="mini">O app troca {empresa}, {do(a)}, {responsável} e {registro} pelos dados.</p>
@@ -94,6 +95,7 @@ function telaDados(E) {
     if (!id) return; const ant = E.logoId; E.logoId = id; gravar(E); if (ant) await db.excluirFoto(ant); volta();
   };
   if (C.$('#logorem')) C.$('#logorem').onclick = async () => { await db.excluirFoto(E.logoId); E.logoId = null; gravar(E); refaz(); };
+  cx.querySelectorAll('[data-tela]').forEach(b => { b.onclick = () => { guardarTema(+b.dataset.tela ? PALETAS[b.dataset.tela][1] : ''); refaz(); }; });
   cx.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { const p = PALETAS[b.dataset.pal]; E.cor = p[1]; E.cor2 = p[2]; gravar(E); refaz(); });
   C.$('#coresPad').onclick = () => { const p = cfg.padrao(); E.cor = p.cor; E.cor2 = p.cor2; gravar(E); refaz(); }; soLer(cx, 'nome');
 }
@@ -146,7 +148,7 @@ function telaEquip(E, aberto = '') {
         <div data-cond>${chips({ cond: e.cond || '' }, 'cond', 'Comprado', [['novo', 'Novo'], ['semi', 'Seminovo']])}</div>
         <p class="mini">${pode('financeiro') ? 'Com o valor preenchido, a compra entra sozinha em <a class="t" href="#/gestao/investimentos">Investimentos</a>.' : 'O lançamento em Investimentos é feito por quem tem a função Financeiro.'}</p>
         <div class="linha2 bts"><label class="btn sec">${e.cert?.pags?.length ? 'Trocar o certificado' : '+ Certificado de calibração'}<input type="file" accept="image/*,application/pdf,.pdf" data-cert hidden></label>${e.cert?.pags?.length ? '<button type="button" class="btn sec perigo" data-certx>Tirar o certificado</button>' : ''}</div>
-        ${e.cert?.pags?.length ? `<p class="mini">Certificado guardado: ${e.cert.pags.length} ${e.cert.pags.length === 1 ? 'página' : 'páginas'}. Para anexar a um laudo, abra o laudo › Outros anexos › Certificado de equipamento.</p>` : ''}
+        ${e.cert?.pags?.length ? `<p class="mini">Certificado guardado: ${e.cert.pags.length} ${e.cert.pags.length === 1 ? 'página' : 'páginas'}. Para anexar a um laudo, abra os dados do laudo: a escolha fica embaixo da lista de equipamentos.</p>` : ''}
         <div class="linha2 bts"><label class="btn sec">${e.fotoId ? 'Trocar a foto' : '+ Foto'}<input type="file" accept="image/*" data-ft hidden></label><button class="btn sec perigo" data-rem>Remover</button></div>
         <div data-qd>${chips({ q: quandoDe(e) }, 'q', 'Já vem marcado no laudo novo', QUANDO.filter(([k]) => k !== 'auto' || doApp(e.id)), true)}</div></div></details>`; }).join('')}
     <button class="btn sec" id="eqadd">+ Adicionar equipamento</button></main>`;

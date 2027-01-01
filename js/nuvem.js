@@ -137,6 +137,7 @@ export async function trocarSenha(quem, atual, nova) {
   await sozinho('fmm-entrada', () => guardarEntrada(s)); return true;
 }
 export async function sair() {
+  window.caches?.delete('fmm-lembretes').catch(() => 0);   // o resumo dos lembretes
   const c = conta(), s = await entrada(), g = await loc.ler(AGENDA).catch(() => null); sessao = null; await loc.apagar(SESSAO).catch(() => {}); if (g) await loc.gravar({ ...g, a: '', ate: 0 }).catch(() => {});   // a agenda volta sozinha quando a pessoa entrar de novo: o que fica só serve com a entrada dela
   if (c && s) await ir(c, '/auth/v1/logout?scope=local', {}, { cab: { Authorization: `Bearer ${s.a}` }, tempo: 8000 }).catch(() => {});
 }

@@ -41,10 +41,13 @@ async function anexar(C, f, av) {
 }
 const linha = (a, k) => `<div class="cartao"><b>${esc(a.nome)}</b><span>${mb(a.tam)} · guardado em ${G.dataBR(a.em)}</span></div>
   <div class="linha2 bts"><button type="button" class="btn sec" data-av="${k}">Ver</button><button type="button" class="btn sec" data-ac2="${k}">Compartilhar</button></div><button type="button" class="btn link" data-ax="${k}">Remover este arquivo</button>`;
+// o PDF assinado ainda corresponde à proposta: mesmo valor e mesma revisão
+export const assinadaVale = s => !!s.propAssinada && (s.propAssinada.valor === undefined || s.propAssinada.valor === s.valor && s.propAssinada.rev === (s.rev || 0));
 export function blocoArquivos(s) {
-  const a = s.propAssinada, e = s.propExt;
-  return `<details class="mais" id="pass-dig" ${a ? 'open' : ''}><summary>Assinatura digital <small>${a ? 'PDF assinado guardado' : 'gov.br, gratuita'}</small></summary><div class="form">
-      ${a ? linha(a, 'propAssinada') : `<ol class="passo-l"><li><b>Salve o PDF</b><p>Toque em "Ver a proposta em PDF" e depois em Salvar.</p></li><li><b>Assine no site do gov.br</b><p>Entre com a sua conta (prata ou ouro) e escolha o PDF.</p><a class="btn sec" href="https://assinador.iti.br" target="_blank" rel="noopener">Abrir assinador.iti.br</a></li><li><b>Guarde aqui o PDF assinado</b><p>Baixe pelo próprio site: imprimir em PDF estraga a assinatura.</p><label class="btn sec">Escolher o PDF assinado<input type="file" accept="application/pdf,.pdf" data-af="propAssinada" hidden></label></li></ol>`}</div></details>
+  const a = s.propAssinada, e = s.propExt, vale = assinadaVale(s);
+  return `<details class="mais" id="pass-dig" ${a ? 'open' : ''}><summary>Assinatura digital <small>${a ? (vale ? 'assinada' : 'assinar de novo') : 'gov.br, gratuita e com validade legal'}</small></summary><div class="form">
+      ${a && !vale ? '<p class="aviso">O valor ou a revisão mudou depois da assinatura. Remova este arquivo e assine a proposta nova.</p>' : ''}${a ? `${linha(a, 'propAssinada')}${vale ? '<button type="button" class="btn prim" data-eass>Enviar a proposta assinada</button>' : ''}` : `<ol class="passo-l"><li><b>Salve o PDF da proposta</b><p>Confira antes o valor, as fotos e os textos.</p><button type="button" class="btn sec" data-spdf>Salvar o PDF</button></li><li><b>Assine no site do gov.br</b><p>Entre com a sua conta (prata ou ouro) e escolha o PDF.</p><a class="btn sec" href="https://assinador.iti.br" target="_blank" rel="noopener">Abrir assinador.iti.br</a></li><li><b>Guarde aqui o PDF assinado</b><p>Baixe pelo próprio site: imprimir em PDF estraga a assinatura.</p><label class="btn sec">Escolher o PDF assinado<input type="file" accept="application/pdf,.pdf" data-af="propAssinada" hidden></label></li><li><b>Envie ao cliente</b><p>Com o arquivo guardado, o botão "Enviar" passa a mandar o PDF assinado.</p></li></ol>`}
+      <p class="mini">O cliente também pode assinar: pelo gov.br dele, no papel ou respondendo ACEITO na mensagem. Ao registrar que ele aceitou, anexe o arquivo ou o print.</p></div></details>
     <details class="mais" ${e ? 'open' : ''}><summary>Proposta feita fora do app <small>${e ? 'arquivo guardado' : 'clientes antigos'}</small></summary><div class="form">
       <p class="mini">Guarde aqui uma proposta que você já fez no Word ou em outro programa. Informe o número e o valor nos campos acima.</p>
       ${e ? linha(e, 'propExt') : ''}
@@ -57,7 +60,7 @@ export function ligarArquivos({ C, s, grava, guardar, re }) {
     const [f] = el.files; el.value = ''; if (!f) return; const k = el.dataset.af, volta = naTela(re);
     if (k === 'propAssinada') { const { assinaturas } = await import('./pdfassinado.js'); if (!(await assinaturas(f)).length) return C.toast('Este PDF não tem assinatura digital. Baixe o arquivo assinado no site e escolha esse.', 6000); }
     const av = andamento('Guardando o arquivo…'); let a; try { a = await anexar(C, f, 'O arquivo'); } finally { av.fim(); } if (!a) return;
-    const ant = s[k]?.id; s[k] = a; if (k === 'propExt' && ['contato', 'perdido'].includes(s.etapa)) { s.propEm ||= G.hojeISO(); G.mudarEtapa(s, 'proposta', s.propEm); }
+    const ant = s[k]?.id; s[k] = k === 'propAssinada' ? { ...a, valor: s.valor, rev: s.rev || 0 } : a; if (k === 'propExt' && ['contato', 'perdido'].includes(s.etapa)) { s.propEm ||= G.hojeISO(); G.mudarEtapa(s, 'proposta', s.propEm); }
     await grava(); if (ant) await db.excluirFoto(ant); volta(); C.toast('Arquivo guardado neste aparelho.');
   }; });
   const abre = async k => { const b = await db.lerFoto(s[k].id); if (!b) C.toast('O arquivo não está neste aparelho. Ele fica onde foi guardado.', 5000); return b; };

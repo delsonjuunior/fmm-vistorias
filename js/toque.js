@@ -11,15 +11,16 @@ const marcas = e => [...e.attributes].filter(a => IDENT.test(a.name) && !(a.name
 const volta = e => { let t = ''; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (p.id || p.matches(JANELA) || Object.keys(p.dataset).length) t += `${p.localName}${marcas(p)} `; return t; };
 const texto = e => (ehCampo(e) ? '' : e.textContent.replace(/[\d\s.,]+/g, '').slice(0, 60));
 const iguais = a => [...document.querySelectorAll(a.sel)].filter(e => volta(e) === a.em && texto(e) === a.txt);
-const anotar = (e, x) => { const a = { e, sel: e.localName + marcas(e), em: volta(e), txt: texto(e), h: location.hash, era: e.value, ...x }, l = iguais(a); a.n = l.indexOf(e); a.de = l.length; return a; };
-function achar(a) {
+export const anotar = (e, x) => { const a = { e, sel: e.localName + marcas(e), em: volta(e), txt: texto(e), h: location.hash, era: e.value, ...x }, l = iguais(a); a.n = l.indexOf(e); a.de = l.length; return a; };
+export function achar(a) {
   const l = iguais(a), e = l.length === a.de ? l[a.n] : l.length === 1 ? l[0] : null; if (!e || e.disabled) return null;
   const j = [...document.querySelectorAll(JANELA)].at(-1); return j && !j.contains(e) ? null : e;   // uma janela abriu por cima: o que está atrás dela não vale mais
 }
 
 // alvo: onde o cursor está (foi) ou deve ficar. toque: o que foi apertado. espera: a data que ainda está sendo digitada
 let alvo = null, toque = null, clicou = false, mouse = -1e4, dedo = -1e4, tecla = { k: '', t: -1e4, e: null }, espera = null, rel = 0;
-const abrir = e => { if (e.localName !== 'select' && !(DATA.test(e.type) && matchMedia('(pointer: coarse)').matches)) return; try { e.showPicker(); } catch { /* o navegador não deixa abrir sozinho */ } };
+// data e hora abrem em calendario.js
+const abrir = e => { if (e.localName !== 'select') return; try { e.showPicker(); } catch { /* o navegador não deixa abrir sozinho */ } };
 
 // ---------- toque ----------
 function resgatar(a) {

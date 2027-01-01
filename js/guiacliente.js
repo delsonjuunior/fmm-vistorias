@@ -103,7 +103,8 @@ export const idsQuem = (E, s) => { const tem = new Set(E.engenheiros.map(e => e.
 export const quemVai = (E, s) => idsQuem(E, s).map(id => E.engenheiros.find(e => e.id === id)).filter(e => cheio(e?.nome));
 // os aparelhos que o cliente vai ver: os recursos que a empresa tem, com uma explicação curta
 export const recursosGuia = E => recursosDe(E).filter(r => r.tem && cheio(r.t));
-export const idsAparelhos = (E, s) => { const l = recursosGuia(E).map(r => r.id); return (s.guia?.eq ?? idsDoServico(E, s)).filter(id => l.includes(id)); };
+export const MAX_AP = 6;   // quantos aparelhos cabem no guia
+export const idsAparelhos = (E, s) => { const l = recursosGuia(E).map(r => r.id); return (s.guia?.eq ?? idsDoServico(E, s)).filter(id => l.includes(id)).slice(0, MAX_AP); };
 export const aparelhos = (E, s) => { const l = recursosGuia(E); return idsAparelhos(E, s).map(id => l.find(r => r.id === id)).map(r => ({ t: r.t, x: CURTO[r.id] || (String(r.x || '').match(/^.{10,160}?[.!?](?=\s|$)/)?.[0] ?? String(r.x || '').slice(0, 160)) })); };
 // a empresa passa a usar os textos deste serviço nos próximos do mesmo tipo
 export function guardarModelo(E, s) { const m = ((E.guias ||= {})[s.tipo] ||= {}); for (const [k, t] of Object.entries(s.guia?.tx || {})) m[k] = t; if (cheio(s.guia?.tempo)) m.tempo = s.guia.tempo.trim(); delete s.guia?.tx; return m; }

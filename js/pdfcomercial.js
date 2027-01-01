@@ -37,7 +37,7 @@ async function montar(s, c, ed, { previa = false, word = false } = {}) {
     { stack: [K.kv(dados)], margin: [0, cap ? 7 * MM : 26 * MM, 0, 0], pageBreak: 'after' }];
 
   // ---------- capítulos ----------
-  const apres = li('apres'), fins = li('fins'), inc = li('inc'), nao = li('nao'), obs = li('obs'), ent = li('ent'), prec = li('prec'), nrm = li('normas').map(T.nomeDaNorma), lei = li('lei'), met = li('met').map(emDuas), cond = [...(s.validade ? [['Validade', `Esta proposta vale até ${dataBR(s.validade)}. Depois dessa data, o preço e o prazo podem mudar.`]] : []), ...li('cond').map(emDuas)];
+  const apres = li('apres'), fins = li('fins'), inc = li('inc'), nao = li('nao'), obs = li('obs'), ent = li('ent'), prec = li('prec'), nrm = li('normas').map(T.nomeDaNorma), lei = li('lei'), met = li('met').map(emDuas), cond = [s.validade ? ['Validade', `Esta proposta vale até ${dataBR(s.validade)}. Depois dessa data, o preço e o prazo podem mudar.`] : ['Validade', 'Esta proposta vale por 30 dias, contados da data de emissão. Depois desse prazo, o preço e as condições podem mudar.'], ...li('cond').map(emDuas)];
   // número em coluna fixa: o texto fica alinhado do primeiro ao último item, mesmo com a lista em duas partes
   const num = (l, ini) => l.map(([a, b], i) => ({ columns: [{ width: 17 * ESC, text: `${ini + i}.`, color: C.terra }, { width: '*', text: a ? [{ text: `${a}. `, bold: true }, b] : b, alignment: 'justify' }], fontSize: 10 * ESC, margin: [2, 0, 0, 3.2], unbreakable: true }));
   const recursos = [];

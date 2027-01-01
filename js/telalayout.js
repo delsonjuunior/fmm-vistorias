@@ -166,7 +166,7 @@ function telaLista(C) {
   <main class="pad">
     <p class="mini">O layout é a aparência do PDF: capa, letra, margens, cabeçalho, fichas e fotos. Trocar o layout não muda o conteúdo do laudo nem os PDFs já gerados.</p>
     <h2>Modelos</h2>
-    <p class="mini">O <b>padrão da empresa</b> vale para todos os laudos. Para usar outro modelo em um laudo só, escolha na tela "Para emitir" dele. Os modelos prontos não mudam: copie um para ajustar.</p>
+    <p class="mini">O <b>padrão da empresa</b> vale para todos os laudos. Para usar outro modelo em um laudo só, escolha na tela "Para emitir" dele. Os modelos prontos não mudam: copie um para ajustar. As cores ficam em <a class="t" href="#/empresa/dados">Dados, logo e cores</a>.</p>
     <div class="lay-grade">${LAY.modelos(E).map(cartao).join('')}</div>
     <h2>Grades de fotos <small>${E.grades?.length || 0}</small></h2>
     <p class="mini">A grade diz quantas fotos ficam em cada linha e com que altura. As suas aparecem junto com as prontas em "Arranjo das fotos no PDF", nas fichas, nas fotos gerais e nos capítulos do parecer.</p>

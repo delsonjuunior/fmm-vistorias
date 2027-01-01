@@ -67,7 +67,7 @@ export async function aplicarModelo(m, E = cfg.ler()) {
   if (m.taxas || m.parcelas || m.pix) { const pr = G.precos(E); E.precos = { ...pr, taxas: { ...pr.taxas, ...(m.taxas || {}) }, ...(m.parcelas ? { parcelas: m.parcelas } : {}), ...(m.pix ? { pix: m.pix } : {}) }; }
   cfg.salvar(E); for (const id of velhas) await soltar(id, E);
 }
-async function trazerModelo(C, f, re) {
+export async function trazerModelo(C, f, re) {
   let m; try { m = await lerModelo(f); } catch (e) { return C.modal(`<h2>Não foi possível abrir o modelo</h2><p>${esc(e.message)}</p>`, [{ t: 'Fechar', prim: true, f: () => {} }]); }
   const ks = Object.keys(m.serv);
   C.modal(`<h2>Trazer este modelo?</h2><ul class="lista-s">${ks.length ? `<li>Textos de ${plural(ks.length, 'serviço', 'serviços')}: ${esc(ks.map(k => G.tipoServ(k).t.toLowerCase()).join(', '))}</li>` : ''}${Object.keys(m.com).length ? '<li>Apresentação, prazo e condições gerais</li>' : ''}${m.rec.length ? `<li>${plural(m.rec.length, 'recurso técnico', 'recursos técnicos')}, com ${plural(m.nf, 'foto', 'fotos')}</li>` : ''}${m.parcelas > 1 || m.pix ? `<li>Pagamento: ${[m.parcelas > 1 && `cartão em até ${m.parcelas} vezes sem juros`, m.pix && `${G.n1(m.pix * 100)}% de desconto no PIX à vista`].filter(Boolean).join(' e ')}</li>` : ''}${m.taxas ? '<li>Taxas do cartão, para você conferir</li>' : ''}</ul><p>Os textos que já estão no app nessas partes serão trocados. As propostas já enviadas não mudam.</p>`,

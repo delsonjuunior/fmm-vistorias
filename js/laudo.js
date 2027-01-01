@@ -101,7 +101,7 @@ export const fotoLaudo = f => f.vis || f.enqId || f.id;
 // Anexos do laudo, com letras seguidas (A, B, C…): ART, croqui de medidas, termo da cautelar (ou ciência das partes, na locação) e os que a pessoa juntou
 export const letrasAnexos = ks => new Map(ks.map((k, i) => [k, (i > 25 ? 'A' : '') + String.fromCharCode(65 + i % 26)]));
 export const temTermo = v => { const c = v.cautelar; return v.tipoLaudo === 'locacao' ? v.loc?.cie !== 'nao' : v.tipoLaudo === 'cautelar' && !!((c?.ocupante && !['nao', 'aus'].includes(c.acesso)) || c?.assOcupante); };
-export const letrasDoLaudo = v => letrasAnexos([v.opcionais?.art && 'art', v.opcionais?.croqui && plantas(v).some(p => p.planta.idMed) && 'croqui', temTermo(v) && 'termo', ...(v.anexos || []).filter(a => a.pags.length).map(a => a.id)].filter(Boolean));
+export const letrasDoLaudo = v => letrasAnexos([v.opcionais?.art && 'art', v.opcionais?.croqui && plantas(v).some(p => p.planta.idMed || p.planta.idsDet?.length) && 'croqui', temTermo(v) && 'termo', ...(v.anexos || []).filter(a => a.pags.length).map(a => a.id)].filter(Boolean));
 
 // Número do laudo: "007/2026" e "7-2026" são o mesmo. As revisões de um laudo usam o mesmo número e se ligam por "origem"
 const chaveNumero = s => { const t = String(s || '').trim(), m = t.match(/^(\d{1,6})\s*[-/_.]\s*(\d{4})\b/); return m ? (Number(m[1]) ? `${Number(m[1])}/${m[2]}` : '') : t.toLowerCase(); };
@@ -114,7 +114,7 @@ export function numeroRepetido(v, todos) {
 }
 
 export const idsFoto = f => [f.id, f.vis, f.enqId, ...(f.term ? [f.term.id, f.term.vis, f.term.enqId] : [])];   // e a térmica, quando a foto é um par
-export const idsPlanta = p => (p ? [p.id, p.idMed, p.desenho?.fundoId, ...(p.hist || []).flatMap(idsPlanta)] : []);
+export const idsPlanta = p => (p ? [p.id, p.idMed, ...(p.idsDet || []), p.desenho?.fundoId, ...(p.hist || []).flatMap(idsPlanta)] : []);
 // na locação: fotos das chaves e dos medidores, da entrada e da saída
 export const fotosEntrega = v => (v.loc ? [...(v.loc.chFotos || []), ...(v.loc.chFotosS || []), ...Object.values(v.loc.med || {}).flatMap(m => [...(m.fotos || []), ...(m.fotosS || [])])] : []);
 // as fotos com legenda, de todas as listas do trabalho

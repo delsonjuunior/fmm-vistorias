@@ -10,7 +10,8 @@ import { perguntar, podeFechar, guardarVoltar, saidaSegura } from './seguro.js';
 import { lerNum } from './numero.js';
 import { recolher, celular } from './recolher.js';
 import { pedirComodo, encaixe, dentroDe } from './comodo.js';
-import { ESCADAS, ehEscada, desenharEscada, degraus, janelaDetalhe } from './escada.js';
+import { ESCADAS, ehEscada, desenharEscada, degraus, janelaDetalhe, folhaEscada, temLance, larguraLance, numeros, conferir as conferirEscada, sugerir as sugerirEscada } from './escada.js';
+import { CMD, FERRAMENTAS, grupoDe, barraHtml, linhaHtml, ligarBarra } from './barracad.js';
 import { aparar, estender, unir } from './cortar.js';
 import { entregar } from './aparelho.js';
 
@@ -176,7 +177,7 @@ const fmt = (v, c = 2) => v.toFixed(c).replace('.', ',');
 const fmtCm = v => fmt(v * 100, 1).replace(',0', '');   // metros → texto em cm
 const escHtml = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
-const FERR = [['sel', '⤢ Selecionar'], ['multi', '☑ Múltipla'], ['mao', '✋ Mover tela'], ['linha', '▁ Parede'], ['ret', '▭ Cômodo'], ['med', '▭ Por medidas'], ['livre', '✎ Livre'], ['texto', 'T Texto'], ['cota', '↔ Cota'], ['area', '▦ Área'], ['div', '┄ Dividir área'], ['aparar', '✂ Aparar'], ['estender', '⇥ Estender'], ['unir', '⌐ Unir'], ['apagar', '⌫ Apagar']];
+
 const DICAS = {
   mao: 'Mover tela: arraste para deslocar o desenho quando estiver ampliado. Com dois dedos também dá para aproximar (pinça) e deslocar.',
   sel: 'Toque para selecionar (não move). Arraste o elemento para mover. Arraste no vazio para circular vários itens. A bolinha azul gira; os quadradinhos ajustam o tamanho.',
@@ -192,17 +193,13 @@ const DICAS = {
   aparar: 'Aparar (comando TR): toque no pedaço de parede que sobra. Sai o trecho entre os cruzamentos com outras paredes.',
   estender: 'Estender (comando EX): toque perto da ponta da parede. Ela cresce até a primeira parede que estiver à frente.',
   unir: 'Unir (comando J): toque em uma parede e depois na outra. Na mesma reta, viram uma só; em ângulo, fecham o canto.',
+  paralela: 'Paralela (comando O): toque na parede e depois no lado em que a nova vai ficar.',
   texto: 'Texto: toque onde vai o nome do ambiente.',
   cota: 'Cota: arraste entre dois pontos e informe a medida real (digitada ou da trena Bluetooth). A primeira cota define a escala do croqui; as seguintes podem corrigir a parede em que estão.',
   apagar: 'Apagar: toque ou passe sobre um traço. Paredes e linhas apagam só um trecho (meio quadrado por vez); elementos, portas e textos saem inteiros. Se a caneta do aparelho tiver botão, ele também apaga.',
 };
 
-// apelidos como no AutoCAD e os nomes em português
-const COMANDOS = {
-  sel: ['M', 'MOVER', 'SELECIONAR'], mao: ['P', 'PAN'], linha: ['L', 'PL', 'LINHA', 'PAREDE'], ret: ['REC', 'RETANGULO', 'COMODO'], livre: ['SK', 'LIVRE'], texto: ['T', 'DT', 'TEXTO'], cota: ['DIM', 'DLI', 'COTA'], area: ['H', 'AA', 'AREA'],
-  aparar: ['TR', 'APARAR'], estender: ['EX', 'ESTENDER'], unir: ['J', 'F', 'UNIR'], div: ['DIV', 'DIVIDIR'], apagar: ['E', 'APAGAR'], porta: ['PORTA'],
-  copiar: ['CO', 'CP', 'COPIAR'], girar: ['RO', 'ROTACIONAR', 'GIRAR'], espelhar: ['MI', 'ESPELHAR'], excluir: ['DEL', 'EXCLUIR'], desfazer: ['U', 'DESFAZER'], refazer: ['REDO', 'REFAZER'], ver: ['Z', 'ZOOM'],
-};
+
 const ROT_SHAFT = { shaftE: 'ESG', shaftP: 'PLUV', shaftA: 'ÁGUA', shaftC: 'AR', shaftO: 'SHAFT' };
 export function editarCroqui({ itens = [], fundo = null, escala = null, ambientes = [], areaMemorial = '', trena = null, papel = null, opcoes = {}, avulso = false, rascunho = null, pinos = [] } = {}) {
   return new Promise(resolver => {
@@ -212,9 +209,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       <div class="tc-topo"><b>Croqui</b><div class="tc-bt">
         <button class="btn sec ico" id="du" title="Desfazer">↶</button><button class="btn sec ico" id="dr" title="Refazer">↷</button>
         <button class="btn sec" id="dx">Cancelar</button><button class="btn prim" id="dok">Salvar</button></div></div>
-      <div class="ferr" role="toolbar">${FERR.map(([k, t]) => `<button data-f="${k}" class="${k === 'sel' ? 'on' : ''}" title="${t.replace(/^\S+ /, '')}${COMANDOS[k] ? ` (comando ${COMANDOS[k][0]})` : ''}">${t}</button>`).join('')}<button id="dlimpa">Limpar</button><input id="dcmd" class="cmd" placeholder="Comando: L, TR, EX…" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Linha de comando"></div>
+      ${barraHtml()}
       <div class="an-corpo">
-        <div class="an-tw"><div class="pap an-tela"><canvas id="dcv"></canvas></div>
+        <div class="an-tw com-cmd"><div class="pap an-tela"><canvas id="dcv"></canvas></div>${linhaHtml()}
           <div class="zoom-flut"><button id="zmenos" title="Afastar">－</button><span id="zpct">100%</span><button id="zmais" title="Aproximar">＋</button><button id="zfit" title="Ver o desenho inteiro; toque de novo para ver o papel todo">⤢</button></div>
           <div class="sel-flut" id="dbar" hidden></div></div>
         <div class="an-lado">
@@ -272,6 +269,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       centrar(lx, ly);
     } });
     let vista = '', dicaAgora = [DICAS.sel, false];   // vista: 'desenho' (ajustada ao que foi desenhado), 'papel' (folha inteira) ou '' (zoom escolhido pela pessoa)
+    let cad = null, espera = null, par = null;   // cad: a barra e a linha de comando; espera: comando de modificar que aguarda o toque no item; par: parede escolhida para a paralela
     let ferr = 'sel', atual = null, ids = [], acao = null, kTela = 1, recebe = null, marq = null;
     let LW = papel?.w || LW0, LH = papel?.h || LH0;   // papel quadriculado (pode ser ampliado)
     const LW_ini = LW, LH_ini = LH;
@@ -1136,7 +1134,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     let alvoDim = null;   // campo que recebe a próxima medida da trena (ex.: depois da largura, a profundidade)
     const camposDim = () => [...m.querySelectorAll('#dsel input[data-un]')];
     // barra do painel recolhido: o que está selecionado, o aviso de medidas para conferir ou a dica da ferramenta
-    const dica = (t, toda = false) => { $('#ddica').textContent = t; dicaAgora = [t, toda]; barra(); };
+    const dica = (t, toda = false) => { $('#ddica').textContent = t; cad?.dizer(t); dicaAgora = [t, toda]; barra(); };
     function barra(n = esc ? pilha.filter(diverge).length : 0) {
       const it = unico(), sel = ids.length > 0, aviso = !sel && n > 0 && !dicaAgora[1];
       rec.dizer(ids.length > 1 ? `${ids.length} itens selecionados` : it ? nomeItem(it) : aviso ? `⚠ ${n > 1 ? `${n} medidas` : '1 medida'} para conferir` : avulso ? 'Elementos e opções' : 'Elementos, ambientes e opções',
@@ -1170,7 +1168,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       if (!ids.length) { box.innerHTML = ''; barraSel(); return; }
       if (ids.length > 1) {
         box.innerHTML = `<div class="an-rot">${ids.length} itens selecionados</div>
-          <div class="sel-bar"><button data-s="dup">⧉ Duplicar</button><button data-s="del" class="perigo">✕ Excluir</button><button data-s="nada">Limpar seleção</button></div>
+          <div class="sel-bar"><button data-s="dup">⧉ Duplicar</button><button data-s="tgir">⟳ Girar 90°</button><button data-s="tesp">⇋ Espelhar</button><button data-s="del" class="perigo">✕ Excluir</button><button data-s="nada">Limpar seleção</button></div>
           <p class="mini">Arraste um dos itens para mover o grupo todo.</p>`;
         box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => acaoPainel(b.dataset.s)); barraSel();
         return;
@@ -1194,18 +1192,19 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         ${dims}${dims.includes('data-un') && trena?.barra ? trena.barra() : ''}
         <div class="sel-bar">
           ${it.t === 'porta' ? ['giro', 'correr', 'camarao'].map(k => `<button data-s="k-${k}" class="${it.k === k ? 'on' : ''}">${NOME_PORTA[k].replace('Porta de ', '').replace('Porta ', '')}</button>`).join('') + (it.k === 'camarao' ? [2, 4, 6] : [1, 2]).map(n => `<button data-s="f-${n}" class="${folhas(it) === n ? 'on' : ''}">${n} folha${n > 1 ? 's' : ''}</button>`).join('') : ''}
-          ${it.t === 'linha' ? '<button data-s="troca">⇄ Trocar ponta</button>' : ''}
+          ${it.t === 'linha' ? '<button data-s="tgir">⟳ Girar 90°</button><button data-s="troca">⇄ Trocar ponta</button>' : ''}
           ${it.t === 'cota' && it.b ? `<button data-s="oc">${it.oc ? '◉ Mostrar no croqui' : '◌ Ocultar do croqui'}</button>` : ''}
           ${it.t === 'cota' && esc && !it.b ? `<button data-s="cesc">↔ Ajustar a escala por esta cota</button>${sobra ? '<button data-s="cpar">▁ Corrigir a parede sob a cota</button>' : ''}` : ''}
-          ${el || it.t === 'texto' ? `<button data-s="esq">⟲ 90°</button><button data-s="dir">⟳ 90°</button>` : ''}${it.t === 'porta' ? '<button data-s="esq">⟲ Girar</button><button data-s="dir">⟳ Girar</button>' : ''}
-          ${el || it.t === 'porta' ? `<button data-s="esp">${it.t === 'porta' ? '⇅ Lado da abertura' : '⇋ Espelhar'}</button>` : ''}
+          ${el || it.t === 'texto' ? `<button data-s="esq">⟲ 90°</button><button data-s="dir">⟳ 90°</button>` : ''}${it.t === 'porta' ? '<button data-s="esq">⟲ 90°</button><button data-s="dir">⟳ 90°</button>' : ''}
+          ${el ? '<button data-s="esp">⇋ Espelhar</button>' : ''}
           ${it.t === 'texto' ? '<button data-s="txt">✎ Renomear</button><button data-s="tf-m">A− Letra menor</button><button data-s="tf-p">A＋ Letra maior</button>' : ''}
           ${/^shaft/.test(it.k) ? '<button data-s="rot">✎ Identificação</button>' : ''}
           ${it.t === 'area' && ambs.length ? `<button data-s="amb">⇄ Trocar o ambiente</button>${it.amb ? '<button data-s="ren">✎ Corrigir o nome</button>' : ''}` : ''}${it.t === 'area' && !it.amb ? '<button data-s="ren">✎ Corrigir o nome</button>' : ''}
           <button data-s="dup">⧉ Duplicar</button><button data-s="del" class="perigo">✕ Excluir</button>
         </div>
+        ${it.t === 'porta' ? `<div class="an-rot">Lado da abertura</div><div class="ab-gr">${abertas(it).map(([p, on], i) => `<button data-s="ab-${p}" class="${on ? 'on' : ''}" aria-label="Posição ${i + 1} da abertura" aria-pressed="${on}"><canvas width="108" height="88" data-ab="${p}"></canvas></button>`).join('')}</div>` : ''}
         ${/^shaft/.test(it.k) ? `<div class="an-rot">Formato do shaft</div><div class="sel-bar">${[['quad', '◻ Quadrado'], ['ret', '▭ Retangular'], ['tri', '◺ Triangular']].map(([k, t]) => `<button data-s="fm-${k}" class="${fmShaft(it) === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
-        ${el && ehEscada(it.k) ? `<div class="an-rot">Degraus</div><div class="dim-grid"><label class="fld dim"><span>Número de degraus</span><input id="dn" inputmode="numeric" value="${degraus(it)}"></label>${it.k === 'escCaracol' ? '' : dimInput('dlg', 'Largura do lance (cm)', Math.round((it.lg || (it.k === 'escU' ? 1 : 0.9)) * 100), 'cm')}</div><div class="sel-bar"><button data-s="det">▤ Detalhe: planta e corte</button></div><p class="mini">A seta mostra o sentido de subida. Use Espelhar e Girar para acertar o lado.</p>` : ''}
+        ${el && ehEscada(it.k) ? painelEscada(it) : ''}
         ${it.k === 'pia' ? `<div class="an-rot">Formato da pia</div><div class="sel-bar">${[['', '▬ Reta'], ['L', 'Em L'], ['U', 'Em U']].map(([k, t]) => `<button data-s="pf-${k}" class="${(it.fm || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="an-rot">Cuba</div><div class="sel-bar">${it.fm ? [['f', 'No fundo'], ['e', it.fm === 'U' ? 'Braço maior' : 'No braço'], ...(it.fm === 'U' ? [['d', 'Outro braço']] : [])].map(([k, t]) => `<button data-s="pl-${k}" class="${(it.cl || 'f') === k ? 'on' : ''}">${t}</button>`).join('') : ''}</div><div class="sel-bar duas"><button data-s="pq--">◀ Mover</button><button data-s="pq-+">Mover ▶</button>${[1, 2].map(n => `<button data-s="pn-${n}" class="${(it.nc || 1) === n ? 'on' : ''}">${n} cuba${n > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}
         ${/^mesa/.test(it.k) ? `<div class="an-rot">Cadeiras</div><div class="sel-bar cad-bar">${Array.from({ length: MAX_CAD + 1 }, (_, n) => `<button data-s="q-${n}" class="${(it.q || 0) === n ? 'on' : ''}">${n || 'sem'}</button>`).join('')}</div>` : ''}
@@ -1216,7 +1215,11 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       const lim = v => Math.min(Math.max(v / 100, 0.05), 20);
       // medidas que mexem nas paredes podem abrir perguntas: só grava depois da resposta
       const medir = fn => { const i = $('#dl'); if (i) i.onchange = async () => { const v = num(i.value); if (v && v > 0) { await fn(v); ids = [pilha.indexOf(it)].filter(k => k >= 0); grava(); } painelSel(); desenhar(); }; };
-      if (el && ehEscada(it.k)) { mudou('#dn', v => { it.q = Math.max(3, Math.min(40, Math.round(v))); }); mudou('#dlg', v => { it.lg = Math.max(0.5, Math.min(3, v / 100)); }); }
+      box.querySelectorAll('[data-ab]').forEach(x => desenharAbertura(x, it, +x.dataset.ab));
+      if (el && ehEscada(it.k)) {
+        mudou('#dn', v => { it.q = Math.max(3, Math.min(60, Math.round(v))); }); mudou('#dlg', v => { it.lg = Math.max(0.5, Math.min(3, v / 100)); }); mudou('#dalt', v => { it.alt = Math.max(0.3, Math.min(12, v > 20 ? v / 100 : v)); });
+        box.querySelectorAll('[data-eo]').forEach(c => { c.onchange = () => { const [k, liga, desl2] = { num: ['num', undefined, false], tc: ['tc', undefined, false], ac: ['ac', 'sup', undefined], det: ['det', true, undefined] }[c.dataset.eo]; if ((c.checked ? liga : desl2) === undefined) delete it[k]; else it[k] = c.checked ? liga : desl2; grava(); painelSel(); desenhar(); }; });
+      }
       if (el) {
         if (ed === 'prop') mudou('#dw', v => { const l = LIB[it.k], w = lim(v), f = w / (it.w ?? l.w); tamanhoEl(it, w, (it.d ?? l.d) * f); });
         else {
@@ -1240,6 +1243,36 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       }
       if (trena?.conectada?.() && !['cota', 'linha'].includes(it.t)) (camposDim().find(i => i.id === alvoDim) || camposDim()[0])?.classList.add('alvo');
       barraSel();
+    }
+    function painelEscada(it) {
+      const l = LIB[it.k], w = it.w ?? l.w, d = it.d ?? l.d, mar = it.k === 'escMar', N = numeros(it, w, d), av = mar || it.k === 'escCaracol' ? [] : conferirEscada(N.e, N.p), op = (k, on, t) => `<label class="chk"><input type="checkbox" data-eo="${k}" ${on ? 'checked' : ''}> ${t}</label>`;
+      return `<div class="an-rot">Escada</div><div class="dim-grid"><label class="fld dim"><span>Altura, de piso a piso (m)</span><input id="dalt" inputmode="decimal" value="${fmt(it.alt || 2.8)}"></label><label class="fld dim"><span>${mar ? 'Número de barras' : 'Espelhos (subidas)'}</span><input id="dn" inputmode="numeric" value="${degraus(it)}"></label>${temLance(it.k) ? dimInput('dlg', 'Largura do lance (cm)', Math.round(larguraLance(it) * 100), 'cm') : ''}</div>
+        ${mar ? '' : `<p class="mini">Cada degrau: espelho de <b>${fmtCm(N.e)} cm</b> e piso de <b>${fmtCm(N.p)} cm</b>.${av.length ? ` <span class="ruim">Fora do usual: ${escHtml(av.join('; '))}.</span>` : ''}</p>`}
+        <div class="sel-bar duas"><button data-s="det" class="forte">Detalhe: planta e corte</button>${mar ? '' : '<button data-s="sug">Ajustar os degraus</button>'}</div>
+        ${mar ? '' : `${op('num', it.num !== false, 'Numerar os degraus')}${op('tc', it.tc !== false, 'Tracejar o trecho acima do corte')}${op('ac', it.ac === 'sup', 'Este é o andar de cima (a seta diz "DESCE")')}`}${avulso ? '' : op('det', !!it.det, 'Incluir a planta e o corte no laudo')}
+        <p class="mini">A bolinha marca o primeiro degrau. Use Espelhar e 90° para acertar o lado.</p>`;
+    }
+    // as posições possíveis da abertura, vistas no desenho: dobradiça em uma ponta ou na outra, abrindo para um lado ou para o outro
+    const ladoPorta = it => { const [x1, y1, x2, y2] = it.a, h = x1 < x2 || (x1 === x2 && y1 < y2); return [h, (h ? 1 : -1) * (it.m ? 1 : -1)]; }, GIROS = [[true, 1], [false, 1], [false, -1], [true, -1]];
+    const abertas = it => { const [h, p] = ladoPorta(it), i = GIROS.findIndex(([a, b]) => a === h && b === p); return it.k === 'giro' && folhas(it) === 2 ? [[i === 0 || i === 3 ? 0 : 1, GIROS[i][1] === 1], [i === 0 || i === 3 ? 3 : 2, GIROS[i][1] === -1]].map(([g2, on]) => [g2, on]) : [0, 1, 2, 3].map(g2 => [g2, g2 === i]); };
+    const porAbertura = (it, i) => { const [nh, np] = GIROS[i], [h] = ladoPorta(it); if (nh !== h) it.a = [it.a[2], it.a[3], it.a[0], it.a[1]]; it.m = np * (nh ? 1 : -1) > 0; };
+    function desenharAbertura(cvs, it, i) {
+      const c = cvs.getContext('2d'), L = comprimento(it) || 1, [h] = ladoPorta(it), s = h ? 1 : -1, ux = (it.a[2] - it.a[0]) / L * s, uy = (it.a[3] - it.a[1]) / L * s, np = GIROS[i][1], R = it.k === 'giro' ? (folhas(it) === 2 ? 56 : 46) : 64, ab = it.k === 'giro' ? (folhas(it) === 2 ? 14 : 22) : 0;
+      const mx = 54 + uy * np * ab, my = 44 - ux * np * ab, t = { t: 'porta', k: it.k, f: it.f, a: [mx - ux * R / 2, my - uy * R / 2, mx + ux * R / 2, my + uy * R / 2] }; porAbertura(t, i);
+      c.strokeStyle = '#3A2E29'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); [[-1], [1]].forEach(([q]) => { c.moveTo(mx + ux * q * R / 2, my + uy * q * R / 2); c.lineTo(mx + ux * q * (R / 2 + 18), my + uy * q * (R / 2 + 18)); }); c.stroke();
+      const e0 = esc; esc = null; try { desenharItem(c, t, 1); } finally { esc = e0; }
+    }
+    // gira 90° ou espelha qualquer conjunto de itens em volta do centro dele
+    function transformar(tipo) {
+      const its = ids.map(i => pilha[i]), cx = its.map(bbox), x0 = snap((Math.min(...cx.map(b => b[0])) + Math.max(...cx.map(b => b[2]))) / 2), y0 = snap((Math.min(...cx.map(b => b[1])) + Math.max(...cx.map(b => b[3]))) / 2), gira = tipo === 'girar';
+      const pt = (x, y) => (gira ? [x0 - (y - y0), y0 + (x - x0)] : [2 * x0 - x, y]).map(R1), pares = a => { const r = []; for (let i = 0; i < a.length; i += 2) r.push(...pt(a[i], a[i + 1])); return r; };
+      its.forEach(o => {
+        if (o.t === 'ret') { const [x, y, w, h] = o.a, [ax, ay, bx, by] = pares([x, y, x + w, y + h]); o.a = [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)]; if (gira) [o.vw, o.vd] = [o.vd, o.vw]; ['vw', 'vd'].forEach(k => o[k] === undefined && delete o[k]); }
+        else if (o.t === 'livre') o.p = pares(o.p);
+        else if (o.a) { o.a = pares(o.a); if (o.b) { o.b = pares(o.b); if (o.u) o.u = gira ? [-o.u[1], o.u[0]] : [-o.u[0], o.u[1]]; if (!gira && o.off) o.off = -o.off; } if (o.t === 'porta' && !gira) o.m = !o.m; }
+        else { [o.x, o.y] = pt(o.x, o.y); areaCache.delete(o); if (o.t === 'el') { if (gira) o.r = (o.r || 0) + Math.PI / 2; else { o.r = -(o.r || 0); o.m = !o.m; } } }
+      });
+      its.filter(o => o.t === 'el').forEach(o => { o.ok = false; marcaLado(o, 0, 0); encaixar(o); });
     }
     // ---- cota de parede a parede e ajuste da parede inteira ----
     // direção principal da planta (quase sempre 0°: horizontal e vertical)
@@ -1575,8 +1608,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     async function acaoPainel(s) {
       if (s === 'nada') return selecionar([]);
       if (s === 'det') {
-        const it = unico(), l = LIB[it.k]; janelaDetalhe(null, it, { larg: it.w ?? l.w, comp: it.d ?? l.d }, b => entregar(new File([b], 'escada - planta e corte.png', { type: 'image/png' })), x => { Object.assign(it, x); grava(); painelSel(); desenhar(); }); return;
+        const it = unico(), l = LIB[it.k]; janelaDetalhe(null, it, { larg: it.w ?? l.w, comp: it.d ?? l.d }, b => entregar(new File([b], 'escada - planta e corte.png', { type: 'image/png' })), ({ w, d, ...x }) => { Object.assign(it, x); if (x.det === false) delete it.det; if (w) tamanhoEl(it, w, d); grava(); painelSel(); desenhar(); }, { laudo: !avulso }); return;
       }
+      if (s === 'tgir' || s === 'tesp') { transformar(s === 'tgir' ? 'girar' : 'espelhar'); grava(); painelSel(); desenhar(); return; }
       if (s === 'del') { semMudarCotas(() => ids.slice().sort((a, b) => b - a).forEach(i => pilha.splice(i, 1))); ids = []; }
       else if (s === 'dup') {
         const novos = [];
@@ -1591,6 +1625,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       } else {
         const it = unico(); if (!it) return;
         if (s === 'esp') it.m = !it.m;
+        else if (s === 'sug') { const l = LIB[it.k], r = sugerirEscada(it, it.w ?? l.w, it.d ?? l.d, it.alt || 2.8); it.q = r.q; tamanhoEl(it, r.w, r.d); dica(`Escada ajustada: ${r.q} espelhos, ${fmt(r.w)} × ${fmt(r.d)} m. Se o espaço for outro, digite as medidas.`, true); }
+        else if (s.startsWith('ab-')) porAbertura(it, +s.slice(3));
         else if (s.startsWith('k-')) { it.k = s.slice(2); it.f = FOLHAS_PADRAO[it.k]; }
         else if (s.startsWith('f-')) it.f = +s.slice(2);
         else if (s.startsWith('q-')) it.q = +s.slice(2);
@@ -1654,7 +1690,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       $('#egrade').innerHTML = `${gr(l => !l.h && !l.g)}<div class="an-rot">Escadas</div>${gr(l => l.g === 'v')}<div class="an-rot">Estrutura e shafts</div>${gr(l => l.g === 'e')}${ver ? `<div class="an-rot">Móveis e eletrodomésticos</div>${gr(l => l.h)}` : ''}`;
       m.querySelectorAll('[data-ico]').forEach(cvs => {
         const c = cvs.getContext('2d'), l = LIB[cvs.dataset.ico], s = Math.min(70 / l.w, 44 / l.d, 160);
-        c.translate(44, 30); c.strokeStyle = '#3A2E29'; c.fillStyle = '#3A2E29'; c.lineWidth = 2; simbolo(c, cvs.dataset.ico, l.w * s, l.d * s, s);
+        c.translate(44, 30); c.strokeStyle = '#3A2E29'; c.fillStyle = '#3A2E29'; c.lineWidth = 2; simbolo(c, cvs.dataset.ico, l.w * s, l.d * s, s, ...(ehEscada(cvs.dataset.ico) ? [{ q: 9, tc: false, num: false, sobe: false }] : []));
       });
       m.querySelectorAll('[data-el]').forEach(b => b.onclick = () => inserir(b.dataset.el));
       contar();
@@ -1708,14 +1744,22 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     $('#cnc').onchange = () => { opc.cotasNC = $('#cnc').checked; }; $('#cmed').onchange = () => { opc.medicao = $('#cmed').checked; };
 
     // gira o desenho inteiro 90° (com a planta de fundo). junto = textos e cotas giram com o desenho; senão ficam em pé para leitura
-    // Porta presa numa parede: cada toque passa para a próxima das quatro posições da abertura (dobradiça numa ponta ou na outra, abrindo para um lado ou para o outro).
-    // Porta solta: gira de verdade, 90° em volta do meio do vão.
+    // Gira a porta 90° de verdade. Perto de um canto, ela gira em volta da ponta e passa para a outra parede; no resto, gira em volta do meio do vão.
+    // O lado da abertura é outra escolha: fica nos desenhos do painel.
     function girarPorta(it, passo) {
-      const [x1, y1, x2, y2] = it.a, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-      if (!paredes().some(a => dSegPt(mx, my, ...a) < 8)) { const dx = (x2 - x1) / 2 * passo, dy = (y2 - y1) / 2 * passo; it.a = [mx + dy, my - dx, mx - dy, my + dx].map(Math.round); return; }
-      const h = x1 < x2 || (x1 === x2 && y1 < y2), p = (h ? 1 : -1) * (it.m ? 1 : -1), giro = [[true, 1], [false, 1], [false, -1], [true, -1]], i = giro.findIndex(([a, b]) => a === h && b === p), [nh, np] = giro[(i + passo + 4) % 4];
-      if (nh !== h) it.a = [x2, y2, x1, y1];
-      it.m = np * (nh ? 1 : -1) > 0;
+      const [x1, y1, x2, y2] = it.a, na = a => paredes().some(p => dSegPt(a[0], a[1], ...p) < 8 && dSegPt(a[2], a[3], ...p) < 8);
+      const em = (cx, cy, s) => { const q = (x, y) => [R1(cx - (y - cy) * s), R1(cy + (x - cx) * s)]; return [...q(x1, y1), ...q(x2, y2)]; }, meio = [(x1 + x2) / 2, (y1 + y2) / 2];
+      const op = na(it.a) ? [[x1, y1, passo], [x2, y2, passo], [x1, y1, -passo], [x2, y2, -passo]].map(o => em(...o)).find(na) : null;
+      it.a = op || em(...meio, passo); if (!na(it.a) && paredes().length) dica('Agora arraste a porta até a parede: ela acompanha a direção sozinha.', true);
+    }
+    // porta arrastada: perto de uma parede, fica sobre ela e na direção dela; longe, anda livre
+    function portaNaParede(it, o, dx, dy) {
+      const mx = (o.a[0] + o.a[2]) / 2 + dx, my = (o.a[1] + o.a[3]) / 2 + dy, L = comprimento(o), ox = (o.a[2] - o.a[0]) / L, oy = (o.a[3] - o.a[1]) / L; let b = null, bd = Math.max(26, 20 / kTela);
+      paredes().forEach(p => { const Lp = Math.hypot(p[2] - p[0], p[3] - p[1]); if (Lp < L) return; const d = dSegPt(mx, my, ...p) - (Math.abs(ox * (p[2] - p[0]) + oy * (p[3] - p[1])) > 0.9 * Lp ? 4 : 0); if (d < bd) { bd = d; b = [p, Lp]; } });
+      if (!b) { const sx = snap(dx), sy = snap(dy); it.a = o.a.map((v, i) => v + (i % 2 ? sy : sx)); return; }
+      const [p, Lp] = b; let ux = (p[2] - p[0]) / Lp, uy = (p[3] - p[1]) / Lp, t = (mx - p[0]) * ux + (my - p[1]) * uy; const g5 = upm() * 0.05; t = Math.max(L / 2, Math.min(Lp - L / 2, L / 2 + Math.round((t - L / 2) / g5) * g5));
+      const cx = p[0] + ux * t, cy = p[1] + uy * t; if (ux * ox + uy * oy < -1e-6) { ux = -ux; uy = -uy; }
+      it.a = [cx - ux * L / 2, cy - uy * L / 2, cx + ux * L / 2, cy + uy * L / 2].map(R1);
     }
     function girar90() {
       const H = LH, pt = (x, y) => [H - y, x], par = a => [...pt(a[0], a[1]), ...pt(a[2], a[3])], junto = $('#gjunto').checked;
@@ -1797,11 +1841,49 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
 
     // ---- toque ----
     function usar(f) {
-      if (f === 'med') return porMedidas(); proximo = null;
-      ferr = f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f));
+      espera = par = null; if (f === 'med') return porMedidas(); proximo = null;
+      ferr = f; if (grupoDe(f)) cad?.grupo(grupoDe(f)); m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f));
       dica(DICAS[f]);
       cv.style.cursor = f === 'mao' ? 'grab' : '';
       if (f !== 'sel' && f !== 'multi') selecionar([]);
+    }
+    // executa um comando, venha do botão ou da linha de comando
+    async function fazer(k) {
+      if (k === 'paralela') return usarParalela();
+      if (FERRAMENTAS.includes(k)) { usar(k); return rec.fechar(); }
+      if (k === 'janela') return inserir('janela'); if (k === 'escada') return escolherEscada();
+      const clicar = { limpar: '#dlimpa', desfazer: '#du', refazer: '#dr', ver: '#zfit' }[k]; if (clicar) return $(clicar).click();
+      if (!ids.length) { if (k === 'excluir') return usar('apagar'); usar('sel'); cad.grupo('mod'); espera = k; m.querySelectorAll('.ferr [data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === k)); return dica(CMD[k][2], true); }
+      return modificar(k);
+    }
+    async function modificar(k) {
+      espera = null; m.querySelectorAll('.ferr [data-c]').forEach(x => x.classList.remove('on')); const it = unico();
+      if (k === 'mover') return dica('Arraste o que está selecionado até o lugar novo.', true);
+      if (k === 'excluir') return acaoPainel('del');
+      if (k === 'copiar') { await acaoPainel('dup'); return dica('Cópia pronta: arraste até o lugar dela.', true); }
+      if (k === 'girar') return acaoPainel(it && ['el', 'texto', 'porta'].includes(it.t) ? 'dir' : 'tgir');
+      return acaoPainel(it?.t === 'el' ? 'esp' : 'tesp');
+    }
+    function escolherEscada() {
+      const d = document.createElement('div'); d.className = 'modal'; d.style.zIndex = 70;
+      d.innerHTML = `<div class="caixa larga-esc"><h2>Que escada é?</h2><div class="esc-cat">${Object.entries(ESCADAS).map(([k, l]) => `<button type="button" data-k="${k}"><canvas width="220" height="200"></canvas>${l.n.replace(/^Escada /, '').replace(/^./, x => x.toUpperCase())}</button>`).join('')}</div><p class="mini">As medidas, os degraus e o lado da subida se ajustam depois.</p><div class="mbot"><button class="btn sec" data-x>Cancelar</button></div></div>`;
+      document.body.appendChild(d); d.querySelector('[data-x]').onclick = () => d.remove();
+      d.querySelectorAll('[data-k]').forEach(b => { const c = b.firstChild.getContext('2d'), l = ESCADAS[b.dataset.k], s = Math.min(190 / l.w, 172 / l.d, 160); c.translate(110, 100); c.strokeStyle = c.fillStyle = '#3A2E29'; c.lineWidth = 2.4; desenharEscada(c, b.dataset.k, l.w * s, l.d * s, s, { q: 13, num: false, sobe: false, tc: false }); b.onclick = () => { d.remove(); inserir(b.dataset.k); }; });
+    }
+    // paralela (offset): distância livre entre as faces, a parede e o lado
+    let distPar = '';
+    async function usarParalela() {
+      const r = await pedirTexto('Distância livre entre as paredes (em metros)', distPar, 'ex.: 1,20', 'decimal', { nota: 'É o vão entre as faces. O app soma a espessura da parede.' }), v = r === null ? null : num(r);
+      if (!(v > 0)) return; distPar = r; usar('paralela'); par = { v };
+    }
+    function paralela(x, y) {
+      if (!par) return usarParalela();
+      if (!par.it) {
+        let i = -1, d = Math.max(22, 16 / kTela); pilha.forEach((o, k) => { if (o.t !== 'linha' && o.t !== 'ret') return; const q = perto(o, x, y); if (q <= d) { d = q; i = k; } }); if (i < 0) return dica('Toque em cima de uma parede.', true);
+        const o = pilha[i], a = lados(o).reduce((m1, s) => (dSegPt(x, y, ...s) < dSegPt(x, y, ...m1) ? s : m1)); par.it = o; par.a = a; ids = [i]; desenhar(); return dica('Agora toque no lado em que a nova parede vai ficar.', true);
+      }
+      const [x1, y1, x2, y2] = par.a, L = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / L, ny = (x2 - x1) / L, s = (x - x1) * nx + (y - y1) * ny >= 0 ? 1 : -1, q = (par.v + espDe(par.it)) * upm() * s;
+      pilha.push({ t: 'linha', a: [x1 + nx * q, y1 + ny * q, x2 + nx * q, y2 + ny * q].map(R1), ...(par.it.e != null ? { e: par.it.e } : {}) }); par = { v: par.v }; ids = []; grava(); desenhar(); dica('Pronto. Toque em outra parede para repetir, com a mesma distância.', true);
     }
     // aparar, estender e unir: trabalham sobre as paredes (o cômodo vira quatro paredes quando é tocado)
     let unindo = null;
@@ -1925,6 +2007,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       // Área: só pinta quando o toque termina sem arrastar; arrastando, move a folha (e dois dedos ainda dão zoom)
       if (ferr === 'area') { const t = $('.an-tela'); cv.setPointerCapture(e.pointerId); acao = { tipo: 'area', x, y, sx: e.clientX, sy: e.clientY, l: t.scrollLeft, tp: t.scrollTop, no: noPapel(e.clientX, e.clientY) }; return; }
       if (ferr === 'aparar' || ferr === 'estender' || ferr === 'unir') { cortar(x, y); return; }
+      if (ferr === 'paralela') { paralela(x, y); return; }
       if (ferr === 'texto') { const s = await pedirTexto('Nome do ambiente', '', 'ex.: DORM. 1'); if (s) { pilha.push({ t: 'texto', x: snap(x), y: snap(y), s, r: 0 }); grava(); desenhar(); } return; }
       if (ferr === 'apagar') { cv.setPointerCapture(e.pointerId); atual = null; acao = { tipo: 'borracha', ferr: true, ult: [x, y] }; apagarEm(x, y); return; }
       cv.setPointerCapture(e.pointerId);
@@ -1994,6 +2077,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
             } else { const sx = snap(dx), sy = snap(dy); it.b = o.b.map((v, i) => v + (i % 2 ? sy : sx)); it.a = o.a.map((v, i) => v + (i % 2 ? sy : sx)); }
           }
           else if (it.t === 'livre') it.p = o.p.map((v, i) => v + (i % 2 ? dy : dx));
+          else if (it.t === 'porta' && acao.origs.length === 1) portaNaParede(it, o, dx, dy);
           else { const sx = snap(dx), sy = snap(dy); it.a = o.a.map((v, i) => (it.t === 'ret' && i > 1 ? v : v + (i % 2 ? sy : sx))); }
         }); segurar(acao.pr);
         desenhar(); return;
@@ -2017,7 +2101,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         if (a.moveu && marq) {
           const [x0, y0, x1, y1] = marq, rx0 = Math.min(x0, x1), ry0 = Math.min(y0, y1), rx1 = Math.max(x0, x1), ry1 = Math.max(y0, y1);
           const dentro = pilha.map((it, i) => [it, i]).filter(([it]) => { const [bx0, by0, bx1, by1] = bbox(it); return bx0 >= rx0 && bx1 <= rx1 && by0 >= ry0 && by1 <= ry1; }).map(([, i]) => i);
-          marq = null; selecionar([...a.base, ...dentro]);
+          marq = null; selecionar([...a.base, ...dentro]); if (espera && ids.length) { await modificar(espera); return; }
         } else {
           marq = null; desenhar();
           // toque (sem arrastar) no meio de um cômodo pintado: escolhe a área, para trocar o ambiente ou corrigir o nome
@@ -2026,7 +2110,8 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         return;
       }
       if (a.tipo === 'mover') {
-        if (a.moveu) grava();
+        if (a.moveu) { grava(); espera = null; m.querySelectorAll('.ferr [data-c]').forEach(x => x.classList.remove('on')); }
+        else if (espera) { await modificar(espera); return; }
         else if (ferr === 'sel' && a.ja && unico()?.t === 'cota') { painelSel(); desenhar(); await editarMedida(unico()); return; }   // segundo toque na cota: abre a medida
         else if (ferr === 'sel' && ids.length > 1) selecionar([a.toque]);   // toque num item do grupo (sem arrastar) = só ele
         painelSel(); desenhar(); return;
@@ -2071,16 +2156,12 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
     $('#zfit').onclick = () => (vista === 'desenho' ? verPapel() : verDesenho());
     m.querySelectorAll('[data-amp]').forEach(b => b.onclick = () => ampliar(b.dataset.amp)); m.querySelectorAll('[data-red]').forEach(b => b.onclick = () => reduzir(b.dataset.red)); $('#pajusta').onclick = ajustarPapel;
 
-    m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { usar(b.dataset.f); if (b.closest('.an-lado')) rec.fechar(); });
-    // linha de comando, como no CAD: o apelido (ou o nome em português) e Enter
-    const comando = txt => {
-      const t = txt.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!t) return;
-      const f = Object.entries(COMANDOS).find(([, a]) => a.includes(t))?.[0];
-      if (f) { if (FERR.some(([k]) => k === f) || f === 'porta') return usar(f); if (f === 'desfazer') return $('#du').click(); if (f === 'refazer') return $('#dr').click(); if (f === 'ver') return $('#zfit').click(); if (!ids.length) return dica('Selecione um item antes de usar este comando.', true); return acaoPainel({ copiar: 'dup', girar: 'dir', espelhar: 'esp', excluir: 'del' }[f]); }
-      dica(`Comando "${txt.trim()}" não encontrado. Exemplos: L, REC, TR, EX, J, DIM, CO, RO, MI, U.`, true);
-    };
+    // linha de comando, como no CAD: o apelido (ou o nome em português) e Enter. Enter ou espaço sem nada escrito repete o último
+    cad = ligarBarra(m, fazer, t => dica(`Comando "${t}" não encontrado. Exemplos: L (parede), TR (aparar), EX (estender), J (unir), O (paralela), RO (girar).`, true));
+    m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { if (b.closest('.ferr')) return cad.roda(b.dataset.f); usar(b.dataset.f); rec.fechar(); });
+    cad.dizer(DICAS.sel);
+    m.querySelectorAll('.ferr [data-c]').forEach(b => b.onclick = () => cad.roda(b.dataset.c));
     const cmd = $('#dcmd');
-    cmd.onkeydown = e => { if (e.key === 'Enter' || (e.key === ' ' && cmd.value.trim())) { e.preventDefault(); const t = cmd.value; cmd.value = ''; cmd.blur(); comando(t); } else if (e.key === 'Escape') { cmd.value = ''; cmd.blur(); } };
     const teclas = e => {
       if (!m.isConnected) return document.removeEventListener('keydown', teclas);
       if (e.target.matches?.('input,textarea,select') || document.querySelector('.modal')) return;
@@ -2088,6 +2169,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); return $('#dr').click(); }
       if (e.key === 'Escape') return usar('sel');
       if (e.key === 'Delete' && ids.length) return void acaoPainel('del');
+      if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest?.('button,summary,a')) { e.preventDefault(); return void cad.repetir(); }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) cmd.focus();   // a letra já cai no campo
     };
     document.addEventListener('keydown', teclas);
@@ -2144,7 +2226,7 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         if (grossas()) { g2.camada = 'PAREDES'; facesCad(abert).forEach(s => { g2.beginPath(); g2.moveTo(s[0], s[1]); g2.lineTo(s[2], s[3]); g2.stroke(); }); }
         pilha.forEach(o => {
           if (grossas() && (o.t === 'linha' || o.t === 'ret')) return;
-          g2.camada = { linha: 'PAREDES', ret: 'PAREDES', porta: 'PORTAS', cota: 'COTAS', texto: 'TEXTOS', area: 'AREAS', div: 'AREAS', livre: 'LIVRE' }[o.t] || (o.k === 'janela' ? 'JANELAS' : o.k === 'pilar' || o.k === 'viga' ? 'ESTRUTURA' : /^shaft/.test(o.k) ? 'SHAFTS' : 'ELEMENTOS');
+          g2.camada = { linha: 'PAREDES', ret: 'PAREDES', porta: 'PORTAS', cota: 'COTAS', texto: 'TEXTOS', area: 'AREAS', div: 'AREAS', livre: 'LIVRE' }[o.t] || (o.k === 'janela' ? 'JANELAS' : o.k === 'pilar' || o.k === 'viga' ? 'ESTRUTURA' : /^shaft/.test(o.k) ? 'SHAFTS' : ehEscada(o.k) ? 'ESCADAS' : 'ELEMENTOS');
           if (o.t === 'linha' || o.t === 'ret') lados(o).forEach(a => cortarParede(a, abert).forEach(s => { g2.beginPath(); g2.moveTo(s[0], s[1]); g2.lineTo(s[2], s[3]); g2.stroke(); }));
           else desenharItem(g2, o, 1);
         });
@@ -2152,8 +2234,9 @@ export function editarCroqui({ itens = [], fundo = null, escala = null, ambiente
         return sair({ blob, vet: g2.itens, recorte: { w, h }, opcoes: opcSai(), itens: pilha, escala: esc, upm: upm(), papel: { w: LW, h: LH, ...(fr ? { fr } : {}) }, ambientes: ambs });
       }
       const blob = await imagem({ cotas: opc.cotasNC, areas: false });
-      const blobMed = opc.medicao ? await imagem({ cotas: true, areas: true }) : null;
-      sair({ blob, blobMed, opcoes: opcSai(), itens: pilha, escala: esc, ambientes: ambs, papel: { w: LW, h: LH, ...(fr ? { fr } : {}) }, mapa: { w0: LW_ini, h0: LH_ini, ox: desl[0], oy: desl[1], w1: LW, h1: LH, q: giros } });
+      const blobMed = opc.medicao ? await imagem({ cotas: true, areas: true }) : null, blobsDet = [];
+      for (const o of pilha) if (o.det && ehEscada(o.k)) { const l = LIB[o.k]; blobsDet.push(await new Promise(r => folhaEscada(o, { larg: o.w ?? l.w, comp: o.d ?? l.d, alt: o.alt || 2.8 }).cv.toBlob(r, 'image/png'))); }
+      sair({ blob, blobMed, blobsDet, opcoes: opcSai(), itens: pilha, escala: esc, ambientes: ambs, papel: { w: LW, h: LH, ...(fr ? { fr } : {}) }, mapa: { w0: LW_ini, h0: LH_ini, ox: desl[0], oy: desl[1], w1: LW, h1: LH, q: giros } });
     };
     grade(); barraSel();
     m.querySelectorAll('[data-pico]').forEach(cvs => { const c = cvs.getContext('2d'); desenharItem(c, { t: 'porta', k: cvs.dataset.pico, a: cvs.dataset.pico === 'giro' ? [16, 50, 56, 50] : cvs.dataset.pico === 'camarao' ? [8, 22, 80, 22] : [8, 36, 80, 36] }, 1); });

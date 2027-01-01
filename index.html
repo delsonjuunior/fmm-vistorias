@@ -19,9 +19,16 @@ if (location.protocol === 'http:' && location.hostname === 'app.fmmengenharia.co
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="abertura"><img src="assets/fmm-logo-completo-terracota.svg" alt="FMM Engenharia" width="260"></div>
 <div id="app"></div>
 <div id="toast" class="toast" role="status"></div>
 <script>
+// a abertura sai assim que a primeira tela aparece
+(function () {
+  var a = document.getElementById('app'), l = document.getElementById('abertura'), o = new MutationObserver(sai);
+  function sai() { if (!a.firstChild) return; o.disconnect(); l.className = 'sai'; setTimeout(function () { l.remove(); }, 320); }
+  o.observe(a, { childList: true });
+})();
 // se o app não abrir em 12 segundos (navegador antigo ou arquivo que não carregou), avisa em vez de deixar a tela em branco
 setTimeout(function () {
   var a = document.getElementById('app'); if (!a || a.firstChild) return;

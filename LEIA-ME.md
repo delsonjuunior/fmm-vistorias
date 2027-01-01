@@ -359,6 +359,15 @@ Dê dois cliques em **Abrir_App_FMM.bat**, na pasta "Aplicativo FMM". O navegado
     - Propostas: revistoria inclusa ou por fora, proposta assinada digitalmente e proposta feita fora do app.
     - Cores do app e do laudo, lembretes no aparelho e arquivos em Word (liberados por função de usuário).
 
+47. Revisão dos ajustes da 5.1 (5.2):
+    - Abertura com o logo completo, sem moldura. Calendário, relógio e mês próprios do app, iguais em todos os aparelhos (`js/calendario.js`).
+    - Propostas: escolha entre "Completa, com fotos" e "Resumida"; foto do imóvel na capa (opcional); recursos técnicos com fotos padrão por atividade (`js/fotosproposta.js`); a assinatura vale só para a revisão e o valor assinados; condições gerais por tipo de serviço, com a autorização de uso de imagens.
+    - Croqui: barra e comandos no estilo CAD, em português (`js/barracad.js`); 12 tipos de escada, com folha de planta e corte (`js/escada.js`).
+    - Word refeito (`js/word.js`): logo, cores das tabelas, fotos, sumário com pontilhado, rodapé da empresa e títulos que não ficam sozinhos no pé da folha.
+    - Ambientes: a ordem muda arrastando, e só ao soltar. Horas com começo e fim, que calculam o total. Outro contato direto na ficha do serviço.
+    - Investimentos por categoria, sem misturar com contas fixas. Certificado de calibração anexado ao laudo com um toque, por equipamento.
+    - Cores dos PDFs e das telas no mesmo lugar. Lembretes com o app fechado no Android instalado, sem hora certa; para hora certa e para o iPhone, a Google Agenda.
+
 ## Ainda não tem (próximas versões)
 - Laudos e fotos na conta da empresa. Hoje cada laudo fica no aparelho em que foi feito.
 - Recuperação da senha por e-mail. Hoje, quem cuida dos usuários manda um código para a pessoa criar outra.

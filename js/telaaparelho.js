@@ -89,7 +89,7 @@ export async function telaAparelho(ctx) {
     <div class="cartao"><span>Vale só neste aparelho. As cores do laudo são escolhidas em Gestão, na tela da empresa.</span><div class="chips">${Tema.PALETAS.map(([n, c], i) => `<button type="button" class="chip ${(Tema.temaAtual() || Tema.PALETAS[0][1]).toLowerCase() === c.toLowerCase() ? 'on' : ''}" data-tema="${i ? c : ''}"><i class="bola" style="background:${c}"></i>${n}</button>`).join('')}</div>
       <label class="fld"><span>Outra cor</span><input type="color" id="tcor" value="${Tema.temaAtual() || Tema.PALETAS[0][1]}"></label></div>
     <h2>Lembretes</h2>
-    <div class="cartao"><span>Notificação do que é de hoje e, um dia antes, das visitas, reuniões e prazos. Ela sai quando o app está aberto ou em segundo plano. Para ser avisado com o app fechado, ligue o Google Agenda ou leve a agenda para o celular (em Agenda).</span>
+    <div class="cartao"><span>Notificação do que é de hoje e, um dia antes, das visitas, reuniões e prazos. Ela sai quando o app está aberto ou em segundo plano.</span><span id="tlemb-f">Com o app fechado, só o Android avisa, com o app instalado e sem hora certa. Para avisos na hora marcada, e no iPhone, ligue o Google Agenda em Agenda.</span>
       <button class="btn sec" id="tlemb">${Lembretes.ligados() ? 'Desligar os lembretes' : 'Ligar os lembretes'}</button></div>
     <h2>O que o app confere sozinho</h2>
     <ul class="tst-l">${TESTES.map(([k, t]) => `<li data-t="${k}"><i aria-hidden="true">…</i><div><b>${t}</b><span>Aguardando a vez</span></div></li>`).join('')}</ul>
@@ -108,10 +108,11 @@ export async function telaAparelho(ctx) {
   const pintar = cor => { Tema.guardarTema(cor); const atual = (cor || Tema.PALETAS[0][1]).toLowerCase(); raiz.querySelectorAll('[data-tema]').forEach(b => b.classList.toggle('on', (b.dataset.tema || Tema.PALETAS[0][1]).toLowerCase() === atual)); $('#tcor').value = atual; };
   raiz.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => pintar(b.dataset.tema));
   $('#tcor').onchange = e => pintar(e.target.value);
+  const fechado = async () => { if (Lembretes.ligados() && await Lembretes.comAppFechado() && $('#tlemb-f')) $('#tlemb-f').textContent = 'Com o app fechado, este aparelho também avisa, entre 7 h e 21 h, sem hora certa. Para avisos na hora marcada, ligue o Google Agenda em Agenda.'; }; fechado();
   $('#tlemb').onclick = async () => {
     if (Lembretes.ligados()) { Lembretes.desligar(); $('#tlemb').textContent = 'Ligar os lembretes'; return; }
     const r = await Lembretes.ligar();
-    if (r === 'ok') { $('#tlemb').textContent = 'Desligar os lembretes'; toast('Lembretes ligados neste aparelho'); }
+    if (r === 'ok') { $('#tlemb').textContent = 'Desligar os lembretes'; toast('Lembretes ligados neste aparelho'); fechado(); }
     else toast(r === 'sem' ? 'Este navegador não mostra notificações. No iPhone, instale o app na tela de início.' : 'As notificações estão bloqueadas. Libere nas configurações do navegador para este app.');
   };
 

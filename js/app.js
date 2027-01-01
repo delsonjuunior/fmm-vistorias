@@ -1,5 +1,6 @@
 // FMM Engenharia (laudos, pareceres, propostas, clientes, gestão, assessoria condominial, Meu dia, busca única, tutoriais e apoio de IA; recebimento de imóvel, de obra e de áreas comuns; inspeção predial; investigação de manifestações patológicas; vistoria cautelar; compra de imóvel usado; parecer técnico; revistoria)
 import './toque.js';
+import './calendario.js';
 import { LS } from './espaco.js';
 import * as db from './db.js';
 import * as trena from './trena.js';
@@ -65,7 +66,7 @@ import { montar as separarLancs } from './fixas.js';
 import * as Ia from './telaia.js';
 import { telaEmpresa } from './telaempresa.js';
 import { indice, partesDosTitulos, ir, irAoProximo, abrirEm } from './indice.js';
-import { telaAnexos, cartaoAnexos } from './telaanexos.js';
+import { telaAnexos, cartaoAnexos, certNoLaudo, trocarCert } from './telaanexos.js';
 import * as Lixo from './lixeira.js';
 import * as Ini from './inicio.js';
 import { trocarTipo, podeTrocar } from './trocartipo.js';
@@ -290,7 +291,7 @@ const btnI = k => `<button class="i" type="button" data-ajuda="${k}" aria-label=
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ajuda]'); if (!b) return; e.preventDefault(); e.stopPropagation(); modal(textoInfo(b.dataset.ajuda), [{ t: 'Entendi', prim: true, f: () => {} }]); }, true);
 // Cargos sugeridos (o campo aceita qualquer texto); o registro muda conforme o conselho: CREA, CAU ou CFT
 
-export const VERSAO = '5.1';   // gravada em cada trabalho novo: diz com que listas ele começou
+export const VERSAO = '5.2';   // gravada em cada trabalho novo: diz com que listas ele começou
 function novaVistoria(tipoLaudo, objeto = 'edificacao', imovel = '') {
   const E = cfg.ler(), eng = cfg.quemUsa(E);
   if (tipoLaudo === 'croqui') return normalizar({ id: db.uid(), criadoEm: new Date().toISOString(), tipoLaudo, revisao: 'R00', numero: '', ambientes: [], ncs: [], pacotes: [], equipamentos: [], responsavel: { nome: eng.nome, titulo: eng.titulo, crea: eng.crea, engId: eng.id, art: '' } });
@@ -691,7 +692,7 @@ function telaDados() {
       ${V.opcionais.areas && !caut && !tecn && !loc ? `<label class="fld"><span class="rot">Tolerância das dimensões em relação ao projeto (%) ${btnI('tolDim')}</span><input data-c="opcionais.tolDim" value="${esc(V.opcionais.tolDim)}" inputmode="decimal"></label>` : ''}`)}
     ${insp || compra || par ? '' : parte('docs', 'Documentos recebidos', `<div class="linha2" id="docsrec">${docsDe(V).map(d => campo(esc(d.t), `documentos.${d.k}`, 'check')).join('')}<label class="chk"><input type="checkbox" id="docnen" ${V.docsNenhum ? 'checked' : ''}> Nenhum documento foi recebido</label></div>`)}
     ${!foi ? '' : parte('eq', 'Equipamentos usados', `<p class="mini">${V.eqOk ? 'Deixe marcado só o que foi usado nesta vistoria.' : 'O app marcou os mais comuns neste tipo de trabalho. Confira e deixe só o que foi usado.'} <a class="t" href="#/empresa/equipamentos">Editar a lista</a></p>
-      <div class="eqs" id="equips">${E.equipamentos.map(e => `<label class="chk"><input type="checkbox" data-eq="${e.id}" ${V.equipamentos.includes(e.id) ? 'checked' : ''}> <span>${esc(e.nome)}<small>${esc(e.modelo)}</small></span></label>`).join('')}</div>`)}
+      <div class="eqs" id="equips">${E.equipamentos.map(e => `<label class="chk"><input type="checkbox" data-eq="${e.id}" ${V.equipamentos.includes(e.id) ? 'checked' : ''}> <span>${esc(e.nome)}<small>${esc(e.modelo)}</small></span></label>`).join('')}</div><div id="eqcert"></div>`)}
     ${parte('quem', `Quem fez ${foi ? 'a vistoria e ' : ''}o ${doc}`, `<p class="mini rot"><span>Responsável técnico da empresa: <b>${esc(E.resp.titulo)} ${esc(E.resp.nome)}</b>${E.resp.crea ? ` · ${esc(E.resp.crea)}` : ''}. Ele(a) consta em todos os laudos. Se quem elaborou for outra pessoa, ela aparece na folha de controle e na assinatura. <a class="t" href="#/empresa/equipe">Editar a equipe</a></span> ${btnI('engenheiro')}</p>
       ${E.engenheiros.length > 1 ? `<div class="chips">${E.engenheiros.map(e => `<button class="chip ${V.responsavel.engId === e.id || (!V.responsavel.engId && V.responsavel.nome === e.nome) ? 'on' : ''}" data-eng="${e.id}">${esc(e.nome || 'sem nome')}</button>`).join('')}</div>` : ''}
       ${campo('Nome de quem elaborou', 'responsavel.nome')}
@@ -760,8 +761,14 @@ function telaDados() {
   app.querySelectorAll('[data-eng]').forEach(b => b.onclick = () => { const e = cfg.engenheiro(b.dataset.eng); V.responsavel = { ...V.responsavel, nome: e.nome, titulo: e.titulo, crea: e.crea, engId: e.id }; salvar(); redesenhar(); });
   ligarMascaras();
   app.querySelectorAll('[data-eq]').forEach(el => el.onchange = () => {
-    V.equipamentos = [...app.querySelectorAll('[data-eq]')].filter(x => x.checked).map(x => x.dataset.eq); V.eqOk = true; salvar();
+    V.equipamentos = [...app.querySelectorAll('[data-eq]')].filter(x => x.checked).map(x => x.dataset.eq); V.eqOk = true; salvar(); certs();
   });
+  // certificados de calibração: escolha de um em um, só dos equipamentos marcados (ou de quem já está nos anexos)
+  const certs = () => {
+    const cx = $('#eqcert'), vv = V, l = cfg.ler().equipamentos.filter(e => e.cert?.pags?.length && (V.equipamentos.includes(e.id) || certNoLaudo(V, e))); if (!cx) return;
+    cx.innerHTML = l.length ? `<div class="fld"><span>Certificados de calibração nos anexos do laudo</span><div class="chips">${l.map(e => { const on = !!certNoLaudo(V, e); return `<button type="button" class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-eqcert="${e.id}">${on ? '✓ ' : '+ '}${esc(e.nome)}</button>`; }).join('')}</div></div>` : '<p class="mini">Com o certificado guardado em <a class="t" href="#/empresa/equipamentos">Equipamentos</a>, ele pode ir como anexo deste laudo.</p>';
+    cx.querySelectorAll('[data-eqcert]').forEach(b => { b.onclick = async () => { b.disabled = true; await trocarCert(CTX, V, l.find(e => e.id === b.dataset.eqcert)); if (V === vv) certs(); }; });
+  }; certs();
   // número: sugere o próximo do ano e avisa se outro laudo deste aparelho já usa o mesmo
   const cNum = app.querySelector('[data-raiz]'), v0 = V; let todos = null, vezNum = 0;
   const dicaNum = async () => {
@@ -825,7 +832,7 @@ function telaVistoria() {
       const i = V.ambientes.indexOf(a);
       const p = progressoAmbiente(a, V);
       const nNc = V.ncs.filter(n => n.ambId === a.id).length, nFt = fotosGerais(a).length;
-      return `${cab(a)}<div class="amb-row" data-amb="${a.id}" data-grp="${a.tipo === 'G' || a.tipo === 'P' ? a.tipo : pavDe(V, a)?.id || '-'}">${organizando && a.tipo !== 'G' && a.tipo !== 'P' ? `<button type="button" class="puxa" data-puxa aria-label="Arrastar ${esc(a.nome)} para mudar a ordem" title="Arraste para mudar a ordem">⠿</button>` : ''}<a class="cartao amb" href="#/v/${V.id}/a/${a.id}">
+      return `${cab(a)}<div class="amb-row${organizando ? ' orgz' : ''}" data-amb="${a.id}" data-grp="${a.tipo === 'G' || a.tipo === 'P' ? a.tipo : pavDe(V, a)?.id || '-'}">${organizando && a.tipo !== 'G' && a.tipo !== 'P' ? `<button type="button" class="puxa" data-puxa aria-label="Arrastar ${esc(a.nome)} para mudar a ordem" title="Arraste para mudar a ordem">⠿</button>` : ''}<a class="cartao amb" href="#/v/${V.id}/a/${a.id}">
         <b><span class="sigla">${esc(a.sigla)}</span> ${esc(a.nome)}</b>
         <span class="barra"><i style="width:${p.total ? Math.round(100 * p.feitos / p.total) : 0}%"></i></span>
         <span class="mini">${p.feitos} de ${p.total} itens${nNc ? ` · <b class="t">${nNc} ${pre}</b>` : ''}${nFt ? ` · ${nFt > 1 ? `${nFt} fotos` : 'com foto'}` : ''}</span></a>
@@ -881,24 +888,26 @@ function telaVistoria() {
   app.querySelectorAll('[data-desce]').forEach(b => b.onclick = () => seta(b, +b.dataset.desce, 1, 'desce'));
   app.querySelectorAll('[data-puxa]').forEach(h => arrastarAmbiente(h));
 }
-// arrastar pelo punho: a linha acompanha o dedo entre as do mesmo pavimento; a ordem é gravada ao soltar
+// arrastar pelo punho: a linha segue o dedo e as outras abrem espaço. Nada muda de lugar na página antes de soltar: tirar a linha de onde ela está soltaria o dedo dela
 function arrastarAmbiente(punho) {
   punho.onpointerdown = e => {
     if (e.button) return; e.preventDefault();
-    const linha = punho.closest('.amb-row'), grupo = linha.dataset.grp, lista = linha.parentElement; let y = e.clientY, rola = 0, mexeu = false;
-    punho.setPointerCapture(e.pointerId); linha.classList.add('puxando');
-    const coloca = x => {
-      const alvo = [...lista.querySelectorAll(`.amb-row[data-grp="${grupo}"]`)].find(r => { if (r === linha) return false; const q = r.getBoundingClientRect(); return y >= q.top && y <= q.bottom && x >= q.left && x <= q.right; });
-      if (!alvo) return; const depois = linha.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING; lista.insertBefore(linha, depois ? alvo.nextSibling : alvo); mexeu = true;
+    const linha = punho.closest('.amb-row'), grupo = linha.dataset.grp, lista = linha.parentElement, rs = [...lista.querySelectorAll(`.amb-row[data-grp="${grupo}"]`)], de = rs.indexOf(linha);
+    const cx = rs.map(r => { const q = r.getBoundingClientRect(); return { t: q.top + scrollY, m: q.top + scrollY + q.height / 2, h: q.height }; }), vao = rs.length > 1 ? cx[1].t - cx[0].t - cx[0].h : 8, passo = cx[de].h + vao, y0 = e.clientY + scrollY;
+    let y = e.clientY, rola = 0, para = de; punho.setPointerCapture(e.pointerId); linha.classList.add('puxando'); lista.classList.add('abrindo');
+    const coloca = () => {
+      const dy = Math.max(cx[0].t - cx[de].t, Math.min(cx.at(-1).t + cx.at(-1).h - cx[de].t - cx[de].h, y + scrollY - y0)), alto = cx[de].t + dy, baixo = alto + cx[de].h; para = de;
+      cx.forEach((q, j) => { if (j > de && baixo > q.m) para = j; }); for (let j = de - 1; j >= 0; j--) if (alto < cx[j].m) para = j;
+      linha.style.transform = `translateY(${dy}px)`; rs.forEach((r, j) => { if (r !== linha) r.style.transform = j > de && j <= para ? `translateY(${-passo}px)` : j < de && j >= para ? `translateY(${passo}px)` : ''; });
     };
-    let px = e.clientX;
-    const anda = () => { const v = y < 90 ? -9 : y > innerHeight - 90 ? 9 : 0; if (v) { scrollBy(0, v); coloca(px); } rola = requestAnimationFrame(anda); }; rola = requestAnimationFrame(anda);
-    punho.onpointermove = m => { y = m.clientY; px = m.clientX; coloca(px); };
-    punho.onpointerup = punho.onpointercancel = () => {
-      cancelAnimationFrame(rola); punho.onpointermove = punho.onpointerup = punho.onpointercancel = null; linha.classList.remove('puxando'); if (!mexeu) return;
-      const ids = [...lista.querySelectorAll(`.amb-row[data-grp="${grupo}"]`)].map(r => r.dataset.amb), vagas = V.ambientes.map((a, i) => (ids.includes(a.id) ? i : -1)).filter(i => i >= 0), novos = ids.map(id => V.ambientes.find(a => a.id === id));
+    const anda = () => { const v = y < 120 ? -8 : y > innerHeight - 90 ? 8 : 0; if (v) { scrollBy(0, v); coloca(); } rola = requestAnimationFrame(anda); }; rola = requestAnimationFrame(anda);
+    punho.onpointermove = m => { y = m.clientY; coloca(); };
+    const solta = vale => {
+      cancelAnimationFrame(rola); punho.onpointermove = punho.onpointerup = punho.onpointercancel = null; linha.classList.remove('puxando'); lista.classList.remove('abrindo'); rs.forEach(r => { r.style.transform = ''; }); if (!vale || para === de) return;
+      const ids = rs.map(r => r.dataset.amb); ids.splice(para, 0, ids.splice(de, 1)[0]); const vagas = V.ambientes.map((a, i) => (ids.includes(a.id) ? i : -1)).filter(i => i >= 0), novos = ids.map(id => V.ambientes.find(a => a.id === id));
       vagas.forEach((i, k) => { V.ambientes[i] = novos[k]; }); salvar(); const s = scrollY; telaVistoria(); scrollTo(0, s);
     };
+    punho.onpointerup = m => { y = m.clientY; coloca(); solta(true); }; punho.onpointercancel = () => solta(false);
   };
 }
 const tiposAmb = () => (Tec.perfil(V) ? Tec.perfil(V).locais : ehCaut() ? TIPOS_AMB_CAUTELAR[V.cautelar.objeto] : Object.fromEntries(Object.entries(TIPOS_AMBIENTE).filter(([k]) => k !== 'G')));
@@ -1271,8 +1280,9 @@ async function telaPlanta(pavId = null) {
     if (!r) return rascunho.desistir();
     const id = db.uid(); await db.salvarFoto(id, r.blob);
     let idMed = null; if (r.blobMed) { idMed = db.uid(); await db.salvarFoto(idMed, r.blobMed); }
+    const idsDet = []; for (const b of r.blobsDet || []) { const i = db.uid(); await db.salvarFoto(i, b); idsDet.push(i); }   // planta e corte das escadas marcadas para o laudo
     const desenho = { itens: r.itens, fundoId, escala: r.escala, papel: r.papel, opcoes: r.opcoes }, rv = proximaRevisao(pl, desenho);
-    if (!rv) { soltarFoto(pl.idMed); if (pl.id !== fundoId) soltarFoto(pl.id); }
+    if (!rv) { soltarFoto(pl.idMed); (pl.idsDet || []).forEach(soltarFoto); if (pl.id !== fundoId) soltarFoto(pl.id); }
     const mudou = pl && !d && V.ncs.some(n => n.croqui && daPlanta(n));
     // o nome corrigido no croqui vale para o laudo inteiro, e o ambiente criado lá entra na lista
     r.ambientes.forEach(x => {
@@ -1286,7 +1296,7 @@ async function telaPlanta(pavId = null) {
       if (!n.croqui || !daPlanta(n)) return; let x = n.croqui.x * r.mapa.w0, y = n.croqui.y * r.mapa.h0; for (let i = 0; i < (r.mapa.q || 0); i++) [x, y] = [-y, x];
       n.croqui = { x: (x + r.mapa.ox) / r.mapa.w1, y: (y + r.mapa.oy) / r.mapa.h1 };
     });
-    dono.planta = { id, ...(idMed ? { idMed } : {}), desenho, ...(rv || { rev: pl.rev || 0, em: pl.em, hist: pl.hist || [] }) }; aposGravar.push(rascunho.apagar); gravarAgora(); telaPlanta(pavId);
+    dono.planta = { id, ...(idMed ? { idMed } : {}), ...(idsDet.length ? { idsDet } : {}), desenho, ...(rv || { rev: pl.rev || 0, em: pl.em, hist: pl.hist || [] }) }; aposGravar.push(rascunho.apagar); gravarAgora(); telaPlanta(pavId);
     toast(mudou ? 'Croqui salvo. Confira as marcações já feitas: a posição pode ter mudado.' : rv ? `Croqui salvo como ${nRev(dono.planta)}.${dono.planta.hist.length ? ' A revisão anterior continua guardada.' : ''}` : 'Sem mudanças no desenho: a revisão continua a mesma.');
   };
   const rem = $('#plrem');
@@ -1313,6 +1323,7 @@ function ligarRevisoes(donoDe, re, nova = () => {}) {
     confirmar(`Voltar ao desenho da ${nRev(h)}? A ${nRev(o.planta)} continua guardada.`, 'Usar esta', async () => {
       const { hist, ...ant } = o.planta, n = JSON.parse(JSON.stringify(h));
       for (const k of ['id', 'idMed']) if (n[k]) { const bl = await db.lerFoto(n[k]); if (bl) { n[k] = db.uid(); await db.salvarFoto(n[k], bl); } }
+      if (n.idsDet) { const l = []; for (const k of n.idsDet) { const bl = await db.lerFoto(k); if (bl) { const i = db.uid(); await db.salvarFoto(i, bl); l.push(i); } } n.idsDet = l; }
       o.planta = { ...n, rev: (ant.rev || 0) + 1, em: new Date().toISOString(), hist: [...hist, ...(ant.desenho ? [ant] : [])] }; nova(o); salvar(); re(); toast(`Desenho da ${nRev(h)} em uso, como ${nRev(o.planta)}.`);
     });
   });

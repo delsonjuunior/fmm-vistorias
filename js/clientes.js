@@ -14,7 +14,7 @@ const copia = o => JSON.parse(JSON.stringify(o ?? null));
 
 export const PERFIS = [['cond', 'Condomínio'], ['pessoa', 'Pessoa'], ['empresa', 'Empresa']];
 export const nomePerfil = k => (PERFIS.find(p => p[0] === k) || PERFIS[1])[1];
-export const PAPEIS = ['Síndico(a)', 'Subsíndico(a)', 'Administradora', 'Zelador(a)', 'Gerente predial', 'Portaria', 'Conselho', 'Proprietário(a)', 'Locatário(a)', 'Corretor(a)', 'Advogado(a)', 'Responsável da obra', 'Construtora', 'Financeiro', 'Outro'];
+export const PAPEIS = ['Síndico(a)', 'Subsíndico(a)', 'Administradora', 'Zelador(a)', 'Gerente predial', 'Portaria', 'Conselho', 'Proprietário(a)', 'Cônjuge ou companheiro(a)', 'Familiar', 'Locatário(a)', 'Corretor(a)', 'Advogado(a)', 'Responsável da obra', 'Construtora', 'Financeiro', 'Outro'];
 export const COMO_CHEGOU = ['Indicação', 'Site', 'Instagram', 'Google', 'Administradora', 'Construtora ou imobiliária', 'Advogado(a)', 'Cliente antigo', 'Outro'];
 export const FUNCOES = [['laudo', 'Recebe o laudo'], ['visita', 'Abre o imóvel e acompanha a vistoria'], ['aprova', 'Aprova a proposta'], ['cobra', 'Recebe a cobrança']];
 export const TIPOS_ED = [...TIPOS_IMOVEL.map(t => [t.id, t.id === 'edificio' ? 'Edifício ou condomínio' : t.nome]), ['obra', 'Obra (vistorias cautelares)']];

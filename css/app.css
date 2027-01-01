@@ -11,9 +11,12 @@ body{padding:0 var(--sr) 0 var(--sl)}
 a{color:inherit;text-decoration:none}
 .topo{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--terra);color:#fff;margin:0 calc(-1*var(--sr)) 0 calc(-1*var(--sl));padding:max(10px,var(--st)) calc(14px + var(--sr)) 10px calc(14px + var(--sl))}
 .topo h1{font-size:17px;font-weight:700;line-height:1.2;margin:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.topo .logo{width:30px;height:30px;background:#fff;border-radius:8px;padding:3px}
+.topo .logo{width:30px;height:30px;filter:brightness(0) invert(1)}
+/* abertura: só o logo no fundo branco, até a primeira tela ficar pronta */
+#abertura{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#fff;transition:opacity .28s}#abertura img{width:min(58vw,260px);height:auto}#abertura.sai{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#abertura{transition:none}}@media print{#abertura{display:none}}
 .voltar{font-size:32px;line-height:1;width:44px;height:44px;margin:-6px -4px -6px -10px;display:grid;place-items:center;flex:none}
-.salvo{font-size:12px;opacity:.85}
+.salvo{position:absolute;right:58px;bottom:1px;font-size:11px;opacity:.9;pointer-events:none}
 .pad{padding:14px;max-width:900px;margin:0 auto 60px}
 h2{font-size:15px;font-weight:700;color:var(--terra-t);margin:22px 0 8px;display:flex;align-items:baseline;gap:8px}
 h2 small{font-weight:400;color:var(--cinza);font-size:12px}
@@ -34,7 +37,7 @@ h2 small{font-weight:400;color:var(--cinza);font-size:12px}
 .amb-row{display:flex;gap:8px;align-items:stretch}
 .amb-row .cartao{flex:1}
 .bola{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px}
-.ferr .cmd{width:170px;flex:none;border:1px solid var(--linha);border-radius:10px;padding:6px 10px;font:inherit;text-transform:uppercase}.ferr .cmd::placeholder{text-transform:none}
+
 .ordem{display:flex;flex-direction:column;gap:4px}
 .puxa{width:44px;flex:none;border:1px solid var(--linha);background:#fff;border-radius:10px;color:var(--terra-t);font-size:22px;cursor:grab;touch-action:none;user-select:none}.amb-row.puxando{opacity:.75;outline:2px dashed var(--terra-t);outline-offset:2px;border-radius:12px}.amb-row.puxando .puxa{cursor:grabbing}
 .ordem button{flex:1;width:40px;border:1px solid var(--linha);background:#fff;border-radius:10px;color:var(--terra-t)}
@@ -1043,3 +1046,71 @@ body.na-porta{padding-left:var(--sl)}body.na-porta,.ent{background:#fff}.na-port
 #menu a.menu-c.on{background:var(--terra2)}
 /* no iPhone, tocar em um campo com letra menor que 16 aproxima a página inteira */
 @supports (-webkit-touch-callout:none){.fotos .leg,.lay-barra select{font-size:16px}}
+/* 5.2: barra do croqui em grupos (Desenhar, Modificar, Medir), com ícones de desenho técnico e a linha de comando embaixo do desenho */
+.ferr.cad{overflow:visible;flex-wrap:wrap;gap:6px 14px;padding:6px 10px;align-items:flex-end}
+.ferr.cad svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ferr.cad button.on svg [fill]{fill:var(--terra)}
+.ferr.cad .fg>div{display:flex;gap:3px}.ferr.cad .fixas{display:flex;gap:3px}
+.ferr.cad .fg>em{display:block;font:700 10.5px Mont,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#6b5e57;margin:0 0 3px 4px}
+.ferr.cad .fg button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:60px;min-height:52px;padding:5px 6px 4px;border:1px solid transparent;border-radius:9px;font:600 11.5px Mont,sans-serif}
+.ferr.cad .fg button:hover{border-color:var(--linha);background:var(--off)}.ferr.cad .fg button.on{background:var(--terra);border-color:var(--terra);color:#fff}
+.ferr.cad kbd{position:absolute;top:2px;right:2px;font:700 8px Mont,sans-serif;color:#7a6e68}.ferr.cad button.on kbd{color:#fff}
+.ferr.cad .fg+.fg{border-left:1px solid var(--linha);padding-left:10px}.fg-abas{display:none}
+.an-tw.com-cmd{flex-direction:column}.an-tw.com-cmd .sel-flut{bottom:58px}
+.cmd-lin{position:relative;flex:none;display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 10px;background:#fff;border-top:1px solid var(--linha)}
+.cmd-lin label{display:flex;align-items:center;gap:8px;flex:none}.cmd-lin b{font:700 12.5px Mont,sans-serif;color:var(--terra-t)}
+.cmd-lin .cmd{width:290px;border:1px solid var(--linha);border-radius:8px;padding:7px 10px;font:600 14px Mont,sans-serif;text-transform:uppercase}.cmd-lin .cmd::placeholder{text-transform:none;font-weight:500}
+.cmd-msg{flex:1;min-width:0;font-size:13px;line-height:1.35;color:#5e534d;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cmd-sug{position:absolute;left:10px;bottom:100%;z-index:6;min-width:290px;background:#fff;border:1px solid var(--linha);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:4px;margin-bottom:4px}.cmd-sug[hidden]{display:none}
+.cmd-sug button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 10px;border:0;border-radius:7px;background:none;font:500 14px Mont,sans-serif;color:var(--graf);text-align:left}.cmd-sug button b{min-width:38px}.cmd-sug button:hover,.cmd-sug button.on{background:var(--terra2)}
+.cmd-sug svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}
+@media (max-width:1180px),(max-height:520px){
+  .ferr.cad{flex-wrap:nowrap;align-items:center;gap:6px;padding:4px 8px}
+  .ferr.cad .fg>em,.ferr.cad .fg{display:none}.ferr.cad .fixas{display:flex}
+  .ferr.cad[data-gr=des] [data-g=des],.ferr.cad[data-gr=mod] [data-g=mod],.ferr.cad[data-gr=med] [data-g=med]{display:block;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .ferr.cad .fg+.fg{border:0;padding:0}.ferr.cad .fg button{flex:none}
+  .fg-abas{display:flex;flex:none;border:1.5px solid var(--linha);border-radius:10px;overflow:hidden}.ferr.cad .fg-abas button{border:0;border-radius:0;min-height:44px;padding:0 12px;font-size:13px}.ferr.cad .fg-abas button.on{background:var(--graf);color:#fff}
+}
+@media (max-width:760px){
+  .ferr.cad{flex-wrap:wrap;gap:4px 6px}.ferr.cad .fixas button{min-width:46px;min-height:44px;padding:4px}.ferr.cad .fixas span{display:none}.ferr.cad .fixas kbd,.ferr.cad kbd{display:none}
+  .fg-abas{flex:1}.ferr.cad .fg-abas button{flex:1;padding:0 4px;font-size:12.5px}
+  .ferr.cad .fg[data-g]{flex:1 0 100%!important}
+  .cmd-lin{display:none}.an-tw.com-cmd .sel-flut{bottom:12px}
+}
+@media (max-height:520px) and (orientation:landscape){.cmd-lin{display:none}.an-tw.com-cmd .sel-flut{bottom:12px}.ferr.cad .fg button{min-height:42px;min-width:50px;font-size:10.5px;gap:1px}.ferr.cad .fixas span,.ferr.cad kbd{display:none}}
+/* posições da abertura da porta e escolha da escada */
+.ab-gr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ab-gr button{border:1.5px solid var(--linha);border-radius:10px;background:#fff;padding:3px;min-height:48px}.ab-gr button.on{border-color:var(--terra);background:var(--terra2)}.ab-gr canvas{display:block;width:100%;height:auto}
+.sel-bar button.forte{background:var(--terra);border-color:var(--terra);color:#fff}
+.an-lado .ruim{color:#a33226}
+.caixa.larga-esc{max-width:720px}.esc-med{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;margin-bottom:10px}.esc-fl{margin:8px 0;border:1px solid var(--linha);border-radius:10px;overflow:hidden}.esc-fl canvas{display:block;width:100%;height:auto}
+.esc-cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin:10px 0}.esc-cat button{border:1.5px solid var(--linha);border-radius:12px;background:#fff;padding:8px 6px 10px;font:600 12.5px/1.3 Mont,sans-serif;color:var(--graf)}.esc-cat button:hover{border-color:var(--terra)}.esc-cat canvas{display:block;width:100%;max-width:120px;height:auto;margin:0 auto 6px}
+@media (max-width:480px){.esc-med{grid-template-columns:1fr 1fr}}
+.ab-gr canvas{background:#fff;border-radius:6px}.an-lado .dim-grid{align-items:end}
+/* calendário e relógio do app (js/calendario.js) */
+.modal.cal{z-index:120}.cal .caixa{max-width:400px}.cal-cab{display:flex;align-items:center;gap:6px;margin:4px 0 8px}
+.cal-cab>button{min-width:46px;min-height:46px;border:1px solid var(--linha);border-radius:10px;background:#fff;color:var(--terra-t);font:700 22px/1 Mont,sans-serif}
+.cal-cab>button.cal-tit{flex:1;font:700 16px Mont,sans-serif;color:var(--graf)}.cal-tit i{display:inline-block;width:8px;height:8px;margin:0 0 3px 6px;border-right:2px solid var(--terra);border-bottom:2px solid var(--terra);transform:rotate(45deg)}
+.cal-cab label{flex:1}.cal-cab select{width:100%;min-height:46px;border:1px solid var(--linha);border-radius:10px;background:#fff;font:700 16px Mont,sans-serif;text-align:center;text-align-last:center}
+.cal-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.cal-dias em{font:600 12px Mont,sans-serif;color:#6b5e57;text-align:center;padding:4px 0}
+.cal-dias button,.cal-hs button,.cal-mes button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--graf);font:600 16px Mont,sans-serif;padding:0}.cal-dias button:hover,.cal-hs button:hover,.cal-mes button:hover{background:var(--terra2)}
+.cal-dias button.cal-h{box-shadow:inset 0 0 0 1.5px var(--terra)}.cal .caixa button.on{background:var(--terra);color:#fff}.cal-dias button:disabled{opacity:.3}
+.cal-mes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cal-mes button,.cal-hs button{border:1px solid var(--linha);background:#fff}.cal-hs{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.cal-hr{margin:0;text-align:center;font:700 30px Mont,sans-serif;color:var(--terra-t)}.cal-at{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.cal-rod{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}.cal-rod .btn{flex:0 1 auto}.cal-rod [data-limpa]{margin-right:auto}
+/* proposta: foto do imóvel e recursos técnicos (js/fotosproposta.js) */
+.sub-n{font:500 13px Mont,sans-serif;color:#6b5e57;margin-left:6px}
+.fi-cx>img{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px;background:#f3eee7;margin-bottom:10px}
+.fi-vazio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;border:1.5px dashed #cbbcab;border-radius:14px;background:#fff;text-align:center;padding:14px;cursor:pointer}.fi-vazio b{color:var(--terra-t)}.fi-vazio small{color:#6b5e57}
+.fi-vis{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.fi-vis button{flex:none;width:104px;height:78px;padding:0;border:1.5px solid var(--linha);border-radius:10px;overflow:hidden;background:#f3eee7}.fi-vis img{width:100%;height:100%;object-fit:cover;display:block}
+.rc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0}.rc{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:8px 10px 4px;min-width:0}.rc>b{display:block;font-size:14px;line-height:1.3;margin-top:8px}
+.rc-f{display:flex;gap:6px;height:92px}.rc-f>*{flex:1;min-width:0;height:100%;border-radius:9px}.rc-f img{object-fit:cover;background:#f3eee7}.rc-mais{display:grid;place-items:center;border:1.5px dashed #cbbcab;color:var(--terra-t);font:600 13px Mont,sans-serif;cursor:pointer}
+.rc-b{display:flex;justify-content:space-between}.rc:has(textarea){grid-column:1/-1}
+@media (max-width:480px){.rc-g{grid-template-columns:1fr 1fr}.rc-f{height:74px}.rc-f img+img{display:none}.rc-f img~.rc-mais{display:none}}
+/* organizar os ambientes: uma linha baixa por ambiente, com a alça, o nome e as setas lado a lado */
+.amb-row.orgz{gap:6px}.orgz .cartao.amb{display:flex;align-items:flex-start;justify-content:center;min-height:52px;min-width:0;padding:6px 10px;pointer-events:none}.orgz .cartao.amb .barra,.orgz .cartao.amb .mini{display:none}.orgz .cartao.amb b{min-width:0;font-size:15px;line-height:1.25}
+.orgz .sigla{display:none}.orgz .ordem{flex-direction:row}.orgz .ordem button{width:44px;min-height:52px;font-size:15px}.orgz .rem{min-height:52px;height:auto;align-self:stretch}.orgz .puxa{width:40px;color:#8d7f74}
+/* investimentos */
+.inv-tot{margin:10px 0 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}.inv-tot b{font-size:22px}.inv-tot small{color:#6b5e57}.inv-tot .olho{margin-left:auto}
+.inv-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:12px 0}.inv-g button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:92px;padding:10px 12px;text-align:left;background:#fff;border:1px solid var(--linha);border-radius:14px;font-family:Mont,sans-serif;color:var(--graf)}
+.inv-g button.on{border-color:var(--terra);box-shadow:inset 0 0 0 1px var(--terra);background:var(--terra2)}.inv-g b{font-size:14px;line-height:1.25}.inv-g em{font-style:normal;font-weight:700;color:var(--terra-t)}.inv-g em:empty{display:none}.inv-g small{color:#6b5e57;font-size:12px;line-height:1.3}
+.lista.grade:has(.orgz){grid-template-columns:minmax(0,560px)}.abrindo .amb-row:not(.puxando){transition:transform .15s}.amb-row.puxando{position:relative;z-index:3;opacity:1;outline:0;filter:drop-shadow(0 6px 14px #0004)}
+@media (prefers-reduced-motion:reduce){.abrindo .amb-row:not(.puxando){transition:none}}

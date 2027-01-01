@@ -60,13 +60,20 @@ const tituloCert = e => `Certificado de calibração: ${[e.nome, e.modelo].filte
 function escolherCert() {
   const v = C.v(), ja = new Set((v.anexos || []).map(a => a.t));
   const m = C.modal(`<h2>Certificado de qual equipamento?</h2><div class="opcoes esq rola">${comCert().map(e => `<button class="btn sec" data-eqc="${e.id}" ${ja.has(tituloCert(e)) ? 'disabled' : ''}>${esc(e.nome)}<small>${ja.has(tituloCert(e)) ? 'já está anexado' : esc([e.modelo, e.calVal && `validade ${e.calVal.split('-').reverse().join('/')}`].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`, [{ t: 'Cancelar', f: () => {} }]);
-  m.querySelectorAll('[data-eqc]').forEach(b => { b.onclick = async () => {
-    m.remove(); const e = comCert().find(x => x.id === b.dataset.eqc), pags = [], volta = naTela(desenhar), id0 = v.id;
-    try { for (const p of e.cert.pags) { const blob = await db.lerFoto(p.id); if (!blob) continue; const id = db.uid(); await db.salvarFoto(id, blob); pags.push({ id }); } } catch (x) { return naoGravou(x, 'O certificado'); }
-    if (!pags.length) return C.toast('O arquivo do certificado não está neste aparelho.', 5000);
-    const foi = await noTrabalho(id0, w => { (w.anexos ??= []).push({ id: db.uid(), t: tituloCert(e), pags }); });
-    if (!foi) for (const p of pags) await db.excluirFoto(p.id); volta();
-  }; });
+  m.querySelectorAll('[data-eqc]').forEach(b => { b.onclick = async () => { m.remove(); const volta = naTela(desenhar); await anexarCert(v.id, comCert().find(x => x.id === b.dataset.eqc)); volta(); }; });
+}
+async function anexarCert(vid, e) {
+  const pags = [];
+  try { for (const p of e.cert.pags) { const blob = await db.lerFoto(p.id); if (!blob) continue; const id = db.uid(); await db.salvarFoto(id, blob); pags.push({ id }); } } catch (x) { naoGravou(x, 'O certificado'); return false; }
+  if (!pags.length) { C.toast('O arquivo do certificado não está neste aparelho.', 5000); return false; }
+  const foi = await noTrabalho(vid, w => { (w.anexos ??= []).push({ id: db.uid(), t: tituloCert(e), pags }); });
+  if (!foi) for (const p of pags) await db.excluirFoto(p.id); return !!foi;
+}
+// na lista de equipamentos do laudo: cada certificado entra ou sai dos anexos com um toque
+export const certNoLaudo = (v, e) => (v.anexos || []).find(a => a.t === tituloCert(e));
+export async function trocarCert(ctx, v, e) {
+  C = ctx; const a = certNoLaudo(v, e); if (!a) return anexarCert(v.id, e);
+  const foi = await noTrabalho(v.id, w => { w.anexos = w.anexos.filter(x => x.id !== a.id); }); if (foi) for (const p of a.pags) await db.excluirFoto(p.id); return !!foi;
 }
 
 export function telaAnexos(ctx) { C = ctx; return desenhar(); }

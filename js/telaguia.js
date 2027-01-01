@@ -8,7 +8,7 @@ import { esc, campo, ligarCampos, telaArquivo } from './campos.js';
 import { destinos, janelaMensagem, ola } from './cobrar.js';
 import { mudaEmpresa } from './acesso.js';
 
-const { cheio } = R, MAX_AP = 6;
+const { cheio } = R, { MAX_AP } = U;
 let aberta = '';   // a parte aberta continua aberta quando a tela é refeita
 export const INFO_GUIA = {
   guiaPara: ['Para quem é este guia', 'Na vistoria cautelar, o guia é para o morador do imóvel vizinho, que não conhece a empresa nem pediu a visita.\nEscreva o endereço, a data e a hora de cada imóvel, gere o PDF e mande. Depois, troque os dados e gere o do próximo.'],

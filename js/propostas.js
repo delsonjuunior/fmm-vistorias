@@ -148,13 +148,15 @@ const COMPLETA = {
     comp: ['Conversa inicial sobre o caso', 'Visita ao local, com medições quando couber', 'Orientação técnica no fim da visita', 'ART, com a taxa do CREA', 'Esclarecimento de dúvidas por 30 dias'] },
   outro: { sub: '', fins: [], met: [], comp: [] },
 };
-const GERAL = ['Se o acesso a algum local for impedido, o laudo registra o fato. Uma nova visita pode ser cobrada à parte.', 'O laudo descreve o que foi possível observar na data da vistoria.', 'Os dados pessoais são usados só para este serviço, conforme a Lei 13.709/2018 (LGPD).'];
+const GERAL = ['Se o acesso a algum local for impedido, o laudo registra o fato. Uma nova visita pode ser cobrada à parte.', 'O laudo descreve o que foi possível observar na data da vistoria.', 'Os dados pessoais são usados só para este serviço, conforme a Lei 13.709/2018 (LGPD).'];   // a linha das imagens entra em comumDoApp, conforme o serviço
 // textos iguais para todos os serviços. Os do app falam em "laudo", que vira o nome do que o serviço entrega; o texto escrito pela empresa sai como está
 const APRES = 'Agradecemos a oportunidade de apresentar esta proposta de {serviço}.\n{apresentação}\nNas próximas páginas estão o objetivo do trabalho, o que está incluído, como ele é feito, o prazo, o valor e as condições.';
 const ESPERA = 'Linguagem clara, visita no horário combinado, registro com foto do que for encontrado e resposta às suas dúvidas antes e depois da entrega.';
 const REC = 'Estes são alguns dos recursos que podem ser usados, conforme a necessidade encontrada no local. Eles mostram o que a inspeção visual não alcança, sem quebrar nem danificar o imóvel.';
 const PRZ = 'A vistoria é marcada depois do aceite desta proposta, em data combinada com o contratante. O laudo é entregue em até {prazo}, contados {conta}.';
 // condições da proposta completa. fora: serviços em que a condição não se aplica; so: os únicos em que se aplica, com o texto já escrito para eles
+const IMG = 'Imagens: o contratante autoriza o uso de fotos e vídeos feitos neste trabalho em divulgação técnica e institucional, e pode cancelar essa autorização a qualquer momento, por escrito.';
+const IMG_R = 'O contratante autoriza o uso de imagens deste trabalho em divulgação técnica e institucional, e pode cancelar por escrito.', SEM_IMG = 'As imagens deste trabalho não são usadas em divulgação.';
 const COND = [
   ['Responsabilidade técnica: o serviço tem Anotação de Responsabilidade Técnica (ART), registrada no CREA em nome do responsável indicado nesta proposta.', { fora: ['visita'] }],
   ['Base da orientação: ela usa o que puder ser visto e medido no dia da visita e as informações do contratante, que responde por elas.', { so: ['orient'] }],
@@ -175,7 +177,11 @@ const COND = [
   ['Perícia: o laudo pode ser usado como documento técnico, mas não substitui a perícia judicial. A atuação como assistente técnico é contratada à parte.', { fora: ['visita', 'orient', 'pericia', 'assist', 'assess'] }],
   ['Reparos: contratar, executar e fiscalizar os reparos cabe ao contratante ou ao responsável pelo imóvel.', { fora: ['visita', 'assist'] }],
   ['Uso do documento: o laudo é feito para o contratante e para a finalidade desta proposta. Só deve ser reproduzido por inteiro.', { fora: ['visita', 'orient'] }],
-  ['Dados pessoais e imagens: os dados são usados só neste serviço, conforme a Lei 13.709/2018 (LGPD). Fotos do trabalho só são usadas em divulgação com autorização do contratante.'],
+  ['Dados pessoais: os dados são usados só neste serviço, conforme a Lei 13.709/2018 (LGPD).'],
+  [`${IMG} A autorização não inclui o texto do laudo nem os documentos recebidos.`, { fora: ['visita', 'orient', 'caut', 'pericia', 'assist'] }],
+  [`${IMG} A autorização não inclui os documentos recebidos.`, { so: ['visita', 'orient'] }],
+  [`${IMG} Ela vale para as imagens da obra. As dos imóveis vizinhos só são divulgadas com autorização escrita de quem é dono ou ocupa. O laudo e os documentos recebidos não são divulgados.`, { so: ['caut'] }],
+  ['Imagens: as fotos e os documentos deste trabalho são usados só no processo ou na questão a que ele se refere. Não são usados em divulgação.', { so: ['pericia', 'assist'] }],
   ['Abatimento: se o serviço proposto depois desta visita for contratado, o valor da visita é abatido do preço dele.', { so: ['visita', 'orient'] }],
   ['Encerramento: qualquer das partes pode encerrar o contrato com aviso por escrito de 30 dias.', { so: ['assess'] }],
   ['Desistência: antes da vistoria, são devidas as despesas já feitas. Depois dela, é devido o valor das etapas já executadas.', { fora: ['assess', 'orient'] }],
@@ -188,7 +194,7 @@ const DELE = { visita: { geral: GERAL_VIS }, orient: { geral: GERAL_ORI, espera:
 const COMUNS = { geral: GERAL.join('\n'), apres: APRES, espera: ESPERA, recI: REC, prz: PRZ };
 // VARIAM: as que um serviço pode ter do jeito dele. PROPRIAS: já vêm do app com texto só do serviço, e o texto geral da empresa não entra nelas
 export const VARIAM = ['espera', 'prz', 'cond', 'geral'];
-const PROPRIAS = { visita: ['prz', 'cond', 'geral'], orient: ['espera', 'prz', 'cond', 'geral'], assist: ['prz', 'cond'], assess: ['prz', 'cond'] };
+const PROPRIAS = { caut: ['geral'], pericia: ['geral'], visita: ['prz', 'cond', 'geral'], orient: ['espera', 'prz', 'cond', 'geral'], assist: ['prz', 'cond', 'geral'], assess: ['prz', 'cond'] };
 export const ehPropria = (tipo, k) => !!PROPRIAS[tipo]?.includes(k);
 export const EM_TODAS = [['apres', 'Apresentação', 'um parágrafo por linha', 'c'], ['espera', 'O que o cliente pode esperar', 'um parágrafo, em destaque', 'c'], ['recI', 'Recursos técnicos: texto de abertura', 'um parágrafo', 'c'], ['prz', 'Prazo', 'um parágrafo', 'c'], ['cond', 'Condições gerais da proposta completa', 'uma por linha: assunto, dois-pontos e o texto', 'c'], ['geral', 'Condições gerais da proposta resumida', 'uma por linha', 'r']];
 // [chave, título, explicação, onde aparece: '' nas duas, 'c' só na completa, 'r' só na resumida]
@@ -213,8 +219,9 @@ const NAO_VIST = { assist: 'O trabalho começa depois do aceite desta proposta, 
 export const docDe = tipo => ENTREGA[tipo] || 'laudo';
 // tipo vazio: o texto geral, como aparece na tela dos modelos
 export function comumDoApp(tipo, k) {
-  if (k === 'prz' && NAO_VIST[tipo]) return NAO_VIST[tipo]; if (DELE[tipo]?.[k]) return DELE[tipo][k];
-  const doc = t => t.replace(/laudo/g, tipo ? docDe(tipo) : 'laudo');
+  const img = k === 'geral' ? `\n${['pericia', 'assist'].includes(tipo) ? SEM_IMG : tipo === 'caut' ? `${IMG_R} As dos imóveis vizinhos, só com autorização escrita deles.` : IMG_R}` : '';
+  if (k === 'prz' && NAO_VIST[tipo]) return NAO_VIST[tipo]; if (DELE[tipo]?.[k]) return DELE[tipo][k] + img;
+  const doc = t => t.replace(/laudo/g, tipo ? docDe(tipo) : 'laudo') + img;
   return k === 'cond' ? COND.filter(([, o = {}]) => (tipo ? !o.fora?.includes(tipo) && (!o.so || o.so.includes(tipo)) : !o.so)).map(([t, o = {}]) => (o.so ? t : doc(t))).join('\n') : doc(COMUNS[k] || '');
 }
 // geralDe: sem o texto que a empresa fez só para o serviço

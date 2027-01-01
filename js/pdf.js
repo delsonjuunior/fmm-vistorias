@@ -477,7 +477,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
     const b = await lerFoto(pq.planta.id); if (!b) continue;
     const daqui = ncsOrd.filter(n => { const a = v.ambientes.find(x => x.id === n.ambId); return a && plantaDoAmb(v, a) === pq.planta; });
     const bMed = pq.planta.idMed ? await lerFoto(pq.planta.idMed) : null;
-    croquis.push({ ...pq, ncs: daqui, img: await croqui(b, daqui.filter(n => n.croqui).map(n => ({ ...n.croqui, t: nums[n.id].slice(3), cor: resolvida(v, n) ? '#3f7a4a' : '' })), !!pq.planta.desenho), imgMed: bMed ? await croqui(bMed, [], true) : null });
+    croquis.push({ ...pq, ncs: daqui, img: await croqui(b, daqui.filter(n => n.croqui).map(n => ({ ...n.croqui, t: nums[n.id].slice(3), cor: resolvida(v, n) ? '#3f7a4a' : '' })), !!pq.planta.desenho), imgMed: bMed ? await croqui(bMed, [], true) : null, imgsDet: [] });
+    for (const id of pq.planta.idsDet || []) { const d = await lerFoto(id); if (d) croquis.at(-1).imgsDet.push(await jpeg(d, 2000, 0.9)); }
   }
   let assin = null, assOc = null, assRT = null;
   if (v.assinatura?.id && !so) { const b = await lerFoto(v.assinatura.id); if (b) assin = await png(b); }
@@ -500,10 +501,10 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   const artPags = op.art ? (v.artFotos || []).filter(f => img[f.id]) : [];
   const temOc = caut && !!((v.cautelar?.ocupante && !['nao', 'aus'].includes(v.cautelar.acesso)) || assOc);
   const naPlanta = n => !!n.croqui && croquis.some(cq => cq.ncs.includes(n));   // a ficha está marcada em alguma planta do laudo
-  const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed), temD = temOc || (loc && v.loc.cie !== 'nao');
+  const temA = !!op.art, temCq = croquis.length > 0, temB = croquis.some(q => q.imgMed || q.imgsDet.length), temD = temOc || (loc && v.loc.cie !== 'nao');
   const outros = so ? [] : (v.anexos || []).map(a => ({ ...a, t: semPonto(a.t) || 'Documento', pags: a.pags.filter(p => img[p.id]) })).filter(a => a.pags.length);
   // [chave, nome no encerramento, título no sumário e na folha]
-  const ANX = [temA && ['art', 'ART', 'Anotação de Responsabilidade Técnica (ART)'], temB && ['croqui', 'Croqui de medidas', 'Croqui de medidas e áreas'], temD && loc ? ['termo', 'Ciência das partes', 'Ciência das partes'] : temD && ['termo', `Termo de ${via ? 'acompanhamento' : 'autorização de acesso'}`, via ? 'Termo de acompanhamento da vistoria' : 'Termo de autorização de acesso e de acompanhamento'], ...outros.map(a => [a.id, a.t, a.t])].filter(Boolean);
+  const ANX = [temA && ['art', 'ART', 'Anotação de Responsabilidade Técnica (ART)'], temB && (croquis.some(q => q.imgMed) ? (croquis.some(q => q.imgsDet.length) ? ['croqui', 'Croqui de medidas e escadas', 'Croqui de medidas e detalhe das escadas'] : ['croqui', 'Croqui de medidas', 'Croqui de medidas e áreas']) : ['croqui', 'Detalhe das escadas', 'Detalhe das escadas']), temD && loc ? ['termo', 'Ciência das partes', 'Ciência das partes'] : temD && ['termo', `Termo de ${via ? 'acompanhamento' : 'autorização de acesso'}`, via ? 'Termo de acompanhamento da vistoria' : 'Termo de autorização de acesso e de acompanhamento'], ...outros.map(a => [a.id, a.t, a.t])].filter(Boolean);
   const LET = letrasAnexos(ANX.map(a => a[0])), anexos = ANX.map(a => `${LET.get(a[0])} – ${a[1]}`), titAnexo = k => `Anexo ${LET.get(k)} — ${ANX.find(a => a[0] === k)[2]}`;
   const nFotos = ids.filter(id => img[id]).length;
 
@@ -1110,6 +1111,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
       croquis.filter(q => q.imgMed).forEach((cq, i) => ct.push({ text: '', pageBreak: 'before' }, ...(i === 0 ? [h2(titAnexo('croqui'), 'anx-croqui')] : []), ...(cq.nome ? [h3(cq.nome, undefined, false)] : []),
         ...(i === 0 ? [p('Croqui esquemático com as cotas das paredes e as áreas dos ambientes, calculadas sobre o desenho (face a face das paredes), inclusive nos cômodos fora de esquadro. As medidas servem à constatação e não constituem levantamento cadastral.')] : []),
         { image: cq.imgMed.url, fit: [LARG, (cq.nome ? 185 : 192) * MM], alignment: 'center', margin: [0, 2, 0, 8] }));
+      let prim = !croquis.some(q => q.imgMed);   // a planta e o corte de cada escada marcada no croqui
+      croquis.forEach(cq => cq.imgsDet.forEach(im => { ct.push({ text: '', pageBreak: 'before' }, ...(prim ? [h2(titAnexo('croqui'), 'anx-croqui')] : []), ...(cq.nome ? [h3(cq.nome, undefined, false)] : []), { image: im.url, fit: [LARG, (prim ? 200 : 212) * MM], alignment: 'center', margin: [0, 2, 0, 0] }); prim = false; }));
     }
     if (temD) ct.push({ text: '', pageBreak: 'before' }, ...(TEC?.termo || CAUT.termo)(X));
     // outros anexos: cada página do documento numa folha, com o cabeçalho do laudo ou ocupando a folha inteira
@@ -1218,7 +1221,8 @@ async function montarPDF(v, { lerFoto, etapa = () => {}, so = null, previa = fal
   etapa('Montando as páginas…');
   let info = { total: 0, pag: {} }, dd = montar(info);
   if (word) {   // o sumário leva as folhas da medição do PDF (no Word, F9 atualiza). A medição mexe na descrição: o Word usa outra, limpa
-    etapa('Gerando o Word…'); const m = await medir(montar({ total: 0, pag: {} })), d = montar({ total: 0, pag: {} }); d.content = colar(d.content); return paraWord(d, LAYOUTS, paginas(m.content, {}));
+    etapa('Gerando o Word…'); const i0 = { total: 0, pag: {} }, m = await medir(montar(i0)), d = montar({ total: '{FOLHAS}', pag: {} });   // com total, as fotos vão de verdade: sem ele, a montagem é só de medida
+    d.content = colar(d.content); return paraWord(d, LAYOUTS, { ...paginas(m.content, {}), total: i0.contou });
   }
   if (so) return gerar(dd);
   await medir(dd);

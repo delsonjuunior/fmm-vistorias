@@ -70,13 +70,13 @@ async function montarProposta(s, c, ed, { previa = false, word = false } = {}) {
       { text: 'Local e data: ______________________________, ____/____/________', margin: [0, 6, 0, 0] },
       { columns: [linhaAss(LA, [{ text: c ? nomeCli(c) : 'Contratante', bold: true }, { text: doc ? `CPF ou CNPJ: ${doc}` : 'CPF ou CNPJ: ____________________' }, { text: 'Contratante' }]), linhaAss(LA, [{ text: rt?.nome, bold: true }, { text: [rt?.titulo, rt?.crea].filter(cheio).join(' · ') }, { text: E.nome }], ass)], columnGap: 14 * MM }] },
   ]; };
-  let folhas = 0; const gerar = junta => {
+  let folhas = 0; const gerar = (junta, f = 0.965, alt = 1.05) => {
     const d = folha(E, M, `Proposta ${s.numero || ''} – ${nome}`, s.numero ? `Proposta ${s.numero} · ` : ''), pe = d.footer, e = d.defaultStyle;
-    return fazer({ ...d, ...(junta ? { pageMargins: [d.pageMargins[0], 13 * MM, d.pageMargins[2], d.pageMargins[3]], defaultStyle: { ...e, fontSize: e.fontSize * 0.965, lineHeight: Math.min(e.lineHeight, 1.05) } } : {}), footer: (pg, tot) => { folhas = tot; return pe(pg, tot); }, content: conteudo() }, rec, word);
+    return fazer({ ...d, ...(junta ? { pageMargins: [d.pageMargins[0], 13 * MM, d.pageMargins[2], d.pageMargins[3]], defaultStyle: { ...e, fontSize: e.fontSize * f, lineHeight: Math.min(e.lineHeight, alt) } } : {}), footer: (pg, tot) => { folhas = tot; return pe(pg, tot); }, content: conteudo() }, rec, word);
   };
   // três folhas ou mais, quase sempre só com o aceite na última: letra, linhas e margem de cima um pouco menores, se com isso couber numa folha a menos
   const b = await gerar(false), n1f = folhas; if (n1f < 3) return b;
-  const b2 = await gerar(true); return folhas < n1f ? b2 : b;
+  for (const [f, alt] of [[0.965, 1.05], [0.94, 1]]) { const b2 = await gerar(true, f, alt); if (folhas < n1f) return b2; } return b;
 }
 
 // Recibo de um pagamento recebido (meia folha)

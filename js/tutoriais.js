@@ -702,7 +702,7 @@ export const TUT = {
 
   // ---------- editores de tela cheia ----------
   'e-croqui': { g: 'edi', t: 'Desenhar o croqui', p: [
-    ['.ferr', 'Ferramentas', '"Parede" já vem escolhida. "Cômodo" faz as quatro de uma vez. "Selecionar" move ou muda o que já foi desenhado.'],
+    ['.ferr', 'Ferramentas', 'Em "Desenhar" ficam as paredes, as portas e as escadas. Em "Modificar", aparar, estender, unir, copiar e girar. "Selecionar" move ou muda o que já foi desenhado.'],
     ['.an-tela', 'Área de desenho', 'Arraste para desenhar. Com dois dedos, você aproxima e move a folha. A caneta desenha mesmo com a mão apoiada.'],
     ['#dbprox', 'Cômodo por medidas', 'Digite a largura e o comprimento e o app desenha o cômodo pronto.'],
     ['.an-rb', 'Elementos e opções', 'Portas, janelas, móveis, cotas e espessura das paredes.'],
@@ -742,7 +742,7 @@ export const TUT = {
     [['main a.cartao', /Login e conta online|Minha conta/], 'Login e conta online', 'Cada pessoa entra com a própria senha, e os aparelhos ficam com os mesmos dados.', { novo: 1 }],
   ] },
 
-  'emp-dados': { g: 'emp', t: 'Dados, logo e apresentação', h: '#/empresa/dados', p: [
+  'emp-dados': { g: 'emp', t: 'Dados, logo e cores', h: '#/empresa/dados', p: [
     ['main .fld', 'Nome da empresa', 'Do jeito que deve aparecer no laudo.'],
     [['main h2', /Para receber/], 'Para receber', 'Chave PIX e conta. Entram nas cobranças, no QR Code e na proposta. Confira com atenção.', { mais: 1 }],
     ['#tagt', 'Link do cartão', 'Com o nome da sua conta, o app cria o link de pagamento com o valor de cada serviço.', { em: '.fld, .cx' }],

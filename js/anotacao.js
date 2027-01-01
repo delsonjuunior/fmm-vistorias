@@ -65,6 +65,9 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
     const hist = [JSON.stringify(pilha)], refazer = [];
     const padrao = { cor: '#D9342B', e: 5, trac: false, pre: 'sem', op: 0.22, h: 1 };   // vermelho com contorno branco: aparece em tijolo, cerâmica, reboco e concreto
     const padBloco = { cor: '#ffffff', cf: '#F27C1F', e: 3, trac: false, pre: 'sol', op: 0.5 };   // seta cheia: contorno branco e miolo laranja
+    // cor, espessura e contorno escolhidos por último valem para a próxima foto, neste aparelho
+    const CHAVE = 'fmm-traco'; try { const g = JSON.parse(localStorage.getItem(CHAVE) || '{}'); Object.assign(padrao, g.p); Object.assign(padBloco, g.b); } catch { /* fica o de fábrica */ }
+    const lembra = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ p: padrao, b: padBloco })); } catch { /* sem espaço: só não lembra */ } };
     const padDe = t => (t === 'bloco' ? padBloco : padrao);
     const semMiolo = t => t === 'seta' || t === 'linha' || t === 'livre' || t === 'tarja';
     let alvoCor = 'cor';   // o que a paleta está mudando: contorno (cor) ou preenchimento (cf)
@@ -231,7 +234,7 @@ export function anotarFoto({ src, itens = [], titulo = 'Anotar a foto' }) {
         { dica: !it ? $('#ndica').textContent : oculta ? 'Arraste para mover ou puxe os cantos' : 'Toque aqui para mudar a cor ou a espessura, girar ou duplicar', tinta: oculta || t === 'apagar' ? '' : t === 'bloco' && p.pre !== 'sem' ? p.cf || p.cor : p.cor, sel: !!it });
     }
     // muda a forma selecionada (e o padrão das próximas)
-    function ajusta(prop, val) { const it = pilha[sel], pd = padDe(it?.t || ferr); pd[prop] = val; if (it) { it[prop] = val; grava(); } painel(it || pd); desenhar(); }
+    function ajusta(prop, val) { const it = pilha[sel], pd = padDe(it?.t || ferr); pd[prop] = val; lembra(); if (it) { it[prop] = val; grava(); } painel(it || pd); desenhar(); }
     // cor escolhida na paleta: contorno ou preenchimento. Mudar só o contorno não mexe no miolo, e vice-versa.
     function pintar(cor) {
       const it = pilha[sel], t = it?.t || ferr, p = it || padDe(t);
